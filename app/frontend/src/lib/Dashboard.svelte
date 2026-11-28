@@ -29,6 +29,7 @@
 
   type Layout = 'cards' | 'mini' | 'rows';
   const LKEY = 'linager.layout';
+  const GKEY = 'linager.dashboard.group';
 
   let cards = $state<ServerCard[]>([]);
   let groups = $state<Group[]>([]);
@@ -52,7 +53,12 @@
   let failed = $state(false);
   let now = $state(Date.now());
   let filter = $state<'all' | 'bad' | 'off'>('all');
-  let group = $state('all');
+  // the folder that is shown is kept, so that the page comes back to it after a visit to the Console (and after a restart)
+  let group = $state(getPref(GKEY) || 'all');
+  function setGroup(v: string): void {
+    group = v;
+    setPref(GKEY, v);
+  }
   let q = $state('');
   let layout = $state<Layout>(((): Layout => {
     try {
@@ -75,6 +81,7 @@
       const hidden = pending?.card.id; // taken off, waiting for the end of the undo time
       cards = hidden ? d.items.filter((c) => c.id !== hidden) : d.items;
       groups = g;
+      if (group !== 'all' && !g.some((x) => String(x.id) === group)) setGroup('all'); // the folder was deleted
       failed = false;
     } catch {
       failed = true;
@@ -334,7 +341,7 @@
     {/each}
   </div>
   <span class="grow"></span>
-  <CustomSelect value={group} options={groupOptions} icon="folders" onchange={(v) => (group = v)} />
+  <CustomSelect value={group} options={groupOptions} icon="folders" onchange={setGroup} />
   <SearchField id="q" placeholder={t('dash.search')} bind:value={q} />
   {#if isAdmin()}<button class="btn sm" class:primary={editing} type="button" aria-pressed={editing} onclick={toggleEdit}><Icon name={editing ? 'check' : 'pencil'} size={14} />{editing ? t('dash.done') : t('dash.edit')}</button>
   <button class="btn sm" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}

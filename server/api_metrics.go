@@ -192,7 +192,7 @@ func (a *Admin) dashboardOrder(w http.ResponseWriter, r *http.Request, u *store.
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, _ *store.User) {
+func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, u *store.User) {
 	s, err := a.DB.ServerByID(r.Context(), r.PathValue("id"))
 	if err != nil {
 		jsonErr(w, http.StatusNotFound, "server not found")
@@ -217,12 +217,16 @@ func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, _ *store.Us
 	if tagItems == nil {
 		tagItems = []store.TagRef{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	detail := map[string]any{
 		"modules": mods, "tags": tagNames(tagItems), "tag_items": tagItems, "recent": recent, "note": noteViewOf(note).Note, "note_updated_at": noteViewOf(note).UpdatedAt, "note_updated_by": note.UpdatedBy,
 		"id": s.ID, "name": s.Name, "hostname": s.Hostname, "address": s.Address, "os": s.OS, "agent_version": s.AgentVersion,
 		"online": a.Hub.Online(s.ID), "last_seen_at": s.LastSeenAt, "enrolled_at": s.EnrolledAt,
 		"system": v.System, "sample": v.Sample, "spark": v.Spark,
-	})
+	}
+	if u.Role == store.RoleAdmin { // the command that runs in a new terminal is for the administrators to see and change
+		detail["terminal_autorun"], _ = a.DB.TerminalAutorun(r.Context(), s.ID)
+	}
+	writeJSON(w, http.StatusOK, detail)
 }
 
 func (a *Admin) historyParams(w http.ResponseWriter, r *http.Request) (*store.Server, periodDef, string, bool) {

@@ -520,6 +520,42 @@ func TestEndToEnd(t *testing.T) {
 		return nAudit >= 2
 	})
 
+	// the command of the server runs by itself in a new terminal, with nothing typed by the person; the setting is for administrators
+	if code := api.do("PUT", "/api/servers/"+id+"/terminal-autorun", map[string]string{"command": strings.Repeat("я", 2000+1)}, nil); code != http.StatusUnprocessableEntity {
+		t.Fatalf("a too long autorun command: %d", code)
+	}
+	if code := api.do("PUT", "/api/servers/"+id+"/terminal-autorun", map[string]string{"command": "echo auto-$((20+1))-run\n\n"}, nil); code != http.StatusOK {
+		t.Fatalf("set the autorun command: %d", code)
+	}
+	var withAuto struct {
+		Autorun string `json:"terminal_autorun"`
+	}
+	if code := api.do("GET", "/api/servers/"+id, nil, &withAuto); code != 200 || withAuto.Autorun != "echo auto-$((20+1))-run" {
+		t.Fatalf("the detail carries the command for an administrator: %d %q", code, withAuto.Autorun)
+	}
+	xctx, xcancel := context.WithTimeout(ctx, 20*time.Second)
+	xc, _, err := websocket.Dial(xctx, wsURL, &websocket.DialOptions{HTTPClient: api.hc})
+	if err != nil {
+		t.Fatalf("terminal websocket: %v", err)
+	}
+	var auto strings.Builder
+	for !strings.Contains(auto.String(), "auto-21-run\r\n") {
+		_, b, err := xc.Read(xctx)
+		if err != nil {
+			t.Fatalf("the autorun command did not run (%v): %q", err, auto.String())
+		}
+		auto.Write(b)
+	}
+	_ = xc.Close(websocket.StatusNormalClosure, "")
+	xcancel()
+	var nAuto int
+	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action='server.autorun' AND target_id=$1 AND details->>'command'='echo auto-$((20+1))-run'`, id).Scan(&nAuto); err != nil || nAuto != 1 {
+		t.Fatalf("the audit holds the command: %d %v", nAuto, err)
+	}
+	if code := api.do("PUT", "/api/servers/"+id+"/terminal-autorun", map[string]string{"command": ""}, nil); code != http.StatusOK {
+		t.Fatalf("clear the autorun command: %d", code)
+	}
+
 	// --- the Assistant: pictures come to the browser, input goes back, the settings are kept and reach open windows ---
 	var aset assist.Settings
 	if code := api.do("GET", "/api/servers/"+id+"/assistant/settings", nil, &aset); code != 200 || aset != assist.DefaultSettings() {

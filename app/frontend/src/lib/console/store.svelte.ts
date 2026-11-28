@@ -4,6 +4,8 @@ import { getPref, setPref } from '../prefs';
 
 /** What a click on a server opens: a terminal, the remote desktop (RDP) or the Assistant. */
 export type ConMode = 'term' | 'rdp' | 'asst';
+/** What the rail shows: the favourites (the records of all the modes that were marked), one of the modes, or the web resources (not there yet). */
+export type RailMode = 'fav' | ConMode | 'web';
 
 export interface ConTab {
   id: number;
@@ -18,7 +20,7 @@ export interface ConFilter {
 }
 
 interface Saved {
-  mode: ConMode;
+  mode: RailMode;
   tabs: ConTab[];
   active: number;
   collapsed: Record<string, boolean>;
@@ -27,6 +29,8 @@ interface Saved {
 
 const KEY = 'linager.console';
 const isMode = (v: unknown): v is ConMode => v === 'term' || v === 'rdp' || v === 'asst';
+// the web resources have no list yet, so a saved 'web' is not taken back
+const isRail = (v: unknown): v is RailMode => v === 'fav' || isMode(v);
 
 function read(): Saved {
   const empty: Saved = { mode: 'term', tabs: [], active: 0, collapsed: {}, filter: { os: 'all', status: 'all' } };
@@ -37,7 +41,7 @@ function read(): Saved {
     const tabs = Array.isArray(v.tabs) ? v.tabs.filter((x): x is ConTab => !!x && typeof x.id === 'number' && typeof x.serverId === 'string' && typeof x.name === 'string' && isMode(x.mode)) : [];
     const f = (v.filter ?? {}) as Partial<ConFilter>;
     return {
-      mode: isMode(v.mode) ? v.mode : 'term',
+      mode: isRail(v.mode) ? v.mode : 'term',
       tabs,
       active: tabs.some((x) => x.id === v.active) ? (v.active as number) : (tabs[0]?.id ?? 0),
       collapsed: v.collapsed && typeof v.collapsed === 'object' ? v.collapsed : {},
@@ -58,7 +62,7 @@ function save(): void {
   timer = setTimeout(() => setPref(KEY, JSON.stringify({ mode: con.mode, tabs: con.tabs, active: con.active, collapsed: con.collapsed, filter: con.filter })), 300);
 }
 
-export function setMode(m: ConMode): void {
+export function setMode(m: RailMode): void {
   con.mode = m;
   save();
 }
@@ -127,3 +131,6 @@ export function syncNames(names: Map<string, string>): void {
   }
   if (changed) save();
 }
+
+/** A record is a server in a mode: the key of the favourites. */
+export const favKey = (serverId: string, mode: ConMode): string => `${serverId}|${mode}`;

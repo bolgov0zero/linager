@@ -219,7 +219,7 @@
 {/if}
 
 {#if settingsOpen && s}
-  <ServerSettingsModal server={{ id: s.id, name: s.name, tags: s.tag_items ?? [] }} {offered} nativeApp={nativeWindows} onclose={() => (settingsOpen = false)} onsaved={(items) => { if (s) { s.tag_items = items; s.tags = items.map((x) => x.name); } }} />
+  <ServerSettingsModal server={{ id: s.id, name: s.name, tags: s.tag_items ?? [], autorun: s.terminal_autorun ?? '' }} {offered} nativeApp={nativeWindows} onclose={() => (settingsOpen = false)} onsaved={(items) => { if (s) { s.tag_items = items; s.tags = items.map((x) => x.name); } }} onautorun={(c) => { if (s) s.terminal_autorun = c; }} />
 {/if}
 {#if rebooting && s}
   <RebootServerModal server={s} onclose={() => (rebooting = false)} />

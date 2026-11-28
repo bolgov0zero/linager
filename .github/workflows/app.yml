@@ -23,7 +23,7 @@ jobs:
       - name: Interface
         run: |
           cd frontend && npm ci && npm run check && npm run build
-          node --test src/lib/*.test.mjs src/lib/assistant/*.test.mjs src/lib/desktop/*.test.mjs src/lib/keys/*.test.mjs
+          node --test src/lib/*.test.mjs src/lib/assistant/*.test.mjs src/lib/console/*.test.mjs src/lib/desktop/*.test.mjs src/lib/keys/*.test.mjs
       - name: Go packages without a window
         run: go vet ./internal/... && go test ./internal/...
 

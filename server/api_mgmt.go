@@ -783,6 +783,13 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 		return
 	}
 	defer sh.Close()
+	if module == "terminal" { // the command of the server that runs by itself: typed into the shell as the first thing
+		if cmd, err := a.DB.TerminalAutorun(ctx, s.ID); err == nil {
+			if in := autorunInput(cmd); in != nil {
+				_ = sh.Input(ctx, in)
+			}
+		}
+	}
 	start := time.Now()
 	var bytesIn, bytesOut int64
 	auditParams := params

@@ -24,9 +24,11 @@ func TestRouteTableIsComplete(t *testing.T) {
 		"POST /api/me/totp/disable": true, "POST /api/me/password": true, "POST /api/me/recovery-codes": true,
 		"GET /api/servers": true, "GET /api/groups": true, "GET /api/dashboard": true,
 		"PUT /api/dashboard/order": true, "GET /api/live": true,
+		"GET /api/favorites": true, // the own records of the Console
 	}
 	srvOK := map[string]bool{
 		"GET /api/servers/{id}": true, "GET /api/servers/{id}/tags": true, "GET /api/servers/{id}/metrics": true, "GET /api/servers/{id}/metrics.csv": true,
+		"PUT /api/servers/{id}/favorites/{mode}": true, "DELETE /api/servers/{id}/favorites/{mode}": true, // the own records of the Console
 		"GET /api/servers/{id}/stream":                 true, // the module is checked by the kind of the stream
 		"POST /api/servers/{id}/win/{module}/{action}": true, // the right is checked by the action (the table winActions)
 	}

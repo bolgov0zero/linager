@@ -203,8 +203,9 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .term-win{display:flex;flex-direction:column;height:100vh;background:#0a0c0f}
 .term-bar{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-bottom:1px solid #1a1e25;background:#0d1014;color:#9aa0ab;font-size:12px;flex:none}
 .term-bar b{color:#e6e8ec;font-weight:600}
-.term-host{flex:1;min-height:0;padding:8px 6px 4px 10px}
-.term-host .xterm{height:100%}
+/* the padding is on the .xterm itself: FitAddon takes off the padding of that element only, so a padding on the host made it count a row too many and the last line was cut */
+.term-host{flex:1;min-height:0}
+.term-host .xterm{height:100%;padding:8px 6px 4px 10px}
 .term-note{padding:6px 12px;font-size:12px;color:#ff8c86;background:#1a0f0f;border-top:1px solid #3a1c1c}
 .view .tile-v small{margin-left:3px}
 .spacer{flex:1}
@@ -582,9 +583,6 @@ tr.hl td:first-child{box-shadow:inset 2px 0 0 var(--warn)}
 .con-host{flex:1;min-width:0;min-height:0;display:flex}.con-host[hidden]{display:none}
 .con{flex:1;display:flex;min-width:0;min-height:0}
 .con-side{width:236px;flex:none;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--bg2);min-height:0}
-.con-modes{display:flex;gap:4px;padding:8px 8px 6px}.con-modes button{flex:1;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;padding:0 4px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text2);font-size:11px;font-weight:500;height:auto}
-.con-modes button em{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--text3)}
-.con-modes button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}.con-modes button:disabled{opacity:.45}
 .con-search{padding:0 8px 8px}.con-search .field{width:100%}
 .con-list{flex:1;min-height:0;overflow:auto;padding:0 6px 6px}
 .con-gh{display:flex;align-items:center;gap:5px;width:100%;padding:5px 4px 5px calc(4px + var(--d,0)*12px);border:0;background:none;color:var(--text3);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;text-align:left}
@@ -623,7 +621,6 @@ tr.hl td:first-child{box-shadow:inset 2px 0 0 var(--warn)}
 input.range{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--track);flex:1;min-width:140px}
 input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);border:0}
 .sp-asst{height:calc(100vh - 215px);min-height:320px;display:flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
-.con-modes button{height:26px}.con-modes button em{font-size:12px}
 .net-page .facts+.row,.net-page .facts+p{margin-top:14px}.net-page .facts{margin-bottom:0}
 .net-page .iface .facts{padding-bottom:2px}
 
@@ -847,11 +844,9 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 
 /* The three kinds of connection have a colour each (soft, no purple): the terminal is green, the remote desktop blue, the Assistant orange: three hues far from each other, so that the icons are told apart at a glance.
    The switch of the Console and the tabs of the connections use the same ones. */
-:root,:root[data-theme=dark]{--m-term:#86dc7f;--m-rdp:#6aa8ff;--m-asst:#f7a95c}
-:root[data-theme=light]{--m-term:#2e9e3f;--m-rdp:#2b6fdb;--m-asst:#d4710f}
-[data-mode=term]{--mc:var(--m-term)}[data-mode=rdp]{--mc:var(--m-rdp)}[data-mode=asst]{--mc:var(--m-asst)}
-.con-modes button[data-mode]>svg,.ctab[data-mode] .ctab-b>svg{color:var(--mc)}
-.con-modes button[data-mode][aria-pressed=true]{border-color:color-mix(in srgb,var(--mc) 55%,transparent);background:color-mix(in srgb,var(--mc) 13%,transparent)}
+:root,:root[data-theme=dark]{--m-term:#86dc7f;--m-rdp:#6aa8ff;--m-asst:#f7a95c;--m-fav:#f2c34b;--m-web:#f2615f}
+:root[data-theme=light]{--m-term:#2e9e3f;--m-rdp:#2b6fdb;--m-asst:#d4710f;--m-fav:#c98f00;--m-web:#d93f3d}
+[data-mode=fav]{--mc:var(--m-fav)}[data-mode=term]{--mc:var(--m-term)}[data-mode=rdp]{--mc:var(--m-rdp)}[data-mode=asst]{--mc:var(--m-asst)}[data-mode=web]{--mc:var(--m-web)}
 .ctab[data-mode].on{border-color:color-mix(in srgb,var(--mc) 45%,var(--border-hh))}
 
 /* The compact unlock field of the keys (a popup under the key button): one row, the lock, the passphrase, "..." with the file menu, the arrow */
@@ -974,3 +969,17 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .dev-act{display:flex;align-items:center;gap:6px}
 .dev-act .btn svg{margin-right:4px}.dev-act .btn.icon svg{margin:0}
 @media (max-width:900px){.dev-row{grid-template-columns:auto minmax(0,1fr)}.dev-act{grid-column:1/-1;justify-content:flex-end}}
+
+/* The rail of the Console: the favourites and the modes of connection, icons only, a vertical block left of the side list. The name and the number of the records are in the tip. */
+.con-rail{width:48px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-right:1px solid var(--border);background:var(--bg)}
+.con-rail button{width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--mc)}
+.con-rail button:hover:not(.soon){background:var(--hover)}
+.con-rail button[aria-pressed=true]{border-color:color-mix(in srgb,var(--mc) 55%,transparent);background:color-mix(in srgb,var(--mc) 13%,transparent)}
+.con-rail button.soon{opacity:.4;cursor:not-allowed}
+.con-rail hr{width:22px;margin:3px 0;border:0;border-top:1px solid var(--border)}
+.con-tip{position:fixed;z-index:350;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:5px 9px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--pop-bg);box-shadow:var(--shadow-pop);font-size:12.5px;font-weight:500;white-space:nowrap;pointer-events:none}
+.con-tip em{font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--text3)}.con-tip i{font-style:normal;font-size:11.5px;color:var(--text3)}
+.con-head{display:flex;align-items:center;gap:7px;padding:10px 12px 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}.con-head svg{color:var(--mc)}
+.con-head[data-mode=fav] svg{fill:currentColor}
+.con-srv .mk{flex:none;display:inline-grid;color:var(--mc)}
+.con-srv .fav{flex:none;display:inline-grid;color:var(--m-fav)}.con-srv .fav svg{fill:currentColor}

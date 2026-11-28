@@ -55,7 +55,7 @@
     { key: 'cpu', title: 'CPU', pct: true },
     { key: 'mem', title: 'RAM', pct: true },
     { key: 'disk', title: t('card.disk'), pct: true },
-    { key: 'rx', title: t('sp.net.rx'), pct: false },
+    { key: 'rx', title: t('srv.chart.net'), pct: false },
   ];
 
   /** The points of a chart; the net chart draws the sent line on the scale of the received one (`withRx`). */
@@ -116,7 +116,7 @@
       {@const p = pts(c.key, c.pct)}
       {@const tp = tip(c.key)}
       <section class="panel">
-        <div class="ch-h"><h4>{c.title}{#if c.key === 'rx'} <span class="dim">↓ {t('srv.chart.rx')} · <i class="tx-key">↑ {t('srv.chart.tx')}</i></span>{/if}</h4><b class="mono">{fmt(c.key, h?.stats[c.key]?.avg)} <span class="dim">avg</span> · {fmt(c.key, h?.stats[c.key]?.max)} <span class="dim">max</span></b></div>
+        <div class="ch-h"><h4>{c.title}{#if c.key === 'rx'} <span class="dim">↓ {t('srv.chart.rx')} · <i class="tx-key">↑ {t('srv.chart.tx')}</i></span>{/if}</h4><b class="mono">{fmt(c.key, h?.stats[c.key]?.avg)} <span class="dim">{t('srv.stat.avg')}</span> · {fmt(c.key, h?.stats[c.key]?.max)} <span class="dim">{t('srv.stat.peak')}</span></b></div>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="ch-wrap" onpointermove={(e) => move(e, c.key)} onpointerleave={() => (hov = null)}>
         <svg class="chart" viewBox="0 0 640 150" preserveAspectRatio="none" aria-hidden="true">
@@ -133,7 +133,7 @@
         <div class="ch-x mono dim">{#each ticks as tk, i (i)}<span>{tk}</span>{/each}</div>
         {#if h}
           {@const st = h.stats[c.key]}
-          {#if st}<p class="stats"><span>{t('srv.stat.min')} <b>{fmtStatKey(c.key, st.min)}</b></span><span>{t('srv.stat.avg')} <b>{fmtStatKey(c.key, st.avg)}</b></span><span>{t('srv.stat.p95')} <b>{fmtStatKey(c.key, st.p95)}</b></span><span>{t('srv.stat.peak')} <b>{fmtStatKey(c.key, st.max)}</b></span></p>{/if}
+          {#if st}<p class="stats">{#if c.key === 'rx'}<span class="dim">↓ {t('srv.chart.rx')}</span>{/if}<span>{t('srv.stat.min')} <b>{fmtStatKey(c.key, st.min)}</b></span><span>{t('srv.stat.avg')} <b>{fmtStatKey(c.key, st.avg)}</b></span><span>{t('srv.stat.p95')} <b>{fmtStatKey(c.key, st.p95)}</b></span><span>{t('srv.stat.peak')} <b>{fmtStatKey(c.key, st.max)}</b></span></p>{/if}
           {#if c.key === 'rx' && h.stats.tx}<p class="stats"><span class="dim">↑ {t('srv.chart.tx')}</span><span>{t('srv.stat.min')} <b>{fmtStatKey('tx', h.stats.tx.min)}</b></span><span>{t('srv.stat.avg')} <b>{fmtStatKey('tx', h.stats.tx.avg)}</b></span><span>{t('srv.stat.p95')} <b>{fmtStatKey('tx', h.stats.tx.p95)}</b></span><span>{t('srv.stat.peak')} <b>{fmtStatKey('tx', h.stats.tx.max)}</b></span></p>{/if}
         {/if}
       </section>

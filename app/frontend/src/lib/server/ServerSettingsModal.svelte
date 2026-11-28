@@ -13,16 +13,18 @@
 
   // Settings of one server: its tags (kept by the Linager server) and its connections in the tray menu (kept by the
   // application). offered lists what this server can open: the terminal always, remote desktop and Assistant by the agent.
-  let { server, offered, nativeApp, onclose, onsaved }: {
-    server: { id: string; name: string; tags: TagItem[] };
+  let { server, offered, nativeApp, onclose, onsaved, onautorun }: {
+    server: { id: string; name: string; tags: TagItem[]; autorun: string };
     offered: TrayMode[];
     nativeApp: boolean;
     onclose: () => void;
     onsaved: (tags: TagItem[]) => void;
+    onautorun: (command: string) => void;
   } = $props();
 
   const MAX_TAGS = 20;
   const MAX_CHARS = 32;
+  const MAX_AUTORUN = 2000;
   const canTags = isAdmin();
   const label: Record<TrayMode, string> = { terminal: 'tray.mode.terminal', rdp: 'tray.mode.rdp', asst: 'tray.mode.asst' };
   const icon: Record<TrayMode, string> = { terminal: 'square-terminal', rdp: 'monitor', asst: 'app-window' };
@@ -34,6 +36,8 @@
   // svelte-ignore state_referenced_locally
   let registry = $state<TagItem[]>([...server.tags]); // the tags that exist (for the colours and the suggestions)
   let draft = $state('');
+  // svelte-ignore state_referenced_locally
+  let autorun = $state(server.autorun); // the command that runs by itself in a new terminal
   let modes = $state<TrayMode[]>([]);
   let loaded = $state(false);
   let busy = $state(false);
@@ -91,6 +95,10 @@
         const r = await serverApi.setTags(server.id, tags);
         onsaved(r.tag_items);
       }
+      if (canTags && autorun.trimEnd() !== server.autorun) {
+        const r = await serverApi.setTerminalAutorun(server.id, autorun);
+        onautorun(r.command);
+      }
       if (nativeApp) await native.traySet(server.id, server.name, modes);
       showToast(t('ssm.saved'));
       onclose();
@@ -117,6 +125,13 @@
       {#if canTags}
         <TagPicker items={suggestions} taken={tags} bind:value={draft} placeholder={t('ssm.tags.add')} maxlength={MAX_CHARS} onpick={addTag} />
       {:else}<p class="dim">{t('ssm.tags.admin')}</p>{/if}
+    </section>
+    <section class="mdl-stack">
+      <b>{t('ssm.autorun')}</b>
+      <p class="dim">{t('ssm.autorun.hint')}</p>
+      {#if canTags}
+        <textarea class="mono area" rows="3" maxlength={MAX_AUTORUN} spellcheck="false" autocomplete="off" placeholder={t('ssm.autorun.ph')} aria-label={t('ssm.autorun')} bind:value={autorun}></textarea>
+      {:else}<p class="dim">{t('ssm.autorun.admin')}</p>{/if}
     </section>
     <section class="mdl-stack">
       <b>{t('ssm.tray')}</b>

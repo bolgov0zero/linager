@@ -98,6 +98,7 @@ export interface Disk {
 }
 
 export type Role = 'admin' | 'operator' | 'auditor';
+export interface Favorite { server_id: string; mode: 'term' | 'rdp' | 'asst' }
 export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[] }
 export interface UserRow {
   id: number; login: string; role: string; totp_enabled: boolean; recovery_left: number;
@@ -348,6 +349,9 @@ export const api = {
   deviceRemove: (id: number) => request<{ ok: boolean }>('DELETE', `api/devices/${id}`, { confirm: true }),
   deviceLabel: (id: number, label: string) => request<{ ok: boolean }>('PUT', `api/devices/${id}`, { label }),
   dashboard: () => request<{ items: ServerCard[] }>('GET', 'api/dashboard'),
+  /** The records of the Console that the user marked: a server in a mode (terminal, remote desktop, Assistant). */
+  favorites: () => request<Favorite[]>('GET', 'api/favorites'),
+  setFavorite: (serverId: string, mode: string, on: boolean) => request<Favorite>(on ? 'PUT' : 'DELETE', `api/servers/${serverId}/favorites/${mode}`),
   groups: () => request<Group[]>('GET', 'api/groups'),
   /** Every server the user may see (the dashboard shows only what was left on it): id, name, address, os, folder. */
   serversAll: () => request<{ id: string; name: string; address: string; os: string; group_id: number | null }[]>('GET', 'api/servers'),
@@ -486,6 +490,8 @@ export interface ServerDetail {
   tags?: string[];
   tag_items?: TagItem[];
   note?: string;
+  /** The command that runs by itself in a new terminal of the server (the administrators get it). */
+  terminal_autorun?: string;
   note_updated_at?: number;
   note_updated_by?: string;
   recent: { ts: number; cpu: number; mem: number; rx: number; tx: number }[];
@@ -541,6 +547,7 @@ export interface DiskScan { scanned_at: number; mount: string; partial: boolean;
 
 const enc = encodeURIComponent;
 export const serverApi = {
+  setTerminalAutorun: (id: string, command: string) => request<{ command: string }>('PUT', `api/servers/${enc(id)}/terminal-autorun`, { command }),
   setTags: (id: string, tags: string[]) => request<{ tags: string[]; tag_items: TagItem[] }>('PUT', `api/servers/${enc(id)}/tags`, { tags }),
   detail: (id: string) => request<ServerDetail>('GET', `api/servers/${enc(id)}`),
   history: (id: string, period: Period) => request<History>('GET', `api/servers/${enc(id)}/metrics?period=${period}`),

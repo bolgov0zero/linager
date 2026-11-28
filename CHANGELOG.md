@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- New (desktop application): **the rail of the modes in the Console.** A vertical block to the left of the list, icons only (the name and the number of the records are in the tip on hover): Favorites (gold star), Terminal, RDP, Assistant and Web (a red globe, not active yet). It replaces the switch with numbers at the top of the list.
+- New (desktop application, server): **favorites.** "Favorite" in the menu of a record of the Console (a chosen one is highlighted) marks a server in a mode; the Favorites mode of the rail lists the marked records, the other modes mark them with a small star. They are kept on the server for the user (migration 00027, `GET /api/favorites`, `PUT` and `DELETE /api/servers/{id}/favorites/{mode}`), so every client of the user shows the same ones.
+- Change (desktop application): **the section "Dashboard" is called "Servers"** (with the server icon).
+- New (server, desktop application): **"Autorun command" in the settings of a server** (administrators). The server types it into the shell (Linux) or PowerShell (Windows) as soon as a terminal of the server opens, on every client (migration 00028, `PUT /api/servers/{id}/terminal-autorun`). It is in the audit log as `server.autorun`.
+- Change (desktop application): **the folder chosen on the Servers page is kept** when you go to the Console and back (and after a restart); it is forgotten when the folder is deleted.
+- Fix (desktop application): the labels of the network chart showed `srv.chart.rx` and `srv.chart.tx` instead of text; the first row of its statistics had no name, the "avg" and "max" of its header were not translated.
+- Fix (desktop application): **the last line of the terminal is no longer cut** (FitAddon takes off the padding of the `.xterm` element only, and the padding was on its parent, so it counted a row too many).
+- Fix (CI): the tests of the Console (`src/lib/console/`) were not run by `make test` and the app workflow; they are now.
+
 ## 1.3.0
 
 - New (iOS): **the sections of a server for Windows computers**: Services, Processes, Disk and Updates (Windows Update), the ones the Windows agent has (Docker and the journal are Linux only). Processes are named by their `.exe` (a Windows command line has spaces and backslashes), "End" ends one process and "End with its children" the whole tree, the disk cleaning knows the Windows kinds (temporary files, the cache of Windows Update, the Recycle Bin, Delivery Optimization, dumps, Windows.old). Windows Update searches for minutes (the phone waits as long) and installs with a mark of the state on every update, read from the lines of the installation log (`WinUpdateStreamParser`; the same marks as the packages of apt). Tests: `WinUpdateStreamTests`, `ServerManageConnectionTests`.
