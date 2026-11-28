@@ -58,6 +58,11 @@
       })
       .sort((a, b) => a.b.localeCompare(b.b));
   });
+  // the list shows its first item when nothing is chosen, so an empty choice has an item of its own; a single server is chosen at once
+  const choices = $derived(serverId ? options : [{ v: '', t: t('web.form.pickServer'), i: 'server' }, ...options]);
+  $effect(() => {
+    if (!serverId && options.length === 1) serverId = options[0].v;
+  });
   const addressOk = $derived.by(() => {
     try {
       const u = new URL(address.trim());
@@ -110,7 +115,7 @@
     </div>
     <div class="fl"><span>{t('web.form.server')}</span>
       {#if loaded && options.length === 0}<small>{t('web.form.noServers')}</small>
-      {:else}<CustomSelect value={serverId} options={options.length ? options : [{ v: '', t: t('web.form.pickServer') }]} onchange={(v) => { serverId = v; probe = null; }} />{/if}
+      {:else}<CustomSelect value={serverId} options={choices} onchange={(v) => { serverId = v; probe = null; }} />{/if}
       <small>{t('web.form.serverHint')}</small>
     </div>
     <div class="fl"><label for="web-addr">{t('web.form.address')}</label>

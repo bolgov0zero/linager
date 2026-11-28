@@ -6,12 +6,12 @@
   import { portal } from '../portal';
   import KeyOpenForm from './KeyOpenForm.svelte';
   import { checkVaultKnown, keyState, loadDirectory, touch, vault } from './store';
-  import { accountOf, sectionsFor, type Entry, type Known, type Sections, type Target } from './vault';
+  import { accountOf, sectionsFor, type Entry, type KeyUse, type Known, type Sections, type Target } from './vault';
 
   // The list "Key" of a login form of a server: the keys of the open vault that fit it, this server's first. Picking one
   // hands it to the form. In the icon variant (a toolbar) each key has the buttons of what to type.
   let { serverId, use, variant = 'field', picked = null, onpick, onact, title = '' }: {
-    serverId: string; use: 'rdp' | 'uac'; variant?: 'field' | 'icon'; picked?: string | null;
+    serverId: string; use: KeyUse; variant?: 'field' | 'icon'; picked?: string | null;
     onpick?: (entry: Entry) => void; onact?: (entry: Entry, action: 'login' | 'password' | 'signin') => void; title?: string;
   } = $props();
 

@@ -1059,7 +1059,9 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .rt .sb{height:26px;padding:0 11px 0 9px;font-size:12.5px;box-shadow:var(--shadow-s)}.rt .sb .dot{width:7px;height:7px}
 .pbar{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--accent);transform-origin:left;animation:web-pb 1s cubic-bezier(.3,.7,.4,1) forwards}
 @keyframes web-pb{from{transform:scaleX(0);opacity:1}85%{transform:scaleX(1);opacity:1}to{transform:scaleX(1);opacity:0}}
-.wframe{flex:1;min-height:0;width:100%;border:0;background:#fff;transition:opacity .2s}.wframe.ld{opacity:.45}
+.wfw{flex:1;min-height:0;position:relative;overflow:hidden;background:#fff}
+.wframe{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0;transition:opacity .2s}.wframe.ld{opacity:.45}
+.wzoom{display:flex;align-items:center;gap:2px}.wzoom .wz-v{min-width:50px;justify-content:center;font-variant-numeric:tabular-nums}
 .wpane .pe{margin:auto;max-width:430px;text-align:center;padding:24px;color:var(--text3)}
 .wpane .pe .big{width:46px;height:46px;margin:0 auto 12px;border-radius:12px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--crit) 45%,transparent);background:var(--crit-s);color:var(--crit-t)}
 .wpane .pe h3{color:var(--text);font-size:15px;margin-bottom:6px}.wpane .pe p{line-height:1.55}

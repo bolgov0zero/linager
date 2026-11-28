@@ -3179,5 +3179,11 @@
   "st.audit.action.web.create": "Веб-ресурс: добавлен",
   "st.audit.action.web.update": "Веб-ресурс: изменён",
   "st.audit.action.web.delete": "Веб-ресурс: удалён",
-  "st.audit.action.server.proxy": "Посредник сервера: настройки"
+  "st.audit.action.server.proxy": "Посредник сервера: настройки",
+  "web.zoom": "Масштаб страницы",
+  "web.zoom.out": "Уменьшить",
+  "web.zoom.in": "Увеличить",
+  "web.zoom.reset": "Сбросить до 100%",
+  "web.key": "Подставить логин и пароль из ключа",
+  "web.key.none": "На странице нет формы входа"
 }

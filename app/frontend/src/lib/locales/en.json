@@ -3178,5 +3178,11 @@
   "st.audit.action.web.create": "Web resource: added",
   "st.audit.action.web.update": "Web resource: changed",
   "st.audit.action.web.delete": "Web resource: deleted",
-  "st.audit.action.server.proxy": "Server intermediary: settings"
+  "st.audit.action.server.proxy": "Server intermediary: settings",
+  "web.zoom": "Page zoom",
+  "web.zoom.out": "Zoom out",
+  "web.zoom.in": "Zoom in",
+  "web.zoom.reset": "Reset to 100%",
+  "web.key": "Fill the login and password from a key",
+  "web.key.none": "There is no login form on the page"
 }

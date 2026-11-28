@@ -58,6 +58,34 @@ test('the tab of a resource stops its proxy when it closes, and opens it through
   assert.match(p, /aria-label=\{t\('web\.refresh'\)\}/);
 });
 
+test('the dialog of a resource does not show a server that is not chosen: an empty choice has an item, one server is chosen at once', () => {
+  const f = read('./WebForm.svelte');
+  assert.match(f, /const choices = \$derived\(serverId \? options : \[\{ v: '', t: t\('web\.form\.pickServer'\)/);
+  assert.match(f, /if \(!serverId && options\.length === 1\) serverId = options\[0\]\.v/);
+  assert.match(f, /options=\{choices\}/);
+});
+
+test('the zoom of a page: steps from the list, 100% resets, kept per resource, the frame is made larger and scaled back', () => {
+  const w = read('./web.ts');
+  assert.match(w, /ZOOMS = \[0\.5, 0\.67, 0\.75, 0\.8, 0\.9, 1, 1\.1, 1\.25, 1\.5, 1\.75, 2\] as const/);
+  const p = read('./WebPane.svelte');
+  assert.match(p, /linager\.webzoom\.\$\{resId\}/);
+  assert.match(p, /style="width:\{100 \/ zoom\}%;height:\{100 \/ zoom\}%;transform:scale\(\{zoom\}\)"/);
+  assert.match(p, /onclick=\{\(\) => setZoom\(1\)\}>\{Math\.round\(zoom \* 100\)\}%/);
+  assert.ok(p.indexOf('wzoom') < p.indexOf("t('web.refresh')")); // the buttons stand next to Refresh, before it
+});
+
+test('the key button: the page says whether it has a login form, a picked key is sent to the frame only, and web keys are the types any and rdp', () => {
+  const p = read('./WebPane.svelte');
+  assert.match(p, /ev\.source !== frame\.contentWindow/);
+  assert.match(p, /<KeyPicker serverId=\{r\?\.server_id \?\? ''\} use="web" variant="icon"/);
+  assert.match(p, /postMessage\(\{ lgr: 'fill', user: action === 'password' \? undefined : accountOf\(e\), pass: action === 'login' \? undefined : e\.password, submit: action === 'signin' \}, new URL\(url\)\.origin\)/); // the origin of the frame, not "*"
+  assert.match(read('../keys/vault.ts'), /!\(use === 'web' && e\.type === 'rdp'\)/);
+  const js = readFileSync(new URL('../../../../internal/webproxy/loginform.js', import.meta.url), 'utf8');
+  assert.match(js, /ev\.source !== window\.parent/); // only the application may ask to fill
+  assert.match(js, /window\.top !== window\.parent/); // only the frame right under the application runs it
+});
+
 test('the section Web is the third section of the top bar, and an operator gets no buttons to change', () => {
   assert.match(read('../Shell.svelte'), /setSection\('web'\)[\s\S]*name="globe"[\s\S]*t\('nav\.web'\)/);
   const s = read('./WebSection.svelte');

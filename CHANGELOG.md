@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0-beta.2
+
+- New (desktop application): **the login form and the key in a web resource.** The proxy puts a small script into the HTML pages of a resource; it finds the field of the password, the field of the login before it and the button that signs in (also a form that appears later), and says to the application whether a form is there. Then the **key** button at the right edge of the route (grey while there is no form) opens the list of the keys of the open vault and for each key **login**, **password** and **sign in**; the values go in as a person's typing (forms of Vue, React and Angular see them). Nothing is bound to a record, so every user uses their own vault, and nothing about the form or the key is kept on the server. Web keys are the types *Any* and *RDP*. The pages are changed in nothing else (only HTML pages that come unpacked and are smaller than 4 MB get the script); the script is served from the address of the resource itself, so the policy `script-src 'self'` of a page lets it run.
+- New (desktop application): **zoom of the page of a web resource**: **−**, the scale (a click returns 100%) and **+** next to Refresh, from 50% to 200%, kept for each resource.
+- Fix (desktop application): **the dialog of a resource did not enable "Add"** when the server looked chosen: the list showed its first item while the value was empty. An empty choice has its own item ("Choose a server") now, and a single server is chosen at once.
+
 ## 1.5.0-beta.1
 
 - New (server, agent, desktop application): **web resources through an intermediary** ([docs/en/web.md](docs/en/web.md)). A web interface that only one server can reach (Grafana on `127.0.0.1`, Portainer, a router of the office) is opened from the application through the Linager server and the agent of that server, with nothing opened on the network. A new section **Web** in the top bar: on the left the servers whose intermediary is on, in their folders; on the right the resources (name, icon of the Lucide set, server, address, availability), with **Add**, **Edit**, **Delete** and **Check** (administrators add and change). Migration 00029 (`servers.proxy_enabled`, `proxy_allow`, `web_resources`, `web_resource_access`, `web_favorites`).

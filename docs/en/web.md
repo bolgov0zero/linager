@@ -29,10 +29,18 @@ The Linager server asks the agent to make a **GET** to the address of every reso
 
 A resource can be marked **Favorite** in the menu of its row in the Console (right click). The Favorites mode lists the marked ones with the records of the other modes. The marks belong to the user and are kept on the server.
 
+## The login form and the key
+
+When a page has a **login form**, the **key** button appears at the right edge of the route (grey while there is no form). It opens the list of the keys of the open vault (the types *Any* and *RDP*, this server's first, as in the panel of the Assistant) and for each key three buttons: **login**, **password** and **sign in** (login, password and the button of the form). The page is inspected on every load and while it changes, so a form that appears later (after the session ends) is found too. Nothing is bound to a record: every user fills the form with a key from their own vault, and nothing about the form or the key is stored on the server. Two-step logins are filled in two steps (the login, then the password); captcha and two-factor codes are not handled.
+
+## Zoom
+
+Next to **Refresh**: **−**, the scale (a click returns **100%**) and **+**, from 50% to 200%. The scale is kept for each resource.
+
 ## Limits and notes
 
 - The intermediary is for **Linux** servers (the agent module `proxy`; on by default in `agent.yaml`). An older agent has no such module: the settings say to update it.
-- The page is shown in a frame behind a small proxy on a local address of the application. The proxy puts the right `Host` on the requests, turns the redirects of the resource back, keeps the cookies of the resource itself (the page does not see them, they are not shared between resources) and takes off `X-Frame-Options` and `frame-ancestors`, so the page can be shown in the tab. It does not change the pages. The address of a resource is not reachable by anyone else: it needs a secret that only the frame has.
+- The page is shown in a frame behind a small proxy on a local address of the application. The proxy puts the right `Host` on the requests, turns the redirects of the resource back, keeps the cookies of the resource itself (the page does not see them, they are not shared between resources) and takes off `X-Frame-Options` and `frame-ancestors`, so the page can be shown in the tab. It changes nothing in the pages except one thing: it puts a small script into HTML pages that finds the login form (see above). The address of a resource is not reachable by anyone else: it needs a secret that only the frame has.
 - The certificate of an `https://` resource is **not verified** (internal interfaces mostly have their own): the way to it goes through the tunnel of the server and the agent.
 - The button **Refresh** loads the last page that was opened in the frame (a page of a single-page application starts from its start address).
 - A page that asks for a login and password of the browser (HTTP Basic) may not work in the frame.

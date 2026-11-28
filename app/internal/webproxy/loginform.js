@@ -1,0 +1,77 @@
+/* Linager: finds the form of a login on a page of a web resource and fills it when the application asks (internal/webproxy).
+   It runs only in the frame that sits right under the application; it says only whether a form is there, and it fills when the
+   application, its parent, sends the login and the password after a person has chosen a key. Nothing is kept. */
+(function () {
+  'use strict';
+  if (window.__linagerLogin || window.parent === window || window.top !== window.parent) return;
+  window.__linagerLogin = true;
+
+  function visible(el) {
+    if (!el || el.disabled) return false;
+    var r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return false;
+    var cs = window.getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  }
+  function all(root, sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
+  var after = Node.DOCUMENT_POSITION_FOLLOWING;
+
+  // the password field, the field of the login before it, and the button that signs in
+  function find() {
+    var pw = all(document, 'input[type=password]').filter(visible)[0];
+    if (!pw) return null;
+    var root = pw.form || document;
+    var texts = all(root, 'input').filter(function (i) {
+      return visible(i) && /^(text|email|tel|)$/i.test(i.getAttribute('type') || '') && !!(i.compareDocumentPosition(pw) & after);
+    });
+    var named = texts.filter(function (i) { return /user|login|email|account|name/i.test((i.name || '') + ' ' + (i.id || '') + ' ' + (i.autocomplete || '')); });
+    var user = (named.length ? named : texts).slice(-1)[0] || null;
+    var btn = null;
+    if (pw.form) {
+      btn = all(pw.form, 'button[type=submit],input[type=submit]').filter(visible)[0] || all(pw.form, 'button').filter(visible)[0] || null;
+    }
+    if (!btn) {
+      btn = all(document, 'button,input[type=submit],input[type=button]').filter(function (b) { return visible(b) && !!(pw.compareDocumentPosition(b) & after); })[0] || null;
+    }
+    return { pw: pw, user: user, btn: btn };
+  }
+
+  var last = '';
+  function report() {
+    var f = find();
+    var sig = f ? 'y' + (f.user ? 1 : 0) + (f.btn ? 1 : 0) : 'n';
+    if (sig === last) return;
+    last = sig;
+    window.parent.postMessage({ lgr: 'form', found: !!f, user: !!(f && f.user), submit: !!(f && f.btn) }, '*');
+  }
+  var timer = 0;
+  function soon() { if (!timer) timer = setTimeout(function () { timer = 0; report(); }, 250); }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+  window.addEventListener('load', soon);
+  setInterval(report, 2000);
+  report();
+
+  // the value goes in as a person's typing would, so that the forms of Vue, React and Angular see it
+  function put(el, value) {
+    el.focus();
+    var set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    set.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  window.addEventListener('message', function (ev) {
+    var m = ev.data;
+    if (ev.source !== window.parent || !m || m.lgr !== 'fill') return;
+    var f = find();
+    if (!f) return;
+    if (typeof m.user === 'string' && f.user) put(f.user, m.user);
+    if (typeof m.pass === 'string') put(f.pw, m.pass);
+    if (m.submit) {
+      setTimeout(function () {
+        if (f.btn) f.btn.click();
+        else if (f.pw.form && f.pw.form.requestSubmit) f.pw.form.requestSubmit();
+        else f.pw.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+      }, 150);
+    }
+  });
+})();

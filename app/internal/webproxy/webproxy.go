@@ -6,20 +6,24 @@
 package webproxy
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"crypto/tls"
+	_ "embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httputil"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +33,17 @@ import (
 
 // Dial opens one tunnel to the resource.
 type Dial func(ctx context.Context) (net.Conn, error)
+
+// loginScript is put into the pages: it finds the form of a login and fills it when the application asks (loginform.js).
+//
+//go:embed loginform.js
+var loginScript []byte
+
+// scriptPath is where the proxy serves loginScript: on the address of the resource itself, so the policy of the page ('self') lets it run.
+const scriptPath = "/__lgr/login.js"
+
+// maxInject is the biggest page the script is put into; a bigger one goes as it is.
+const maxInject = 4 << 20
 
 // gateParam is the query parameter of the first request: it carries the secret of the address and is taken off at once.
 const gateParam = "__lgr"
@@ -158,8 +173,37 @@ func (i *Instance) gate(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == scriptPath {
+			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(loginScript)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// isDocument tells a request of a page (a document or a frame) from the requests a page makes.
+func isDocument(r *http.Request) bool {
+	d := r.Header.Get("Sec-Fetch-Dest")
+	return d == "document" || d == "iframe"
+}
+
+var (
+	headTag  = regexp.MustCompile(`(?i)<head(\s[^>]*)?>`)
+	scriptEl = []byte(`<script src="` + scriptPath + `"></script>`)
+)
+
+// inject puts the script into a page: after the tag <head>, or at the very start when there is none.
+func inject(page []byte) []byte {
+	at := 0
+	if m := headTag.FindIndex(page); m != nil {
+		at = m[1]
+	}
+	out := make([]byte, 0, len(page)+len(scriptEl))
+	out = append(out, page[:at]...)
+	out = append(out, scriptEl...)
+	return append(out, page[at:]...)
 }
 
 func (i *Instance) local() string { return "http://" + i.Addr() }
@@ -181,6 +225,9 @@ func (i *Instance) rewrite(pr *httputil.ProxyRequest) {
 		pr.Out.Header.Set("Referer", origin+strings.TrimPrefix(ref, i.local()))
 	}
 	pr.Out.Header.Del("X-Forwarded-For")
+	if isDocument(pr.In) { // a page that will get the script must come unpacked
+		pr.Out.Header.Del("Accept-Encoding")
+	}
 }
 
 var (
@@ -214,12 +261,39 @@ func (i *Instance) modify(resp *http.Response) error {
 			resp.Header.Set("Location", i.local()+u.RequestURI())
 		}
 	}
-	d := resp.Request.Header.Get("Sec-Fetch-Dest")
-	if (d == "iframe" || d == "document") && resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
+	if isDocument(resp.Request) && resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
 		i.mu.Lock()
 		i.last = resp.Request.URL.RequestURI()
 		i.mu.Unlock()
+		return injectBody(resp)
 	}
+	return nil
+}
+
+// injectBody puts the script of the login form into a page of the resource. The page is changed in nothing else; a packed or a very
+// big one is left alone (the button of the key then stays grey).
+func injectBody(resp *http.Response) error {
+	if resp.Header.Get("Content-Encoding") != "" || resp.Header.Get("Content-Range") != "" {
+		return nil
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxInject+1))
+	if err != nil {
+		return err
+	}
+	if len(b) > maxInject {
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(bytes.NewReader(b), resp.Body), resp.Body}
+		return nil
+	}
+	_ = resp.Body.Close()
+	b = inject(b)
+	resp.Body = io.NopCloser(bytes.NewReader(b))
+	resp.ContentLength = int64(len(b))
+	resp.Header.Set("Content-Length", strconv.Itoa(len(b)))
+	resp.Header.Del("Content-MD5")
+	resp.Header.Del("Etag") // the page is not the one that tag names any more
 	return nil
 }
 

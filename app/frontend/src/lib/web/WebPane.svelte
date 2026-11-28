@@ -5,8 +5,11 @@
   import { isAdmin } from '../me.svelte';
   import { t } from '../i18n.svelte';
   import { native } from '../native';
+  import KeyPicker from '../keys/KeyPicker.svelte';
+  import { accountOf, type Entry } from '../keys/vault';
+  import { getPref, setPref } from '../prefs';
   import { putWeb, resource } from './store.svelte';
-  import { whyText } from './web';
+  import { whyText, ZOOMS, zoomStep } from './web';
 
   // A web resource in a tab of the Console. Under the tab is the route of the connection: this computer, the server the resource is
   // opened through, the resource (the dashes move while it connects and while the page reloads, and break where the way is closed),
@@ -23,6 +26,26 @@
   let fail = $state<Fail>('');
   let url = $state('');
   let key = $state(0);
+  // the scale of the page, kept for each resource (a page of a small interface is easier to read larger)
+  // svelte-ignore state_referenced_locally
+  let zoom = $state(Number(getPref(`linager.webzoom.${resId}`)) || 1);
+  function setZoom(z: number): void {
+    zoom = z;
+    setPref(`linager.webzoom.${resId}`, String(z));
+  }
+  // the script that the proxy puts into the page says whether a login form is there; a key is then picked for it
+  let frame = $state<HTMLIFrameElement | null>(null);
+  let form = $state({ found: false, user: false, submit: false });
+  function onMessage(ev: MessageEvent): void {
+    const d = ev.data as { lgr?: string; found?: boolean; user?: boolean; submit?: boolean } | null;
+    if (!frame || ev.source !== frame.contentWindow || d?.lgr !== 'form') return;
+    form = { found: !!d.found, user: !!d.user, submit: !!d.submit };
+  }
+  /** Fills the form with a key the person picked: the login, the password, or both and the button (what the Assistant types in the same way). */
+  function fillKey(e: Entry, action: 'login' | 'password' | 'signin'): void {
+    if (!frame?.contentWindow || !url) return;
+    frame.contentWindow.postMessage({ lgr: 'fill', user: action === 'password' ? undefined : accountOf(e), pass: action === 'login' ? undefined : e.password, submit: action === 'signin' }, new URL(url).origin);
+  }
   let alive = true;
   let opened = false;
 
@@ -40,6 +63,7 @@
   async function start(reload: boolean): Promise<void> {
     phase = reload ? 'reload' : 'conn';
     fail = '';
+    form = { found: false, user: false, submit: false };
     try {
       let cur = r;
       if (!reload || !cur) {
@@ -75,6 +99,8 @@
   }
 </script>
 
+<svelte:window onmessage={onMessage} />
+
 <div class="wpane">
   <div class="route">
     <div class="rt" role="img" aria-label={t('web.route', { server: r?.server_name ?? '' })}>
@@ -85,6 +111,15 @@
       <span class="rt-end" class:ok={!fail && phase === 'ready'} class:bad={!!fail} title={r?.name ?? ''}><Icon name="globe" size={16} /></span>
     </div>
     <span class="grow"></span>
+    {#if url && !fail}
+      {#if form.found}<KeyPicker serverId={r?.server_id ?? ''} use="web" variant="icon" title={t('web.key')} onact={fillKey} />
+      {:else}<button class="btn sm icon" type="button" disabled title={t('web.key.none')} aria-label={t('web.key.none')}><Icon name="key-round" size={14} /></button>{/if}
+    {/if}
+    <div class="wzoom" role="group" aria-label={t('web.zoom')}>
+      <button class="btn icon sm" type="button" title={t('web.zoom.out')} aria-label={t('web.zoom.out')} disabled={zoom <= ZOOMS[0]} onclick={() => setZoom(zoomStep(zoom, -1))}><Icon name="minus" size={14} /></button>
+      <button class="btn sm wz-v" type="button" title={t('web.zoom.reset')} aria-label={t('web.zoom.reset')} onclick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+      <button class="btn icon sm" type="button" title={t('web.zoom.in')} aria-label={t('web.zoom.in')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => setZoom(zoomStep(zoom, 1))}><Icon name="plus" size={14} /></button>
+    </div>
     <button class="btn icon sm" type="button" title={t('web.refresh')} aria-label={t('web.refresh')} onclick={() => void start(!!url && !fail)}><Icon name="refresh-cw" size={14} /></button>
     {#if busy}<span class="pbar" aria-hidden="true"></span>{/if}
   </div>
@@ -99,8 +134,11 @@
       </div>
     </div>
   {:else if url}
-    {#key key}
-      <iframe class="wframe" class:ld={phase !== 'ready'} title={r?.name ?? ''} src={url} referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write; fullscreen" onload={loaded}></iframe>
-    {/key}
+    <!-- a scaled frame: it is made 1/zoom larger and shrunk back, so the page lays out as in a window of that size -->
+    <div class="wfw">
+      {#key key}
+        <iframe bind:this={frame} class="wframe" class:ld={phase !== 'ready'} style="width:{100 / zoom}%;height:{100 / zoom}%;transform:scale({zoom})" title={r?.name ?? ''} src={url} referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write; fullscreen" onload={loaded}></iframe>
+      {/key}
+    </div>
   {/if}
 </div>

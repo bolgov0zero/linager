@@ -274,11 +274,14 @@ export interface Sections {
 }
 
 /** The keys for a form, in the order shown: this server, its group, all, then the rest. `use` keeps the type that fits ("any" fits both). */
-export function sectionsFor(entries: readonly Entry[], target: Target, known: Known, use: 'rdp' | 'uac'): Sections {
+/** What a key is picked for: the remote desktop, a prompt of the Assistant, or the login form of a web resource (it takes the types "any" and "rdp": a login and a password). */
+export type KeyUse = 'rdp' | 'uac' | 'web';
+
+export function sectionsFor(entries: readonly Entry[], target: Target, known: Known, use: KeyUse): Sections {
   const out: Sections = { here: [], group: [], all: [], other: [] };
   const chain = target.groupChain ?? (target.groupId !== null ? [target.groupId] : []);
   for (const e of entries) {
-    if (e.type !== 'any' && e.type !== use) continue;
+    if (e.type !== 'any' && e.type !== use && !(use === 'web' && e.type === 'rdp')) continue;
     if (isForAll(e) || isLost(e, known)) out.all.push(e);
     else if (e.servers.some((s) => s.id === target.serverId)) out.here.push(e);
     else if (chain.some((id) => e.groups.some((g) => g.id === String(id)))) out.group.push(e);

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -18,10 +19,16 @@ func backend(t *testing.T) (*httptest.Server, *[]string) {
 		hosts = append(hosts, r.Host+"|"+r.Header.Get("Origin")+"|"+r.Header.Get("Cookie"))
 		switch r.URL.Path {
 		case "/login":
-			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "abc", Path: "/", HttpOnly: true})
-			http.Redirect(w, r, "http://"+r.Host+"/home", http.StatusFound) //nolint:gosec // a test handler
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "abc", Path: "/", HttpOnly: true}) //nolint:gosec // a test handler
+			http.Redirect(w, r, "http://"+r.Host+"/home", http.StatusFound)                       //nolint:gosec // a test handler
 		case "/other":
 			http.Redirect(w, r, "https://elsewhere.example/x", http.StatusFound)
+		case "/login-page":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, "<!doctype html><HEAD lang=en><title>x</title></HEAD><body>"+r.Header.Get("Accept-Encoding")+"</body>") //nolint:gosec // a test handler
+		case "/data.json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"a":1}`)
 		default:
 			w.Header().Set("X-Frame-Options", "DENY")
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests; img-src *")
@@ -94,7 +101,7 @@ func TestProxyGateAndMending(t *testing.T) {
 	}
 	// the page: the Host of the resource, no frame ban, no upgrade of the requests
 	r, body := get(t, c, "http://"+i.Addr()+"/app?x=1", map[string]string{"Sec-Fetch-Dest": "iframe"})
-	if r.StatusCode != 200 || body != "page /app?x=1" {
+	if r.StatusCode != 200 || body != string(scriptEl)+"page /app?x=1" {
 		t.Fatalf("page: %d %q", r.StatusCode, body)
 	}
 	if r.Header.Get("X-Frame-Options") != "" {
@@ -140,5 +147,37 @@ func TestProxyTunnelRefused(t *testing.T) {
 	get(t, c, i.URL(false), nil)
 	if r, body := get(t, c, "http://"+i.Addr()+"/", nil); r.StatusCode != http.StatusBadGateway || !strings.Contains(body, "502") {
 		t.Fatalf("an unreachable resource: %d %q", r.StatusCode, body)
+	}
+}
+
+// A page of the resource gets the script of the login form (the button of the key needs it); what is not a page is left alone.
+func TestProxyInjectsTheLoginScript(t *testing.T) {
+	be, _ := backend(t)
+	addr := strings.TrimPrefix(be.URL, "http://")
+	i := start(t, "http://"+addr+"/", addr)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar}
+	get(t, c, i.URL(false), nil)
+	base := "http://" + i.Addr()
+
+	// a page: the script after <head>, the length is right, and the page was asked for unpacked
+	r, body := get(t, c, base+"/login-page", map[string]string{"Sec-Fetch-Dest": "iframe", "Accept-Encoding": "gzip"})
+	want := "<!doctype html><HEAD lang=en>" + string(scriptEl) + "<title>x</title></HEAD><body></body>"
+	if body != want || r.Header.Get("Content-Length") != strconv.Itoa(len(want)) {
+		t.Fatalf("a page: %q (%s)", body, r.Header.Get("Content-Length"))
+	}
+	// a request of the page itself (a script, a picture, a call) and a document that is not HTML stay as they are
+	if _, body := get(t, c, base+"/login-page", map[string]string{"Accept-Encoding": "gzip"}); strings.Contains(body, "__lgr") || !strings.Contains(body, "gzip") {
+		t.Fatalf("a subresource must stay as it is and keep what it asked for: %q", body)
+	}
+	if _, body := get(t, c, base+"/data.json", map[string]string{"Sec-Fetch-Dest": "document"}); body != `{"a":1}` {
+		t.Fatalf("not HTML: %q", body)
+	}
+	// the script itself: served to the frame, refused to anyone without the secret
+	if r, body := get(t, c, base+scriptPath, nil); r.StatusCode != 200 || !strings.Contains(body, "lgr") || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/javascript") {
+		t.Fatalf("the script: %d %q", r.StatusCode, r.Header.Get("Content-Type"))
+	}
+	if r, _ := get(t, &http.Client{}, base+scriptPath, nil); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("the script without the cookie: %d", r.StatusCode)
 	}
 }

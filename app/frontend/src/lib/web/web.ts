@@ -8,6 +8,15 @@ export const WEB_ICONS = [
   'router', 'network', 'radio', 'cctv', 'printer', 'house', 'shield-check', 'lock', 'scroll-text', 'wrench', 'cloud', 'bot',
 ] as const;
 
+/** The scales of a page in a tab (1 is 100%). */
+export const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+
+/** The next scale up (dir 1) or down (dir -1) from the current one, even when the current one is not on the list. */
+export function zoomStep(cur: number, dir: 1 | -1): number {
+  if (dir === 1) return ZOOMS.find((z) => z > cur + 1e-9) ?? ZOOMS[ZOOMS.length - 1];
+  return [...ZOOMS].reverse().find((z) => z < cur - 1e-9) ?? ZOOMS[0];
+}
+
 export type Level = 'ok' | 'warn' | 'crit' | 'off' | 'chk';
 
 /** The colour of the dot of a resource: the last check; a check that has not run yet pulses. */
