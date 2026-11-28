@@ -86,6 +86,12 @@ test('the key button: the page says whether it has a login form, a picked key is
   assert.match(js, /window\.top !== window\.parent/); // only the frame right under the application runs it
 });
 
+test('the folder in the badge of a server has a class of its own: ".fp" is the bordered box of a fingerprint', () => {
+  assert.match(read('./WebSection.svelte'), /<span class="sb-fp">/);
+  assert.doesNotMatch(read('./WebSection.svelte'), /class="fp"/);
+  assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.sb \.sb-fp\{/);
+});
+
 test('the section Web is the third section of the top bar, and an operator gets no buttons to change', () => {
   assert.match(read('../Shell.svelte'), /setSection\('web'\)[\s\S]*name="globe"[\s\S]*t\('nav\.web'\)/);
   const s = read('./WebSection.svelte');

@@ -152,7 +152,7 @@
               {@const st = stateText(r)}
               <tr class="wr" onclick={() => onopen(r)}>
                 <td><div class="rc"><span class="rtile"><Icon name={r.icon} size={16} /></span><span class="rn"><b>{r.name}</b><span class="ad">{r.address}</span></span></div></td>
-                <td><span class="sb" title={t('web.route.via', { server: r.server_name })}><span class="dot" class:off={!r.online}></span>{r.server_name}{#if folderOf(r.group_id)}<span class="fp">{folderOf(r.group_id)}</span>{/if}</span></td>
+                <td><span class="sb" title={t('web.route.via', { server: r.server_name })}><span class="dot" class:off={!r.online}></span>{r.server_name}{#if folderOf(r.group_id)}<span class="sb-fp">{folderOf(r.group_id)}</span>{/if}</span></td>
                 <td><div class="av" title="GET {r.address}"><span class="dot {levelOf(r)}"></span><span><b>{st.name}</b><small>{st.sub}</small></span></div></td>
                 {#if admin}<td>{#if r.access.length === 0}<span class="web-acc none" title={t('web.access.none')}>{t('web.access.admins')}</span>{:else}<span class="web-acc" title={r.access.map(opName).join(', ')}>{r.access.slice(0, 2).map(opName).join(', ')}{#if r.access.length > 2}<em>+{r.access.length - 2}</em>{/if}</span>{/if}</td>{/if}
                 <td class="ac"><button class="btn sm" type="button" onclick={(ev) => { ev.stopPropagation(); onopen(r); }}><Icon name="external-link" size={13} />{t('web.open')}</button>

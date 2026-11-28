@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0-beta.4
+
+- Fix (desktop application): **the folder in the badge of a server in the section Web** had a frame around its name (its class `.fp` is the bordered box of a fingerprint); it is plain text next to the name of the server now.
+
 ## 1.5.0-beta.3
 
 - New (desktop application): **the key type "Web".** A key can be made for the login form of a web resource (Keys, "Use for": RDP, UAC, **Web**, Any); the key button of a Web tab offers the keys Web, Any and RDP, and a Web key is not offered for the remote desktop or a prompt. In the file a Web key is written as an ordinary "any" key with the mark `web` (the version of the file stays 1), so **the iPhone application and older versions still open the file** and show it as "Any" (an older desktop application saves it back as "Any" without the mark).
