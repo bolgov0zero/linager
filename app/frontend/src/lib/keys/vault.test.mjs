@@ -1,7 +1,7 @@
 // Run with: node --test src/lib/keys/vault.test.mjs (Node 22.18 or newer strips the types by itself).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ENTRIES, VaultError, accountOf, blankEntry, cleanEntry, isForAll, isLost, newSession, openVault, sealVault, sectionsFor } from './vault.ts';
+import { MAX_ENTRIES, VaultError, accountOf, blankEntry, cleanEntry, toFile, isForAll, isLost, newSession, openVault, sealVault, sectionsFor } from './vault.ts';
 
 // A cheap cost keeps the tests fast; the real default is checked once below.
 const FAST = { m: 8192, t: 1, p: 1 };
@@ -145,4 +145,29 @@ test('a key bound to a folder is for the servers in the folders under it', () =>
   // without a chain only the folder itself counts (the way it was before the folders nested)
   const flat = sectionsFor(list, { serverId: 's1', groupId: 3 }, known, 'rdp');
   assert.deepEqual(flat.group, []);
+});
+
+test('a web key goes to the file as an ordinary "any" key with a mark, so older programs still open the file', async () => {
+  const web = entry({ name: 'Zabbix', type: 'web', login: 'Admin', domain: '' });
+  const f = toFile(web);
+  assert.equal(f.type, 'any'); // what an older application and the iPhone application know
+  assert.equal(f.web, true);
+  assert.equal(toFile(entry()).web, undefined);
+  assert.equal(cleanEntry(f).type, 'web');
+  assert.equal(cleanEntry({ ...f, type: 'web', web: undefined }).type, 'web'); // a later file may name it
+  assert.equal(cleanEntry({ ...f, web: false }).type, 'any');
+  // the round trip through the encrypted file keeps the type
+  const session = await newSession(PASS, FAST);
+  const opened = await openVault(sealVault([web, entry()], session), PASS);
+  assert.deepEqual(opened.entries.map((e) => e.type), ['web', 'rdp']);
+});
+
+test('the keys of a web form: web, any and rdp; a web key is not offered for the desktop or a prompt', () => {
+  const known = { servers: new Set(['s1']), groups: new Set() };
+  const target = { serverId: 's1', groupId: null };
+  const list = [entry({ id: 'a', name: 'w', type: 'web' }), entry({ id: 'b', name: 'x', type: 'any' }), entry({ id: 'c', name: 'r', type: 'rdp' }), entry({ id: 'd', name: 'u', type: 'uac' })];
+  const names = (use) => Object.values(sectionsFor(list, target, known, use)).flat().map((e) => e.name).sort();
+  assert.deepEqual(names('web'), ['r', 'w', 'x']);
+  assert.deepEqual(names('rdp'), ['r', 'x']);
+  assert.deepEqual(names('uac'), ['u', 'x']);
 });

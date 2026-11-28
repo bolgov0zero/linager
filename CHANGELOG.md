@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0-beta.3
+
+- New (desktop application): **the key type "Web".** A key can be made for the login form of a web resource (Keys, "Use for": RDP, UAC, **Web**, Any); the key button of a Web tab offers the keys Web, Any and RDP, and a Web key is not offered for the remote desktop or a prompt. In the file a Web key is written as an ordinary "any" key with the mark `web` (the version of the file stays 1), so **the iPhone application and older versions still open the file** and show it as "Any" (an older desktop application saves it back as "Any" without the mark).
+
 ## 1.5.0-beta.2
 
 - New (desktop application): **the login form and the key in a web resource.** The proxy puts a small script into the HTML pages of a resource; it finds the field of the password, the field of the login before it and the button that signs in (also a form that appears later), and says to the application whether a form is there. Then the **key** button at the right edge of the route (grey while there is no form) opens the list of the keys of the open vault and for each key **login**, **password** and **sign in**; the values go in as a person's typing (forms of Vue, React and Angular see them). Nothing is bound to a record, so every user uses their own vault, and nothing about the form or the key is kept on the server. Web keys are the types *Any* and *RDP*. The pages are changed in nothing else (only HTML pages that come unpacked and are smaller than 4 MB get the script); the script is served from the address of the resource itself, so the policy `script-src 'self'` of a page lets it run.

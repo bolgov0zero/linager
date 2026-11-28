@@ -27,7 +27,7 @@ The dot on the key button (in the top bar and on the Assistant and RDP panel) sh
 | Field | What it is |
 |---|---|
 | Name | Shown in the lists instead of the login and the password. |
-| Use for | **RDP**, **UAC** or **Any**. The RDP form offers the keys RDP and Any. The type UAC is for typing into the UAC prompt and the Windows sign-in screen in the Assistant (see below). |
+| Use for | **RDP**, **UAC**, **Web** or **Any**. The RDP form offers the keys RDP and Any. **Web** is for the login form of a [web resource](web.md) (the key button of its tab offers the keys Web, Any and RDP). A Web key is kept in the file as an ordinary Any key with the mark `web`, so the iPhone application and older versions still open the file and show it as Any. The type UAC is for typing into the UAC prompt and the Windows sign-in screen in the Assistant (see below). |
 | Binding | To folders and servers of the panel (several of them): the servers are laid out in folders, the switch of a folder covers all its servers and the folders under it, the ones that appear later too. Nothing chosen: the key is for all servers. |
 | Login, domain | The domain is optional. |
 | Password | Can be shown, and a random one (20 characters) can be generated. |

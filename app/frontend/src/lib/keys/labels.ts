@@ -4,7 +4,7 @@ import type { Entry, EntryType } from './vault';
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
-export const TYPES: readonly EntryType[] = ['rdp', 'uac', 'any'];
+export const TYPES: readonly EntryType[] = ['rdp', 'uac', 'web', 'any'];
 
 /** Where a key is used: up to two names as they are, more as counts ("groups: 2, servers: 1"). */
 export function bindText(e: Pick<Entry, 'groups' | 'servers'>, tr: Tr): string {

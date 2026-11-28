@@ -1600,7 +1600,7 @@
   "keys.f.use": "Use for",
   "keys.use.rdp": "Fills the \"RDP\" form.",
   "keys.use.uac": "For the UAC prompt and the Windows sign-in screen (in the Assistant, later).",
-  "keys.use.any": "Fits both RDP and UAC.",
+  "keys.use.any": "Fits RDP, UAC and web resources.",
   "keys.f.bind": "Binding (such keys come first in the list)",
   "keys.f.bind.change": "Change",
   "keys.f.login": "Login",
@@ -3184,5 +3184,7 @@
   "web.zoom.in": "Zoom in",
   "web.zoom.reset": "Reset to 100%",
   "web.key": "Fill the login and password from a key",
-  "web.key.none": "There is no login form on the page"
+  "web.key.none": "There is no login form on the page",
+  "keys.type.web": "Web",
+  "keys.use.web": "For the login form of a web resource (the key button in a Web tab). Keys of the types Any and RDP have a login and a password too and can be picked there as well."
 }

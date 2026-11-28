@@ -31,7 +31,7 @@ A resource can be marked **Favorite** in the menu of its row in the Console (rig
 
 ## The login form and the key
 
-When a page has a **login form**, the **key** button appears at the right edge of the route (grey while there is no form). It opens the list of the keys of the open vault (the types *Any* and *RDP*, this server's first, as in the panel of the Assistant) and for each key three buttons: **login**, **password** and **sign in** (login, password and the button of the form). The page is inspected on every load and while it changes, so a form that appears later (after the session ends) is found too. Nothing is bound to a record: every user fills the form with a key from their own vault, and nothing about the form or the key is stored on the server. Two-step logins are filled in two steps (the login, then the password); captcha and two-factor codes are not handled.
+When a page has a **login form**, the **key** button appears at the right edge of the route (grey while there is no form). It opens the list of the keys of the open vault (the types *Web*, *Any* and *RDP*, this server's first, as in the panel of the Assistant; make the key with the type **Web** in the Keys) and for each key three buttons: **login**, **password** and **sign in** (login, password and the button of the form). The page is inspected on every load and while it changes, so a form that appears later (after the session ends) is found too. Nothing is bound to a record: every user fills the form with a key from their own vault, and nothing about the form or the key is stored on the server. Two-step logins are filled in two steps (the login, then the password); captcha and two-factor codes are not handled.
 
 ## Zoom
 

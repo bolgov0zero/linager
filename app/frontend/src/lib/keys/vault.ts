@@ -17,7 +17,9 @@
 import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { gcm } from '@noble/ciphers/aes.js';
 
-export type EntryType = 'rdp' | 'uac' | 'any';
+/** What a key is for. "web" is the login of a web resource; in the file it is written as the type "any" with `web: true`, so that a
+ *  program that does not know "web" (an older application, the iPhone application) still opens the file and sees an ordinary key. */
+export type EntryType = 'rdp' | 'uac' | 'web' | 'any';
 
 /** A group or a server the key is bound to: its id in the panel and its name when it was saved (for the list, if it is gone). */
 export interface Ref {
@@ -86,7 +88,7 @@ const MIN_M = 8192;
 const MAX_T = 10;
 const MAX_P = 4;
 
-const TYPES: readonly EntryType[] = ['rdp', 'uac', 'any'];
+const TYPES: readonly EntryType[] = ['rdp', 'uac', 'web', 'any'];
 
 function random(n: number): Uint8Array {
   const out = new Uint8Array(n);
@@ -122,6 +124,11 @@ function refs(v: unknown): Ref[] | null {
   return out;
 }
 
+/** An entry as the file keeps it: a key of the type "web" goes as "any" with the mark `web`. */
+export function toFile(e: Entry): Record<string, unknown> {
+  return e.type === 'web' ? { ...e, type: 'any', web: true } : { ...e };
+}
+
 /** Checks one entry of a file or of the form. Returns null when it is not an entry. */
 export function cleanEntry(x: unknown): Entry | null {
   if (typeof x !== 'object' || x === null) return null;
@@ -136,7 +143,8 @@ export function cleanEntry(x: unknown): Entry | null {
   const servers = refs(o.servers);
   if (!id || name === null || login === null || domain === null || password === null || note === null || groups === null || servers === null) return null;
   if (!TYPES.includes(o.type as EntryType)) return null;
-  return { id, name, type: o.type as EntryType, groups, servers, login, domain, password, note };
+  const type: EntryType = o.type === 'any' && o.web === true ? 'web' : (o.type as EntryType);
+  return { id, name, type, groups, servers, login, domain, password, note };
 }
 
 /** A passphrase is compared in one Unicode form, so that the same word typed on another keyboard opens the same file. */
@@ -181,7 +189,7 @@ function header(session: Session, nonce: Uint8Array): Uint8Array {
 /** The bytes of the file for these entries. A fresh nonce every time. */
 export function sealVault(entries: Entry[], session: Session): Uint8Array {
   if (entries.length > MAX_ENTRIES) throw new VaultError('limit');
-  const plain = new TextEncoder().encode(JSON.stringify({ v: VERSION, entries }));
+  const plain = new TextEncoder().encode(JSON.stringify({ v: VERSION, entries: entries.map(toFile) }));
   try {
     const nonce = random(NONCE);
     const head = header(session, nonce);
@@ -274,14 +282,14 @@ export interface Sections {
 }
 
 /** The keys for a form, in the order shown: this server, its group, all, then the rest. `use` keeps the type that fits ("any" fits both). */
-/** What a key is picked for: the remote desktop, a prompt of the Assistant, or the login form of a web resource (it takes the types "any" and "rdp": a login and a password). */
+/** What a key is picked for: the remote desktop, a prompt of the Assistant, or the login form of a web resource (it takes the types "web", "any" and "rdp": a login and a password). */
 export type KeyUse = 'rdp' | 'uac' | 'web';
 
 export function sectionsFor(entries: readonly Entry[], target: Target, known: Known, use: KeyUse): Sections {
   const out: Sections = { here: [], group: [], all: [], other: [] };
   const chain = target.groupChain ?? (target.groupId !== null ? [target.groupId] : []);
   for (const e of entries) {
-    if (e.type !== 'any' && e.type !== use && !(use === 'web' && e.type === 'rdp')) continue;
+    if (e.type !== 'any' && e.type !== use && !(use === 'web' && e.type === 'rdp')) continue; // a web key is not offered for the desktop or a prompt
     if (isForAll(e) || isLost(e, known)) out.all.push(e);
     else if (e.servers.some((s) => s.id === target.serverId)) out.here.push(e);
     else if (chain.some((id) => e.groups.some((g) => g.id === String(id)))) out.group.push(e);
