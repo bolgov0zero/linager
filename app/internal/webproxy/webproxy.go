@@ -59,8 +59,11 @@ type Instance struct {
 	jar    *cookiejar.Jar
 	tr     *http.Transport
 
-	mu   sync.Mutex
-	last string // the last page (path and query) that was loaded in a frame, for the button "Refresh"
+	mu      sync.Mutex
+	last    string // the last page (path and query) that was loaded in a frame, for the button "Refresh"
+	hasAuth bool   // the name and the password typed into the form of Basic authentication (kept here only, never written)
+	user    string
+	pass    string
 }
 
 // Start listens on a free loopback port and serves the resource at address through dial.
@@ -173,6 +176,10 @@ func (i *Instance) gate(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == authPath {
+			i.takeAuth(w, r)
+			return
+		}
 		if r.URL.Path == scriptPath {
 			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
@@ -238,6 +245,7 @@ func (i *Instance) rewrite(pr *httputil.ProxyRequest) {
 		pr.Out.Header.Set("Referer", origin+strings.TrimPrefix(ref, i.local()))
 	}
 	pr.Out.Header.Del("X-Forwarded-For")
+	i.authorize(pr.Out)
 	if isDocument(pr.In) { // a page that will get the script must come unpacked
 		pr.Out.Header.Del("Accept-Encoding")
 	}
@@ -281,6 +289,12 @@ func (i *Instance) modify(resp *http.Response) error {
 	if loc := resp.Header.Get("Location"); loc != "" {
 		if u, err := url.Parse(loc); err == nil && u.IsAbs() && strings.EqualFold(u.Host, i.target.Host) {
 			resp.Header.Set("Location", i.local()+u.RequestURI())
+		}
+	}
+	if resp.StatusCode == http.StatusUnauthorized && isDocument(resp.Request) {
+		if _, ok := basicChallenge(resp.Header); ok {
+			i.askAuth(resp)
+			return nil
 		}
 	}
 	if isDocument(resp.Request) && resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {

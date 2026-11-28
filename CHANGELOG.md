@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0-beta.7
+
+- Fix (desktop application): **a web resource with HTTP Basic sign-in** ended as the bare "Unauthorized": the web view does not show its window for a name and a password in a frame. The intermediary now shows its own form ("Sign-in needed", in the language of the system) in place of the answer 401, keeps the name and the password in memory while the resource is open and sends them with every request. The key button of the resource works on this form like on any other (Keys, "Use for" Web or Any): the login, the password, or both and the button. A wrong password brings the form back with a note. Digest and NTLM are not supported.
+
 ## 1.5.0-beta.6
 
 - Change (desktop application): **the dashboard has the tree of folders on the left** ("All servers" on top, the folders with the number of servers, "No folder" at the end; folded folders are remembered; no tree when there are no folders). **The select of a folder above the servers is gone, and so is the view "Cards"**: what is left is the compact cards and the rows (the old choice opens the compact cards).

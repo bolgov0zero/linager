@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -181,4 +182,73 @@ func TestProxyInjectsTheLoginScript(t *testing.T) {
 	if r, _ := get(t, &http.Client{}, base+scriptPath, nil); r.StatusCode != http.StatusForbidden {
 		t.Fatalf("the script without the cookie: %d", r.StatusCode)
 	}
+}
+
+func TestProxyBasicAuthForm(t *testing.T) {
+	be := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, p, ok := r.BasicAuth()
+		if !ok || u != "admin" || p != "s3cret" {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Switch <1>"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, "Unauthorized")
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "<body>inside "+r.URL.Path) //nolint:gosec // a test handler
+	}))
+	t.Cleanup(be.Close)
+	addr := strings.TrimPrefix(be.URL, "http://")
+	i := start(t, "http://"+addr+"/", addr)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get(t, c, i.URL(false), nil) // the cookie of the gate
+	frame := map[string]string{"Sec-Fetch-Dest": "iframe", "Accept-Language": "ru-RU,ru"}
+
+	// a page asks for a name: the form stands in its place (in the language of the view), with the realm and without the challenge
+	r, body := get(t, c, "http://"+i.Addr()+"/dir/page?a=1", frame)
+	if r.Header.Get("WWW-Authenticate") != "" || !strings.Contains(body, `action="`+authPath+`"`) || !strings.Contains(body, "Нужен вход") || !strings.Contains(body, "Switch &lt;1&gt;") || !strings.Contains(body, `value="/dir/page?a=1"`) {
+		t.Fatalf("the form: %d %q %q", r.StatusCode, r.Header.Get("WWW-Authenticate"), body)
+	}
+	if strings.Contains(body, `class="bad"`) {
+		t.Fatalf("no complaint at the first ask: %q", body)
+	}
+	// the script of the login form is on the page: the key of the vault fills this form like the others
+	if !strings.Contains(body, string(scriptEl)) || !strings.Contains(body, `type="password"`) || !strings.Contains(body, `type="submit"`) {
+		t.Fatalf("the form must be one the script finds: %q", body)
+	}
+	post := func(user, pass, next string) *http.Response {
+		req, _ := http.NewRequest("POST", "http://"+i.Addr()+authPath, strings.NewReader(url.Values{"user": {user}, "pass": {pass}, "next": {next}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp
+	}
+	// a wrong password: the form again, with the complaint, and nothing is kept
+	if resp := post("admin", "bad", "/dir/page?a=1"); resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/dir/page?a=1" {
+		t.Fatalf("the form is answered by %d %q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if _, body = get(t, c, "http://"+i.Addr()+"/dir/page?a=1", frame); !strings.Contains(body, `class="bad"`) {
+		t.Fatalf("the complaint: %q", body)
+	}
+	// the right one: every request of the resource carries it (the page, and what the page asks for)
+	post("admin", "s3cret", "/dir/page?a=1")
+	if r, body = get(t, c, "http://"+i.Addr()+"/dir/page?a=1", frame); r.StatusCode != 200 || !strings.Contains(body, "inside /dir/page") {
+		t.Fatalf("after the sign-in: %d %q", r.StatusCode, body)
+	}
+	if r, _ = get(t, c, "http://"+i.Addr()+"/img.png", nil); r.StatusCode != 200 {
+		t.Fatalf("a sub-request: %d", r.StatusCode)
+	}
+	// the redirect after the form never leaves this address
+	if resp := post("admin", "s3cret", "//evil.example/x"); resp.Header.Get("Location") != "/" {
+		t.Fatalf("a foreign next: %q", resp.Header.Get("Location"))
+	}
+	// the form is behind the gate
+	resp, err := (&http.Client{}).Post("http://"+i.Addr()+authPath, "application/x-www-form-urlencoded", strings.NewReader("user=a&pass=b"))
+	if err != nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("the form without the cookie: %v %v", resp, err)
+	}
+	_ = resp.Body.Close()
 }
