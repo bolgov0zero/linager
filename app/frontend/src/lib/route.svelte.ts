@@ -15,9 +15,10 @@ function parse(): Route {
 export const route = $state<Route>(parse());
 
 // The section of the top bar, remembered between starts.
-export type Section = 'dash' | 'console';
+export type Section = 'dash' | 'console' | 'web';
 const SKEY = 'linager.section';
-export const nav = $state<{ section: Section }>({ section: getPref(SKEY) === 'console' ? 'console' : 'dash' });
+const savedSection = getPref(SKEY);
+export const nav = $state<{ section: Section }>({ section: savedSection === 'console' || savedSection === 'web' ? savedSection : 'dash' });
 
 export function setSection(s: Section): void {
   nav.section = s;

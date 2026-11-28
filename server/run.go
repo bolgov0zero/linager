@@ -87,6 +87,7 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 	}
 	go admin.SSH.Run(ctx)
 	go admin.RunJoinPurge(ctx)
+	go admin.RunWebChecks(ctx)
 	agents := NewAgentPort(db, keys, hub, metrics, updates, log)
 	agents.CertLifetime = cfg.AgentCertLifetime()
 	agents.Live = live

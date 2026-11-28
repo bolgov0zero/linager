@@ -1,0 +1,128 @@
+//go:build !windows
+
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bolgov0zero/linager/internal/protocol"
+)
+
+func hostPort(t *testing.T, addr string) (string, int) {
+	t.Helper()
+	h, p, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := strconv.Atoi(p)
+	return h, n
+}
+
+// The stream carries the bytes both ways to the address of the resource.
+func TestProxyStreamCarriesBytes(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = c.Close() }()
+		buf := make([]byte, 64)
+		n, _ := c.Read(buf)
+		_, _ = c.Write([]byte("echo:" + string(buf[:n])))
+	}()
+	host, port := hostPort(t, ln.Addr().String())
+	raw, _ := json.Marshal(protocol.ProxyOpen{Host: host, Port: port})
+	in := make(chan []byte, 4)
+	out := make(chan []byte, 4)
+	sio := &StreamIO{In: in, Out: func(b []byte) error { out <- b; return nil }}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- proxyStream(ctx, raw, sio) }()
+	in <- []byte("hi")
+	select {
+	case b := <-out:
+		if string(b) != "echo:hi" {
+			t.Fatalf("got %q", b)
+		}
+	case <-ctx.Done():
+		t.Fatal("no answer")
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("the resource closed the connection: %v", err)
+	}
+}
+
+// With a list, an address that is not in it is refused before anything is dialled; without a list everything goes.
+func TestProxyAllowList(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	host, port := hostPort(t, ln.Addr().String())
+	sio := &StreamIO{In: make(chan []byte), Out: func([]byte) error { return nil }}
+	raw, _ := json.Marshal(protocol.ProxyOpen{Host: host, Port: port, Allow: []string{"10.1.2.3:80", "192.168.0.0/16"}})
+	if err := proxyStream(context.Background(), raw, sio); err == nil || err.Error() != protocol.ErrProxyDenied {
+		t.Fatalf("an address outside the list must be refused: %v", err)
+	}
+	raw, _ = json.Marshal(protocol.ProxyOpen{Host: host, Port: port, Allow: []string{"127.0.0.0/8"}})
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	go func() { c, _ := ln.Accept(); _ = c.Close() }()
+	if err := proxyStream(ctx, raw, sio); err != nil {
+		t.Fatalf("an address of an allowed network: %v", err)
+	}
+}
+
+func TestProxyCheck(t *testing.T) {
+	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/moved":
+			http.Redirect(w, r, "/elsewhere", http.StatusFound)
+		case "/down":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	defer ok.Close()
+	run := func(path string, allow []string) (protocol.ProxyCheckResult, error) {
+		raw, _ := json.Marshal(protocol.ProxyCheck{URL: ok.URL + path, Allow: allow})
+		v, err := proxyCheck(context.Background(), raw, false)
+		if err != nil {
+			return protocol.ProxyCheckResult{}, err
+		}
+		return v.(protocol.ProxyCheckResult), nil
+	}
+	if r, err := run("/", nil); err != nil || r.Code != 200 {
+		t.Fatalf("200: %+v %v", r, err)
+	}
+	if r, err := run("/moved", nil); err != nil || r.Code != 302 {
+		t.Fatalf("a redirect is an answer: %+v %v", r, err)
+	}
+	if r, err := run("/down", nil); err != nil || r.Code != 503 || !strings.Contains(r.Status, "Service Unavailable") {
+		t.Fatalf("503: %+v %v", r, err)
+	}
+	if _, err := run("/", []string{"10.9.9.9"}); err == nil || err.Error() != protocol.ErrProxyDenied {
+		t.Fatalf("denied: %v", err)
+	}
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	raw, _ := json.Marshal(protocol.ProxyCheck{URL: "http://" + addr + "/"})
+	if _, err := proxyCheck(context.Background(), raw, false); err == nil || err.Error() != "connection refused" {
+		t.Fatalf("nothing listens: %v", err)
+	}
+}

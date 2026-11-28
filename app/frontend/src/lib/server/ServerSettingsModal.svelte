@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, serverApi, type TagItem } from '../api';
+  import { setSection } from '../route.svelte';
+  import { loadWeb, web } from '../web/store.svelte';
   import { errorText } from '../errors';
   import { t } from '../i18n.svelte';
   import Icon from '../Icon.svelte';
@@ -11,16 +13,29 @@
   import TagPicker from './TagPicker.svelte';
   import { showToast } from '../toast';
 
-  // Settings of one server: its tags (kept by the Linager server) and its connections in the tray menu (kept by the
-  // application). offered lists what this server can open: the terminal always, remote desktop and Assistant by the agent.
-  let { server, offered, nativeApp, onclose, onsaved, onautorun }: {
-    server: { id: string; name: string; tags: TagItem[]; autorun: string };
+  // Settings of one server, in sections (a sidebar): its tags (kept by the Linager server), the command that runs in a new terminal,
+  // its connections in the tray menu (kept by the application) and the intermediary (web resources that only this server can reach).
+  // offered lists what this server can open: the terminal always, remote desktop and Assistant by the agent.
+  let { server, offered, nativeApp, onclose, onsaved, onautorun, onproxy }: {
+    server: { id: string; name: string; tags: TagItem[]; autorun: string; linux: boolean; proxy: { enabled: boolean; allow: string; supported: boolean } };
     offered: TrayMode[];
     nativeApp: boolean;
     onclose: () => void;
     onsaved: (tags: TagItem[]) => void;
     onautorun: (command: string) => void;
+    onproxy: (enabled: boolean, allow: string) => void;
   } = $props();
+
+  type Section = 'tags' | 'autorun' | 'tray' | 'proxy';
+  // the intermediary is for Linux servers (and is not set up here for a Windows one)
+  // svelte-ignore state_referenced_locally
+  const SECTIONS: { id: Section; icon: string }[] = [
+    { id: 'tags', icon: 'tag' },
+    { id: 'autorun', icon: 'terminal' },
+    { id: 'tray', icon: 'panel-top' },
+    ...(server.linux ? [{ id: 'proxy' as const, icon: 'route' }] : []),
+  ];
+  let section = $state<Section>('tags');
 
   const MAX_TAGS = 20;
   const MAX_CHARS = 32;
@@ -38,6 +53,12 @@
   let draft = $state('');
   // svelte-ignore state_referenced_locally
   let autorun = $state(server.autorun); // the command that runs by itself in a new terminal
+  // svelte-ignore state_referenced_locally
+  let proxyOn = $state(server.proxy.enabled);
+  // svelte-ignore state_referenced_locally
+  let limit = $state(server.proxy.allow.trim() !== ''); // the list of the allowed addresses is optional: without it every address is allowed
+  // svelte-ignore state_referenced_locally
+  let allow = $state(server.proxy.allow);
   let modes = $state<TrayMode[]>([]);
   let loaded = $state(false);
   let busy = $state(false);
@@ -46,8 +67,12 @@
   const colorOf = (name: string): string | undefined => registry.find((x) => x.name.toLowerCase() === name.toLowerCase())?.color;
   const suggestions = $derived(registry.filter((x) => !tags.some((n) => n.toLowerCase() === x.name.toLowerCase())));
 
+  /** The resources that go through this server (an administrator sees all of them). */
+  const resources = $derived(web.list.filter((r) => r.server_id === server.id));
+
   onMount(async () => {
     if (canTags) {
+      void loadWeb();
       try {
         registry = (await api.tags()).tags;
       } catch {
@@ -99,6 +124,10 @@
         const r = await serverApi.setTerminalAutorun(server.id, autorun);
         onautorun(r.command);
       }
+      if (canTags && server.linux && (proxyOn !== server.proxy.enabled || (limit ? allow : '') !== server.proxy.allow)) {
+        const r = await api.setProxy(server.id, proxyOn, limit ? allow : '');
+        onproxy(r.enabled, r.allow);
+      }
       if (nativeApp) await native.traySet(server.id, server.name, modes);
       showToast(t('ssm.saved'));
       onclose();
@@ -110,44 +139,79 @@
   }
 </script>
 
-<Modal title={t('ssm.title', { name: server.name })} {onclose}>
-  <form class="mdl-stack" onsubmit={(e) => { e.preventDefault(); void save(); }}>
-    <section class="mdl-stack">
-      <b>{t('ssm.tags')}</b>
-      <p class="dim">{t('ssm.tags.hint')}</p>
-      {#if tags.length}
-        <div class="chips">
-          {#each tags as tg (tg)}
-            <TagChip name={tg} color={colorOf(tg)}>{#if canTags}<button class="btn xs" type="button" aria-label={t('ssm.tags.remove', { tag: tg })} onclick={() => (tags = tags.filter((x) => x !== tg))}><Icon name="x" size={12} /></button>{/if}</TagChip>
+<Modal title={t('ssm.title', { name: server.name })} {onclose} wide>
+  <form id="ssm-form" class="ssm" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+    <nav class="ssm-nav" aria-label={t('ssm.sections')}>
+      {#each SECTIONS as sct (sct.id)}
+        <button type="button" aria-current={section === sct.id ? 'true' : undefined} onclick={() => (section = sct.id)}>
+          <Icon name={sct.icon} size={15} />{t(`ssm.sec.${sct.id}`)}
+          {#if sct.id === 'tags' && tags.length > 0}<em>{tags.length}</em>{/if}
+          {#if sct.id === 'proxy'}<span class="sdot" class:off={!proxyOn} title={proxyOn ? t('ssm.proxy.on') : t('ssm.proxy.off')}></span>{/if}
+        </button>
+      {/each}
+    </nav>
+    <div class="ssm-pane mdl-stack">
+      {#if section === 'tags'}
+        <h4>{t('ssm.tags')}</h4>
+        <p class="dim">{t('ssm.tags.hint')}</p>
+        {#if tags.length}
+          <div class="chips">
+            {#each tags as tg (tg)}
+              <TagChip name={tg} color={colorOf(tg)}>{#if canTags}<button class="btn xs" type="button" aria-label={t('ssm.tags.remove', { tag: tg })} onclick={() => (tags = tags.filter((x) => x !== tg))}><Icon name="x" size={12} /></button>{/if}</TagChip>
+            {/each}
+          </div>
+        {:else}<p class="dim">{t('ssm.tags.none')}</p>{/if}
+        {#if canTags}
+          <TagPicker items={suggestions} taken={tags} bind:value={draft} placeholder={t('ssm.tags.add')} maxlength={MAX_CHARS} onpick={addTag} />
+        {:else}<p class="dim">{t('ssm.tags.admin')}</p>{/if}
+      {:else if section === 'autorun'}
+        <h4>{t('ssm.autorun')}</h4>
+        <p class="dim">{t('ssm.autorun.hint')}</p>
+        {#if canTags}
+          <textarea class="mono area" rows="5" maxlength={MAX_AUTORUN} spellcheck="false" autocomplete="off" placeholder={t('ssm.autorun.ph')} aria-label={t('ssm.autorun')} bind:value={autorun}></textarea>
+        {:else}<p class="dim">{t('ssm.autorun.admin')}</p>{/if}
+      {:else if section === 'tray'}
+        <h4>{t('ssm.tray')}</h4>
+        <p class="dim">{t('ssm.tray.hint')}</p>
+        {#if !nativeApp}
+          <p class="dim">{t('ssm.tray.browser')}</p>
+        {:else}
+          {#each offered as m (m)}
+            <label class="ck"><input type="checkbox" disabled={!loaded} checked={modes.includes(m)} onchange={() => toggle(m)} /><Icon name={icon[m]} size={14} /><span>{t(label[m])}</span></label>
           {/each}
-        </div>
-      {:else}<p class="dim">{t('ssm.tags.none')}</p>{/if}
-      {#if canTags}
-        <TagPicker items={suggestions} taken={tags} bind:value={draft} placeholder={t('ssm.tags.add')} maxlength={MAX_CHARS} onpick={addTag} />
-      {:else}<p class="dim">{t('ssm.tags.admin')}</p>{/if}
-    </section>
-    <section class="mdl-stack">
-      <b>{t('ssm.autorun')}</b>
-      <p class="dim">{t('ssm.autorun.hint')}</p>
-      {#if canTags}
-        <textarea class="mono area" rows="3" maxlength={MAX_AUTORUN} spellcheck="false" autocomplete="off" placeholder={t('ssm.autorun.ph')} aria-label={t('ssm.autorun')} bind:value={autorun}></textarea>
-      {:else}<p class="dim">{t('ssm.autorun.admin')}</p>{/if}
-    </section>
-    <section class="mdl-stack">
-      <b>{t('ssm.tray')}</b>
-      <p class="dim">{t('ssm.tray.hint')}</p>
-      {#if !nativeApp}
-        <p class="dim">{t('ssm.tray.browser')}</p>
+        {/if}
       {:else}
-        {#each offered as m (m)}
-          <label class="ck"><input type="checkbox" disabled={!loaded} checked={modes.includes(m)} onchange={() => toggle(m)} /><Icon name={icon[m]} size={14} /><span>{t(label[m])}</span></label>
-        {/each}
+        <h4>{t('ssm.proxy')}</h4>
+        <p class="dim">{t('ssm.proxy.hint')}</p>
+        <div class="ssm-card">
+          <label class="sw-row"><span><b>{t('ssm.proxy.switch')}</b><small>{proxyOn ? t('ssm.proxy.switch.on') : t('ssm.proxy.switch.off')}</small></span>
+            <span class="sw"><input type="checkbox" bind:checked={proxyOn} disabled={!canTags || !server.proxy.supported} /><i></i></span></label>
+          {#if proxyOn}
+            <div class="ssm-info"><Icon name="globe" size={15} /><span>{t('ssm.proxy.count')} <b>{resources.length}</b></span>
+              {#if canTags}<button class="lnk" type="button" onclick={() => { setSection('web'); onclose(); }}>{t('ssm.proxy.goto')}</button>{/if}</div>
+            {#if resources.length}<div class="ssm-rs">{#each resources as r (r.id)}<span><Icon name={r.icon} size={13} />{r.name}</span>{/each}</div>{/if}
+          {/if}
+        </div>
+        {#if !server.proxy.supported}<div class="ssm-warn"><Icon name="triangle-alert" size={15} /><span>{t('ssm.proxy.old')}</span></div>{/if}
+        {#if !proxyOn && server.proxy.enabled && resources.length > 0}<div class="ssm-warn"><Icon name="triangle-alert" size={15} /><span>{t('ssm.proxy.offWarn', { n: resources.length })}</span></div>{/if}
+        {#if proxyOn}
+          <div class="ssm-card">
+            <label class="sw-row"><span><b>{t('ssm.proxy.limit')}</b><small>{limit ? t('ssm.proxy.limit.on') : t('ssm.proxy.limit.off')}</small></span>
+              <span class="sw"><input type="checkbox" bind:checked={limit} disabled={!canTags} /><i></i></span></label>
+            {#if limit}
+              <textarea class="mono area" rows="4" spellcheck="false" autocomplete="off" placeholder="127.0.0.1:3000" aria-label={t('ssm.proxy.limit')} disabled={!canTags} bind:value={allow}></textarea>
+              <p class="dim">{t('ssm.proxy.limit.hint')}</p>
+            {:else}<p class="dim">{t('ssm.proxy.limit.optional')}</p>{/if}
+          </div>
+        {/if}
+        {#if !canTags}<p class="dim">{t('ssm.proxy.admin')}</p>{/if}
       {/if}
-    </section>
-    {#if error}<div class="err" role="alert">{error}</div>{/if}
-    <div class="row end">
-      <button class="btn" type="button" disabled={busy} onclick={onclose}>{t('common.cancel')}</button>
-      <button class="btn primary" type="submit" disabled={busy}>{t('common.save')}</button>
     </div>
   </form>
+  {#snippet foot()}
+    {#if error}<div class="err" role="alert">{error}</div>{/if}
+    <span class="spacer"></span>
+    <button class="btn" type="button" disabled={busy} onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn primary" type="submit" form="ssm-form" disabled={busy}>{t('common.save')}</button>
+  {/snippet}
 </Modal>

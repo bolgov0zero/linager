@@ -99,6 +99,31 @@ export interface Disk {
 
 export type Role = 'admin' | 'operator' | 'auditor';
 export interface Favorite { server_id: string; mode: 'term' | 'rdp' | 'asst' }
+/** A web resource: a web interface that only a server can reach, opened through the intermediary of that server. */
+export interface WebResource {
+  id: number;
+  name: string;
+  icon: string;
+  address: string;
+  server_id: string;
+  server_name: string;
+  group_id: number | null;
+  /** The agent of the server is connected, and the intermediary of the server is on. */
+  online: boolean;
+  proxy_on: boolean;
+  favorite: boolean;
+  /** The last check (a GET made by the agent): ok, warn (an answer with an error), crit (no answer); off: nothing can be checked now. */
+  state: 'ok' | 'warn' | 'crit' | 'unknown' | 'off';
+  code: number | null;
+  /** The status line of the answer, or why there was none ("connection refused", "timeout", "proxy_denied"). */
+  text: string;
+  ms: number | null;
+  checked_at: string | null;
+  /** The operators who may open it (administrators get the list). */
+  access: number[];
+}
+export interface WebInput { name: string; icon: string; server_id: string; address: string; access: number[] }
+export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null }
 export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[] }
 export interface UserRow {
   id: number; login: string; role: string; totp_enabled: boolean; recovery_left: number;
@@ -352,9 +377,24 @@ export const api = {
   /** The records of the Console that the user marked: a server in a mode (terminal, remote desktop, Assistant). */
   favorites: () => request<Favorite[]>('GET', 'api/favorites'),
   setFavorite: (serverId: string, mode: string, on: boolean) => request<Favorite>(on ? 'PUT' : 'DELETE', `api/servers/${serverId}/favorites/${mode}`),
+  /** The web resources the user may open (an administrator all of them). */
+  webList: () => request<WebResource[]>('GET', 'api/web/resources'),
+  webCreate: (b: WebInput) => request<WebResource>('POST', 'api/web/resources', b),
+  webUpdate: (id: number, b: WebInput) => request<WebResource>('PUT', `api/web/resources/${id}`, b),
+  webDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/web/resources/${id}`),
+  /** Said when a resource is opened: the server writes it to the journal and answers with the resource as it is now. */
+  webOpen: (id: number) => request<WebResource>('POST', `api/web/resources/${id}/open`, {}),
+  /** Checks every resource the user may open and returns the list. */
+  webCheck: () => request<WebResource[]>('POST', 'api/web/check', {}),
+  webCheckOne: (id: number) => request<WebResource>('POST', `api/web/resources/${id}/check`, {}),
+  /** Checks an address that is not saved yet (administrators). */
+  webProbe: (serverId: string, address: string) => request<WebProbe>('POST', 'api/web/probe', { server_id: serverId, address }),
+  webFavorite: (id: number, on: boolean) => request<{ id: number; favorite: boolean }>(on ? 'PUT' : 'DELETE', `api/web/resources/${id}/favorite`, on ? {} : undefined),
+  /** Turns the intermediary of a server on or off and sets the list of the allowed addresses (one entry per line; empty allows all). */
+  setProxy: (serverId: string, enabled: boolean, allow: string) => request<{ enabled: boolean; allow: string }>('PUT', `api/servers/${encodeURIComponent(serverId)}/proxy`, { enabled, allow }),
   groups: () => request<Group[]>('GET', 'api/groups'),
   /** Every server the user may see (the dashboard shows only what was left on it): id, name, address, os, folder. */
-  serversAll: () => request<{ id: string; name: string; address: string; os: string; group_id: number | null }[]>('GET', 'api/servers'),
+  serversAll: () => request<{ id: string; name: string; address: string; os: string; group_id: number | null; online: boolean; proxy_enabled: boolean }[]>('GET', 'api/servers'),
   /** With dryRun nothing is written: the answer only lists whose access the change would touch. */
   serverSetGroup: (serverId: string, groupId: number | null, dryRun = false) => request<{ ok: boolean; impact: AccessChange[] }>('PUT', `api/servers/${encodeURIComponent(serverId)}/group`, { group_id: groupId, dry_run: dryRun }),
   dashboardRemove: (serverId: string) => request<void>('DELETE', `api/dashboard/items/${encodeURIComponent(serverId)}`),
@@ -492,6 +532,9 @@ export interface ServerDetail {
   note?: string;
   /** The command that runs by itself in a new terminal of the server (the administrators get it). */
   terminal_autorun?: string;
+  /** The intermediary of the server (web resources) is on; the list of the allowed addresses is for the administrators. */
+  proxy_enabled?: boolean;
+  proxy_allow?: string;
   note_updated_at?: number;
   note_updated_by?: string;
   recent: { ts: number; cpu: number; mem: number; rx: number; tx: number }[];

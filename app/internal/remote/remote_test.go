@@ -237,3 +237,53 @@ func TestDeviceHeadersGoWithEveryRequest(t *testing.T) {
 		t.Fatal("fetch")
 	}
 }
+
+// A tunnel to a web resource: the connection reads and writes bytes; a refusal of the server comes back as its status.
+func TestTunnel(t *testing.T) {
+	srv := newTLSServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/web/resources/7/tunnel":
+			c, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				return
+			}
+			defer func() { _ = c.CloseNow() }()
+			for {
+				typ, b, err := c.Read(r.Context())
+				if err != nil {
+					return
+				}
+				if err := c.Write(r.Context(), typ, append([]byte("echo:"), b...)); err != nil {
+					return
+				}
+			}
+		case "/api/web/resources/8/tunnel":
+			http.Error(w, `{"error":"proxy_off"}`, http.StatusConflict)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	s, err := NewSession(Target{Addr: addrOf(srv), Fingerprint: fingerprintOf(t, srv)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, err := s.Tunnel(ctx, 7)
+	if err != nil {
+		t.Fatalf("tunnel: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+	if _, err := c.Write([]byte("GET /")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 32)
+	n, err := c.Read(buf)
+	if err != nil || string(buf[:n]) != "echo:GET /" {
+		t.Fatalf("echo: %q %v", buf[:n], err)
+	}
+	var te *TunnelError
+	if _, err := s.Tunnel(ctx, 8); !errors.As(err, &te) || te.Status != http.StatusConflict {
+		t.Fatalf("a refusal: %v", err)
+	}
+}

@@ -15,6 +15,12 @@ func pumpTCP(ctx context.Context, addr string, sio *StreamIO) error {
 	if err != nil {
 		return errors.New("cannot reach the remote desktop service on this computer: " + err.Error())
 	}
+	return pumpConn(ctx, conn, sio, "the remote desktop connection was closed")
+}
+
+// pumpConn carries the bytes both ways between conn and the stream until either side ends; it closes conn. closedMsg is
+// what the stream ends with when a write to conn fails.
+func pumpConn(ctx context.Context, conn net.Conn, sio *StreamIO, closedMsg string) error {
 	defer func() { _ = conn.Close() }()
 	done := make(chan error, 1)
 	go func() {
@@ -44,7 +50,7 @@ func pumpTCP(ctx context.Context, addr string, sio *StreamIO) error {
 				return nil
 			}
 			if _, err := conn.Write(b); err != nil {
-				return errors.New("the remote desktop connection was closed")
+				return errors.New(closedMsg)
 			}
 		}
 	}

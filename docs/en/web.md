@@ -1,0 +1,39 @@
+# Web resources (the intermediary)
+
+Many web interfaces can only be reached from one server: Grafana on `127.0.0.1:3000`, Portainer, the page of a router of the office. The **intermediary** opens them from the application without opening anything on the network: the page goes through the Linager server and the agent of that server.
+
+## How it works
+
+1. An administrator turns the intermediary **on** for a server (the settings of the server, the section **Intermediary**).
+2. In the section **Web** an administrator adds a **resource**: a name, an icon (the Lucide set), the server the connection goes through, the address (`http://127.0.0.1:3000/`) and who may open it.
+3. A person opens the resource: it gets a tab in the Console (the mode **Web**). Under the tab is a route: *this computer → the server → the resource*. The dashes move while it connects and while the page reloads; where the way is closed the line breaks (the server is offline, or the resource does not answer). The button at the right edge refreshes the page.
+
+The address is opened **from the server itself**: `127.0.0.1` in the address is that server, not your computer.
+
+## Who may do what
+
+- **Administrators** add, change and remove resources, turn the intermediary on and off, and open every resource.
+- **Operators** only open. Access is given **to each resource separately**, by a list of operators in the resource. The access to a server does not give access to its resources, and the access to a resource does not need the access to its server. With nobody marked, only administrators see the resource.
+- **Auditors** have none.
+- Every opening and every change is in the audit journal (`web.open`, `web.create`, `web.update`, `web.delete`, `server.proxy`).
+
+## The list of the allowed addresses (optional)
+
+By default the intermediary works **without any list**: a resource may have any address the server can reach. An administrator may limit it (the settings of the server, **Limit the addresses**): one entry per line, `host:port`, `host` (any port), an address, or a network like `10.0.0.0/24`. The agent refuses what is not in the list, in the check and in the tunnel (**The agent refused the address**). A host name is resolved once and the connection goes to the address that was checked.
+
+## Availability
+
+The Linager server asks the agent to make a **GET** to the address of every resource once a minute, when the section is opened, when a resource is opened, and with the button **Check**. An answer 2xx or 3xx is *Available*, any other code is shown as it is (*Answers with an error*, for example `503 Service Unavailable`), no connection is *No answer* (`connection refused`, `timeout`). When the server is offline or the intermediary is off, nothing can be checked. Only the last result is kept. The dialog of a resource has a **Check** button for an address that is not saved yet.
+
+## Favorites
+
+A resource can be marked **Favorite** in the menu of its row in the Console (right click). The Favorites mode lists the marked ones with the records of the other modes. The marks belong to the user and are kept on the server.
+
+## Limits and notes
+
+- The intermediary is for **Linux** servers (the agent module `proxy`; on by default in `agent.yaml`). An older agent has no such module: the settings say to update it.
+- The page is shown in a frame behind a small proxy on a local address of the application. The proxy puts the right `Host` on the requests, turns the redirects of the resource back, keeps the cookies of the resource itself (the page does not see them, they are not shared between resources) and takes off `X-Frame-Options` and `frame-ancestors`, so the page can be shown in the tab. It does not change the pages. The address of a resource is not reachable by anyone else: it needs a secret that only the frame has.
+- The certificate of an `https://` resource is **not verified** (internal interfaces mostly have their own): the way to it goes through the tunnel of the server and the agent.
+- The button **Refresh** loads the last page that was opened in the frame (a page of a single-page application starts from its start address).
+- A page that asks for a login and password of the browser (HTTP Basic) may not work in the frame.
+- Not yet: Windows agents, the iPhone application.

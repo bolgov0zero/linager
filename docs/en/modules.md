@@ -16,6 +16,7 @@ modules:
   firewall: true     # nftables (inet filter table)
   security: true     # security: SSH logins, password guessing, fail2ban, keys
   docker: true       # Docker (enabled only if the socket exists)
+  proxy: true        # the intermediary: web resources that only this server can reach (see web.md); turned on per server in the settings
 ```
 
 Reboot (`reboot`) is always available and requires confirmation.

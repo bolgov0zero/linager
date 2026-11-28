@@ -10,11 +10,13 @@
   import Confirm from './lib/Confirm.svelte';
   import Icon from './lib/Icon.svelte';
   import Console from './lib/console/Console.svelte';
-  import { con } from './lib/console/store.svelte';
+  import { con, openWebTab, setMode } from './lib/console/store.svelte';
   import { setMe } from './lib/me.svelte';
-  import { nav, route as page } from './lib/route.svelte';
+  import { nav, route as page, setSection } from './lib/route.svelte';
   import ServerPage from './lib/server/ServerPage.svelte';
   import Shell from './lib/Shell.svelte';
+  import WebSection from './lib/web/WebSection.svelte';
+  import type { WebResource } from './lib/api';
   import Terminal from './lib/Terminal.svelte';
   import AssistantWindow from './lib/win/AssistantWindow.svelte';
   import DesktopWindow from './lib/win/DesktopWindow.svelte';
@@ -79,6 +81,13 @@
     if (nav.section === 'console') con.seen = true;
   });
 
+  /** A resource of the section "Web" is opened in a tab of the Console. */
+  function openWeb(r: WebResource): void {
+    openWebTab(r.id, r.name, r.server_id, r.icon);
+    setMode('web');
+    setSection('console');
+  }
+
   async function logout(): Promise<void> {
     try {
       await api.logout();
@@ -123,7 +132,7 @@
   <EditorWindow id={win.id} path={win.arg} />
 {:else if stage === 'main' && st && session}
   <Shell server={st.profile?.name ?? ''} onlogout={logout} flush={page.page === 'server'} nativeWindows={st.native}>
-    {#if page.page === 'server'}<ServerPage id={page.id} tab={page.tab} nativeWindows={st.native} />{:else if nav.section !== 'console'}<Dashboard nativeWindows={st.native} host={st.profile?.address.replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1') ?? ''} />{/if}
+    {#if page.page === 'server'}<ServerPage id={page.id} tab={page.tab} nativeWindows={st.native} />{:else if nav.section === 'dash'}<Dashboard nativeWindows={st.native} host={st.profile?.address.replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1') ?? ''} />{:else if nav.section === 'web'}<WebSection onopen={openWeb} />{/if}
     {#if nav.section === 'console' || con.seen}<div class="con-host" hidden={nav.section !== 'console' || page.page === 'server'}><Console nativeWindows={st.native} /></div>{/if}
   </Shell>
 {/if}

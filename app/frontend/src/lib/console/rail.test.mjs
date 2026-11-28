@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the rail has the favourites, the three modes and the web resources, which are not ready yet', () => {
+test('the rail has the favourites, the three modes and the web resources', () => {
   const c = read('./Console.svelte');
   const rail = c.match(/const RAIL[^=]*= \[([\s\S]*?)\n  \];/)[1];
   assert.deepEqual([...rail.matchAll(/id: '(\w+)', icon: '([\w-]+)', ready: (\w+)/g)].map((m) => m.slice(1)), [
-    ['fav', 'star', 'true'], ['term', 'square-terminal', 'true'], ['rdp', 'monitor', 'true'], ['asst', 'app-window', 'true'], ['web', 'globe', 'false'],
+    ['fav', 'star', 'true'], ['term', 'square-terminal', 'true'], ['rdp', 'monitor', 'true'], ['asst', 'app-window', 'true'], ['web', 'globe', 'true'],
   ]);
   assert.match(c, /aria-disabled=\{!m\.ready\}/);
   assert.match(c, /\{m\.ready && setMode\(m\.id\)\}|onclick=\{\(\) => m\.ready && setMode\(m\.id\)\}/);
@@ -35,15 +35,16 @@ test('a record is a server in a mode: a row opens in its own mode, and the favou
   assert.match(c, /key: favKey\(r\.card\.id, r\.mode\)/); // one server can be two rows
 });
 
-test('a saved web mode is not taken back: it has no list', () => {
+test('a saved web mode is taken back, and a saved web tab needs the id of its resource', () => {
   const s = read('./store.svelte.ts');
-  assert.match(s, /const isRail = \(v: unknown\): v is RailMode => v === 'fav' \|\| isMode\(v\)/);
+  assert.match(s, /const isRail = \(v: unknown\): v is RailMode => v === 'fav' \|\| v === 'web' \|\| isMode\(v\)/);
+  assert.match(s, /x\.mode === 'web' && typeof x\.resId === 'number'/);
   assert.match(s, /mode: isRail\(v\.mode\) \? v\.mode : 'term'/);
 });
 
 test('the texts exist in both languages, and the first section is Servers with the server icon', () => {
   const ru = JSON.parse(read('../locales/ru.json')), en = JSON.parse(read('../locales/en.json'));
-  for (const k of ['pult.mode.fav', 'pult.mode.web', 'pult.favorite', 'pult.favEmpty', 'pult.webSoon']) {
+  for (const k of ['pult.mode.fav', 'pult.mode.web', 'pult.favorite', 'pult.favEmpty', 'nav.web']) {
     assert.ok(ru[k] && en[k], k);
   }
   assert.equal(ru['nav.dashboard'], 'Серверы');

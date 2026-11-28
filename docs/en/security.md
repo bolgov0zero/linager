@@ -26,6 +26,10 @@ The Linager server manages servers with root privileges, so compromising the ser
 - **Permissions:** secrets (`server.yaml`, keys, backups) have permissions 600. The server service runs as the `linager` user with systemd restrictions (`ProtectSystem=strict`, `NoNewPrivileges`, address family filters, an empty capability set except for binding ports). Privileged operations (updates) are performed by a separate service.
 - **Database:** only a local PostgreSQL, `scram-sha-256`, and a random role password. The installer refuses to continue if PostgreSQL listens on anything other than localhost or allows trust/md5 over TCP.
 
+## The intermediary (web resources)
+
+The intermediary lets the Linager server and an agent carry a connection to an address that a resource names ([web resources](web.md)). What keeps it in bounds: only an administrator creates a resource, an operator opens only the resources it was given one by one, the address always comes from the record on the server (a client cannot ask for another one), the agent refuses addresses outside the optional list of the allowed ones, every opening and change is in the audit journal, and the intermediary is off until an administrator turns it on for a server. Know that **with no list an administrator can point a resource at any address the server can reach** (its local services and its network). The page is shown on a loopback address of the application that needs a secret and answers only to its own `Host`; the cookies of a resource stay in the application. The certificate of an `https://` resource is not verified.
+
 ## What the administrator should do
 1. **Enable 2FA** and, if possible, set `admin.require_totp: true`.
 2. **Restrict the application port** with a white list (your networks or a VPN) in Settings → Server access, and open it in the firewall only where it is needed.

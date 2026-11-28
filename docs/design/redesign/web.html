@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linager · макет: Веб (ресурсы через сервер-посредник)</title>
+<!-- Mockup of the "Web" feature: the top section "Веб" (list of resources, add/edit/delete) and the Console mode "Веб" (a tab with the route strip).
+     Same tokens, fonts and icons as index.html (variant A). Only what is new lives here; everything else is style.css. -->
+<link rel="stylesheet" href="style.css">
+<style>
+:root,:root[data-theme=dark]{--m-fav:#f2c34b;--m-term:#86dc7f;--m-rdp:#6aa8ff;--m-asst:#f7a95c;--m-web:#f2615f}
+:root[data-theme=light]{--m-fav:#c98f00;--m-term:#2e9e3f;--m-rdp:#2b6fdb;--m-asst:#d4710f;--m-web:#d93f3d}
+[data-mode=fav]{--mc:var(--m-fav)}[data-mode=term]{--mc:var(--m-term)}[data-mode=rdp]{--mc:var(--m-rdp)}[data-mode=asst]{--mc:var(--m-asst)}[data-mode=web]{--mc:var(--m-web)}
+.view{padding:0;overflow:hidden;display:flex}
+.pop{z-index:600;min-width:210px}
+.btn.danger{background:var(--crit);border-color:var(--crit);color:#fff}.btn.danger:hover{filter:brightness(1.08);background:var(--crit)}
+.btn.ghost.dng{color:var(--crit-t)}.btn.ghost.dng:hover{background:var(--crit-s);color:var(--crit-t)}
+.btn.xs.dng:hover{background:var(--crit-s);color:var(--crit-t)}
+
+/* ---------- the shared sidebar (as in the Console) ---------- */
+.side{width:244px;flex:none;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--bg2);min-height:0}
+.side .sh{display:flex;align-items:center;gap:7px;padding:10px 12px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.side .sh svg{color:var(--mc,var(--text3))}
+.side .find{margin:6px 8px;display:flex}
+.side .lst{flex:1;overflow:auto;padding:2px 6px 8px}
+.side .foot{padding:9px 12px;border-top:1px solid var(--border);color:var(--text3);font-size:11.5px;line-height:1.5}
+.side .foot b{color:var(--text2);font-weight:600}
+.it{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px 0 calc(20px + var(--d,0)*14px);border:0;background:none;border-radius:var(--radius-sm);color:var(--text);text-align:left;font-weight:500;font-size:12.5px}
+.it:hover{background:var(--hover)}.it.on{background:var(--accent-soft)}
+.it.dim{color:var(--text3)}
+.it .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it em,.tr-nm em{font-style:normal;margin-left:auto;font:400 11.5px var(--mono);color:var(--text3)}
+.it .sv{font:400 11px var(--mono);color:var(--text3);margin-left:auto;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .ri{flex:none;color:var(--text2)}
+.it.all{padding-left:8px;margin-bottom:2px}
+.tr-f{display:flex;align-items:center;padding-left:calc(2px + var(--d,0)*14px);border-radius:var(--radius-sm)}
+.tr-f:hover{background:var(--hover)}.tr-f.on{background:var(--accent-soft)}
+.tr-f .cv{width:18px;height:28px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--text3);border-radius:4px}
+.tr-f .cv:hover{color:var(--text)}.tr-f .cv svg{transition:transform .12s}.tr-f .cv.open svg{transform:rotate(90deg)}
+.tr-nm{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 0;border:0;background:none;color:var(--text);font-weight:500;font-size:12.5px;text-align:left}
+.tr-nm svg{color:var(--text3)}
+.tr-nm span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh{display:flex;align-items:center;gap:5px;width:100%;padding:7px 7px 4px calc(7px + var(--d,0)*12px);border:0;background:none;color:var(--text3);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.gh em{margin-left:auto;font-style:normal;font-family:var(--mono);font-weight:400}
+.gh.sub{text-transform:none;letter-spacing:0;font-size:11.5px}
+.it.cr{padding-left:calc(20px + var(--d,0)*12px)}
+.empty-s{padding:18px 12px;color:var(--text3);font-size:12.5px}
+
+/* ---------- the section "Веб" ---------- */
+.wb{display:flex;flex:1;min-width:0;min-height:0}
+.wb-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.wb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.wb-head h3{font-size:15px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.wb-head h3 em{font:400 12px var(--mono);font-style:normal;color:var(--text3)}
+.wb-head .sub{width:100%;order:5;margin-top:-6px;color:var(--text3);font-size:12px;display:flex;align-items:center;gap:6px}
+.wb-head .grow{flex:1}
+.wb-head .field{width:210px}
+.wb-body{flex:1;overflow:auto;padding:14px 16px}
+.wb-note{margin-top:12px;color:var(--text3);font-size:12px;display:flex;gap:7px;line-height:1.5;max-width:92ch}
+.wb-note svg{margin-top:2px}
+.rtile{width:30px;height:30px;flex:none;border-radius:8px;display:grid;place-items:center;border:1px solid var(--border-h);background:var(--bg2);color:var(--accent-t)}
+.tbl .rc{display:flex;align-items:center;gap:11px;min-width:0}
+.tbl .rc b{font-weight:600;display:block;margin:0;line-height:1.25}
+.tbl .rc .ad{display:block;font:400 11.5px var(--mono);color:var(--text3);max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl tr.wr{cursor:pointer}
+.tbl tr.wr td{height:50px}
+.tbl td.ac{white-space:nowrap;text-align:right}
+.tbl .ra{display:inline-flex;gap:1px;margin-left:4px;opacity:0}
+.tbl tr:hover .ra,.tbl tr:focus-within .ra{opacity:1}
+.tbl td:first-child{white-space:normal}
+.sb{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px 0 8px;border:1px solid var(--border-h);border-radius:99px;background:var(--surface);font-weight:500;font-size:12px;white-space:nowrap;color:var(--text)}
+.sb .dot{width:6px;height:6px;box-shadow:none}
+.sb .fp{color:var(--text3);font-weight:400;font-size:11.5px}
+.av{display:flex;align-items:center;gap:8px}
+.av b{font-weight:500;display:block;line-height:1.25}.av small{display:block;font:400 11.5px var(--mono);color:var(--text3)}
+.av .dot{width:8px;height:8px}
+.dot.chk{background:var(--warn);box-shadow:none;animation:pls 1s ease-in-out infinite}
+@keyframes pls{50%{opacity:.25}}
+.fxe{padding:44px 16px;text-align:center;color:var(--text3);display:flex;flex-direction:column;align-items:center;gap:10px}
+.fxe h3{color:var(--text);font-size:15px;font-weight:600}.fxe p{max-width:420px}
+
+/* ---------- the dialog ---------- */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:500}
+.dlg{width:min(500px,92vw);max-height:90vh;display:flex;flex-direction:column;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:var(--radius);box-shadow:var(--shadow-pop)}
+.dlg h4{padding:14px 16px 0;font-size:14px;font-weight:650}
+.dlg .bd{padding:12px 16px;color:var(--text2);display:flex;flex-direction:column;gap:14px;overflow:auto}
+.dlg .ft{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--border)}
+.dlg .ft .l{margin-right:auto}
+.fl{display:grid;gap:6px}
+.fl>label,.fl>.lb{font-size:11.5px;color:var(--text3);font-weight:500;display:flex;justify-content:space-between}
+.fl>label i,.fl>.lb i{font-style:normal;font-weight:400}
+.fl .field{width:100%}
+.fl .field.err{border-color:var(--crit);box-shadow:0 0 0 3px var(--crit-s)}
+.fl .field.mono input{font-family:var(--mono)}
+.fl .hint{font-size:11.5px;color:var(--text3);line-height:1.5}
+.fl .hint.e{color:var(--crit-t)}
+.fl .hint code{font-size:11px;padding:0 4px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2)}
+.ig{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.ig button{height:34px;display:grid;place-items:center;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text2)}
+.ig button:hover{border-color:var(--border-hh);color:var(--text)}
+.ig button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-t);box-shadow:0 0 0 2px var(--accent-soft)}
+.ss{display:flex;align-items:center;gap:8px;width:100%;height:var(--btn-h);padding:0 9px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font-size:12.5px;text-align:left}
+.ss:hover{border-color:var(--border-hh)}.ss[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ss .sph{color:var(--text3)}.ss .grow{flex:1}.ss .fp{color:var(--text3);font-size:11.5px}.ss.err{border-color:var(--crit);box-shadow:0 0 0 3px var(--crit-s)}
+.ss .dot{width:6px;height:6px;box-shadow:none}
+.pop .po{display:flex;align-items:center;gap:8px;width:100%}
+.pop .po .dot{width:6px;height:6px;box-shadow:none}
+.pop .po .fp{margin-left:auto;color:var(--text3);font-size:11.5px;padding-left:14px}
+.pop .gl{padding:6px 9px 2px;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
+.pop button:disabled{opacity:.45;cursor:not-allowed}
+.pop button.on{background:var(--accent-soft);color:var(--accent-t)}
+.pop button{justify-content:flex-start;gap:9px}
+.pop hr{border:0;border-top:1px solid var(--border);margin:3px 2px}
+.pop .ci{width:16px;display:grid;place-items:center;color:var(--text3);flex:none}
+.pop button.dng{color:var(--crit-t)}.pop button.dng .ci{color:var(--crit-t)}
+.tst{display:flex;align-items:center;gap:8px;min-height:20px;font-size:12px;color:var(--text2)}
+.tst .dot{width:8px;height:8px}
+.tst code{font:400 11.5px var(--mono);color:var(--text3)}
+
+/* ---------- the Console, mode "Веб" ---------- */
+.con{display:flex;flex:1;min-width:0;min-height:0}
+.rail{width:48px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-right:1px solid var(--border);background:var(--bg)}
+.rail button{position:relative;width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--mc)}
+.rail button:hover:not(:disabled){background:var(--hover)}
+.rail button[aria-pressed=true]{border-color:color-mix(in srgb,var(--mc) 55%,transparent);background:color-mix(in srgb,var(--mc) 13%,transparent)}
+.rail hr{width:22px;margin:3px 0;border:0;border-top:1px solid var(--border)}
+.tip{position:fixed;z-index:350;display:flex;align-items:center;gap:8px;padding:5px 9px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--pop-bg);box-shadow:var(--shadow-pop);font-size:12.5px;font-weight:500;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-4px);transition:opacity .12s,transform .12s}
+.tip.on{opacity:1;transform:none}.tip em{font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--text3)}
+.c-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.c-tabs{display:flex;gap:4px;padding:6px 8px 0;border-bottom:1px solid var(--border);background:var(--bg2);min-height:38px;align-items:flex-end}
+.c-tab{display:flex;align-items:center;gap:7px;height:31px;padding:0 6px 0 10px;border:1px solid var(--border);border-bottom:0;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:var(--bg);color:var(--text2);font-weight:500;font-size:12.5px;cursor:pointer}
+.c-tab>svg:first-child{color:var(--mc)}
+.c-tab.on{background:var(--surface);color:var(--text);border-color:color-mix(in srgb,var(--mc) 45%,var(--border-hh))}
+.c-tab button{display:grid;place-items:center;width:18px;height:18px;border:0;border-radius:4px;background:none;color:var(--text3)}
+.c-tab button:hover{background:var(--hover);color:var(--text)}
+.c-pane{flex:1;display:grid;place-items:center;text-align:center;color:var(--text3);padding:24px}
+.c-pane h3{color:var(--text);font-size:15px;margin:10px 0 4px}.c-pane p{max-width:420px}
+.c-pane .btn{margin-top:12px}
+.wpane{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface)}
+
+/* the route strip under the tab: computer ┄┄ server ┄┄ globe, the refresh button at the right edge */
+.route{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;flex:none;border-bottom:1px solid var(--border);background:var(--bg2);position:relative}
+.route .rf{margin-left:auto}
+.route .rf svg.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rt{display:flex;align-items:center}
+.rt-end{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:8px;background:var(--surface);color:var(--text2);transition:color .2s,border-color .2s,background .2s}
+.rt-end.bad{color:var(--crit-t);border-color:color-mix(in srgb,var(--crit) 55%,transparent);background:var(--crit-s)}
+.rt-end.ok{color:var(--ok-t)}
+.ln{position:relative;width:84px;height:2px;margin:0 7px;flex:none;color:var(--ok)}
+.ln::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,currentColor 5px,transparent 5px) 0 0/10px 100% repeat-x}
+.ln.go::before{animation:flow .7s linear infinite}
+.ln.fast::before{animation-duration:.28s}
+.ln.warn{color:var(--warn)}
+.ln.bad{color:var(--crit)}.ln.bad::before{opacity:.55}
+.ln.idle{color:var(--off)}.ln.idle::before{opacity:.5}
+.ln.bad::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2615f' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m17 7-10 10M7 7l10 10'/%3E%3C/svg%3E") center/10px no-repeat}
+@keyframes flow{to{background-position-x:10px}}
+@media (prefers-reduced-motion:reduce){.ln.go::before{animation:none}}
+.rt .sb{height:26px;padding:0 11px 0 9px;font-size:12.5px;box-shadow:var(--shadow-s)}
+.rt .sb .dot{width:7px;height:7px}
+.rt .sb .dot.chk{background:var(--warn)}
+.pbar{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--accent);transform-origin:left;animation:pb 1s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes pb{from{transform:scaleX(0);opacity:1}85%{transform:scaleX(1);opacity:1}to{transform:scaleX(1);opacity:0}}
+
+/* the content of an alien page (a stand-in: always light, it is not our UI) */
+.pgw{flex:1;min-height:0;overflow:auto;background:#e9ebef;display:flex;flex-direction:column;transition:opacity .2s}
+.pgw.ld{opacity:.45}
+.pg{color:#1b1f27;font:400 13px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;flex:1}
+.pg-top{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;background:#fff;border-bottom:1px solid #d9dce2;flex:none}
+.pg-top b{font-size:14px}.pg-top i{width:22px;height:22px;border-radius:6px;background:#ff8a3d;display:block}
+.pg-top span{margin-left:auto;display:flex;gap:6px}.pg-top span u{width:54px;height:8px;border-radius:4px;background:#e1e4ea;display:block}
+.pg-g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px}
+.pg-p{background:#fff;border:1px solid #d9dce2;border-radius:6px;padding:10px 12px}
+.pg-p h5{margin:0 0 6px;font-size:12px;color:#4b5260;font-weight:600}
+.pg-p svg{width:100%;height:70px;display:block}
+.pg-p.w{grid-column:span 2}
+.pg-err{margin:auto;text-align:center;color:#4b5260}.pg-err h1{font-size:40px;margin:0;color:#1b1f27}.pg-err p{margin:4px 0 0}
+.pe{margin:auto;max-width:430px;text-align:center;padding:24px;color:var(--text3)}
+.pe .big{width:46px;height:46px;margin:0 auto 12px;border-radius:12px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--crit) 45%,transparent);background:var(--crit-s);color:var(--crit-t)}
+.pe h3{color:var(--text);font-size:15px;margin-bottom:6px}.pe p{line-height:1.55}.pe code{font:400 11.5px var(--mono);color:var(--text2)}
+.pe .row{display:flex;justify-content:center;gap:8px;margin-top:14px}
+.notes{margin:14px auto 0;max-width:540px;text-align:left;font-size:12.5px;line-height:1.6;color:var(--text2);border:1px dashed var(--border-h);border-radius:var(--radius);padding:10px 14px}
+.notes b{color:var(--text)}
+.seg.dm{margin-left:10px}
+.it .mk{flex:none;color:var(--mc)}
+.it .star{flex:none;color:var(--m-fav);fill:currentColor}
+.it .os{margin-left:0}
+.pop .ci .fill{fill:currentColor}
+.acl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acl label{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font-size:12.5px;cursor:pointer}
+.acl label:hover{border-color:var(--border-hh)}.acl .ck{flex:none}
+.lk{border:0;background:none;color:var(--accent-t);font-size:11.5px;padding:0 0 0 8px}.lk:hover{text-decoration:underline}
+.acc{font-size:12px;color:var(--text2);white-space:nowrap}.acc.none{color:var(--text3)}
+.acc em{font-style:normal;font:400 11.5px var(--mono);color:var(--text3);margin-left:4px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="icons.js"></script>
+<script src="web-icons.js?v=2"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const ic = (n, s = 16, c = '') => `<svg class="ic ${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+ICONS.star = '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>';
+
+/* ------------------------------ data ------------------------------ */
+/* the pack of the icons that a resource can choose (Lucide, as everywhere) */
+const PACK = ['globe', 'activity', 'gauge', 'chart-line', 'database', 'hard-drive', 'server', 'container', 'box', 'blocks', 'git-branch', 'bug', 'router', 'network', 'radio', 'cctv', 'printer', 'house', 'shield-check', 'lock', 'scroll-text', 'wrench', 'cloud', 'bot'];
+const FOLDERS = [{ id: 'f1', n: 'Продакшн', p: null }, { id: 'f1a', n: 'Базы данных', p: 'f1' }, { id: 'f2', n: 'Тест', p: null }, { id: 'f3', n: 'Офис', p: null }];
+/* only the servers whose agent has the intermediary turned on are here; the others are not offered anywhere */
+const SERVERS = [
+  { id: 'web-01', f: 'f1', on: 1 }, { id: 'web-02', f: 'f1', on: 1 }, { id: 'db-01', f: 'f1a', on: 1 },
+  { id: 'ci-runner', f: 'f2', on: 1 }, { id: 'pi-door', f: 'f3', on: 1 }, { id: 'office-fs', f: 'f3', on: 0 },
+];
+let RES = [
+  { id: 1, acc: ['anna','ivan','olga'], n: 'Grafana', i: 'activity', sid: 'web-01', a: 'http://127.0.0.1:3000/', st: { c: 'ok', code: '200 OK', ms: 41 } },
+  { id: 2, acc: ['anna','olga'], n: 'Prometheus', i: 'gauge', sid: 'web-01', a: 'http://127.0.0.1:9090/', st: { c: 'ok', code: '200 OK', ms: 18 } },
+  { id: 3, acc: ['ivan'], n: 'Portainer', i: 'container', sid: 'web-02', a: 'http://10.0.0.12:9000/', st: { c: 'ok', code: '200 OK', ms: 63 } },
+  { id: 4, acc: ['ivan'], n: 'pgAdmin', i: 'database', sid: 'db-01', a: 'http://127.0.0.1:5050/browser/', st: { c: 'ok', code: '200 OK', ms: 112 } },
+  { id: 5, acc: ['ivan'], n: 'Redis Commander', i: 'hard-drive', sid: 'db-01', a: 'http://127.0.0.1:8081/', st: { c: 'crit', code: 'нет ответа', why: 'connection refused' } },
+  { id: 6, acc: ['anna'], n: 'Jenkins', i: 'git-branch', sid: 'ci-runner', a: 'http://127.0.0.1:8080/login', st: { c: 'warn', code: '503 Service Unavailable', ms: 240 } },
+  { id: 7, acc: ['anna'], n: 'Registry UI', i: 'box', sid: 'ci-runner', a: 'http://127.0.0.1:5000/', st: { c: 'ok', code: '200 OK', ms: 27 } },
+  { id: 8, acc: ['olga','maxim'], n: 'Камера у входа', i: 'cctv', sid: 'pi-door', a: 'http://192.168.1.40/', st: { c: 'ok', code: '200 OK', ms: 210 } },
+  { id: 9, acc: ['olga'], n: 'Роутер офиса', i: 'router', sid: 'pi-door', a: 'http://192.168.1.1/', st: { c: 'ok', code: '200 OK', ms: 24 } },
+  { id: 10, acc: [], n: 'Принтер HP', i: 'printer', sid: 'office-fs', a: 'http://192.168.1.60/', st: { c: 'ok', code: '200 OK', ms: 90 } },
+];
+let STASH = null, SEQ = 100;
+/* the operators of the Linager server; the access to a resource is given to each operator separately and is NOT implied by the access to its server */
+const OPS = [{ id: 'anna', n: 'Анна К.' }, { id: 'ivan', n: 'Иван П.' }, { id: 'olga', n: 'Ольга С.' }, { id: 'maxim', n: 'Максим Д.' }];
+const ME = 'olga'; /* who the mockup is when the role is "Оператор" */
+const S = { view: 'web', role: 'admin', sel: { t: 'all' }, q: '', wcol: {}, ccol: {}, cq: '', tabs: [], active: null, seq: 0, mode: 'web', fav: new Set([1, 8]) };
+const MODES = [
+  { id: 'fav', icon: 'star', name: 'Избранные', n: 5 }, { id: 'term', icon: 'square-terminal', name: 'Терминал', n: 11 },
+  { id: 'rdp', icon: 'monitor', name: 'RDP', n: 4 }, { id: 'asst', icon: 'app-window', name: 'Помощник', n: 3 }, { id: 'web', icon: 'globe', name: 'Веб' },
+];
+
+const isAdm = () => S.role === 'admin';
+/* what the current user can see: an administrator sees all, an operator only the resources that were given to them */
+const mine = () => isAdm() ? RES : RES.filter(r => r.acc.includes(ME));
+/* the records of the other modes, for the Favourites (the mockup of the Console shows them in console-rail.html) */
+const OTHER = [{ n: 'web-01', m: 'term', os: 'LIN', f: 'f1' }, { n: 'rdp-gw', m: 'rdp', os: 'WIN', f: 'f1' }, { n: 'win-test', m: 'asst', os: 'WIN', f: 'f2' }, { n: 'office-dc', m: 'rdp', os: 'WIN', f: 'f3' }];
+const srv = id => SERVERS.find(s => s.id === id);
+const fol = id => FOLDERS.find(f => f.id === id);
+const res = id => RES.find(r => r.id === id);
+const path = fid => { const f = fol(fid); return f.p ? path(f.p) + ' / ' + f.n : f.n; };
+const desc = fid => [fid, ...FOLDERS.filter(f => f.p === fid).flatMap(f => desc(f.id))];
+const nRes = pred => mine().filter(pred).length;
+const inFolder = (r, fid) => desc(fid).includes(srv(r.sid).f);
+/* the effective state of a resource: an offline server cannot check anything */
+function eff(r) {
+  if (!srv(r.sid).on) return { c: 'off', label: 'Не проверить', sub: 'сервер офлайн' };
+  const s = r.st;
+  if (s.c === 'chk') return { c: 'chk', label: 'Проверка…', sub: 'GET ' + new URL(r.a).pathname };
+  if (s.c === 'ok') return { c: 'ok', label: 'Доступен', sub: `${s.code.split(' ')[0]} · ${s.ms} мс` };
+  if (s.c === 'warn') return { c: 'warn', label: 'Отвечает с ошибкой', sub: s.code };
+  return { c: 'crit', label: 'Нет ответа', sub: s.why || s.code };
+}
+const dotCls = c => c === 'ok' ? '' : c === 'warn' ? 'warn' : c === 'crit' ? 'crit' : c === 'chk' ? 'chk' : 'off';
+const badge = (sid, path_ = false) => { const s = srv(sid); return `<span class="sb" title="Соединение идёт через сервер ${esc(sid)}"><span class="dot ${s.on ? '' : 'off'}"></span>${esc(sid)}${path_ ? `<span class="fp">${esc(fol(s.f).n)}</span>` : ''}</span>`; };
+
+/* ------------------------------ shell ------------------------------ */
+function shell() {
+  $('#app').innerHTML = `<div class="app"><header class="topbar">
+    <div class="brand"><div class="logo">${ic('terminal', 15)}</div><b>Linager</b></div>
+    <nav class="seg nav-tabs" id="nav"></nav>
+    <span class="grow"></span><span class="dim" style="font-size:12px">макет: Веб</span>
+    <nav class="seg sm dm" aria-label="Роль" id="rl"></nav><nav class="seg sm dm" aria-label="Данные макета" id="dm"></nav>
+    <button class="btn icon ghost" id="theme" title="Тема">${ic('sun', 16)}</button></header>
+    <main id="view" class="view"></main><div id="toast" class="toast"></div></div>`;
+  $('#theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'; };
+}
+function render() {
+  $('#nav').innerHTML = [['srv', 'server', 'Серверы'], ['con', 'square-terminal', 'Консоль'], ['web', 'globe', 'Веб']]
+    .map(([k, i, t]) => `<button data-act="view" data-v="${k}" ${S.view === k ? 'class="on"' : ''}>${ic(i, 15)}${t}</button>`).join('');
+  $('#rl').innerHTML = `<button data-act="role" data-v="admin" aria-pressed="${isAdm()}">Админ</button><button data-act="role" data-v="op" aria-pressed="${!isAdm()}">Оператор</button>`;
+  $('#dm').innerHTML = `<button data-act="data" data-v="1" aria-pressed="${!!RES.length}">Ресурсы есть</button><button data-act="data" data-v="0" aria-pressed="${!RES.length}">Пусто</button>`;
+  if (S.view === 'web') renderWeb(); else renderCon();
+}
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
+
+/* ------------------------------ the section "Веб" ------------------------------ */
+function visible() {
+  const q = S.q.trim().toLowerCase();
+  return mine().filter(r => {
+    if (S.sel.t === 'server' && r.sid !== S.sel.id) return false;
+    if (S.sel.t === 'folder' && !inFolder(r, S.sel.id)) return false;
+    return !q || (r.n + ' ' + r.a + ' ' + r.sid).toLowerCase().includes(q);
+  });
+}
+function sideTree(parent, d) {
+  return FOLDERS.filter(f => f.p === parent).map(f => {
+    const cnt = nRes(r => inFolder(r, f.id));
+    if (!isAdm() && !cnt) return '';
+    const open = !S.wcol[f.id], on = S.sel.t === 'folder' && S.sel.id === f.id;
+    const kids = open ? SERVERS.filter(s => s.f === f.id && (isAdm() || nRes(r => r.sid === s.id))).map(s => {
+      const on2 = S.sel.t === 'server' && S.sel.id === s.id;
+      return `<button class="it ${on2 ? 'on' : ''} ${s.on ? '' : 'dim'}" style="--d:${d + 1}" data-act="sel" data-t="server" data-id="${s.id}"><span class="dot ${s.on ? '' : 'off'}"></span><span class="nm">${s.id}</span><em>${nRes(r => r.sid === s.id)}</em></button>`;
+    }).join('') + sideTree(f.id, d + 1) : '';
+    return `<div class="tr-f ${on ? 'on' : ''}" style="--d:${d}"><button class="cv ${open ? 'open' : ''}" data-act="fold" data-id="${f.id}" aria-label="Свернуть или развернуть">${ic('chevron-right', 13)}</button><button class="tr-nm" data-act="sel" data-t="folder" data-id="${f.id}">${ic('folder', 14)}<span>${esc(f.n)}</span><em>${cnt}</em></button></div>${kids}`;
+  }).join('');
+}
+function renderWeb() {
+  const rows = visible(), sel = S.sel;
+  let title, sub = '';
+  if (sel.t === 'all') { title = 'Все ресурсы'; sub = `${ic('info', 13)}${isAdm() ? 'Ресурсы открываются через серверы, у которых включён посредник' : 'Ресурсы, к которым администратор выдал вам доступ'}`; }
+  else if (sel.t === 'folder') { title = path(sel.id); sub = `${ic('info', 13)}Серверы этой папки и вложенных`; }
+  else { const s = srv(sel.id); title = s.id; sub = `${ic('folder', 13)}${esc(path(s.f))} · ${s.on ? 'онлайн' : '<span style="color:var(--crit-t)">офлайн: ресурсы недоступны</span>'}`; }
+  $('#view').innerHTML = `<div class="wb">
+    <aside class="side"><div class="sh">${ic('server', 14)}Серверы-посредники</div>
+      <div class="lst"><button class="it all ${sel.t === 'all' ? 'on' : ''}" data-act="sel" data-t="all">${ic('globe', 14)}<span class="nm">Все ресурсы</span><em>${mine().length}</em></button>${sideTree(null, 0)}</div>
+      ${isAdm() ? '<div class="foot">В списке только серверы с включённым посредником. Включить: <b>настройки сервера → Посредник</b>.</div>' : '<div class="foot">Видны только ресурсы, к которым вам выдан доступ. Доступ к серверу его ресурсов не открывает.</div>'}</aside>
+    <section class="wb-main">
+      <div class="wb-head"><h3>${esc(title)}<em>${rows.length}</em></h3><span class="grow"></span>
+        <label class="field">${ic('search', 14)}<input id="wq" placeholder="Поиск ресурсов" value="${esc(S.q)}"></label>
+        <button class="btn" data-act="recheck" title="Проверить доступность всех ресурсов">${ic('refresh-cw', 14)}Проверить</button>
+        ${isAdm() ? `<button class="btn primary" data-act="add">${ic('plus', 14)}Добавить</button>` : ''}
+        <div class="sub">${sub}</div></div>
+      <div class="wb-body">${body(rows)}</div></section></div>`;
+  const w = $('#wq'); w.oninput = e => { S.q = e.target.value; const p = e.target.selectionStart; renderWeb(); const n = $('#wq'); n.focus(); n.setSelectionRange(p, p); };
+}
+function body(rows) {
+  if (!isAdm() && !mine().length) return `<div class="fxe">${ic('lock', 34)}<h3>Доступ к ресурсам не выдан</h3><p>Ресурсы открываются по отдельному разрешению администратора, даже если сервер вам доступен. Попросите администратора отметить вас в нужном ресурсе.</p></div>`;
+  if (!RES.length) return `<div class="fxe">${ic('globe', 34)}<h3>Ресурсов пока нет</h3><p>Добавьте веб-интерфейс, который виден только с одного из ваших серверов: Grafana, Portainer, роутер. Он откроется в Консоли через этот сервер.</p><button class="btn primary" data-act="add">${ic('plus', 14)}Добавить ресурс</button></div>`;
+  if (!rows.length) return `<div class="fxe">${ic('search', 30)}<h3>Ничего не найдено</h3><p>${S.q ? 'Измените запрос.' : 'У этого сервера пока нет ресурсов.'}</p>${S.q || !isAdm() ? '' : `<button class="btn primary" data-act="add">${ic('plus', 14)}Добавить ресурс</button>`}</div>`;
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ресурс</th><th>Сервер</th><th>Доступность</th>${isAdm() ? '<th>Доступ</th>' : ''}<th></th></tr></thead><tbody>${rows.map(r => {
+    const e = eff(r), off = e.c === 'off';
+    return `<tr class="wr" data-act="open" data-id="${r.id}"><td><div class="rc"><span class="rtile">${ic(r.i, 16)}</span><span style="min-width:0"><b>${esc(r.n)}</b><span class="ad">${esc(r.a)}</span></span></div></td>
+      <td>${badge(r.sid, true)}</td>
+      <td><div class="av" title="GET ${esc(r.a)}${off ? '' : ' → ' + esc(r.st.code || '')}"><span class="dot ${dotCls(e.c)}"></span><span><b>${e.label}</b><small>${esc(e.sub)}</small></span></div></td>
+      ${isAdm() ? `<td>${accCell(r)}</td>` : ''}
+      <td class="ac"><button class="btn sm" data-act="open" data-id="${r.id}">${ic('external-link', 13)}Открыть</button>${isAdm() ? `<span class="ra"><button class="btn xs" data-act="edit" data-id="${r.id}" title="Изменить" aria-label="Изменить">${ic('pencil', 14)}</button><button class="btn xs dng" data-act="del" data-id="${r.id}" title="Удалить" aria-label="Удалить">${ic('trash-2', 14)}</button></span>` : ''}</td></tr>`;
+  }).join('')}</tbody></table></div>
+  <p class="wb-note">${ic('info', 13)}<span>Доступность проверяет сервер Linager: запрос GET по адресу ресурса через сервер-посредник, раз в минуту и при открытии раздела. Ответ 2xx или 3xx считается «доступен», любой другой код показывается как есть.</span></p>`;
+}
+function accCell(r) {
+  if (!r.acc.length) return '<span class="acc none" title="Операторам не выдан доступ">Только администраторы</span>';
+  const nm = r.acc.map(id => OPS.find(o => o.id === id).n.split(' ')[0]);
+  return `<span class="acc" title="${esc(r.acc.map(id => OPS.find(o => o.id === id).n).join(', '))}">${esc(nm.slice(0, 2).join(', '))}${nm.length > 2 ? `<em>+${nm.length - 2}</em>` : ''}</span>`;
+}
+function recheck() {
+  RES.forEach(r => { r.prev = r.st; r.st = { c: 'chk' }; });
+  render();
+  setTimeout(() => { RES.forEach(r => { r.st = r.prev; if (r.st.ms) r.st = { ...r.st, ms: Math.max(8, r.st.ms + Math.round((Math.random() - .5) * 20)) }; }); if (S.view === 'web') renderWeb(); else renderCon(); toast('Доступность обновлена'); }, 1000);
+}
+
+/* ------------------------------ the dialog: add / edit ------------------------------ */
+const URL_RE = /^https?:\/\/[^\s/:]+(:\d{1,5})?(\/\S*)?$/i;
+let F = null;
+function testResult(a) {
+  if (/example\.com/i.test(a)) return { c: 'warn', t: 'Агент отклонил адрес', code: 'его нет в списке разрешённых на сервере' };
+  if (/:9999/.test(a)) return { c: 'crit', t: 'Нет ответа', code: 'connection refused' };
+  return { c: 'ok', t: 'Доступен', code: '200 OK · ' + (20 + Math.floor(Math.random() * 70)) + ' мс' };
+}
+function openForm(id) {
+  const r = id ? res(id) : null;
+  F = { id, acc: r ? [...r.acc] : [], n: r ? r.n : '', i: r ? r.i : 'globe', sid: r ? r.sid : null, a: r ? r.a : '', t: null, tn: 0 };
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov';
+  ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${r ? 'Изменить ресурс' : 'Добавить ресурс'}"><h4>${r ? 'Изменить ресурс' : 'Добавить ресурс'}</h4><div class="bd">
+    <div class="fl"><label for="f-n">Имя</label><span class="field" id="f-nw"><input id="f-n" maxlength="40" placeholder="Например, Grafana" value="${esc(F.n)}" autocomplete="off"></span></div>
+    <div class="fl"><div class="lb">Иконка<i>Lucide</i></div><div class="ig" id="f-ig" role="group" aria-label="Иконка">${PACK.map(n => `<button type="button" data-ic="${n}" aria-pressed="${F.i === n}" title="${n}" aria-label="${n}">${ic(n, 17)}</button>`).join('')}</div></div>
+    <div class="fl"><div class="lb">Сервер, через который идёт соединение</div><button type="button" class="ss" id="f-s" aria-haspopup="listbox" aria-expanded="false"></button>
+      <div class="hint">Только серверы с включённым посредником. Не нашли свой? Включите посредника в настройках сервера.</div></div>
+    <div class="fl"><label for="f-a">Адрес ресурса</label>
+      <div style="display:flex;gap:6px"><span class="field mono" id="f-aw" style="flex:1"><input id="f-a" placeholder="http://127.0.0.1:3000/" value="${esc(F.a)}" autocomplete="off" spellcheck="false"></span><button type="button" class="btn" id="f-t">${ic('activity', 14)}Проверить</button></div>
+      <div class="hint" id="f-ah">Адрес открывается <b style="color:var(--text2)">с самого сервера</b>: <code>127.0.0.1</code> это сервер, а не ваш компьютер.</div>
+      <div class="tst" id="f-tr"></div></div>
+    <div class="fl"><div class="lb"><span>Кто может открывать</span><span><button type="button" class="lk" data-all="1">Все</button><button type="button" class="lk" data-all="0">Никого</button></span></div>
+      <div class="acl" id="f-ac">${OPS.map(o => `<label><span class="ck"><input type="checkbox" data-op="${o.id}" ${F.acc.includes(o.id) ? 'checked' : ''}><i></i></span><span>${esc(o.n)}</span></label>`).join('')}</div>
+      <div class="hint">Администраторы открывают все ресурсы. Доступ к серверу сам по себе доступа к его ресурсам не даёт: операторов отмечают для каждого ресурса отдельно. Если никого не отметить, ресурс видят только администраторы.</div></div>
+    </div><div class="ft">${r ? `<button class="btn ghost dng l" data-c="del">${ic('trash-2', 14)}Удалить</button>` : ''}<button class="btn" data-c="cancel">Отмена</button><button class="btn primary" data-c="ok" id="f-ok" disabled>${r ? 'Сохранить' : 'Добавить'}</button></div></div>`;
+  document.body.appendChild(ov);
+  const upd = () => {
+    const okA = URL_RE.test(F.a.trim()), nm = F.n.trim();
+    $('#f-aw').classList.toggle('err', !!F.a.trim() && !okA && F.tn > 0);
+    const h = $('#f-ah');
+    if (F.a.trim() && !okA && F.tn > 0) { h.className = 'hint e'; h.innerHTML = 'Адрес должен быть вида <code>http://127.0.0.1:3000/</code>: с http:// или https://, хостом и, если нужно, портом.'; }
+    else { h.className = 'hint'; h.innerHTML = 'Адрес открывается <b style="color:var(--text2)">с самого сервера</b>: <code>127.0.0.1</code> это сервер, а не ваш компьютер.'; }
+    $('#f-t').disabled = !(okA && F.sid);
+    $('#f-ok').disabled = !(nm && F.sid && okA);
+    const t = F.t, tr = $('#f-tr');
+    tr.innerHTML = !t ? '' : t.c === 'chk' ? `<span class="dot chk"></span>Проверяю через ${esc(F.sid)}…` : `<span class="dot ${dotCls(t.c)}"></span><span><b style="font-weight:500;color:var(--text)">${t.t}</b> <code>${esc(t.code)}</code></span>`;
+  };
+  const sel = () => { const s = F.sid && srv(F.sid); $('#f-s').innerHTML = s ? `<span class="dot ${s.on ? '' : 'off'}"></span><span>${esc(s.id)}</span><span class="fp">${esc(path(s.f))}</span><span class="grow"></span>${ic('chevron-down', 14)}` : `<span class="sph">Выберите сервер</span><span class="grow"></span>${ic('chevron-down', 14)}`; };
+  sel(); upd();
+  $('#f-n').oninput = e => { F.n = e.target.value; upd(); };
+  $('#f-a').oninput = e => { F.a = e.target.value; F.t = null; F.tn++; upd(); };
+  $('#f-ac').onchange = e => { const o = e.target.dataset.op; F.acc = e.target.checked ? [...F.acc, o] : F.acc.filter(x => x !== o); };
+  $$('.lk', ov).forEach(b => b.onclick = () => { F.acc = b.dataset.all === '1' ? OPS.map(o => o.id) : []; $$('#f-ac input').forEach(i => i.checked = F.acc.includes(i.dataset.op)); });
+  $('#f-ig').onclick = e => { const b = e.target.closest('button'); if (!b) return; F.i = b.dataset.ic; $$('#f-ig button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  $('#f-s').onclick = e => { e.stopPropagation(); if ($('#spop')) return closePop(); serverPop(sel, upd); };
+  $('#f-t').onclick = () => { if ($('#f-t').disabled) return; const a = F.a.trim(); F.t = { c: 'chk' }; upd(); setTimeout(() => { if (!F) return; F.t = testResult(a); upd(); }, 900); };
+  ov.onclick = e => {
+    if (e.target === ov) return closeForm();
+    const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
+    if (c === 'cancel') closeForm();
+    if (c === 'del') { closeForm(); confirmDel(F0(id)); }
+    if (c === 'ok') save();
+  };
+  ov.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !$('#f-ok').disabled) save(); };
+  setTimeout(() => $('#f-n').focus(), 0);
+}
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const F0 = id => res(id);
+function serverPop(sel, upd) {
+  closePop();
+  const b = $('#f-s'), r = b.getBoundingClientRect(), el = document.createElement('div'); el.className = 'pop'; el.id = 'spop'; el.setAttribute('role', 'listbox');
+  const grp = (parent, d) => FOLDERS.filter(f => f.p === parent).map(f => {
+    const own = SERVERS.filter(s => s.f === f.id);
+    const inner = grp(f.id, d + 1);
+    return (own.length ? `<div class="gl">${esc(path(f.id))}</div>` + own.map(s => `<button role="option" data-s="${s.id}" class="${F.sid === s.id ? 'on' : ''}" ${s.on ? '' : 'disabled'}><span class="po"><span class="dot ${s.on ? '' : 'off'}"></span>${s.id}<span class="fp">${s.on ? '' : 'офлайн'}</span></span></button>`).join('') : '') + inner;
+  }).join('');
+  el.innerHTML = grp(null, 0);
+  document.body.appendChild(el);
+  el.style.left = r.left + 'px'; el.style.width = r.width + 'px'; el.style.top = Math.min(r.bottom + 4, innerHeight - el.offsetHeight - 8) + 'px';
+  b.setAttribute('aria-expanded', 'true');
+  el.onclick = e => { const x = e.target.closest('button'); if (!x || x.disabled) return; F.sid = x.dataset.s; F.t = null; sel(); upd(); closePop(); };
+}
+const closePop = () => { $('#spop')?.remove(); $('#f-s')?.setAttribute('aria-expanded', 'false'); };
+const closeForm = () => { closePop(); $('#ov')?.remove(); F = null; };
+function save() {
+  const a = F.a.trim(), n = F.n.trim();
+  if (F.id) {
+    const r = res(F.id), ch = r.a !== a || r.sid !== F.sid;
+    Object.assign(r, { n, i: F.i, sid: F.sid, a, acc: [...F.acc] }); if (ch) r.st = { c: 'chk' };
+    toast(`Ресурс «${n}» сохранён`); if (ch) later(r);
+  } else {
+    const r = { id: ++SEQ, acc: [...F.acc], n, i: F.i, sid: F.sid, a, st: { c: 'chk' } }; RES.push(r);
+    toast(`Ресурс «${n}» добавлен`); later(r);
+  }
+  closeForm(); render();
+}
+function later(r) { setTimeout(() => { const t = testResult(r.a); r.st = t.c === 'ok' ? { c: 'ok', code: '200 OK', ms: parseInt(t.code.split('· ')[1]) } : t.c === 'crit' ? { c: 'crit', code: 'нет ответа', why: t.code } : { c: 'crit', code: 'отказ агента', why: 'адрес не разрешён на сервере' }; if (S.view === 'web') renderWeb(); else renderCon(); }, 1000); }
+function confirmDel(r) {
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov';
+  ov.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true"><h4>Удалить ресурс «${esc(r.n)}»?</h4><div class="bd"><p style="line-height:1.55">Запись исчезнет из раздела «Веб» и из Консоли, открытые вкладки этого ресурса закроются. Сам сайт и сервер не меняются. Действие попадёт в журнал аудита.</p></div>
+    <div class="ft"><button class="btn" data-c="cancel">Отмена</button><button class="btn danger" data-c="ok">${ic('trash-2', 14)}Удалить</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.onclick = e => {
+    if (e.target === ov) return ov.remove();
+    const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
+    if (c === 'ok') { RES = RES.filter(x => x.id !== r.id); S.fav.delete(r.id); S.tabs = S.tabs.filter(t => t.rid !== r.id); if (!S.tabs.find(t => t.id === S.active)) S.active = S.tabs.length ? S.tabs[0].id : null; toast(`Ресурс «${r.n}» удалён`); render(); }
+    ov.remove();
+  };
+  $('.btn.danger', ov).focus();
+}
+
+/* ------------------------------ the Console, mode "Веб" ------------------------------ */
+/* a tree of folders over any records (a record has .f, the folder of its server) */
+function tree(parent, d, items, row) {
+  return FOLDERS.filter(f => f.p === parent).map(f => {
+    const own = items.filter(x => x.f === f.id), sub = tree(f.id, d + 1, items, row);
+    if (!own.length && !sub) return '';
+    const open = !S.ccol[f.id], n = items.filter(x => desc(f.id).includes(x.f)).length;
+    return `<div><button class="gh ${d ? 'sub' : ''}" style="--d:${d}" data-act="cfold" data-id="${f.id}">${ic(open ? 'chevron-down' : 'chevron-right', 13)}${esc(f.n)}<em>${n}</em></button>${open ? own.map(x => row(x, d)).join('') + sub : ''}</div>`;
+  }).join('');
+}
+function row(x, d) {
+  const t = S.tabs.find(v => v.id === S.active);
+  if (x.k === 'o') return `<button class="it cr" style="--d:${d}" data-act="other" data-mode="${x.o.m}"><span class="dot"></span><span class="nm">${x.o.n}</span><span class="mk">${ic(MODES.find(m => m.id === x.o.m).icon, 13)}</span><span class="os">${x.o.os}</span></button>`;
+  const r = x.r, e = eff(r), on = t && t.rid === r.id, fav = S.fav.has(r.id);
+  return `<button class="it cr ${on ? 'on' : ''} ${e.c === 'off' ? 'dim' : ''}" style="--d:${d}" data-act="copen" data-id="${r.id}" data-ctx="${r.id}" data-mode="web"><span class="dot ${dotCls(e.c)}"></span><span class="ri">${ic(r.i, 14)}</span><span class="nm">${esc(r.n)}</span>${S.mode === 'fav' ? `<span class="mk">${ic('globe', 13)}</span>` : fav ? ic('star', 12, 'star') : ''}<span class="sv">${esc(r.sid)}</span></button>`;
+}
+function conItems() {
+  const q = S.cq.trim().toLowerCase();
+  const web = mine().filter(r => (S.mode === 'web' || S.fav.has(r.id)) && (!q || (r.n + r.sid).toLowerCase().includes(q))).map(r => ({ k: 'w', r, f: srv(r.sid).f }));
+  const oth = S.mode === 'fav' ? OTHER.filter(o => !q || o.n.includes(q)).map(o => ({ k: 'o', o, f: o.f })) : [];
+  return [...web, ...oth];
+}
+const favCount = () => mine().filter(r => S.fav.has(r.id)).length + OTHER.length;
+function renderCon() {
+  const cur = MODES.find(m => m.id === S.mode), items = conItems();
+  const none = S.mode === 'fav' ? 'Пока пусто. Правый клик по записи в любом режиме и пункт «Избранный».' : mine().length ? 'Ничего не найдено.' : isAdm() ? 'Ресурсов пока нет. Они добавляются в разделе «Веб».' : 'Вам пока не выдан доступ к ресурсам.';
+  $('#view').innerHTML = `<div class="con">
+    <nav class="rail" aria-label="Режимы подключения">${MODES.map((m, i) => (i === 1 ? '<hr>' : '') + `<button data-act="mode" data-m="${m.id}" data-mode="${m.id}" aria-pressed="${S.mode === m.id}" aria-label="${m.name}">${ic(m.icon, 17)}</button>`).join('')}</nav>
+    <aside class="side" data-mode="${cur.id}"><div class="sh">${ic(cur.icon, 14, cur.id === 'fav' ? 'fill' : '')}${cur.name}</div>
+      <label class="field find">${ic('search', 14)}<input id="cq" placeholder="${S.mode === 'fav' ? 'Поиск' : 'Поиск ресурсов'}" value="${esc(S.cq)}"></label>
+      <div class="lst">${items.length ? tree(null, 0, items, row) : `<p class="empty-s">${none}</p>`}</div></aside>
+    <section class="c-main" data-mode="web"><div class="c-tabs" id="tabs"></div><div id="pane" class="c-pane"></div></section></div>`;
+  $('#cq').oninput = e => { S.cq = e.target.value; const p = e.target.selectionStart; renderCon(); const n = $('#cq'); n.focus(); n.setSelectionRange(p, p); };
+  renderPane();
+}
+/* the phases of a tab: conn (connecting) -> fin (ok | warn | fail1 | fail2); reload is a refresh in the middle */
+const finOf = r => { const s = srv(r.sid); if (!s.on) return 'fail1'; const st = r.st.c; return st === 'crit' ? 'fail2' : st === 'warn' ? 'warn' : 'ok'; };
+function phase(t, ph, ms) { t.ph = ph; if (ms) { clearTimeout(t.tm); t.tm = setTimeout(() => { const r = res(t.rid); if (!r || !S.tabs.includes(t)) return; t.ph = finOf(r); if (S.view === 'con') renderPane(); }, ms); } }
+function lines(ph) {
+  switch (ph) {
+    case 'conn': return ['go warn fast', 'go warn fast'];
+    case 'reload': return ['go fast', 'go fast'];
+    case 'fail1': return ['bad', 'idle'];
+    case 'fail2': return ['go', 'bad'];
+    case 'warn': return ['go', 'go warn'];
+    default: return ['go', 'go'];
+  }
+}
+function renderPane() {
+  if (S.view !== 'con') return;
+  $('#tabs').innerHTML = S.tabs.map(t => { const r = res(t.rid); return `<div class="c-tab ${t.id === S.active ? 'on' : ''}" data-act="tab" data-t="${t.id}">${ic(r.i, 14)}<span>${esc(r.n)}</span><button data-act="tabx" data-t="${t.id}" aria-label="Закрыть">${ic('x', 12)}</button></div>`; }).join('');
+  const t = S.tabs.find(x => x.id === S.active), p = $('#pane');
+  if (!t) {
+    p.className = 'c-pane';
+    p.innerHTML = mine().length ? `<div>${ic('globe', 30)}<h3>Выберите ресурс слева</h3><p>Ресурсы лежат в тех же папках, что и серверы, через которые они открываются. Правый клик по ресурсу: в избранное, проверить${isAdm() ? ', изменить, удалить' : ''}.</p>
+      <div class="notes"><b>Что показывает макет</b><br>Открытый ресурс получает вкладку, а под ней строку маршрута: компьютер ┄ сервер ┄ сайт. Пунктир движется, пока идёт соединение. Кнопка у правого края обновляет страницу. Если ресурс или сервер недоступны, участок маршрута обрывается. Попробуйте <b>Redis Commander</b> (нет ответа), <b>Jenkins</b> (503) и <b>Принтер HP</b> (сервер офлайн).</div></div>`
+      : `<div>${ic('globe', 30)}<h3>${isAdm() ? 'Ресурсов пока нет' : 'Доступ к ресурсам не выдан'}</h3><p>${isAdm() ? 'Ресурсы добавляются в разделе «Веб».' : 'Попросите администратора отметить вас в нужном ресурсе.'}</p>${isAdm() ? `<button class="btn primary" data-act="view" data-v="web">${ic('globe', 14)}Перейти в «Веб»</button>` : ''}</div>`;
+    return;
+  }
+  const r = res(t.rid), s = srv(r.sid), ph = t.ph || 'ok', [l1, l2] = lines(ph), fail = ph === 'fail1' || ph === 'fail2';
+  const dc = ph === 'conn' ? 'chk' : ph === 'fail1' ? 'off' : '';
+  const ld = ph === 'conn' || ph === 'reload';
+  p.className = 'wpane';
+  p.innerHTML = `<div class="route">
+      <div class="rt" role="img" aria-label="Ваш компьютер, сервер ${esc(s.id)}, ресурс">
+        <span class="rt-end ${fail ? '' : 'ok'}" title="Этот компьютер">${ic('monitor', 16)}</span><span class="ln ${l1}"></span>
+        <span class="sb" title="Через сервер ${esc(s.id)} · ${esc(path(s.f))}"><span class="dot ${dc}"></span>${esc(s.id)}</span>
+        <span class="ln ${l2}"></span><span class="rt-end ${fail ? 'bad' : ph === 'ok' || ph === 'warn' ? 'ok' : ''}" title="Ресурс">${ic('globe', 16)}</span></div>
+      <button class="btn icon sm rf" data-act="refresh" title="Обновить страницу" aria-label="Обновить страницу">${ic('refresh-cw', 14, ph === 'reload' || ph === 'conn' ? 'spin' : '')}</button>
+      ${ld ? '<span class="pbar" aria-hidden="true"></span>' : ''}</div>
+    ${fail ? failPage(r, s, ph) : `<div class="pgw ${ld ? 'ld' : ''}">${ph === 'warn' ? `<div class="pg"><div class="pg-top"><i></i><b>${esc(r.n)}</b></div><div class="pg-err"><h1>${esc(r.st.code.split(' ')[0])}</h1><p>${esc(r.st.code.split(' ').slice(1).join(' '))}</p></div></div>` : fakePage(r)}</div>`}`;
+}
+function failPage(r, s, ph) {
+  return `<div class="pe"><div class="big">${ic(ph === 'fail1' ? 'wifi-off' : 'circle-alert', 22)}</div>
+    <h3>${ph === 'fail1' ? `Сервер ${esc(s.id)} сейчас офлайн` : 'Ресурс не отвечает'}</h3>
+    <p>${ph === 'fail1' ? 'Ресурс доступен только через этот сервер. Страница откроется, когда агент выйдет на связь.' : `Сервер ${esc(s.id)} на связи, но не смог подключиться к ресурсу: <code>${esc(r.st.why || r.st.code)}</code>. Проверьте, что сервис запущен и адрес верный.`}</p>
+    <div class="row"><button class="btn" data-act="refresh">${ic('refresh-cw', 14)}Повторить</button>${isAdm() ? `<button class="btn" data-act="edit" data-id="${r.id}">${ic('pencil', 14)}Изменить ресурс</button>` : ''}</div></div>`;
+}
+function fakePage(r) {
+  const pts = k => { let x = r.id * 7 + k * 13, o = []; for (let i = 0; i < 24; i++) { x = (x * 9301 + 49297) % 233280; o.push(`${i * 10},${58 - (x / 233280) * 44}`); } return o.join(' '); };
+  const pn = (t, k, w) => `<div class="pg-p ${w ? 'w' : ''}"><h5>${t}</h5><svg viewBox="0 0 230 64" preserveAspectRatio="none"><polyline points="${pts(k)}" fill="none" stroke="${['#3b82f6', '#16a34a', '#f59e0b'][k % 3]}" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`;
+  return `<div class="pg"><div class="pg-top"><i></i><b>${esc(r.n)}</b><span><u></u><u></u><u></u></span></div><div class="pg-g">${pn('Панель 1', 1, 1)}${pn('Панель 2', 2)}${pn('Панель 3', 3)}${pn('Панель 4', 4)}${pn('Панель 5', 5)}</div></div>`;
+}
+function openRes(id) {
+  let t = S.tabs.find(x => x.rid === id);
+  if (!t) { t = { id: ++S.seq, rid: id }; S.tabs.push(t); phase(t, 'conn', 1100); }
+  S.active = t.id; if (S.view !== 'con') S.mode = 'web'; S.view = 'con'; render();
+}
+
+/* ------------------------------ menu, tooltip, events ------------------------------ */
+function menu(x, y, id) {
+  closeMenu();
+  const el = document.createElement('div'); el.className = 'pop'; el.id = 'menu';
+  const fav = S.fav.has(id);
+  el.innerHTML = `<button data-c="fav" class="${fav ? 'on' : ''}" role="menuitemradio" aria-checked="${fav}"><span class="ci">${ic('star', 14, fav ? 'fill' : '')}</span>Избранный</button><hr><button data-c="open"><span class="ci">${ic('external-link', 14)}</span>Открыть</button><button data-c="check"><span class="ci">${ic('refresh-cw', 14)}</span>Проверить доступность</button>${isAdm() ? `<hr><button data-c="edit"><span class="ci">${ic('pencil', 14)}</span>Изменить</button><button data-c="del" class="dng"><span class="ci">${ic('trash-2', 14)}</span>Удалить</button>` : ''}`;
+  document.body.appendChild(el);
+  const r = el.getBoundingClientRect(); el.style.left = Math.min(x, innerWidth - r.width - 6) + 'px'; el.style.top = Math.min(y, innerHeight - r.height - 6) + 'px';
+  el.onclick = e => {
+    const c = e.target.closest('button')?.dataset.c; if (!c) return; closeMenu();
+    if (c === 'fav') { const r = res(id); if (S.fav.has(id)) { S.fav.delete(id); toast(`${r.n}: убрано из избранного`); } else { S.fav.add(id); toast(`${r.n}: добавлено в избранное`); } renderCon(); }
+    if (c === 'open') openRes(id); if (c === 'edit') openForm(id); if (c === 'del') confirmDel(res(id));
+    if (c === 'check') { const r = res(id), p = r.st; r.st = { c: 'chk' }; renderPane(); renderCon(); setTimeout(() => { r.st = p; renderCon(); toast(`«${r.n}»: проверено`); }, 800); }
+  };
+}
+const closeMenu = () => $('#menu')?.remove();
+const tip = document.createElement('div'); tip.className = 'tip';
+function showTip(btn) { const m = MODES.find(x => x.id === btn.dataset.m), r = btn.getBoundingClientRect(); tip.innerHTML = `${m.name}<em>${m.id === 'web' ? mine().length : m.id === 'fav' ? favCount() : m.n}</em>`; tip.style.left = r.right + 8 + 'px'; tip.style.top = r.top + (r.height - 28) / 2 + 'px'; tip.classList.add('on'); }
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#menu')) closeMenu();
+  if (!e.target.closest('#spop') && !e.target.closest('#f-s')) closePop();
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const d = b.dataset;
+  if (e.target.closest('.ra') || (d.act === 'open' && e.target.closest('button') && e.target.closest('button') !== b)) { /* a button inside a row handles itself */ }
+  switch (d.act) {
+    case 'view': if (d.v === 'srv') return toast('В этом макете нет раздела «Серверы»'); S.view = d.v; render(); break;
+    case 'data': if (d.v === '0' && RES.length) { STASH = RES; RES = []; S.tabs = []; S.active = null; } if (d.v === '1' && !RES.length && STASH) { RES = STASH; STASH = null; } render(); break;
+    case 'sel': S.sel = d.t === 'all' ? { t: 'all' } : { t: d.t, id: d.id }; renderWeb(); break;
+    case 'fold': S.wcol[d.id] = !S.wcol[d.id]; renderWeb(); break;
+    case 'cfold': S.ccol[d.id] = !S.ccol[d.id]; renderCon(); break;
+    case 'add': if (isAdm()) openForm(null); break;
+    case 'edit': e.stopPropagation(); if (isAdm()) openForm(+d.id); break;
+    case 'del': e.stopPropagation(); if (isAdm()) confirmDel(res(+d.id)); break;
+    case 'recheck': recheck(); break;
+    case 'open': openRes(+d.id); break;
+    case 'copen': openRes(+d.id); break;
+    case 'mode': if (d.m === 'web' || d.m === 'fav') { S.mode = d.m; S.cq = ''; renderCon(); showTip($(`.rail [data-m="${d.m}"]`)); } else toast('В этом макете работают режимы «Веб» и «Избранные»; остальные как в console-rail.html'); break;
+    case 'other': toast('Запись другого режима: она открывается как в console-rail.html'); break;
+    case 'role': S.role = d.v; if (!isAdm()) { S.tabs = S.tabs.filter(t => mine().some(r => r.id === t.rid)); if (!S.tabs.find(t => t.id === S.active)) S.active = S.tabs.length ? S.tabs[0].id : null; S.sel = { t: 'all' }; } render(); break;
+    case 'tab': S.active = +d.t; renderCon(); break;
+    case 'tabx': { e.stopPropagation(); const i = S.tabs.findIndex(x => x.id === +d.t); S.tabs.splice(i, 1); if (S.active === +d.t) S.active = S.tabs.length ? S.tabs[Math.max(0, i - 1)].id : null; renderCon(); break; }
+    case 'refresh': { const t = S.tabs.find(x => x.id === S.active); if (t) { phase(t, 'reload', 1100); renderPane(); } break; }
+  }
+});
+document.addEventListener('contextmenu', e => { const b = e.target.closest('[data-ctx]'); if (!b) return; e.preventDefault(); menu(e.clientX, e.clientY, +b.dataset.ctx); });
+document.addEventListener('mouseover', e => { const b = e.target.closest('.rail button'); if (b) showTip(b); });
+document.addEventListener('mouseout', e => { if (e.target.closest('.rail button')) tip.classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#spop')) return closePop(); closeMenu(); if ($('#ov')) { $('#ov').remove(); F = null; } });
+
+shell(); document.body.appendChild(tip); render();
+</script>
+</body>
+</html>

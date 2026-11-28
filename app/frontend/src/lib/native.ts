@@ -50,6 +50,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const native = {
   state: () => call<AppState>('GET', 'state'),
+  /** The loopback address that shows a web resource (a proxy through the server and its agent); reload: the page that was open last. */
+  webOpen: (id: number, address: string, reload = false) => call<{ url: string }>('POST', 'web/open', { id, address, reload }),
+  webClose: (id: number) => call<{ ok: boolean }>('POST', 'web/close', { id }),
   probe: (address: string) => call<{ fingerprint: string }>('POST', 'probe', { address }),
   connect: (address: string, fingerprint: string, name = '') => call<AppState>('POST', 'connect', { address, fingerprint, name }),
   use: (id: string) => call<AppState>('POST', 'use', { id }),

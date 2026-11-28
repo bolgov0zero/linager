@@ -1,0 +1,172 @@
+package protocol
+
+import (
+	"errors"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+// The intermediary ("proxy" module of the agent) opens web interfaces that only the server can reach. The address of a
+// resource is kept by the Linager server and sent to the agent by the server alone: no client ever types one into a stream.
+
+// ErrProxyDenied is what the agent answers when the address is not in the list of the allowed ones (the list is optional:
+// without it every address is allowed, it is for the administrator to restrict).
+const ErrProxyDenied = "proxy_denied"
+
+// ProxyOpen are the parameters of the stream "proxy": one TCP connection to Host:Port as the agent sees the network.
+type ProxyOpen struct {
+	Host  string   `json:"host"`
+	Port  int      `json:"port"`
+	Allow []string `json:"allow,omitempty"`
+}
+
+// ProxyCheck are the parameters of the command proxy.check: a GET of URL from the server of the agent.
+type ProxyCheck struct {
+	URL   string   `json:"url"`
+	Allow []string `json:"allow,omitempty"`
+}
+
+// ProxyCheckResult is the answer of a check: the status line of the answer of the resource and how long it took.
+type ProxyCheckResult struct {
+	Code   int    `json:"code"`
+	Status string `json:"status"`
+	MS     int    `json:"ms"`
+}
+
+// MaxWebAddress is the longest address of a resource.
+const MaxWebAddress = 2048
+
+// ParseWebAddress checks the address of a resource: http or https, a host, an optional port, no user name and password.
+// It returns the address in its clean form, the host and the port (the default one of the scheme when there is none).
+func ParseWebAddress(raw string) (clean, host string, port int, err error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > MaxWebAddress || strings.ContainsAny(raw, " \t\r\n\x00") {
+		return "", "", 0, errors.New("invalid address")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.Opaque != "" {
+		return "", "", 0, errors.New("the address must look like http://host:port/")
+	}
+	host = u.Hostname()
+	port = 80
+	if u.Scheme == "https" {
+		port = 443
+	}
+	if p := u.Port(); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return "", "", 0, errors.New("invalid port")
+		}
+		port = n
+	}
+	u.Fragment = ""
+	return u.String(), host, port, nil
+}
+
+// SplitAllow turns the text of the list (one entry per line, "#" starts a comment) into entries.
+func SplitAllow(text string) []string {
+	var out []string
+	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if i := strings.Index(l, "#"); i >= 0 {
+			l = l[:i]
+		}
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+type allowEntry struct {
+	cidr *net.IPNet
+	ip   net.IP
+	host string
+	port int // 0: any port
+}
+
+func parseAllow(e string) (allowEntry, bool) {
+	if _, n, err := net.ParseCIDR(e); err == nil {
+		return allowEntry{cidr: n}, true
+	}
+	if ip := net.ParseIP(e); ip != nil {
+		return allowEntry{ip: ip}, true
+	}
+	h, p, err := net.SplitHostPort(e)
+	if err != nil {
+		h, p = e, ""
+	}
+	a := allowEntry{}
+	if p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return a, false
+		}
+		a.port = n
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		a.ip = ip
+		return a, true
+	}
+	h = strings.ToLower(strings.TrimSuffix(h, "."))
+	if h == "" {
+		return a, false
+	}
+	for _, c := range h {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' && c != '.' && c != '_' {
+			return a, false
+		}
+	}
+	a.host = h
+	return a, true
+}
+
+// ValidAllowEntry reports whether a line of the list is something the agent understands: host:port, host, an address or
+// a network like 10.0.0.0/24.
+func ValidAllowEntry(e string) bool {
+	_, ok := parseAllow(e)
+	return ok
+}
+
+// ProxyAllowed reports whether host:port is allowed by the list; an empty list allows everything. lookup resolves a name
+// (nil: names are compared as they are, a network entry then matches addresses only).
+func ProxyAllowed(entries []string, host string, port int, lookup func(string) []net.IP) bool {
+	if len(entries) == 0 {
+		return true
+	}
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	ip := net.ParseIP(host)
+	var ips []net.IP
+	if ip != nil {
+		ips = []net.IP{ip}
+	} else if lookup != nil {
+		ips = lookup(host)
+	}
+	for _, e := range entries {
+		a, ok := parseAllow(e)
+		if !ok {
+			continue
+		}
+		if a.port != 0 && a.port != port {
+			continue
+		}
+		switch {
+		case a.cidr != nil:
+			for _, x := range ips {
+				if a.cidr.Contains(x) {
+					return true
+				}
+			}
+		case a.ip != nil:
+			for _, x := range ips {
+				if a.ip.Equal(x) {
+					return true
+				}
+			}
+		case ip == nil && a.host == host:
+			return true
+		}
+	}
+	return false
+}

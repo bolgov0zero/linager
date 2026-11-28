@@ -1,0 +1,140 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { api, ApiError, type Group, type UserRow, type WebProbe, type WebResource } from '../api';
+  import CustomSelect from '../CustomSelect.svelte';
+  import { errorText } from '../errors';
+  import { flatten } from '../folders';
+  import { t } from '../i18n.svelte';
+  import Icon from '../Icon.svelte';
+  import Modal from '../Modal.svelte';
+  import { isWindows } from '../status';
+  import { WEB_ICONS, whyText } from './web';
+
+  // The dialog of a web resource (administrators): the name, the icon, the server it is opened through, the address, and who may open it.
+  // The address is opened from the server itself: 127.0.0.1 there is that server, not this computer.
+  let { resource = null, onclose, onsaved, ondelete }: { resource?: WebResource | null; onclose: () => void; onsaved: (r: WebResource) => void; ondelete?: (r: WebResource) => void } = $props();
+
+  const MAX_NAME = 40;
+  // svelte-ignore state_referenced_locally
+  let name = $state(resource?.name ?? '');
+  // svelte-ignore state_referenced_locally
+  let icon = $state(resource?.icon ?? 'globe');
+  // svelte-ignore state_referenced_locally
+  let serverId = $state(resource?.server_id ?? '');
+  // svelte-ignore state_referenced_locally
+  let address = $state(resource?.address ?? '');
+  // svelte-ignore state_referenced_locally
+  let access = $state<number[]>(resource ? [...resource.access] : []);
+  let servers = $state<{ id: string; name: string; os: string; group_id: number | null; online: boolean; proxy_enabled: boolean }[]>([]);
+  let groups = $state<Group[]>([]);
+  let operators = $state<UserRow[]>([]);
+  let loaded = $state(false);
+  let touched = $state(false);
+  let busy = $state(false);
+  let error = $state('');
+  let probe = $state<WebProbe | 'busy' | null>(null);
+
+  onMount(async () => {
+    try {
+      const [s, g, u] = await Promise.all([api.serversAll(), api.groups(), api.users()]);
+      servers = s;
+      groups = g;
+      operators = u.users.filter((x) => x.role === 'operator');
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      loaded = true;
+    }
+  });
+
+  /** The servers that can carry a resource: Linux, with the intermediary on (the one of this resource is kept even if it was turned off since). */
+  const options = $derived.by(() => {
+    const path = new Map(flatten(groups).map((f) => [f.id, f.path]));
+    return servers
+      .filter((s) => !isWindows(s.os) && (s.proxy_enabled || s.id === serverId))
+      .map((s) => {
+        const where = s.group_id != null ? path.get(s.group_id) : undefined;
+        return { v: s.id, t: s.name, b: where ? `${s.name} · ${where}` : s.name, i: 'server' };
+      })
+      .sort((a, b) => a.b.localeCompare(b.b));
+  });
+  const addressOk = $derived.by(() => {
+    try {
+      const u = new URL(address.trim());
+      return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '' && u.username === '' && !/\s/.test(address.trim());
+    } catch {
+      return false;
+    }
+  });
+  const valid = $derived(name.trim() !== '' && name.trim().length <= MAX_NAME && serverId !== '' && addressOk);
+  const addressErr = $derived(touched && address.trim() !== '' && !addressOk);
+
+  function toggle(id: number): void {
+    access = access.includes(id) ? access.filter((x) => x !== id) : [...access, id];
+  }
+  async function check(): Promise<void> {
+    if (!addressOk || !serverId) return;
+    probe = 'busy';
+    try {
+      probe = await api.webProbe(serverId, address.trim());
+    } catch (e) {
+      probe = null;
+      error = e instanceof ApiError && e.status === 503 ? t('web.form.agentOffline') : e instanceof ApiError && e.code === 'proxy_off' ? t('web.form.proxyOff') : errorText(e);
+    }
+  }
+  async function save(): Promise<void> {
+    touched = true;
+    if (!valid || busy) return;
+    busy = true;
+    error = '';
+    const body = { name: name.trim(), icon, server_id: serverId, address: address.trim(), access };
+    try {
+      onsaved(resource ? await api.webUpdate(resource.id, body) : await api.webCreate(body));
+    } catch (e) {
+      error = e instanceof ApiError && e.code === 'proxy_off' ? t('web.form.proxyOff') : e instanceof ApiError && e.code === 'invalid address' ? t('web.form.addressBad') : errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Modal title={resource ? t('web.form.edit') : t('web.form.add')} {onclose}>
+  <form class="mdl-stack" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+    <label class="fl"><span>{t('web.form.name')}</span>
+      <span class="field"><input bind:value={name} maxlength={MAX_NAME} placeholder={t('web.form.namePh')} autocomplete="off" /></span>
+    </label>
+    <div class="fl"><span class="split">{t('web.form.icon')}<i>Lucide</i></span>
+      <div class="web-icons" role="group" aria-label={t('web.form.icon')}>
+        {#each WEB_ICONS as n (n)}<button type="button" aria-pressed={icon === n} title={n} aria-label={n} onclick={() => (icon = n)}><Icon name={n} size={17} /></button>{/each}
+      </div>
+    </div>
+    <div class="fl"><span>{t('web.form.server')}</span>
+      {#if loaded && options.length === 0}<small>{t('web.form.noServers')}</small>
+      {:else}<CustomSelect value={serverId} options={options.length ? options : [{ v: '', t: t('web.form.pickServer') }]} onchange={(v) => { serverId = v; probe = null; }} />{/if}
+      <small>{t('web.form.serverHint')}</small>
+    </div>
+    <div class="fl"><label for="web-addr">{t('web.form.address')}</label>
+      <span class="row">
+        <span class="field grow" class:bad={addressErr}><input id="web-addr" class="mono" bind:value={address} placeholder="http://127.0.0.1:3000/" autocomplete="off" spellcheck="false" oninput={() => (probe = null)} onblur={() => (touched = true)} /></span>
+        <button class="btn" type="button" disabled={!addressOk || !serverId || probe === 'busy'} onclick={() => void check()}><Icon name="activity" size={14} />{t('web.form.check')}</button>
+      </span>
+      {#if addressErr}<small class="bad-t">{t('web.form.addressBad')}</small>{:else}<small>{t('web.form.addressHint')}</small>{/if}
+      {#if probe === 'busy'}<span class="web-test"><span class="dot chk"></span>{t('web.form.checking')}</span>
+      {:else if probe}<span class="web-test"><span class="dot {probe.state === 'ok' ? '' : probe.state}"></span><b>{probe.state === 'ok' ? t('web.st.ok') : probe.text === 'proxy_denied' ? t('web.st.denied') : probe.state === 'warn' ? t('web.st.warn') : t('web.st.crit')}</b><code>{probe.state === 'ok' ? `${probe.text} · ${probe.ms ?? 0} ${t('web.ms')}` : whyText(probe.text)}</code></span>{/if}
+    </div>
+    <div class="fl"><span class="split">{t('web.form.who')}
+      {#if operators.length}<span class="lks"><button type="button" class="lk" onclick={() => (access = operators.map((o) => o.id))}>{t('web.form.all')}</button><button type="button" class="lk" onclick={() => (access = [])}>{t('web.form.none')}</button></span>{/if}
+    </span>
+      {#if operators.length}
+        <div class="web-ops">{#each operators as o (o.id)}<label class="ck"><input type="checkbox" checked={access.includes(o.id)} onchange={() => toggle(o.id)} /><span>{o.login}</span></label>{/each}</div>
+      {:else if loaded}<small>{t('web.form.noOperators')}</small>{/if}
+      <small>{t('web.form.whoHint')}</small>
+    </div>
+    {#if error}<div class="err" role="alert">{error}</div>{/if}
+    <div class="row end">
+      {#if resource && ondelete}<button class="btn ghost danger-t" type="button" disabled={busy} onclick={() => ondelete(resource)}><Icon name="trash-2" size={14} />{t('web.delete')}</button><span class="grow"></span>{/if}
+      <button class="btn" type="button" disabled={busy} onclick={onclose}>{t('common.cancel')}</button>
+      <button class="btn primary" type="submit" disabled={busy || !valid}>{resource ? t('common.save') : t('web.form.addBtn')}</button>
+    </div>
+  </form>
+</Modal>

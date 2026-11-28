@@ -76,6 +76,8 @@ const (
 	maxChunk        = 24 << 10
 	maxTerminals    = 5
 	maxOtherStreams = 3
+	// proxyMaxStreams is the limit of the streams of the intermediary (mod_proxy.go): the connections of the open pages
+	proxyMaxStreams = 64
 )
 
 // NewRegistry registers every enabled module.
@@ -137,8 +139,11 @@ func (r *Registry) OpenStream(ctx context.Context, o protocol.StreamOpen, send f
 		return
 	}
 	limit := maxOtherStreams
-	if o.Module == "terminal" {
+	switch o.Module {
+	case "terminal":
 		limit = maxTerminals
+	case "proxy":
+		limit = proxyMaxStreams // a page opens many connections at once
 	}
 	r.mu.Lock()
 	if r.nStream[o.Module] >= limit || r.live[o.SID] != nil {

@@ -304,6 +304,7 @@ func TestEndToEnd(t *testing.T) {
 	if servers[0].AgentVersion != "0.0.1-test" {
 		t.Fatalf("agent version not recorded: %+v", servers[0])
 	}
+	checkWebTunnel(t, api, id) // the intermediary: the check, the tunnel and the list of the allowed addresses (web_tunnel_e2e_test.go)
 
 	// --- metrics, dashboard, history ---
 	type dashItem struct {

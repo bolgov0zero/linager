@@ -15,9 +15,12 @@ import (
 	"net/http/cookiejar"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 // Fingerprint is "SHA256:<base64>" of the DER bytes of a certificate, the same form the server and the installer show.
@@ -254,4 +257,26 @@ func (d *deviceTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		r2.Header.Set(ClientHeader, client)
 	}
 	return d.base.RoundTrip(r2)
+}
+
+// TunnelError is a refusal of the server to open a tunnel to a resource (the status of the answer): 409 the intermediary of the
+// server is off, 503 the agent is offline, 404 the resource does not exist for this user, 429 too many connections.
+type TunnelError struct{ Status int }
+
+func (e *TunnelError) Error() string { return fmt.Sprintf("tunnel refused: %d", e.Status) }
+
+// Tunnel opens one connection to the address of a web resource through the server and its agent: a WebSocket of binary messages
+// that reads and writes like a connection. The address is the one of the record of the resource, the server decides it.
+func (s *Session) Tunnel(ctx context.Context, id int64) (net.Conn, error) {
+	u := "wss://" + s.T.Addr + "/api/web/resources/" + strconv.FormatInt(id, 10) + "/tunnel"
+	hc := &http.Client{Transport: s.rt, Jar: s.jar}
+	c, resp, err := websocket.Dial(ctx, u, &websocket.DialOptions{HTTPClient: hc})
+	if err != nil {
+		if resp != nil && resp.StatusCode != http.StatusSwitchingProtocols {
+			return nil, &TunnelError{Status: resp.StatusCode}
+		}
+		return nil, err
+	}
+	c.SetReadLimit(1 << 20)
+	return websocket.NetConn(context.Background(), c, websocket.MessageBinary), nil
 }

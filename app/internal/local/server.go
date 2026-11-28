@@ -81,6 +81,8 @@ type Server struct {
 	mu   sync.Mutex
 	sess *remote.Session
 	prof profiles.Profile
+
+	web webSet // the proxies of the web resources that are open (web.go)
 }
 
 // New starts listening on a free loopback port.
@@ -122,6 +124,7 @@ func (s *Server) Close() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = s.srv.Shutdown(ctx)
+	s.closeWeb()
 	s.mu.Lock()
 	if s.sess != nil {
 		s.sess.Close()
@@ -167,6 +170,8 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("GET /app/update/token", s.tokenGet)
 	inner.HandleFunc("PUT /app/update/token", s.tokenPut)
 	inner.HandleFunc("DELETE /app/update/token", s.tokenDelete)
+	inner.HandleFunc("POST /app/web/open", s.webOpen)
+	inner.HandleFunc("POST /app/web/close", s.webClose)
 	inner.HandleFunc("/api/", s.api)
 	if s.o.Assets != nil {
 		inner.Handle("/", http.FileServerFS(s.o.Assets))
@@ -324,6 +329,7 @@ func (s *Server) open(r *http.Request, p profiles.Profile) error {
 		return err
 	}
 	_ = resp.Body.Close()
+	s.closeWeb() // the proxies go through the old connection
 	s.mu.Lock()
 	if s.sess != nil {
 		s.sess.Close()
@@ -421,6 +427,7 @@ func (s *Server) use(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) disconnect(w http.ResponseWriter, _ *http.Request) {
+	s.closeWeb()
 	s.mu.Lock()
 	if s.sess != nil {
 		s.sess.Close()

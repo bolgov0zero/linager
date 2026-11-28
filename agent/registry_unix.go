@@ -32,6 +32,10 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 		}
 	}
 	registerAssistant(r, cfg)
+	if cfg.Enabled("proxy") {
+		r.streams["proxy"] = proxyStream
+		r.cmds["proxy.check"] = proxyCheck
+	}
 	if cfg.Enabled("processes") {
 		r.cmds["processes.list"] = procList
 		r.cmds["processes.kill"] = procKill

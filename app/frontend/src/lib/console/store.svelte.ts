@@ -4,14 +4,20 @@ import { getPref, setPref } from '../prefs';
 
 /** What a click on a server opens: a terminal, the remote desktop (RDP) or the Assistant. */
 export type ConMode = 'term' | 'rdp' | 'asst';
-/** What the rail shows: the favourites (the records of all the modes that were marked), one of the modes, or the web resources (not there yet). */
+/** What the rail shows: the favourites (the records of all the modes that were marked), one of the modes, or the web resources. */
 export type RailMode = 'fav' | ConMode | 'web';
+/** What a tab holds: a session of a server in a mode, or a web resource. */
+export type TabMode = ConMode | 'web';
 
 export interface ConTab {
   id: number;
+  /** The server of the session; for a web resource, the server it is opened through. */
   serverId: string;
   name: string;
-  mode: ConMode;
+  mode: TabMode;
+  /** The id of the web resource (a tab of the mode "web" only) and its icon. */
+  resId?: number;
+  icon?: string;
 }
 
 export interface ConFilter {
@@ -29,8 +35,7 @@ interface Saved {
 
 const KEY = 'linager.console';
 const isMode = (v: unknown): v is ConMode => v === 'term' || v === 'rdp' || v === 'asst';
-// the web resources have no list yet, so a saved 'web' is not taken back
-const isRail = (v: unknown): v is RailMode => v === 'fav' || isMode(v);
+const isRail = (v: unknown): v is RailMode => v === 'fav' || v === 'web' || isMode(v);
 
 function read(): Saved {
   const empty: Saved = { mode: 'term', tabs: [], active: 0, collapsed: {}, filter: { os: 'all', status: 'all' } };
@@ -38,7 +43,7 @@ function read(): Saved {
     const raw = getPref(KEY);
     if (!raw) return empty;
     const v = JSON.parse(raw) as Partial<Saved>;
-    const tabs = Array.isArray(v.tabs) ? v.tabs.filter((x): x is ConTab => !!x && typeof x.id === 'number' && typeof x.serverId === 'string' && typeof x.name === 'string' && isMode(x.mode)) : [];
+    const tabs = Array.isArray(v.tabs) ? v.tabs.filter((x): x is ConTab => !!x && typeof x.id === 'number' && typeof x.serverId === 'string' && typeof x.name === 'string' && (isMode(x.mode) || (x.mode === 'web' && typeof x.resId === 'number'))) : [];
     const f = (v.filter ?? {}) as Partial<ConFilter>;
     return {
       mode: isRail(v.mode) ? v.mode : 'term',
@@ -77,6 +82,38 @@ export function openTab(serverId: string, name: string, mode: ConMode): void {
     con.active = tab.id;
   }
   save();
+}
+
+/** Opens a web resource in a tab, or brings the open one forward (one tab per resource). */
+export function openWebTab(resId: number, name: string, serverId: string, icon: string): void {
+  const have = con.tabs.find((x) => x.mode === 'web' && x.resId === resId);
+  if (have) con.active = have.id;
+  else {
+    const tab: ConTab = { id: ++seq, serverId, name, mode: 'web', resId, icon };
+    con.tabs.push(tab);
+    con.active = tab.id;
+  }
+  save();
+}
+
+/** The name and the icon of a resource changed (or it was removed: its tab closes). */
+export function syncWeb(list: readonly { id: number; name: string; icon: string; server_id: string }[]): void {
+  let changed = false;
+  for (const tab of [...con.tabs]) {
+    if (tab.mode !== 'web') continue;
+    const r = list.find((x) => x.id === tab.resId);
+    if (!r) {
+      closeTab(tab.id);
+      continue;
+    }
+    if (r.name !== tab.name || r.icon !== tab.icon || r.server_id !== tab.serverId) {
+      tab.name = r.name;
+      tab.icon = r.icon;
+      tab.serverId = r.server_id;
+      changed = true;
+    }
+  }
+  if (changed) save();
 }
 
 export function closeTab(id: number): void {
@@ -123,7 +160,7 @@ export function passes(f: ConFilter, windows: boolean, online: boolean): boolean
 export function syncNames(names: Map<string, string>): void {
   let changed = false;
   for (const tab of con.tabs) {
-    const n = names.get(tab.serverId);
+    const n = tab.mode === 'web' ? undefined : names.get(tab.serverId);
     if (n && n !== tab.name) {
       tab.name = n;
       changed = true;

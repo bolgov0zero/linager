@@ -1,0 +1,55 @@
+// Web resources: what is the same in the section "Web", the Console and the dialog of a resource.
+import type { WebResource } from '../api';
+import { t } from '../i18n.svelte';
+
+/** The pack of the icons a resource can choose (Lucide; the server keeps the same list). */
+export const WEB_ICONS = [
+  'globe', 'activity', 'gauge', 'chart-line', 'database', 'hard-drive', 'server', 'container', 'box', 'blocks', 'git-branch', 'bug',
+  'router', 'network', 'radio', 'cctv', 'printer', 'house', 'shield-check', 'lock', 'scroll-text', 'wrench', 'cloud', 'bot',
+] as const;
+
+export type Level = 'ok' | 'warn' | 'crit' | 'off' | 'chk';
+
+/** The colour of the dot of a resource: the last check; a check that has not run yet pulses. */
+export function levelOf(r: Pick<WebResource, 'state'>): Level {
+  switch (r.state) {
+    case 'ok':
+    case 'warn':
+    case 'crit':
+    case 'off':
+      return r.state;
+    default:
+      return 'chk';
+  }
+}
+
+/** The resource can be opened now: the intermediary of its server is on and its agent is connected. */
+export const canOpen = (r: Pick<WebResource, 'online' | 'proxy_on'>): boolean => r.online && r.proxy_on;
+
+/** Why a check had no answer, in words (the agent says "proxy_denied", "timeout", "connection refused" and so on). */
+export function whyText(text: string): string {
+  const known = ['proxy_denied', 'no_module', 'timeout', 'unreachable'];
+  return known.includes(text) ? t(`web.why.${text}`) : text;
+}
+
+/** The two lines of a state: its name and the detail under it. */
+export function stateText(r: WebResource): { name: string; sub: string } {
+  switch (levelOf(r)) {
+    case 'ok':
+      return { name: t('web.st.ok'), sub: `${r.code ?? ''} · ${r.ms ?? 0} ${t('web.ms')}` };
+    case 'warn':
+      return { name: t('web.st.warn'), sub: r.text };
+    case 'crit':
+      return { name: r.text === 'proxy_denied' ? t('web.st.denied') : t('web.st.crit'), sub: whyText(r.text) };
+    case 'off':
+      return { name: t('web.st.off'), sub: !r.proxy_on ? t('web.off.proxy') : t('web.off.offline') };
+    default:
+      return { name: t('web.st.chk'), sub: '' };
+  }
+}
+
+/** A resource matches what was typed in the search (the name, the address and the server). */
+export function matches(r: WebResource, q: string): boolean {
+  const v = q.trim().toLowerCase();
+  return !v || `${r.name} ${r.address} ${r.server_name}`.toLowerCase().includes(v);
+}

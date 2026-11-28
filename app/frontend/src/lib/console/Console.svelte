@@ -1,19 +1,26 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { api, subscribeLive, type Group, type ServerCard } from '../api';
+  import { api, subscribeLive, type Group, type ServerCard, type WebResource } from '../api';
+  import { confirmAsk } from '../dialogs.svelte';
+  import { errorText } from '../errors';
   import { buildTree, chainOf, type FolderNode } from '../folders';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import { native } from '../native';
-  import { hasModule } from '../me.svelte';
+  import { hasModule, isAdmin } from '../me.svelte';
   import { openServer } from '../route.svelte';
   import SearchField from '../SearchField.svelte';
   import AssistantPane from '../assistant/AssistantPane.svelte';
   import DesktopPane from '../desktop/DesktopPane.svelte';
   import { assistantOffered, isWindows, levelOf } from '../status';
   import Terminal from '../Terminal.svelte';
-  import { activate, closeTab, con, favKey, moveTab, openTab, passes, setFilter, setMode, syncNames, toggleGroup, type ConMode, type RailMode } from './store.svelte';
+  import { activate, closeTab, con, favKey, moveTab, openTab, openWebTab, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type RailMode, type TabMode } from './store.svelte';
+  import { showToast } from '../toast';
+  import { dropWeb, loadWeb, putWeb, resource, web } from '../web/store.svelte';
+  import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
+  import WebForm from '../web/WebForm.svelte';
+  import WebPane from '../web/WebPane.svelte';
   import { sortable } from '../sortable';
 
   let { nativeWindows }: { nativeWindows: boolean } = $props();
@@ -39,13 +46,13 @@
     { id: 'asst', icon: 'app-window', ready: true },
   ];
 
-  // the rail: the favourites, the modes of connection (a record of the list opens in one of them) and the web resources (no list yet)
+  // the rail: the favourites, the modes of connection (a record of the list opens in one of them) and the web resources
   const RAIL: { id: RailMode; icon: string; ready: boolean }[] = [
     { id: 'fav', icon: 'star', ready: true },
     { id: 'term', icon: 'square-terminal', ready: true },
     { id: 'rdp', icon: 'monitor', ready: true },
     { id: 'asst', icon: 'app-window', ready: true },
-    { id: 'web', icon: 'globe', ready: false },
+    { id: 'web', icon: 'globe', ready: true },
   ];
 
   /** The server has the mode: a terminal everywhere, the remote desktop on Windows, the Assistant on Windows. */
@@ -64,14 +71,20 @@
     for (const card of shownCards) for (const mode of modes) if (has(card, mode) && (rail !== 'fav' || favs.has(favKey(card.id, mode)))) out.push({ card, mode });
     return out;
   }
-  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length])) as Record<RailMode, number>);
+  /** The web resources of a rail mode: all of them in the mode "Web", the marked ones in the favourites. */
+  const webShown = $derived(web.list.filter((r) => webMatches(r, q)));
+  const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
+  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length])) as Record<RailMode, number>);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds
   // as a whole; a folder with nothing to show under it is left out
-  type Entry = { k: 'f'; key: string; name: string; depth: number; count: number } | { k: 'u'; key: string; name: string; depth: number; count: number } | { k: 's'; key: string; card: ServerCard; mode: ConMode; depth: number };
+  type Entry = { k: 'f'; key: string; name: string; depth: number; count: number } | { k: 'u'; key: string; name: string; depth: number; count: number } | { k: 's'; key: string; card: ServerCard; mode: ConMode; depth: number } | { k: 'w'; key: string; res: WebResource; depth: number };
   const entries = $derived.by(() => {
     const visible = recsOf(con.mode);
+    const known = new Set(groups.map((g) => g.id));
+    const wv = webOf(con.mode);
     const under = new Map<number, number>();
     for (const r of visible) for (const id of chainOf(groups, r.card.group_id)) under.set(id, (under.get(id) ?? 0) + 1);
+    for (const r of wv) for (const id of chainOf(groups, r.group_id)) under.set(id, (under.get(id) ?? 0) + 1);
     const out: Entry[] = [];
     const walk = (nodes: FolderNode[]): void => {
       for (const n of nodes) {
@@ -82,14 +95,19 @@
         if (!con.collapsed[key]) {
           walk(n.children);
           for (const r of visible) if (r.card.group_id === n.id) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: n.depth + 1 });
+          for (const r of wv) if (r.group_id === n.id) out.push({ k: 'w', key: 'w' + r.id, res: r, depth: n.depth + 1 });
         }
       }
     };
     walk(buildTree(groups));
     const free = visible.filter((r) => r.card.group_id === null);
-    if (free.length > 0) {
-      out.push({ k: 'u', key: 'none', name: t('pult.noGroup'), depth: 0, count: free.length });
-      if (!con.collapsed.none) for (const r of free) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: 1 });
+    const wfree = wv.filter((r) => r.group_id === null || !known.has(r.group_id));
+    if (free.length + wfree.length > 0) {
+      out.push({ k: 'u', key: 'none', name: t('pult.noGroup'), depth: 0, count: free.length + wfree.length });
+      if (!con.collapsed.none) {
+        for (const r of free) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: 1 });
+        for (const r of wfree) out.push({ k: 'w', key: 'w' + r.id, res: r, depth: 1 });
+      }
     }
     return out;
   });
@@ -112,6 +130,7 @@
   }
   onMount(() => {
     void load();
+    void loadWeb();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = subscribeLive(() => {
       timer ??= setTimeout(() => {
@@ -119,13 +138,20 @@
         void load();
       }, 800);
     });
-    const poll = setInterval(() => void load(), 60_000);
+    const poll = setInterval(() => {
+      void load();
+      void loadWeb();
+    }, 60_000);
     return () => {
       stop();
       clearInterval(poll);
     };
   });
 
+  // a resource was renamed or removed: its tab follows (only once the list is really there)
+  $effect(() => {
+    if (web.loaded && !web.failed) syncWeb(web.list);
+  });
   // the tab on the screen is built
   $effect(() => {
     if (con.active) visited[con.active] = true;
@@ -182,6 +208,42 @@
   // the remote desktop is closed when it leaves the page).
   const panels = $derived([...con.tabs].sort((a, b) => a.id - b.id));
   const tabIcon = (m: ConMode): string => MODES.find((x) => x.id === m)!.icon;
+  const iconOfTab = (tab: { mode: TabMode; icon?: string }): string => (tab.mode === 'web' ? (tab.icon ?? 'globe') : tabIcon(tab.mode));
+
+  // ---- the web resources ----
+  let webForm = $state<WebResource | null>(null);
+  const openRes = (r: WebResource): void => openWebTab(r.id, r.name, r.server_id, r.icon);
+  /** Marks or unmarks a resource; the list changes at once and goes back if the server did not take it. */
+  async function toggleWebFav(r: WebResource): Promise<void> {
+    putWeb({ ...r, favorite: !r.favorite });
+    try {
+      await api.webFavorite(r.id, !r.favorite);
+    } catch {
+      void loadWeb();
+    }
+  }
+  async function removeRes(r: WebResource): Promise<void> {
+    if (!(await confirmAsk({ title: t('web.del.title', { name: r.name }), text: t('web.del.text'), ok: t('web.delete'), danger: true }))) return;
+    try {
+      await api.webDelete(r.id);
+      dropWeb(r.id);
+      showToast(t('web.deleted', { name: r.name }));
+    } catch (e) {
+      showToast(errorText(e));
+    }
+  }
+  function webMenu(r: WebResource, ev: MouseEvent): void {
+    ev.preventDefault();
+    const items: CtxItem[] = [
+      { key: 'fav', label: t('pult.favorite'), icon: 'star', selected: r.favorite, onselect: () => void toggleWebFav(r) },
+      { key: 'check', label: t('web.check.one'), icon: 'refresh-cw', separated: true, disabled: !canOpen(r), onselect: () => void api.webCheckOne(r.id).then(putWeb).catch(() => undefined) },
+    ];
+    if (isAdmin()) {
+      items.push({ key: 'edit', label: t('web.edit'), icon: 'pencil', separated: true, onselect: () => (webForm = r) });
+      items.push({ key: 'del', label: t('web.delete'), icon: 'trash-2', onselect: () => void removeRes(r) });
+    }
+    menu = { x: ev.clientX, y: ev.clientY, items };
+  }
 </script>
 
 <div class="con">
@@ -199,8 +261,7 @@
     <div class="con-list">
       {#if !loaded}<p class="dim pad">{t('dash.loading')}</p>
       {:else if failed && cards.length === 0}<p class="dim pad">{t('pult.loadFailed')}</p>
-      {:else if con.mode === 'web'}<p class="dim pad">{t('pult.webSoon')}</p>
-      {:else if entries.length === 0}<p class="dim pad">{filterCount > 0 || q ? t('pult.emptyFiltered') : con.mode === 'fav' ? t('pult.favEmpty') : t('pult.empty')}</p>
+      {:else if entries.length === 0}<p class="dim pad">{con.mode === 'web' ? (web.list.length > 0 ? t('pult.emptyFiltered') : isAdmin() ? t('web.con.empty') : t('web.con.emptyOp')) : filterCount > 0 || q ? t('pult.emptyFiltered') : con.mode === 'fav' ? t('pult.favEmpty') : t('pult.empty')}</p>
       {:else}
         {#each entries as e (e.k + e.key)}
           {#if e.k === 's'}
@@ -208,6 +269,11 @@
             <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.serverId === c.id && x.mode === e.mode && x.id === con.active)} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
                   <span class="dot {levelOf(c)}"></span><span class="nm">{c.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={13} /></span>{:else if favs.has(favKey(c.id, e.mode))}<span class="fav"><Icon name="star" size={12} /></span>{/if}<span class="os" class:os-windows={isWindows(c.os)}>{isWindows(c.os) ? 'WIN' : 'LIN'}</span>
                 </button>
+          {:else if e.k === 'w'}
+            {@const r = e.res}
+            <button class="con-srv" data-mode="web" style="--d:{e.depth}" class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title={r.address} onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
+              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="globe" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}<span class="sv">{r.server_name}</span>
+            </button>
           {:else}
             <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><span>{e.name}</span><em>{e.count}</em></button>
           {/if}
@@ -234,7 +300,7 @@
         {#each con.tabs as tab (tab.id)}
           <div class="ctab" class:on={tab.id === con.active} data-tab={tab.id} data-mode={tab.mode} role="tab" aria-selected={tab.id === con.active}>
             <button class="ctab-b" type="button" onclick={() => activate(tab.id)}>
-              <span class="dot {byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={tabIcon(tab.mode)} size={13} /><span class="nm">{tab.name}</span>
+              <span class="dot {tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{tab.name}</span>
             </button>
             <button class="ctab-x" type="button" aria-label={t('pult.closeTab')} title={t('pult.closeTab')} onclick={() => closeTab(tab.id)}><Icon name="x" size={12} /></button>
           </div>
@@ -249,7 +315,8 @@
             {#if tab.mode === 'term'}<Terminal id={tab.serverId} title={tab.name} embedded {nativeWindows} onwindow={() => inWindow(tab, 'terminal')} />
             {:else if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
             {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} onwindow={() => inWindow(tab, 'asst')} />
-            {:else}<div class="empty big"><Icon name={tabIcon(tab.mode)} size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
+            {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
+            {:else}<div class="empty big"><Icon name="square-terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}
         </div>
       {/each}
@@ -259,5 +326,6 @@
     </div>
   </section>
 </div>
-{#if tip}<div class="con-tip" role="tooltip" style="left:{tip.x}px;top:{tip.y}px">{modeLabel(tip.mode)}<em>{counts[tip.mode]}</em>{#if tip.mode === 'web'}<i>· {t('pult.soon')}</i>{/if}</div>{/if}
+{#if tip}<div class="con-tip" role="tooltip" style="left:{tip.x}px;top:{tip.y}px">{modeLabel(tip.mode)}<em>{counts[tip.mode]}</em></div>{/if}
+{#if webForm}<WebForm resource={webForm} onclose={() => (webForm = null)} onsaved={(r) => { putWeb(r); webForm = null; }} ondelete={(r) => { webForm = null; void removeRes(r); }} />{/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

@@ -1,0 +1,236 @@
+// Package webproxy shows a web resource that only a server can reach. Every resource opened gets a loopback address of its own
+// with a small reverse proxy behind it: the bytes of every connection go through a tunnel to the resource (the Linager server and
+// the agent of the server carry them), and the proxy only mends what a page cannot do from another address: it puts the Host of
+// the resource on the request, turns its redirects back to the loopback address, keeps its cookies (the page never sees them,
+// like the cookies of the panel) and takes off the headers that forbid a page to be shown in a frame. The bodies are not touched.
+package webproxy
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"crypto/tls"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"html"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httputil"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bolgov0zero/linager/app/internal/remote"
+)
+
+// Dial opens one tunnel to the resource.
+type Dial func(ctx context.Context) (net.Conn, error)
+
+// gateParam is the query parameter of the first request: it carries the secret of the address and is taken off at once.
+const gateParam = "__lgr"
+
+// Instance is the proxy of one resource.
+type Instance struct {
+	target *url.URL // the address of the resource as it was saved
+	dial   Dial
+	ln     net.Listener
+	srv    *http.Server
+	secret string
+	cookie string
+	jar    *cookiejar.Jar
+	tr     *http.Transport
+
+	mu   sync.Mutex
+	last string // the last page (path and query) that was loaded in a frame, for the button "Refresh"
+}
+
+// Start listens on a free loopback port and serves the resource at address through dial.
+func Start(address string, dial Dial) (*Instance, error) {
+	t, err := url.Parse(address)
+	if err != nil || (t.Scheme != "http" && t.Scheme != "https") || t.Host == "" {
+		return nil, errors.New("bad address")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	jar, _ := cookiejar.New(nil)
+	i := &Instance{target: t, dial: dial, ln: ln, secret: hex.EncodeToString(b), jar: jar}
+	i.cookie = "lgr_" + portOf(ln.Addr())
+	i.tr = &http.Transport{
+		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
+		DialTLSContext:      i.dialTLS,
+		MaxConnsPerHost:     12,
+		IdleConnTimeout:     30 * time.Second,
+		DisableCompression:  true, // the page asks for what it understands, and gets it as it is
+		ForceAttemptHTTP2:   false,
+		TLSHandshakeTimeout: 15 * time.Second,
+	}
+	rp := &httputil.ReverseProxy{Rewrite: i.rewrite, ModifyResponse: i.modify, Transport: i.tr, FlushInterval: -1, ErrorHandler: i.fail}
+	i.srv = &http.Server{Handler: i.gate(rp), ReadHeaderTimeout: 15 * time.Second}
+	go func() { _ = i.srv.Serve(ln) }()
+	return i, nil
+}
+
+func portOf(a net.Addr) string {
+	_, p, _ := net.SplitHostPort(a.String())
+	return p
+}
+
+// dialTLS runs TLS over a tunnel. A resource is an internal interface (a router, Grafana) that mostly has a certificate of its own,
+// so the certificate is not verified: the tunnel is what carries the trust.
+func (i *Instance) dialTLS(ctx context.Context, _, _ string) (net.Conn, error) {
+	c, err := i.dial(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tc := tls.Client(c, &tls.Config{ServerName: i.target.Hostname(), InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // see above
+	if err := tc.HandshakeContext(ctx); err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+	return tc, nil
+}
+
+// Addr is the loopback address (host:port).
+func (i *Instance) Addr() string { return i.ln.Addr().String() }
+
+// URL is what a frame opens: the page of the resource, or with reload the page that was loaded last. The address carries the
+// secret, which the first request turns into a cookie.
+func (i *Instance) URL(reload bool) string {
+	p := i.target.RequestURI()
+	if reload {
+		i.mu.Lock()
+		if i.last != "" {
+			p = i.last
+		}
+		i.mu.Unlock()
+	}
+	sep := "?"
+	if strings.Contains(p, "?") {
+		sep = "&"
+	}
+	return "http://" + i.Addr() + p + sep + gateParam + "=" + i.secret
+}
+
+// Close stops the proxy and the connections.
+func (i *Instance) Close() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = i.srv.Shutdown(ctx)
+	_ = i.srv.Close()
+	i.tr.CloseIdleConnections()
+}
+
+// gate lets in only a request to the loopback address itself (a name that points here, as in a DNS rebinding, is refused) that
+// carries the secret: the first one in the address, the next ones in the cookie.
+func (i *Instance) gate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != i.Addr() {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		if s := r.URL.Query().Get(gateParam); s != "" {
+			if subtle.ConstantTimeCompare([]byte(s), []byte(i.secret)) != 1 {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: i.cookie, Value: i.secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode}) //nolint:gosec // a loopback address over plain http: the cookie cannot be Secure
+			q := r.URL.Query()
+			q.Del(gateParam)
+			u := *r.URL
+			u.RawQuery = q.Encode()
+			// one slash at the start: a path like //host would be a redirect to another site
+			http.Redirect(w, r, "/"+strings.TrimLeft(u.RequestURI(), "/"), http.StatusFound) //nolint:gosec // a relative address on this very listener
+			return
+		}
+		c, err := r.Cookie(i.cookie)
+		if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(i.secret)) != 1 {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (i *Instance) local() string { return "http://" + i.Addr() }
+
+// rewrite points the request at the resource: its Host, its cookies, its origin. What names the loopback address does not go on.
+func (i *Instance) rewrite(pr *httputil.ProxyRequest) {
+	pr.Out.URL.Scheme = i.target.Scheme
+	pr.Out.URL.Host = i.target.Host
+	pr.Out.Host = i.target.Host
+	origin := i.target.Scheme + "://" + i.target.Host
+	pr.Out.Header.Del("Cookie")
+	for _, c := range i.jar.Cookies(pr.Out.URL) {
+		pr.Out.AddCookie(c)
+	}
+	if o := pr.Out.Header.Get("Origin"); o != "" {
+		pr.Out.Header.Set("Origin", origin)
+	}
+	if ref := pr.Out.Header.Get("Referer"); ref != "" {
+		pr.Out.Header.Set("Referer", origin+strings.TrimPrefix(ref, i.local()))
+	}
+	pr.Out.Header.Del("X-Forwarded-For")
+}
+
+var (
+	frameAncestors = regexp.MustCompile(`(?i)(^|;)\s*(frame-ancestors|upgrade-insecure-requests|block-all-mixed-content)\b[^;]*`)
+	headCSP        = []string{"Content-Security-Policy", "Content-Security-Policy-Report-Only"}
+)
+
+// modify turns the answer back to the loopback address: cookies stay here, a page may be shown in a frame, a redirect to the
+// resource comes back to this address.
+func (i *Instance) modify(resp *http.Response) error {
+	if cs := resp.Cookies(); len(cs) > 0 {
+		i.jar.SetCookies(resp.Request.URL, cs)
+	}
+	resp.Header.Del("Set-Cookie")
+	resp.Header.Del("X-Frame-Options")
+	resp.Header.Del("Strict-Transport-Security")
+	for _, h := range headCSP {
+		vals := resp.Header.Values(h)
+		if len(vals) == 0 {
+			continue
+		}
+		resp.Header.Del(h)
+		for _, v := range vals {
+			if v = strings.Trim(frameAncestors.ReplaceAllString(v, "$1"), "; "); v != "" {
+				resp.Header.Add(h, v)
+			}
+		}
+	}
+	if loc := resp.Header.Get("Location"); loc != "" {
+		if u, err := url.Parse(loc); err == nil && u.IsAbs() && strings.EqualFold(u.Host, i.target.Host) {
+			resp.Header.Set("Location", i.local()+u.RequestURI())
+		}
+	}
+	d := resp.Request.Header.Get("Sec-Fetch-Dest")
+	if (d == "iframe" || d == "document") && resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
+		i.mu.Lock()
+		i.last = resp.Request.URL.RequestURI()
+		i.mu.Unlock()
+	}
+	return nil
+}
+
+// fail answers when the resource cannot be reached: a short page that says why.
+func (i *Instance) fail(w http.ResponseWriter, _ *http.Request, err error) {
+	msg := "The resource did not answer."
+	var te *remote.TunnelError
+	if errors.As(err, &te) {
+		msg = fmt.Sprintf("The connection to the resource was refused (%d).", te.Status)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusBadGateway)
+	_, _ = fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;margin:2rem;color:#555"><h3>502</h3><p>%s</p>`, html.EscapeString(msg))
+}

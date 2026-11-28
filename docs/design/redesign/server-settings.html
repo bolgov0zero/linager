@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linager · макет: Настройки сервера с сайдбаром</title>
+<!-- Mockup: the settings window of ONE server, now with a sidebar (Tags, Autorun command, Tray, Intermediary).
+     Today it is one long form (app/frontend/src/lib/server/ServerSettingsModal.svelte). Same tokens, fonts and icons as index.html. -->
+<link rel="stylesheet" href="style.css">
+<style>
+.stage{flex:1;display:grid;place-items:center;background:var(--bg);padding:20px}
+.win2{width:min(800px,96vw);height:min(520px,86vh);display:flex;flex-direction:column;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:10px;box-shadow:var(--shadow-pop);overflow:hidden}
+.w-h{display:flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);background:var(--win-h-bg);flex:none}
+.w-h h4{font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px}
+.w-h h4 span{color:var(--text3);font-weight:400}
+.w-h .grow{flex:1}
+.w-h button.x{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text3)}
+.w-h button.x:hover{background:var(--crit);color:#fff}
+.w-b{flex:1;min-height:0;display:grid;grid-template-columns:196px minmax(0,1fr)}
+.nv{display:flex;flex-direction:column;gap:2px;padding:10px;border-right:1px solid var(--border);background:var(--bg2);overflow:auto}
+.nv button{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 10px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text2);font-size:13px;text-align:left}
+.nv button svg{color:var(--text3);flex:none}
+.nv button:hover{background:var(--hover);color:var(--text)}
+.nv button[aria-current=true]{background:var(--accent-soft);color:var(--text)}.nv button[aria-current=true] svg{color:var(--accent-t)}
+.nv button em{margin-left:auto;font-style:normal;font:400 11.5px var(--mono);color:var(--text3)}
+.nv button .sdot{margin-left:auto;width:7px;height:7px;flex:none;border-radius:50%;background:var(--ok)}
+.nv button .sdot.off{background:var(--off)}
+.pn{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.pn h3{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.hint{color:var(--text3);font-size:12.5px;line-height:1.55;max-width:70ch}
+.hint b{color:var(--text2);font-weight:600}
+.w-f{display:flex;align-items:center;justify-content:flex-end;gap:8px;height:52px;padding:0 16px;border-top:1px solid var(--border);flex:none}
+.w-f .note{margin:0 auto 0 0;color:var(--text3);font-size:12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 9px;border-radius:6px;font-size:12px;font-weight:500;border:1px solid color-mix(in srgb,var(--tc) 40%,transparent);background:color-mix(in srgb,var(--tc) 14%,transparent);color:var(--tc)}
+.tg button{display:grid;place-items:center;width:18px;height:18px;border:0;border-radius:4px;background:none;color:inherit;opacity:.7}.tg button:hover{opacity:1;background:var(--hover)}
+.area{width:100%;resize:vertical;padding:8px 10px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font:400 12.5px/1.5 var(--mono);outline:0}
+.area:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.area:disabled{opacity:.55}
+.opt{display:flex;align-items:center;gap:9px;height:32px;font-size:13px;color:var(--text)}
+.opt svg{color:var(--text3)}
+.opt.dis{color:var(--text3)}
+.card2{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel-bg);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.card2 .sw-row{padding:0}
+.card2.off{opacity:.9}
+.warn2{display:flex;gap:9px;align-items:flex-start;padding:9px 12px;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:var(--radius-sm);background:var(--warn-s);color:var(--text2);font-size:12.5px;line-height:1.5}
+.warn2 svg{color:var(--warn-t);margin-top:2px}
+.info2{display:flex;gap:9px;align-items:center;color:var(--text2);font-size:12.5px}
+.info2 svg{color:var(--text3)}
+.info2 b{color:var(--text)}
+.lnk{border:0;background:none;color:var(--accent-t);padding:0;font-size:12.5px}.lnk:hover{text-decoration:underline}
+.rs{display:flex;flex-wrap:wrap;gap:6px}
+.rs span{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border:1px solid var(--border-h);border-radius:6px;font-size:12px;color:var(--text2);background:var(--surface)}
+.seg.dm{margin-left:10px}
+.dis-hint{color:var(--text3);font-size:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="icons.js"></script>
+<script src="web-icons.js?v=2"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const ic = (n, s = 16, c = '') => `<svg class="ic ${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* the server of the mockup: a Linux server (the intermediary is for Linux agents only, for now) */
+const SRV = { name: 'web-01', folder: 'Продакшн', res: ['Grafana', 'Prometheus'] };
+const S = {
+  sec: 'proxy', admin: true,
+  tags: [['production', '#34c98b'], ['nginx', '#6fa8ff'], ['eu', '#f0a93b']],
+  autorun: 'cd /srv/app && ls',
+  tray: { term: true },
+  proxy: true, limit: false, list: '127.0.0.1:3000\n127.0.0.1:9090\n10.0.0.0/24',
+};
+const NAV = [['tags', 'tag', 'Теги'], ['autorun', 'terminal', 'Автозапуск команды'], ['tray', 'panel-top', 'Трей'], ['proxy', 'route', 'Посредник']];
+
+function shell() {
+  $('#app').innerHTML = `<div class="app"><header class="topbar">
+    <div class="brand"><div class="logo">${ic('terminal', 15)}</div><b>Linager</b></div>
+    <nav class="seg nav-tabs"><button class="on">${ic('server', 15)}Серверы</button><button>${ic('square-terminal', 15)}Консоль</button><button>${ic('globe', 15)}Веб</button></nav>
+    <span class="grow"></span><span class="dim" style="font-size:12px">макет: настройки сервера</span>
+    <nav class="seg sm dm" id="rl" aria-label="Роль"></nav>
+    <button class="btn icon ghost" id="theme" title="Тема">${ic('sun', 16)}</button></header>
+    <main class="stage"><div class="win2" role="dialog" aria-modal="true" aria-label="Настройки сервера"></div></main><div id="toast" class="toast"></div></div>`;
+  $('#theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'; };
+  document.addEventListener('click', onClick);
+  document.addEventListener('input', onInput);
+}
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
+const sw = (id, on, dis) => `<span class="sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i></span>`;
+const ck = (id, on, dis) => `<span class="ck"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i></span>`;
+
+function render() {
+  $('#rl').innerHTML = `<button data-act="role" data-v="1" aria-pressed="${S.admin}">Админ</button><button data-act="role" data-v="0" aria-pressed="${!S.admin}">Оператор</button>`;
+  const badge = { tags: S.tags.length, autorun: S.autorun.trim() ? '' : '' };
+  $('.win2').innerHTML = `<div class="w-h"><h4>${ic('server', 15)}Настройки сервера <span>·</span> ${SRV.name}</h4><span class="grow"></span><button class="x" data-act="close" aria-label="Закрыть">${ic('x', 14)}</button></div>
+    <div class="w-b"><nav class="nv" aria-label="Разделы">${NAV.map(([k, i, t]) => `<button data-act="sec" data-k="${k}" ${S.sec === k ? 'aria-current="true"' : ''}>${ic(i, 15)}${t}${k === 'tags' && S.tags.length ? `<em>${S.tags.length}</em>` : ''}${k === 'proxy' ? `<span class="sdot ${S.proxy ? '' : 'off'}" title="${S.proxy ? 'включён' : 'выключен'}"></span>` : ''}</button>`).join('')}</nav>
+      <section class="pn" id="pn">${panel()}</section></div>
+    <div class="w-f">${S.admin ? '' : '<span class="note">Менять настройки может администратор.</span>'}<button class="btn" data-act="close">Отмена</button><button class="btn primary" data-act="save">Сохранить</button></div>`;
+}
+function panel() {
+  const dis = !S.admin;
+  switch (S.sec) {
+    case 'tags': return `<h3>Теги</h3><p class="hint">Теги группируют серверы и выдают доступ: оператору можно открыть сразу все серверы с тегом.</p>
+      ${S.tags.length ? `<div class="tags">${S.tags.map(([n, c], i) => `<span class="tg" style="--tc:${c}">${esc(n)}${dis ? '' : `<button data-act="tagx" data-i="${i}" aria-label="Убрать тег ${esc(n)}">${ic('x', 12)}</button>`}</span>`).join('')}</div>` : '<p class="hint">У сервера нет тегов.</p>'}
+      ${dis ? '<p class="dis-hint">Менять теги может администратор.</p>' : `<label class="field" style="width:280px">${ic('plus', 14)}<input id="tg-in" placeholder="Добавить тег" maxlength="32" autocomplete="off"></label>`}`;
+    case 'autorun': return `<h3>Автозапуск команды</h3><p class="hint">Выполняется сама при каждом открытии терминала этого сервера (оболочка в Linux). Сервер набирает команду за вас и нажимает Enter.</p>
+      <textarea class="area" id="ar" rows="5" maxlength="2000" spellcheck="false" placeholder="например: cd /srv/app && ls" ${dis ? 'disabled' : ''}>${esc(S.autorun)}</textarea>
+      ${dis ? '<p class="dis-hint">Менять автозапуск может администратор.</p>' : ''}`;
+    case 'tray': return `<h3>Трей</h3><p class="hint">Подключения этого сервера в меню значка приложения в трее. Меню хранится в приложении на этом компьютере.</p>
+      <label class="opt">${ck('tr-term', S.tray.term)}${ic('square-terminal', 15)}Терминал</label>
+      <p class="hint">Удалённый рабочий стол и Помощник предлагаются для серверов на Windows.</p>`;
+    default: return proxyPanel(dis);
+  }
+}
+function proxyPanel(dis) {
+  const n = SRV.res.length;
+  return `<h3>Посредник</h3>
+    <p class="hint">Посредник даёт открывать веб-интерфейсы, которые видны только с этого сервера: Grafana, Portainer, роутер. Соединение идёт через сервер и агента, на самом сервере наружу ничего не открывается. Ресурсы добавляются в разделе «Веб».</p>
+    <div class="card2 ${S.proxy ? '' : 'off'}">
+      <label class="sw-row"><span><b>Посредник включён</b><small>${S.proxy ? 'Агент принимает запросы к ресурсам этого сервера.' : 'Агент не принимает запросы к ресурсам.'}</small></span>${sw('px-on', S.proxy, dis)}</label>
+      ${S.proxy ? `<div class="info2">${ic('globe', 15)}<span>Ресурсов через этот сервер: <b>${n}</b></span><button class="lnk" style="margin-left:auto" data-act="goto">Открыть в разделе «Веб»</button></div><div class="rs">${SRV.res.map(r => `<span>${esc(r)}</span>`).join('')}</div>` : ''}
+    </div>
+    ${!S.proxy && n ? `<div class="warn2">${ic('triangle-alert', 15)}<span>Ресурсы (${n}) станут недоступны: вкладки закроются, в списке будет «не проверить». Сами ресурсы не удаляются, при следующем включении всё вернётся.</span></div>` : ''}
+    ${S.proxy ? `<div class="card2">
+      <label class="sw-row"><span><b>Ограничить адреса</b><small>${S.limit ? 'Агент отвечает только на адреса из списка.' : 'Без ограничений: ресурс может указывать любой адрес, доступный с этого сервера.'}</small></span>${sw('px-lim', S.limit, dis)}</label>
+      ${S.limit ? `<textarea class="area" id="px-list" rows="4" spellcheck="false" placeholder="127.0.0.1:3000" ${dis ? 'disabled' : ''}>${esc(S.list)}</textarea>
+        <p class="hint">По одному в строке: <b>хост:порт</b>, <b>хост</b> (любой порт) или сеть <b>10.0.0.0/24</b>. Остальные адреса агент отклонит и покажет «Агент отклонил адрес».</p>`
+      : `<p class="hint">Список не обязателен. Ограничивать адреса или нет, решает администратор.</p>`}
+    </div>` : ''}
+    ${dis ? '<p class="dis-hint">Менять посредника может администратор.</p>' : ''}`;
+}
+function onClick(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return; const d = b.dataset;
+  switch (d.act) {
+    case 'role': S.admin = d.v === '1'; render(); break;
+    case 'sec': S.sec = d.k; render(); break;
+    case 'tagx': S.tags.splice(+d.i, 1); render(); break;
+    case 'goto': toast('В приложении откроется раздел «Веб» с этим сервером'); break;
+    case 'close': toast('Окно закрылось бы, ничего не сохраняя'); break;
+    case 'save': toast('Настройки сохранены'); break;
+  }
+}
+function onInput(e) {
+  const t = e.target;
+  if (t.id === 'px-on') { S.proxy = t.checked; render(); }
+  if (t.id === 'px-lim') { S.limit = t.checked; render(); if (t.checked) $('#px-list')?.focus(); }
+  if (t.id === 'px-list') S.list = t.value;
+  if (t.id === 'ar') S.autorun = t.value;
+  if (t.id === 'tr-term') S.tray.term = t.checked;
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'tg-in') { e.preventDefault(); const v = e.target.value.trim(); if (v && !S.tags.some(([n]) => n.toLowerCase() === v.toLowerCase())) { S.tags.push([v, '#9aa0ab']); render(); $('#tg-in').focus(); } }
+});
+shell(); render();
+</script>
+</body>
+</html>

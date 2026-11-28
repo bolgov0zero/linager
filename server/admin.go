@@ -53,9 +53,10 @@ type Admin struct {
 	loginL *ipLimiter
 	gate   deviceGate // the confirmation of devices (devices.go)
 
-	termMu sync.Mutex
-	terms  map[string]int
-	desks  map[string]int // open remote desktops per server (guarded by termMu)
+	termMu  sync.Mutex
+	terms   map[string]int
+	desks   map[string]int // open remote desktops per server (guarded by termMu)
+	tunnels map[int64]int  // open tunnels of the web resources (guarded by termMu)
 
 	assists    map[string]int                        // open Assistants per server and session (guarded by termMu)
 	assistLive map[string]map[*StreamHandle]struct{} // the streams of the open Assistants per server (guarded by termMu)
@@ -130,6 +131,18 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "PUT /api/servers/{id}/group", "srv:admin", a.serverSetGroup)
 	a.route(mux, "PUT /api/servers/{id}/note", "srv:admin", a.serverNoteSet)
 	a.route(mux, "PUT /api/servers/{id}/terminal-autorun", "srv:admin", a.serverAutorunSet)
+	a.route(mux, "PUT /api/servers/{id}/proxy", "srv:admin", a.serverProxySet)
+	a.route(mux, "GET /api/web/resources", "any", a.webList)
+	a.route(mux, "POST /api/web/resources", "admin", a.webCreate)
+	a.route(mux, "PUT /api/web/resources/{id}", "admin", a.webUpdate)
+	a.route(mux, "DELETE /api/web/resources/{id}", "admin", a.webDelete)
+	a.route(mux, "POST /api/web/resources/{id}/open", "any", a.webOpen)
+	a.route(mux, "POST /api/web/resources/{id}/check", "any", a.webCheckOne)
+	a.route(mux, "GET /api/web/resources/{id}/tunnel", "any", a.webTunnel)
+	a.route(mux, "PUT /api/web/resources/{id}/favorite", "any", a.webFavorite(true))
+	a.route(mux, "DELETE /api/web/resources/{id}/favorite", "any", a.webFavorite(false))
+	a.route(mux, "POST /api/web/check", "any", a.webCheckNow)
+	a.route(mux, "POST /api/web/probe", "admin", a.webProbe)
 	a.route(mux, "GET /api/servers/{id}/tags", "srv", a.serverTagsGet)
 	a.route(mux, "PUT /api/servers/{id}/tags", "srv:admin", a.serverTagsSet)
 	a.route(mux, "GET /api/tags", "admin", a.tagsList)
@@ -655,6 +668,8 @@ type serverView struct {
 	*store.Server
 	Online  bool   `json:"online"`
 	GroupID *int64 `json:"group_id"`
+	// ProxyEnabled: the intermediary of the server (web resources) is on
+	ProxyEnabled bool `json:"proxy_enabled"`
 }
 
 func (a *Admin) listServers(w http.ResponseWriter, r *http.Request, u *store.User) {
@@ -669,12 +684,13 @@ func (a *Admin) listServers(w http.ResponseWriter, r *http.Request, u *store.Use
 		return
 	}
 	groups, _ := a.DB.ServerGroups(r.Context())
+	proxies, _ := a.DB.ProxyServers(r.Context())
 	out := make([]serverView, 0, len(list))
 	for _, s := range list {
 		if visible != nil && !visible[s.ID] {
 			continue
 		}
-		v := serverView{Server: s, Online: a.Hub.Online(s.ID)}
+		v := serverView{Server: s, Online: a.Hub.Online(s.ID), ProxyEnabled: proxies[s.ID]}
 		if g, ok := groups[s.ID]; ok {
 			v.GroupID = &g
 		}
