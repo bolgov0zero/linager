@@ -75,19 +75,19 @@
 </script>
 
 <div class="set-sec app">
-<section class="panel blk">
+<section class="panel blk upd">
   <h4 class="ph">{t('set.upd.title')}</h4>
-  <div class="vrow">
-    <b class="ubig mono">{info?.current ?? '—'}</b>
+  <div class="u-row">
+    <b class="ubig mono cur">{info?.current ?? '—'}</b>
     {#if info?.supported && info.newer}
-      <span class="dim">→</span><b class="ubig mono new">{info.latest ?? ''}</b><span class="badge b-warn">{t('set.upd.availShort')}{#if info.size} · {fmtBytes(info.size)}{/if}</span>
+      <span class="dim arr">→</span><b class="ubig mono new">{info.latest ?? ''}</b><span class="badge b-warn">{t('set.upd.availShort')}{#if info.size}<span class="u-sz"> · {fmtBytes(info.size)}</span>{/if}</span>
     {:else if info?.supported && info.checked_at && !upd.failed}
       <span class="badge b-ok">{t('set.upd.latestShort')}</span>
     {/if}
     <span class="grow"></span>
     {#if info?.supported && info.newer}
       {#if updateBusy()}
-        <span class="bar lv-ok upd-bar"><i style="width:{upd.status.pct}%"></i></span><span class="dim">{phaseText}</span>
+        <span class="bar lv-ok upd-bar"><i style="width:{upd.status.pct}%"></i></span><span class="dim u-phase" title={phaseText}>{phaseText}</span>
       {:else}
         <button class="btn primary" type="button" onclick={installUpdate}>{t('set.upd.install')}</button>
       {/if}
@@ -97,26 +97,27 @@
   </div>
   {#if reason}<p class="dim">{reason}</p>{/if}
   {#if info?.supported}
-    {#if info.newer && info.notes?.length}
-      <button class="linkbtn" type="button" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>{t('set.upd.whatsNew')}<Icon name={notesOpen ? 'chevron-up' : 'chevron-down'} size={12} /></button>
-      {#if notesOpen}<ul class="upd-notes">{#each info.notes as n (n)}<li>{n}</li>{/each}</ul>{/if}
-    {/if}
     {#if upd.status.phase === 'error'}<div class="err" role="alert">{t('set.upd.failed')}: {upd.status.error}</div>{/if}
     {#if upd.failed}<div class="err" role="alert">{failText}</div>{/if}
     <hr class="sep" />
-    <div class="ctl">
-      <span class="alb">{t('set.upd.channel')}<button class="q" type="button" aria-label={t('set.upd.tipChannel')} data-tip={t('set.upd.tipChannel')}>?</button></span>
+    <div class="u-ctl">
+      <span class="alb"><span class="al">{t('set.upd.channel')}</span><button class="q" type="button" aria-label={t('set.upd.tipChannel')} data-tip={t('set.upd.tipChannel')}>?</button></span>
       <span class="seg" role="radiogroup" aria-label={t('set.upd.channel')}>
         {#each channels as c (c.v)}<button type="button" role="radio" aria-checked={info.channel === c.v} class:on={info.channel === c.v} onclick={() => info.channel !== c.v && pickChannel(c.v)}>{c.t}</button>{/each}
       </span>
       <span class="grow"></span>
-      {#if info.newer}<button class="btn" type="button" disabled={upd.checking || updateBusy()} onclick={checkUpdate}>{upd.checking ? t('set.upd.checking') : t('set.upd.check')}</button>{/if}
-      <label class="ck"><input type="checkbox" bind:checked={auto} onchange={() => setAutoCheck(auto)} />{t('set.upd.auto')}</label>
+      {#if info.newer}<button class="btn sm icon" type="button" title={t('set.upd.check')} aria-label={t('set.upd.check')} disabled={upd.checking || updateBusy()} onclick={checkUpdate}><Icon name="refresh-cw" size={14} /></button>{/if}
+      <label class="ck" title={t('set.upd.auto')}><input type="checkbox" bind:checked={auto} onchange={() => setAutoCheck(auto)} /><span class="t-long">{t('set.upd.auto')}</span><span class="t-short">{t('set.upd.autoShort')}</span></label>
     </div>
-    <div class="ctl" style="gap:10px">
+    <div class="u-ctl">
       <button class="linkbtn" type="button" aria-expanded={tokenOpen} onclick={() => (tokenOpen = !tokenOpen)}>{tokenSet ? t('set.upd.token.setLink') : t('set.upd.token.addLink')}</button>
       <button class="q" type="button" aria-label={t('set.upd.tipToken')} data-tip={t('set.upd.tipToken')}>?</button>
+      <span class="grow"></span>
+      {#if info.newer && info.notes?.length}
+        <button class="linkbtn" type="button" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>{t('set.upd.whatsNew')}<Icon name={notesOpen ? 'chevron-up' : 'chevron-down'} size={12} /></button>
+      {/if}
     </div>
+    {#if notesOpen && info.newer && info.notes?.length}<ul class="upd-notes">{#each info.notes as n (n)}<li>{n}</li>{/each}</ul>{/if}
     {#if tokenOpen}
       <div class="tokrow">
         {#if tokenSet}

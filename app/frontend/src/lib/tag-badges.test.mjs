@@ -38,8 +38,7 @@ test('the tag field offers the tags that fit, the ones that start with the text 
   assert.deepEqual(pickerOptions([], ''), []);
 });
 
-test('the dashboard shows the badges: cards (3), compact cards (2, and one chip less), rows (a column of 5)', () => {
-  assert.match(src('./Card.svelte'), /<TagBadges tags=\{card\.tag_items \?\? \[\]\} max=\{3\}/);
+test('the dashboard shows the badges: compact cards (2, and one chip less), rows (a column of 5)', () => {
   const mini = src('./Mini.svelte');
   assert.match(mini, /<TagBadges tags=\{card\.tag_items \?\? \[\]\} max=\{2\}/);
   assert.match(mini, /visibleChips\(chipsOf\(card, agent\), \(card\.tag_items\?\.length \?\? 0\) > 0 \? 2 : 3\)/);

@@ -98,6 +98,9 @@ test('the fit button uses the size the page reports; the buttons of a row stand 
   assert.match(p, /if \(!fitOn \|\| !box \|\| size\.sw <= size\.cw \+ 1\) return;/);
   assert.match(p, /function manual\(z: number\): void \{\s*setFit\(false\);/); // a scale by hand turns it off
   assert.match(p, /onclick=\{toggleFit\}/);
+  assert.match(p, /setFit\(true\);\s*measuring = true;\s*setZoom\(1\);/); // the button always fits again, from the size at 100%
+  assert.match(p, /postMessage\(\{ lgr: 'measure' \}/);
+  assert.match(readFileSync(new URL('../../../../internal/webproxy/loginform.js', import.meta.url), 'utf8'), /m\.lgr === 'measure'[\s\S]*addEventListener\('resize', soon\)|addEventListener\('resize', soon\)[\s\S]*m\.lgr === 'measure'/);
   assert.match(p, /native\.webBrowser\(resId\)/);
   assert.match(read('./WebSection.svelte'), /<td class="ac"><div class="acw">/);
   assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.web-tbl \.acw\{display:flex;align-items:center/);

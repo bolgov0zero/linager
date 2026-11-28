@@ -378,16 +378,31 @@ input{cursor:text}
 
 /* ---- scrolling: only the data scrolls, the header of a table stays ---- */
 .view:has(>.dash){overflow:hidden;display:flex;flex-direction:column}
-.dash{flex:1;min-height:0;display:flex;flex-direction:column}
-.dash>.tiles,.dash>.toolbar{flex:none}
+.dash{flex:1;min-height:0;display:flex;flex-direction:row;gap:var(--gap)}
+.dash-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+/* the sidebar of the folders of the dashboard */
+.dash-side{width:220px;flex:none;display:flex;flex-direction:column;min-height:0;border:1px solid var(--border);background:var(--bg2);border-radius:var(--radius)}
+.dash-sh{display:flex;align-items:center;gap:7px;padding:10px 12px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.dash-sl{flex:1;overflow:auto;padding:6px}
+.ds-it{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:0;background:none;border-radius:var(--radius-sm);color:var(--text);text-align:left;font-weight:500;font-size:12.5px}
+.ds-it:hover{background:var(--hover)}.ds-it.on{background:var(--accent-soft)}.ds-it.all{margin-bottom:2px}.ds-it.none{margin-top:2px;color:var(--text2)}
+.ds-it .nm,.ds-fo .nm span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-it em,.ds-fo em{font-style:normal;margin-left:auto;font:400 11.5px var(--mono);color:var(--text3)}
+.ds-it svg,.ds-fo .nm svg{color:var(--text3);flex:none}
+.ds-fo{display:flex;align-items:center;padding-left:calc(2px + var(--d,0)*14px);border-radius:var(--radius-sm)}
+.ds-fo:hover{background:var(--hover)}.ds-fo.on{background:var(--accent-soft)}
+.ds-fo .cv{width:18px;height:28px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--text3);border-radius:4px}.ds-fo button.cv:hover{color:var(--text)}
+.ds-fo .nm{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 0;border:0;background:none;color:var(--text);font-weight:500;font-size:12.5px;text-align:left}
+@media (max-width:900px){.dash-side{width:170px}}
+.dash>.tiles,.dash>.toolbar,.dash-main>.tiles,.dash-main>.toolbar{flex:none}
 .dash-scroll{flex:1;min-height:0;overflow:auto;padding:1px}
-.dash>.empty{flex:1}
+.dash>.empty,.dash-main>.empty{flex:1}
 .sp-content{overflow:hidden}
 .sp-body{flex:1;min-height:0;overflow:auto}
 .sp-fill{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;min-width:0}
 .sp-fill>*{flex:none}
 .fill{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto}
-.sp-fill>.fill,.dash>.fill{flex:1 1 0}
+.sp-fill>.fill,.dash>.fill,.dash-main>.fill{flex:1 1 0}
 .tbl-wrap.fill,.panel.flush.fill{overflow-x:hidden;overflow-y:auto;margin:0}
 .fill .tbl thead th{position:sticky;top:0;z-index:2;border-bottom:0;box-shadow:inset 0 -1px 0 var(--border)}
 .fill .tbl thead{background:var(--surface)}
@@ -726,8 +741,6 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .tbl tr.over td{box-shadow:inset 0 2px 0 var(--accent)}.tbl tr.dragging{opacity:.45}.tbl td.editcell{min-width:230px}
 .undo-bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--border-hh);border-radius:var(--radius);background:var(--pop-bg);box-shadow:var(--shadow-pop);z-index:60;font-size:12.5px}
 /* the agents of the updates: a row is always the same height, long texts are cut (the full text is in the tooltip) */
-.uag td{vertical-align:middle;white-space:nowrap}.uag td.srvc{width:100%;max-width:0}.uag td.pgc{max-width:230px;min-width:150px}.uag td.stc{max-width:200px;overflow:hidden;text-overflow:ellipsis}.uag .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.uag td:nth-child(3){font-variant-numeric:tabular-nums}.uag .prow{display:flex;align-items:center;gap:8px;min-width:0}.uag .upb{flex:none;width:90px;min-width:0}.uag .uag-steps{white-space:normal;margin-top:6px}
 .agent-banner{flex-wrap:wrap}.agent-banner .msg{flex:1 1 260px}.agent-banner .ab-steps{flex:1 1 100%;font-weight:400;color:var(--text)}
 .manage{display:flex;flex-direction:column;gap:12px}.mg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.mg-col{display:flex;flex-direction:column;gap:12px}.manage .panel{margin:0}.manage .facts.one{grid-template-columns:1fr}.manage .okt{color:var(--ok-t)}.manage .warnt{color:var(--warn-t)}@media (max-width:1100px){.mg-grid{grid-template-columns:minmax(0,1fr)}}
 /* metrics: stats, event marks, the lists below */
@@ -898,27 +911,20 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .ctx:has(.cbadge){min-width:270px}
 
 /* the tab "Updates" of the settings: the summary card, the tabs, one section at a time; the room is used in a big window and folded in a small one */
-.set-sec.updtab{max-width:1400px;container-type:inline-size}
-.hero{display:flex;flex-direction:column;gap:12px;padding:14px 16px}
-.hero-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}.hv{display:flex;align-items:center;gap:10px}.hbtn{display:flex;gap:8px;flex-wrap:wrap}
+.set-sec.updtab{max-width:1400px;container-type:inline-size;container-name:upd}
+.hero{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
 .ubig.new{color:var(--warn-t)}
-.hfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .ufact{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 9px;border-radius:6px;background:color-mix(in srgb,var(--text) 5%,transparent);color:var(--text2);font-size:11.5px;white-space:nowrap}.ufact b{color:var(--text);font-weight:500}
 .ufact.sel{padding:0 0 0 9px;background:none}
-.hfacts .more{display:none}
 .upd-tabs{display:flex;gap:2px;border-bottom:1px solid var(--border)}
 .upd-tabs button{display:flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--text2);font-size:12.5px}
 .upd-tabs button:hover{color:var(--text)}.upd-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
 .upd-tabs em{font:500 10.5px var(--mono);padding:1px 5px;border-radius:4px;font-style:normal;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text2)}.upd-tabs em.warn{background:var(--warn-s);color:var(--warn-t)}
 .upd-pane{display:flex;flex-direction:column;gap:12px;min-width:0}.upd-pane .panel{margin:0}
-.uag .nm-ver{display:none;color:var(--text2);font-size:10.5px}
-@container (max-width: 640px){
-  .hfacts .fx-extra{display:none}.hfacts.open .fx-extra{display:inline-flex}.hfacts .more{display:inline}
-  .uag th:nth-child(3),.uag td:nth-child(3){display:none}.uag .nm-ver{display:block}
-}
 
 /* the tab "Application": the cards say only what is needed every time; the explanations are in the "?" */
-.set-sec.app .panel.blk{gap:10px}
+.set-sec.app{container-type:inline-size;container-name:app}
+.set-sec.app .panel.blk{gap:8px;padding:12px 14px}
 .vrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .vrow .upd-bar{width:120px}
 .ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
@@ -1094,3 +1100,73 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .ssm-rs span{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border:1px solid var(--border-h);border-radius:6px;font-size:12px;color:var(--text2);background:var(--surface)}
 .ssm-warn{display:flex;gap:9px;align-items:flex-start;padding:9px 12px;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:var(--radius-sm);background:var(--warn-s);color:var(--text2);font-size:12.5px;line-height:1.5}
 .ssm-warn svg{color:var(--warn-t);margin-top:2px;flex:none}
+
+/* The blocks of the updates: every line stays one line at any width. Nothing wraps: what does not fit is shortened (a long text has a
+   short twin), the less important facts go away in the order of their weight, and a text that can still be too long is cut with dots. */
+.h-row,.h-facts,.a-ctl,.u-row,.u-ctl{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:nowrap}
+.h-row>*,.h-facts>*,.a-ctl>*,.u-row>*,.u-ctl>*{flex:none;white-space:nowrap}
+.h-row>.grow,.h-facts>.grow,.a-ctl>.grow,.u-row>.grow,.u-ctl>.grow{flex:1 1 0;min-width:0}
+.hero .ubig,.set-sec.app .ubig{font-size:18px}
+.hv{display:flex;align-items:center;gap:8px;min-width:0}.hv>*{flex:none;white-space:nowrap}
+.hbtn{display:flex;gap:6px}
+.h-facts{gap:6px}
+.t-short{display:none}
+.u-row .u-phase{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.set-sec.updtab .one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd-agents{display:flex;flex-direction:column;gap:12px;min-width:0}.upd-agents>*{margin:0}
+.a-ctl .csel{max-width:230px}.a-ctl .csel>span{overflow:hidden;text-overflow:ellipsis}
+.a-ctl .ck,.u-ctl .ck{gap:6px}
+
+/* the table of the agents: columns of a fixed width that do not move, three states with a mark */
+.uag{table-layout:fixed;width:100%}
+.uag col.c-ck{width:46px}.uag col.c-ver{width:140px}.uag col.c-st{width:138px}.uag col.c-act{width:104px}
+.uag th,.uag td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.uag td{padding:6px 10px}.uag th:last-child,.uag td:last-child{padding-right:14px}.uag th:first-child,.uag td:first-child{padding:6px 0 6px 14px;overflow:visible;text-overflow:clip}
+.uag .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.uag td.mono{font-variant-numeric:tabular-nums}
+.uag .nm-ver{display:none;color:var(--text2);font-size:10.5px}
+.ust{display:inline-flex;align-items:center;gap:7px;max-width:100%;white-space:nowrap;font-size:12px;color:var(--text2)}
+.ust .uic{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;border:1px solid transparent}
+.ust .ut{overflow:hidden;text-overflow:ellipsis}
+.ust.s-ok{color:var(--ok-t)}.ust.s-ok .uic{background:var(--ok-s);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.ust.s-err{color:var(--crit-t)}.ust.s-err .uic{background:var(--crit-s);border-color:color-mix(in srgb,var(--crit) 40%,transparent)}
+.ust.s-run{color:var(--accent-t)}.ust.s-run .uic{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.ust .spin{gap:2px}.ust .spin i{width:2px;height:8px}
+
+@container upd (max-width: 760px){
+  .t-long{display:none}.t-short{display:inline}
+  .h-facts .p1{display:none}
+  .a-ctl .csel{max-width:170px}
+}
+@container upd (max-width: 640px){
+  .h-facts .p2{display:none}
+  .uag col.c-ver,.uag th:nth-child(3),.uag td:nth-child(3){display:none}.uag .nm-ver{display:block}
+  .hv .hb{display:none}
+}
+@container upd (max-width: 500px){
+  .hv .arr,.hv .cur:has(+ .arr){display:none} /* with a new version only the new one is named */
+  .a-ctl .ck .t-short{display:none}
+}
+@container upd (max-width: 400px){
+  .hero .ufact.sel{display:none}
+  .a-ctl .csel{max-width:96px}
+}
+@container upd (max-width: 540px){
+  .h-facts{display:none}
+  .a-ctl .ordl,.hero .fl{display:none}
+  .a-ctl .csel{max-width:120px}
+  .uag col.c-st{width:46px}.uag .ut{display:none}.uag col.c-act{width:92px}
+}
+@container app (max-width: 640px){
+  .t-long{display:none}.t-short{display:inline}
+  .u-sz{display:none}
+}
+@container app (max-width: 600px){
+  .u-row .badge{display:none}
+}
+@container app (max-width: 540px){
+  .u-row .arr,.u-row .cur:has(+ .arr){display:none} /* with a new version only the new one is named */
+}
+@container app (max-width: 460px){
+  .u-ctl .ck .t-short,.u-ctl .alb .al{display:none}
+}

@@ -51,6 +51,7 @@
   function soon() { if (!timer) timer = setTimeout(function () { timer = 0; report(); }, 250); }
   new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
   window.addEventListener('load', soon);
+  window.addEventListener('resize', soon); // the scale of the tab changes the width of the page
   setInterval(report, 2000);
   report();
 
@@ -64,7 +65,9 @@
   }
   window.addEventListener('message', function (ev) {
     var m = ev.data;
-    if (ev.source !== window.parent || !m || m.lgr !== 'fill') return;
+    if (ev.source !== window.parent || !m) return;
+    if (m.lgr === 'measure') { last = ''; report(); return; } // the application wants the size now, whatever was said before
+    if (m.lgr !== 'fill') return;
     var f = find();
     if (!f) return;
     if (typeof m.user === 'string' && f.user) put(f.user, m.user);

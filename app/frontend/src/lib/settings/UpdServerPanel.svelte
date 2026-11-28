@@ -18,8 +18,6 @@
 
   let confirmOpen = $state(false);
   let notesOpen = $state(false);
-  /** In a narrow window the less important facts are folded; this opens them. */
-  let detailsOpen = $state(false);
 
   const srv = $derived(info.server);
   const run = $derived(srv.update_run);
@@ -101,23 +99,22 @@
 </script>
 
 <section class="panel hero">
-  <div class="hero-top">
+  <div class="h-row">
     <div class="hv">
-      <b class="ubig mono">{srv.current}</b>
-      {#if available}<span class="dim">→</span><b class="ubig mono new">{available}</b><span class="badge b-warn">{t('st.upd.srv.availableShort')}</span>{:else}<span class="badge b-ok">{t('st.upd.srv.current')}</span>{/if}
+      <b class="ubig mono cur">{srv.current}</b>
+      {#if available}<span class="dim arr">→</span><b class="ubig mono new">{available}</b><span class="badge b-warn hb">{t('st.upd.srv.availableShort')}</span>{:else}<span class="badge b-ok hb">{t('st.upd.srv.current')}</span>{/if}
     </div>
     <span class="grow"></span>
+    <span class="ufact sel"><span class="fl">{t('st.upd.srv.channel')}</span><CustomSelect small value={info.channel} options={channelOptions} onchange={(v) => (busy || channelBusy ? undefined : onchannel(v as 'stable' | 'beta'))} /></span>
     <div class="hbtn">
-      <button class="btn sm" type="button" disabled={notes.length === 0} onclick={() => (notesOpen = true)}>{t('st.upd.notes.button')}</button>
-      {#if canUpdate}<button class="btn sm primary" type="button" disabled={busy} onclick={() => (confirmOpen = true)}>{t('st.upd.srv.update', { version: available ?? '' })}</button>{/if}
+      <button class="btn sm" type="button" disabled={notes.length === 0} title={t('st.upd.notes.button')} onclick={() => (notesOpen = true)}><Icon name="scroll-text" size={14} /><span class="t-long">{t('st.upd.notes.button')}</span></button>
+      {#if canUpdate}<button class="btn sm primary" type="button" disabled={busy} title={t('st.upd.srv.update', { version: available ?? '' })} onclick={() => (confirmOpen = true)}><span class="t-long">{t('st.upd.srv.update', { version: available ?? '' })}</span><span class="t-short">{t('st.upd.srv.updateShort')}</span></button>{/if}
     </div>
   </div>
-  <div class="hfacts" class:open={detailsOpen}>
-    <span class="ufact">{t('st.upd.srv.checked')} <b>{fmtDateTime(srv.checked_at)}</b></span>
-    <span class="ufact">{t('st.upd.srv.migrations')} <b>{srv.db_migrations.pending > 0 ? t('st.upd.srv.migrationsPending') : t('st.upd.srv.migrationsOk')}</b></span>
-    <span class="ufact fx-extra">{t('st.upd.srv.source')} <b class="mono">{srv.source}</b></span>
-    <span class="ufact sel"><span>{t('st.upd.srv.channel')}</span><CustomSelect small value={info.channel} options={channelOptions} onchange={(v) => (busy || channelBusy ? undefined : onchannel(v as 'stable' | 'beta'))} /></span>
-    <button class="linkbtn more" type="button" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}>{t('st.upd.details')}</button>
+  <div class="h-facts">
+    <span class="ufact p3"><span class="fl">{t('st.upd.srv.checked')}</span> <b>{fmtDateTime(srv.checked_at)}</b></span>
+    <span class="ufact p2"><span class="fl">{t('st.upd.srv.migrations')}</span> <b>{srv.db_migrations.pending > 0 ? t('st.upd.srv.migrationsPending') : t('st.upd.srv.migrationsOk')}</b></span>
+    <span class="ufact p1"><span class="fl">{t('st.upd.srv.source')}</span> <b class="mono">{srv.source}</b></span>
   </div>
   {#if srv.check_error}<div class="err">{srv.check_error}</div>{/if}
   {#if noUpdater}<p class="dim">{t('st.upd.srv.noUpdater')}</p>{/if}

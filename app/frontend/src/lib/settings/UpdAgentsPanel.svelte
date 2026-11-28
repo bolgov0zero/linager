@@ -3,20 +3,16 @@
   import CustomSelect from '../CustomSelect.svelte';
   import { shortOs } from '../status';
   import { t } from '../i18n.svelte';
-  import UpdAgentSteps from './UpdAgentSteps.svelte';
+  import Icon from '../Icon.svelte';
   import { APPLICABLE } from './upd-format';
 
   let { info, onrun }: { info: UpdatesInfo; /** Resolves true when the request was accepted. */ onrun: (ids: string[] | 'all', mode: RolloutMode, stopOnError: boolean) => Promise<boolean> } = $props();
-
-  const TOTAL_STEPS = 8;
 
   let mode = $state<RolloutMode>('first_then_rest');
   let stopOnError = $state(true);
   /** Checkbox state by agent id. Kept apart from `info`, so refreshes never reset it. */
   let picked = $state<Record<string, boolean>>({});
   let submitting = $state(false);
-  /** Agents whose list of stages is open. Kept apart from `info`, so refreshes never close it. */
-  let opened = $state<Record<string, boolean>>({});
 
   const applicable = $derived(info.agents.filter((a) => APPLICABLE.has(a.status)));
   const selectedIds = $derived(applicable.filter((a) => picked[a.id]).map((a) => a.id));
@@ -41,64 +37,62 @@
     for (const a of applicable) next[a.id] = on;
     picked = next;
   }
-  const stepName = (a: AgentUpdateRow): string => (a.step_id ? t(`st.upd.agstep.${a.step_id}`) : '');
+  /** The three states a row shows: going on (updating, waiting in the queue), up to date, an error. A row that only waits for the button has none. */
+  type St = 'run' | 'ok' | 'err' | '';
+  function stateOf(a: AgentUpdateRow): St {
+    switch (a.status) {
+      case 'updating':
+      case 'queued':
+        return 'run';
+      case 'current':
+        return 'ok';
+      case 'failed':
+      case 'rollback':
+      case 'unsupported':
+        return 'err';
+      default:
+        return '';
+    }
+  }
+  /** What the pointer says over the state: the long word of the old column, and the reason of an error. */
+  function statusTitle(a: AgentUpdateRow): string {
+    const word = a.status === 'current' && a.manual ? t('st.upd.ag.manual', { version: a.target ?? '' }) : t(`st.upd.ag.${a.status}`, { version: a.target ?? '' });
+    return a.message ? `${word}: ${a.message}` : word;
+  }
 </script>
 
 <div class="upd-agents">
-  <p class="dim">{t('st.upd.agents.intro')} <b class="mono">{info.agents_target}</b>. {#if needServer}{t('st.upd.agents.needServer', { version: info.server.available ?? '' })}{/if}</p>
-  {#if rolloutRunning}<p class="warnbox warn">{t('st.upd.agents.rolloutRunning')}</p>{/if}
+  <p class="dim one" title="{t('st.upd.agents.intro')} {info.agents_target}">{t('st.upd.agents.intro')} <b class="mono">{info.agents_target}</b>. {#if needServer}{t('st.upd.agents.needServer', { version: info.server.available ?? '' })}{/if}</p>
+  {#if rolloutRunning}<p class="warnbox warn one">{t('st.upd.agents.rolloutRunning')}</p>{/if}
 
-  <div class="row" style="flex-wrap:wrap">
-    <span class="dim">{t('st.upd.agents.order')}</span>
+  <div class="a-ctl">
+    <span class="dim ordl">{t('st.upd.agents.order')}</span>
     <CustomSelect small value={mode} options={modeOptions} onchange={(v) => (canAct ? (mode = v as RolloutMode) : undefined)} />
-    <label class="ck"><input type="checkbox" bind:checked={stopOnError} />{t('st.upd.agents.stopOnError')}</label>
-    <span class="upd-act">
-      <button class="btn sm" type="button" disabled={!canAct || selectedIds.length === 0} onclick={() => run(selectedIds, selectedIds)}>{t('st.upd.agents.runSelected', { count: selectedIds.length })}</button>
-      <button class="btn sm primary" type="button" disabled={!canAct || applicable.length === 0} onclick={() => run('all')}>{t('st.upd.agents.runAll', { count: applicable.length })}</button>
-    </span>
+    <label class="ck" title={t('st.upd.agents.stopOnError')}><input type="checkbox" bind:checked={stopOnError} /><span class="t-long">{t('st.upd.agents.stopOnError')}</span><span class="t-short">{t('st.upd.agents.stopOnErrorShort')}</span></label>
+    <span class="grow"></span>
+    <button class="btn sm" type="button" disabled={!canAct || selectedIds.length === 0} title={t('st.upd.agents.runSelected', { count: selectedIds.length })} onclick={() => run(selectedIds, selectedIds)}><span class="t-long">{t('st.upd.agents.runSelected', { count: selectedIds.length })}</span><span class="t-short">{t('st.upd.agents.runSelectedShort', { count: selectedIds.length })}</span></button>
+    <button class="btn sm primary" type="button" disabled={!canAct || applicable.length === 0} title={t('st.upd.agents.runAll', { count: applicable.length })} onclick={() => run('all')}><span class="t-long">{t('st.upd.agents.runAll', { count: applicable.length })}</span><span class="t-short">{t('st.upd.agents.runAllShort', { count: applicable.length })}</span></button>
   </div>
 
   <div class="panel flush" style="margin:0"><table class="tbl compact uag">
+    <colgroup><col class="c-ck" /><col /><col class="c-ver" /><col class="c-st" /><col class="c-act" /></colgroup>
     <thead><tr>
-      <th style="width:34px"><input type="checkbox" aria-label={t('st.upd.agents.selectAll')} checked={allSelected} disabled={!canAct || applicable.length === 0} onchange={(e) => toggleAll(e.currentTarget.checked)} /></th>
-      <th>{t('st.upd.agents.colServer')}</th><th>{t('st.upd.agents.colVersion')}</th><th>{t('st.upd.agents.colStatus')}</th><th>{t('st.upd.agents.colProgress')}</th><th></th>
+      <th><input type="checkbox" aria-label={t('st.upd.agents.selectAll')} checked={allSelected} disabled={!canAct || applicable.length === 0} onchange={(e) => toggleAll(e.currentTarget.checked)} /></th>
+      <th>{t('st.upd.agents.colServer')}</th><th>{t('st.upd.agents.colVersion')}</th><th>{t('st.upd.agents.colStatus')}</th><th></th>
     </tr></thead>
     <tbody>
       {#each info.agents as agent (agent.id)}
         {@const isApplicable = APPLICABLE.has(agent.status)}
+        {@const st = stateOf(agent)}
         <tr>
           <td>{#if isApplicable}<input type="checkbox" aria-label={t('st.upd.agents.select', { name: agent.name })} bind:checked={picked[agent.id]} disabled={!canAct} />{/if}</td>
-          <td class="srvc"><div class="cut"><b>{agent.name}</b></div><div class="dim cut" title="{agent.os} · {agent.address}">{shortOs(agent.os)} · {agent.address}</div><div class="nm-ver mono">{agent.version}</div></td>
-          <td class="mono">{agent.version}</td>
-          <td class="stc">
-            {#if agent.status === 'current' && agent.manual}<span class="badge b-warn">{t('st.upd.ag.manual', { version: agent.target ?? '' })}</span>
-            {:else if agent.status === 'current'}<span class="badge b-ok">{t('st.upd.ag.current')}</span>
-            {:else if agent.status === 'available'}<span class="badge b-warn">{t('st.upd.ag.available', { version: agent.target ?? info.server.available ?? '' })}</span>
-            {:else if agent.status === 'unsupported'}<span class="badge b-crit">{t('st.upd.ag.unsupported')}</span>
-            {:else if agent.status === 'updating'}<span class="badge b-warn">{t('st.upd.ag.updating')}</span>
-            {:else if agent.status === 'queued'}<span class="badge b-mute">{t('st.upd.ag.queued')}</span>{#if !agent.online}<span class="dim" title={t('st.upd.ag.waiting')}> {t('st.upd.ag.waiting')}</span>{/if}
-            {:else if agent.status === 'rollback'}<span class="badge b-crit">{t('st.upd.ag.rollback')}</span>
-            {:else}<span class="badge b-crit">{t('st.upd.ag.failed')}</span>{/if}
-          </td>
-          <td class="pgc">
-            {#if agent.status === 'updating'}
-              <div class="prow" title="{t('st.upd.ag.step', { n: agent.step ?? 0, total: agent.steps_total || TOTAL_STEPS, name: stepName(agent) })}{agent.message ? ` · ${agent.message}` : ''}">
-                <div class="upb" aria-hidden="true">{#each Array.from({ length: agent.steps_total || TOTAL_STEPS }) as _, i (i)}<i class:on={i < (agent.step ?? 0)}></i>{/each}</div>
-                <span class="dim cut">{agent.step ?? 0}/{agent.steps_total || TOTAL_STEPS} · {stepName(agent)}</span>
-              </div>
-            {:else if agent.status === 'rollback' || agent.status === 'failed'}
-              <div class="prow">
-                <span class="critt cut" title={agent.message ?? ''}>{agent.message ?? ''}</span>
-                {#if agent.steps?.length}<button class="linkbtn" type="button" aria-expanded={Boolean(opened[agent.id])} onclick={() => (opened = { ...opened, [agent.id]: !opened[agent.id] })}>{opened[agent.id] ? t('st.upd.agstep.hide') : t('st.upd.agstep.show')}</button>{/if}
-              </div>
-              {#if opened[agent.id] && agent.steps?.length}<div class="uag-steps"><UpdAgentSteps steps={agent.steps} nowMs={agent.now_ms} rollbackAt={agent.rollback_at} /></div>{/if}
-            {:else if agent.status === 'queued' && agent.message}<span class="dim cut" title={agent.message}>{agent.message}</span>
-            {:else}<span class="dim">—</span>{/if}
-          </td>
+          <td class="srvc"><div class="cut"><b>{agent.name}</b></div><div class="dim cut" title="{agent.os} · {agent.address}">{shortOs(agent.os)} · {agent.address}</div><div class="nm-ver mono cut">{agent.version}</div></td>
+          <td class="mono cut">{agent.version}</td>
+          <td>{#if st}<span class="ust s-{st}" title={statusTitle(agent)}><span class="uic" aria-hidden="true">{#if st === 'run'}<span class="spin"><i></i><i></i></span>{:else if st === 'ok'}<Icon name="check" size={12} />{:else}<Icon name="x" size={12} />{/if}</span><span class="ut">{t(`st.upd.ag3.${st}`)}</span></span>{/if}</td>
           <td class="r">{#if isApplicable}<button class="btn sm" type="button" disabled={!canAct} onclick={() => run([agent.id])}>{t('st.upd.agents.update')}</button>{/if}</td>
         </tr>
       {:else}
-        <tr><td colspan="6" class="dim">{t('st.upd.agents.empty')}</td></tr>
+        <tr><td colspan="5" class="dim">{t('st.upd.agents.empty')}</td></tr>
       {/each}
     </tbody>
   </table></div>

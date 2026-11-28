@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, subscribeLive, type Group, type ServerCard } from './api';
-  import Card from './Card.svelte';
-  import CustomSelect from './CustomSelect.svelte';
+  import DashFolders from './DashFolders.svelte';
   import Icon from './Icon.svelte';
   import { getPref, setPref } from './prefs';
   import { t } from './i18n.svelte';
@@ -16,7 +15,7 @@
   import EditBar from './EditBar.svelte';
   import FolderPickModal from './FolderPickModal.svelte';
   import { impactLines } from './folder-impact';
-  import { folderOptions, subtreeIds } from './folders';
+  import { subtreeIds } from './folders';
   import type { RowEdit } from './dash-edit';
   import { isUnauthorized } from './errors';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
@@ -27,7 +26,7 @@
 
   let { nativeWindows, host = '' }: { nativeWindows: boolean; /** The address of the Linager server (without the port): the agents connect to it. */ host?: string } = $props();
 
-  type Layout = 'cards' | 'mini' | 'rows';
+  type Layout = 'mini' | 'rows';
   const LKEY = 'linager.layout';
   const GKEY = 'linager.dashboard.group';
 
@@ -63,11 +62,11 @@
   let layout = $state<Layout>(((): Layout => {
     try {
       const v = getPref(LKEY);
-      if (v === 'cards' || v === 'mini' || v === 'rows') return v;
+      if (v === 'mini' || v === 'rows') return v;
     } catch {
       // no storage
     }
-    return 'cards';
+    return 'mini'; // "cards" (the big cards, gone) too
   })());
 
   function setLayout(l: Layout): void {
@@ -81,7 +80,7 @@
       const hidden = pending?.card.id; // taken off, waiting for the end of the undo time
       cards = hidden ? d.items.filter((c) => c.id !== hidden) : d.items;
       groups = g;
-      if (group !== 'all' && !g.some((x) => String(x.id) === group)) setGroup('all'); // the folder was deleted
+      if (group !== 'all' && group !== 'none' && !g.some((x) => String(x.id) === group)) setGroup('all'); // the folder was deleted
       failed = false;
     } catch {
       failed = true;
@@ -293,14 +292,14 @@
       const lv = levelOf(c);
       if (filter === 'bad' && !(c.online && lv !== 'ok')) return false;
       if (filter === 'off' && c.online) return false;
-      if (inGroup && !(c.group_id !== null && inGroup.has(c.group_id))) return false;
+      if (group === 'none' ? c.group_id !== null && knownGroups.has(c.group_id) : inGroup && !(c.group_id !== null && inGroup.has(c.group_id))) return false;
       const needle = q.trim().toLowerCase();
       return !needle || `${c.name} ${c.address}`.toLowerCase().includes(needle);
     }),
   );
   // the filter by a folder includes everything under it
-  const inGroup = $derived(group === 'all' ? null : subtreeIds(groups, Number(group)));
-  const groupOptions = $derived(folderOptions(groups, t('dash.group.all'), 'all'));
+  const inGroup = $derived(group === 'all' || group === 'none' ? null : subtreeIds(groups, Number(group)));
+  const knownGroups = $derived(new Set(groups.map((g) => g.id)));
   const cpuSpark = $derived.by(() => {
     const online = cards.filter((c) => c.online && c.spark.length > 0);
     if (online.length === 0) return null;
@@ -309,7 +308,9 @@
   });
 </script>
 
-<div class="dash">
+<div class="dash" class:with-side={groups.length > 0}>
+{#if groups.length > 0}<DashFolders {groups} {cards} value={group} onselect={setGroup} />{/if}
+<div class="dash-main">
 <section class="tiles" aria-label="Summary">
   <div class="tile tone-{totals.offline > 0 ? 'crit' : 'ok'}">
     <div class="tile-h"><span>{t('dash.tile.online')}</span><Icon name="server" size={14} /></div>
@@ -341,12 +342,10 @@
     {/each}
   </div>
   <span class="grow"></span>
-  <CustomSelect value={group} options={groupOptions} icon="folders" onchange={setGroup} />
   <SearchField id="q" placeholder={t('dash.search')} bind:value={q} />
   {#if isAdmin()}<button class="btn sm" class:primary={editing} type="button" aria-pressed={editing} onclick={toggleEdit}><Icon name={editing ? 'check' : 'pencil'} size={14} />{editing ? t('dash.done') : t('dash.edit')}</button>
   <button class="btn sm" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
   <div class="seg">
-    <button type="button" aria-pressed={layout === 'cards'} title={t('dash.layout.cards')} onclick={() => setLayout('cards')}><Icon name="layout-grid" size={14} /></button>
     <button type="button" aria-pressed={layout === 'mini'} title={t('dash.layout.mini')} onclick={() => setLayout('mini')}><Icon name="layers" size={14} /></button>
     <button type="button" aria-pressed={layout === 'rows'} title={t('dash.layout.rows')} onclick={() => setLayout('rows')}><Icon name="rows-3" size={14} /></button>
   </div>
@@ -362,21 +361,15 @@
   <div class="empty"><Icon name="search" size={26} /><p>{t('dash.nothing')}</p></div>
 {:else if layout === 'rows'}
   <div class="tbl-wrap fill"><Rows cards={shown} {now} edit={rowEdit} agents={agentFlags} onmenu={showMenu} onopen={openIn} /></div>
-{:else if layout === 'mini'}
+{:else}
   <div class="dash-scroll"><div class="grid mini-grid">{#each shown as c (c.id)}
     <div class="slot" class:editing class:over={editing && overId === c.id && dragId !== c.id} class:dragging={dragId === c.id} draggable={editing} role="presentation" oncontextmenu={(e) => showMenu(e, c)} ondragstart={(e) => dragStart(e, c.id)} ondragover={(e) => dragOver(e, c.id)} ondrop={(e) => drop(e, c.id)} ondragend={dragEnd}>
       <Mini card={c} {editing} agent={agentFlags[c.id] ?? null} onopen={openIn} />
       {#if editing}<EditBar card={c} index={visibleIndex(c.id)} count={shown.length} {groups} onmove={(d) => move(c.id, d)} ongroup={(v) => void setCardGroup(c, v)} onremove={() => void removeCard(c)} ondelete={() => deleteCard(c)} />{/if}
     </div>
   {/each}</div></div>
-{:else}
-  <div class="dash-scroll"><div class="grid">{#each shown as c (c.id)}
-    <div class="slot" class:editing class:over={editing && overId === c.id && dragId !== c.id} class:dragging={dragId === c.id} draggable={editing} role="presentation" oncontextmenu={(e) => showMenu(e, c)} ondragstart={(e) => dragStart(e, c.id)} ondragover={(e) => dragOver(e, c.id)} ondrop={(e) => drop(e, c.id)} ondragend={dragEnd}>
-      <Card card={c} {now} {editing} agent={agentFlags[c.id] ?? null} onopen={openIn} />
-      {#if editing}<EditBar card={c} index={visibleIndex(c.id)} count={shown.length} {groups} onmove={(d) => move(c.id, d)} ongroup={(v) => void setCardGroup(c, v)} onremove={() => void removeCard(c)} ondelete={() => deleteCard(c)} />{/if}
-    </div>
-  {/each}</div></div>
 {/if}
+</div>
 </div>
 
 {#if pickFolderFor}

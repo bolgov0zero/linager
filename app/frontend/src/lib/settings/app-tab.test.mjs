@@ -13,6 +13,8 @@ test('the tab "Application" has no explaining paragraphs: the hints are behind "
   assert.match(s, /data-tip=\{t\('set\.tray\.tip'\)\}/);
   assert.match(s, /aria-expanded=\{notesOpen\}/);
   assert.match(s, /aria-expanded=\{tokenOpen\}/);
+  assert.match(s, /class="u-row"/); // the version line and the lines of the controls do not wrap
+  assert.match(s, /class="u-ctl"/);
   assert.match(s, /role="radiogroup"/);
 });
 

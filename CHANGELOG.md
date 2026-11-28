@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0-beta.6
+
+- Change (desktop application): **the dashboard has the tree of folders on the left** ("All servers" on top, the folders with the number of servers, "No folder" at the end; folded folders are remembered; no tree when there are no folders). **The select of a folder above the servers is gone, and so is the view "Cards"**: what is left is the compact cards and the rows (the old choice opens the compact cards).
+- Change (desktop application): **the blocks of updates in Settings are compact and never wrap.** The application, the server and the agents have one line per row at any width of the window: a long text has a short twin, the less important facts go away in the order of their weight, the rest is cut with dots. The controls of the agents are one compact line with a gap above the table. The table of the agents has fixed columns and three states with a mark (in progress, done with a check, error with a cross) instead of the words and the steps; the details are in the hint over the state.
+- Change (desktop application): **the empty Console says what the mode opens**, with the icon of the mode (it was one text about a server and a terminal for all): the terminal, the remote desktop of a Windows computer, the Assistant, a web resource; the favorites have a universal text ("Pick a record from the favorites").
+- Fix (desktop application): **the button "Fit to width" stopped working after a change of the scale.** It computed the width from what the page said at the current scale, and at another scale that is not the width of the page (at 50% the window of the page is twice as wide and nothing overflows). Now the button always fits again: the scale goes to 100%, the page is asked to measure itself (a new message `measure`; the page also reports a change of its window at once, it waited for a timer before) and is fitted by that. It no longer switches the mode off when it is pressed twice.
+
 ## 1.5.0-beta.5
 
 - Fix (desktop application): **the buttons "edit" and "delete" of a resource** were not centred vertically in the row of the list.

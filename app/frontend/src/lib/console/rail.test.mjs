@@ -51,3 +51,18 @@ test('the texts exist in both languages, and the first section is Servers with t
   assert.equal(en['nav.dashboard'], 'Servers');
   assert.match(read('../Shell.svelte'), /<Icon name="server" size=\{15\} \/>\{t\('nav\.dashboard'\)\}/);
 });
+
+test('the empty console says what each mode opens, with the icon of the mode, and the favourites say it for any of them', () => {
+  const c = read('./Console.svelte');
+  assert.match(c, /<div class="empty big" data-mode=\{con\.mode\}><Icon name=\{RAIL\.find\(\(m\) => m\.id === con\.mode\)!\.icon\} size=\{28\} \/><h3>\{t\(`pult\.placeholder\.\$\{con\.mode\}`\)\}/);
+  const ru = JSON.parse(read('../locales/ru.json')), en = JSON.parse(read('../locales/en.json'));
+  const texts = new Set();
+  for (const m of ['fav', 'term', 'rdp', 'asst', 'web']) {
+    for (const k of [`pult.placeholder.${m}`, `pult.placeholder.${m}.sub`]) {
+      assert.ok(ru[k] && en[k], k);
+      texts.add(ru[k]);
+    }
+  }
+  assert.equal(texts.size, 10); // every text is its own
+  assert.doesNotMatch(ru['pult.placeholder.fav'] + ru['pult.placeholder.fav.sub'], /сервер|терминал|RDP/i); // the favourites hold records of every mode
+});

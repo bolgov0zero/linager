@@ -27,7 +27,7 @@ test('the folder chosen on the Servers page is kept and forgotten when the folde
   assert.match(d, /let group = \$state\(getPref\(GKEY\) \|\| 'all'\)/);
   assert.match(d, /setPref\(GKEY, v\)/);
   assert.match(d, /!g\.some\(\(x\) => String\(x\.id\) === group\)\) setGroup\('all'\)/);
-  assert.match(d, /onchange=\{setGroup\}/);
+  assert.match(d, /onselect=\{setGroup\}/);
 });
 
 test('the padding of the terminal is on the .xterm element, which is the only one FitAddon takes off', () => {

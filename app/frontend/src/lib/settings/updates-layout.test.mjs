@@ -17,16 +17,44 @@ test('the tab "Updates" is the summary card, the tabs and one section at a time'
   assert.match(s, /onclick=\{check\}/);
 });
 
-test('the summary card shows the version, what is available and the facts; the less important ones fold in a narrow window', () => {
+test('the summary card shows the version, what is available and the facts, all in one line', () => {
   const s = src('./UpdServerPanel.svelte');
   assert.match(s, /class="panel hero"/);
   assert.match(s, /st\.upd\.srv\.availableShort/);
-  assert.match(s, /class="ufact fx-extra"/);
-  assert.match(s, /class:open=\{detailsOpen\}/);
+  assert.match(s, /class="ufact p1"/); // the facts go away by their weight, no fold and no second line
+  assert.doesNotMatch(s, /detailsOpen/);
   assert.doesNotMatch(s, /oncheck/);
   const css = src('../../app.css');
-  assert.match(css, /container-type:inline-size/);
-  assert.match(css, /@container \(max-width: 640px\)/);
+  assert.match(css, /container-type:inline-size;container-name:upd/);
+  assert.match(css, /@container upd \(max-width: 640px\)/);
+});
+
+test('no line of the update blocks wraps: the rows do not wrap, long texts have short twins, the rest is cut with dots', () => {
+  const css = src('../../app.css');
+  assert.match(css, /\.h-row,\.h-facts,\.a-ctl,\.u-row,\.u-ctl\{display:flex;[^}]*flex-wrap:nowrap\}/);
+  assert.match(css, /\.h-row>\*,\.h-facts>\*,\.a-ctl>\*,\.u-row>\*,\.u-ctl>\*\{flex:none;white-space:nowrap\}/);
+  for (const f of ['./AppSection.svelte', './UpdServerPanel.svelte', './UpdAgentsPanel.svelte']) {
+    const s = src(f);
+    assert.match(s, /class="t-long"/, f);
+    assert.match(s, /class="t-short"/, f);
+  }
+  assert.match(src('./UpdAgentsPanel.svelte'), /class="dim one"/); // the intro is one line
+  assert.match(css, /@container app \(max-width: 640px\)/);
+  const ru = JSON.parse(src('../locales/ru.json')), en = JSON.parse(src('../locales/en.json'));
+  for (const k of ['set.upd.autoShort', 'st.upd.srv.updateShort', 'st.upd.agents.stopOnErrorShort', 'st.upd.agents.runSelectedShort', 'st.upd.agents.runAllShort']) assert.ok(ru[k] && en[k], k);
+});
+
+test('the table of the agents: columns of a fixed width, three states (going on, up to date, an error) with a mark, no column of progress', () => {
+  const a = src('./UpdAgentsPanel.svelte');
+  assert.match(a, /<colgroup>/);
+  assert.doesNotMatch(a, /colProgress|class="prow"|UpdAgentSteps|upb/);
+  assert.match(a, /type St = 'run' \| 'ok' \| 'err' \| ''/);
+  for (const [status, st] of [['updating', 'run'], ['queued', 'run'], ['current', 'ok'], ['failed', 'err'], ['rollback', 'err'], ['unsupported', 'err']]) {
+    assert.match(a, new RegExp(`case '${status}':[\\s\\S]*?return '${st}'`), status);
+  }
+  assert.match(src('../../app.css'), /\.uag\{table-layout:fixed;width:100%\}/);
+  const ru = JSON.parse(src('../locales/ru.json')), en = JSON.parse(src('../locales/en.json'));
+  for (const k of ['st.upd.ag3.run', 'st.upd.ag3.ok', 'st.upd.ag3.err']) assert.ok(ru[k] && en[k], k);
 });
 
 test('the agents, the cache and the history are plain panels (no folds)', () => {
@@ -47,9 +75,12 @@ test('the channel is named in the language of the interface, not by the raw valu
   assert.match(src('./UpdatesSection.svelte'), /set\.upd\.ch\.\$\{info\.channel\}/);
 });
 
-test('the buttons of the rollout stay together (they wrap as one group) and the summary has no backup fact', () => {
+test('the buttons of the rollout stand at the right of one line, and the summary has no backup fact', () => {
   const a = src('./UpdAgentsPanel.svelte');
-  assert.match(a, /<span class="upd-act">/);
-  assert.match(src('../../app.css'), /\.upd-act\{[^}]*margin-left:auto/);
+  assert.match(a, /<span class="grow"><\/span>\s*<button class="btn sm"[^>]*>[\s\S]*?<button class="btn sm primary"/);
   assert.doesNotMatch(src('./UpdServerPanel.svelte'), /st\.upd\.srv\.backup/); // the server does not make that backup: the fact was always empty
+});
+
+test('the controls of the agents are kept apart from the table by a gap', () => {
+  assert.match(src('../../app.css'), /\.upd-agents\{display:flex;flex-direction:column;gap:12px/);
 });

@@ -45,6 +45,11 @@
     if (!frame || ev.source !== frame.contentWindow || d?.lgr !== 'form') return;
     form = { found: !!d.found, user: !!d.user, submit: !!d.submit };
     size = { sw: Number(d.sw) || 0, cw: Number(d.cw) || 0 };
+    if (measuring && zoom === 1) {
+      measuring = false;
+      if (box && size.sw > size.cw + 1) setZoom(fitZoom(box.clientWidth, size.sw));
+      return;
+    }
     autoFit();
   }
   // "fit to width" is on by default: while it is on, a page that scrolls sideways is made smaller until it does not, whenever it says so. A
@@ -60,11 +65,15 @@
     const z = fitZoom(box.clientWidth, size.sw);
     if (z < zoom - 0.005) setZoom(z);
   }
-  /** The button: on, the page is fitted at once (one that fits goes back to 100%); off, the scale stays as it is. */
+  // The button fits the page now, from the size it has at 100%: what the page says at another scale is not its own width (at 50% the
+  // window of the page is twice as wide, and nothing overflows). So the scale goes to 100%, the page is asked to measure itself after the
+  // layout has settled, and the answer is what the page is fitted by.
+  let measuring = false;
   function toggleFit(): void {
-    if (fitOn) return setFit(false);
     setFit(true);
-    if (box) setZoom(size.sw > size.cw + 1 ? fitZoom(box.clientWidth, size.sw) : 1);
+    measuring = true;
+    setZoom(1);
+    setTimeout(() => frame?.contentWindow?.postMessage({ lgr: 'measure' }, url ? new URL(url).origin : '*'), 250);
   }
   /** A scale chosen by hand. */
   function manual(z: number): void {

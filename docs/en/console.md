@@ -1,6 +1,6 @@
 # The Console view
 
-The dashboard has three views, picked in the top bar: **Cards**, **Grid** and **Console**. The Console is made for work, not for watching: no tiles, only a list of servers and the session of the tab you are in. Terminals, RDP and the Assistant of many servers sit side by side in tabs, with no dozen browser tabs. The Console is not shown on a phone.
+The dashboard has three views, picked in the top bar: **Cards** (the compact ones), **Rows** and **Console**. The Console is made for work, not for watching: no tiles, only a list of servers and the session of the tab you are in. Terminals, RDP and the Assistant of many servers sit side by side in tabs, with no dozen browser tabs. The Console is not shown on a phone.
 
 ![The Console view](../screenshots/en/console.png)
 

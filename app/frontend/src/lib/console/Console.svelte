@@ -321,7 +321,7 @@
         </div>
       {/each}
       {#if con.tabs.length === 0}
-        <div class="empty big"><Icon name="square-terminal" size={28} /><h3>{t('pult.placeholder')}</h3><p>{t('pult.placeholderSub')}</p></div>
+        <div class="empty big" data-mode={con.mode}><Icon name={RAIL.find((m) => m.id === con.mode)!.icon} size={28} /><h3>{t(`pult.placeholder.${con.mode}`)}</h3><p>{t(`pult.placeholder.${con.mode}.sub`)}</p></div>
       {/if}
     </div>
   </section>
