@@ -18,6 +18,7 @@ const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem
     { text: t.modules, link: `${p}/modules` },
     { text: t.menu, link: `${p}/menu` },
     { text: t.console, link: `${p}/console` },
+    { text: t.web, link: `${p}/web` },
     { text: t.keys, link: `${p}/keys` },
     { text: t.windows, link: `${p}/windows` },
   ] },
@@ -28,7 +29,7 @@ const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem
   { text: t.ref, items: [{ text: t.architecture, link: `${p}/architecture` }] },
 ];
 
-const docsMatch = (p: string) => `^${p}/(introduction|install|proxy|access|devices|connection|app|ios|modules|menu|console|keys|windows|updates|security|architecture)`;
+const docsMatch = (p: string) => `^${p}/(introduction|install|proxy|access|devices|connection|app|ios|modules|menu|console|web|keys|windows|updates|security|architecture)`;
 
 export default defineConfig({
   srcDir: 'content',
@@ -58,7 +59,7 @@ export default defineConfig({
         sidebar: sidebar('', {
           start: 'Getting started', guides: 'Guides', ops: 'Operations', ref: 'Reference',
           introduction: 'Introduction', install: 'Installation', proxy: 'Reverse proxy', access: 'Admin panel access', devices: 'Devices', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application',
-          modules: 'Agent modules', menu: 'Terminal menu', console: 'The Console view', keys: 'Keys', windows: 'Windows agent', updates: 'Updates and backups', security: 'Security', architecture: 'Architecture',
+          modules: 'Agent modules', menu: 'Terminal menu', console: 'The Console view', web: 'Web resources', keys: 'Keys', windows: 'Windows agent', updates: 'Updates and backups', security: 'Security', architecture: 'Architecture',
         }),
         outline: { label: 'On this page', level: [2, 3] },
         docFooter: { prev: 'Previous', next: 'Next' },
@@ -79,7 +80,7 @@ export default defineConfig({
         sidebar: sidebar('/ru', {
           start: 'Начало работы', guides: 'Руководства', ops: 'Эксплуатация', ref: 'Справочник',
           introduction: 'Введение', install: 'Установка', proxy: 'Обратный прокси', access: 'Доступ к админке', devices: 'Устройства', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS',
-          modules: 'Модули агента', menu: 'Меню в терминале', console: 'Вид «Консоль»', keys: 'Ключи', windows: 'Агент для Windows', updates: 'Обновления и бэкапы', security: 'Безопасность', architecture: 'Архитектура',
+          modules: 'Модули агента', menu: 'Меню в терминале', console: 'Вид «Консоль»', web: 'Веб-ресурсы', keys: 'Ключи', windows: 'Агент для Windows', updates: 'Обновления и бэкапы', security: 'Безопасность', architecture: 'Архитектура',
         }),
         outline: { label: 'На этой странице', level: [2, 3] },
         docFooter: { prev: 'Назад', next: 'Дальше' },

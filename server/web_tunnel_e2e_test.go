@@ -23,7 +23,7 @@ func checkWebTunnel(t *testing.T, api *apiClient, serverID string) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		_, _ = io.WriteString(w, "hello "+r.Host)
+		_, _ = io.WriteString(w, "hello "+r.Host) //nolint:gosec // a test handler
 	}))
 	defer page.Close()
 	addr := strings.TrimPrefix(page.URL, "http://")
