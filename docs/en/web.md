@@ -5,8 +5,8 @@ Many web interfaces can only be reached from one server: Grafana on `127.0.0.1:3
 ## How it works
 
 1. An administrator turns the intermediary **on** for a server (the settings of the server, the section **Intermediary**).
-2. In the section **Web** an administrator adds a **resource**: a name, an icon (the Lucide set), the server the connection goes through, the address (`http://127.0.0.1:3000/`) and who may open it.
-3. A person opens the resource: it gets a tab in the Console (the mode **Web**). Under the tab is a route: *this computer → the server → the resource*. The dashes move while it connects and while the page reloads; where the way is closed the line breaks (the server is offline, or the resource does not answer). The button at the right edge refreshes the page.
+2. In the section **Web** an administrator adds a **resource**: a name, an icon (more than 90 of the Lucide set; the block of icons scrolls), the server the connection goes through, the address (`http://127.0.0.1:3000/`) and who may open it.
+3. A person opens the resource: it gets a tab in the Console (the mode **Web**). Under the tab is a route: *this computer → the server → the resource*. To the right of the resource is a badge with a key and a dot: **green for https, red for http** (with http everything, a password too, goes unencrypted from the server to the resource). The dashes move while it connects and while the page reloads; where the way is closed the line breaks (the server is offline, or the resource does not answer). The button at the right edge refreshes the page.
 
 The address is opened **from the server itself**: `127.0.0.1` in the address is that server, not your computer.
 
@@ -35,12 +35,12 @@ When a page has a **login form**, the **key** button appears at the right edge o
 
 ## Zoom
 
-Next to **Refresh**: **−**, the scale (a click returns **100%**) and **+**, from 50% to 200%. The scale is kept for each resource.
+Next to **Refresh**: **−**, **Fit to width**, the scale (a click returns **100%**) and **+**, from 50% to 200%. The scale is kept for each resource. **Fit to width** is **on by default**: a page that scrolls sideways is made smaller until it does not (down to 25%), whenever it says so; choosing a scale by hand (**−**, **+**, **100%**) turns it off, the button turns it on again and fits the page at once (a page that already fits goes back to 100%). The button **Open in the browser** opens the same page in the browser of the system (it works while the tab is open): for a page that does not work in a frame.
 
 ## Limits and notes
 
 - The intermediary is for **Linux** servers (the agent module `proxy`; on by default in `agent.yaml`). An older agent has no such module: the settings say to update it.
-- The page is shown in a frame behind a small proxy on a local address of the application. The proxy puts the right `Host` on the requests, turns the redirects of the resource back, keeps the cookies of the resource itself (the page does not see them, they are not shared between resources) and takes off `X-Frame-Options` and `frame-ancestors`, so the page can be shown in the tab. It changes nothing in the pages except one thing: it puts a small script into HTML pages that finds the login form (see above). The address of a resource is not reachable by anyone else: it needs a secret that only the frame has.
+- The page is shown in a frame behind a small proxy on a local address of the application. The proxy puts the right `Host` on the requests, turns the redirects of the resource back, keeps the cookies of the resource itself (the page does not see the ones marked HttpOnly; a cookie that scripts may read is given to the page too, because the pages of old devices read their own cookies, and such cookies are shared by the resources of the application, as all cookies of one host are) and takes off `X-Frame-Options` and `frame-ancestors`, so the page can be shown in the tab. It changes nothing in the pages except one thing: it puts a small script into HTML pages that finds the login form (see above). The address of a resource is not reachable by anyone else: it needs a secret that only the frame has.
 - The certificate of an `https://` resource is **not verified** (internal interfaces mostly have their own): the way to it goes through the tunnel of the server and the agent.
 - The button **Refresh** loads the last page that was opened in the frame (a page of a single-page application starts from its start address).
 - A page that asks for a login and password of the browser (HTTP Basic) may not work in the frame.

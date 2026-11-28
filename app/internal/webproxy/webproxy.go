@@ -84,7 +84,7 @@ func Start(address string, dial Dial) (*Instance, error) {
 	i.tr = &http.Transport{
 		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
 		DialTLSContext:      i.dialTLS,
-		MaxConnsPerHost:     12,
+		MaxConnsPerHost:     6, // as a browser: a small web server of a device does not take more
 		IdleConnTimeout:     30 * time.Second,
 		DisableCompression:  true, // the page asks for what it understands, and gets it as it is
 		ForceAttemptHTTP2:   false,
@@ -214,9 +214,22 @@ func (i *Instance) rewrite(pr *httputil.ProxyRequest) {
 	pr.Out.URL.Host = i.target.Host
 	pr.Out.Host = i.target.Host
 	origin := i.target.Scheme + "://" + i.target.Host
+	// the cookies of the resource: the ones its pages set themselves (a script of an old device does) and the ones it set in its answers,
+	// which stay here; the secret of this address is not passed on
+	seen := map[string]*http.Cookie{}
+	var names []string
+	for _, c := range append(pr.In.Cookies(), i.jar.Cookies(pr.Out.URL)...) {
+		if strings.HasPrefix(c.Name, "lgr_") {
+			continue
+		}
+		if seen[c.Name] == nil {
+			names = append(names, c.Name)
+		}
+		seen[c.Name] = c
+	}
 	pr.Out.Header.Del("Cookie")
-	for _, c := range i.jar.Cookies(pr.Out.URL) {
-		pr.Out.AddCookie(c)
+	for _, n := range names {
+		pr.Out.AddCookie(seen[n])
 	}
 	if o := pr.Out.Header.Get("Origin"); o != "" {
 		pr.Out.Header.Set("Origin", origin)
@@ -238,10 +251,19 @@ var (
 // modify turns the answer back to the loopback address: cookies stay here, a page may be shown in a frame, a redirect to the
 // resource comes back to this address.
 func (i *Instance) modify(resp *http.Response) error {
-	if cs := resp.Cookies(); len(cs) > 0 {
+	cs := resp.Cookies()
+	if len(cs) > 0 {
 		i.jar.SetCookies(resp.Request.URL, cs)
 	}
 	resp.Header.Del("Set-Cookie")
+	// a cookie that scripts may read (not HttpOnly) is also given to the page: the pages of old devices read their own cookies. The
+	// others stay here, out of reach of the page.
+	for _, c := range cs {
+		if !c.HttpOnly {
+			c.Domain, c.Secure, c.SameSite = "", false, 0
+			resp.Header.Add("Set-Cookie", c.String())
+		}
+	}
 	resp.Header.Del("X-Frame-Options")
 	resp.Header.Del("Strict-Transport-Security")
 	for _, h := range headCSP {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0-beta.5
+
+- Fix (desktop application): **the buttons "edit" and "delete" of a resource** were not centred vertically in the row of the list.
+- New (desktop application): **"Fit to width", on by default.** The page tells how wide it needs to be, and a page that scrolls sideways is made smaller until it does not (down to 25%), whenever it says so. A scale chosen by hand (−, +, 100%) turns it off; the button (it shows when it is on) turns it on again and fits the page at once.
+- New (desktop application, server): **more than 90 icons for a resource** (it was 24), and the block of icons in the dialog scrolls (the list is the same in the application and on the server).
+- New (desktop application): **the badge of the scheme** to the right of the globe in the route of a resource: a key and a dot, **green for https and red for http** (with http a password goes unencrypted from the server to the resource).
+- New (desktop application): **"Open in the browser"** in the route of a web resource: the same page in the browser of the system, for a page that does not work in a frame.
+- Fix (desktop application): **pages of old devices (a Cisco switch) that did not open** ("blank blue page"). The proxy did not pass on the cookies that a page sets itself by a script, and kept from the page the cookies that its scripts read; now a cookie that is not HttpOnly goes to the page too (without the domain and Secure), the cookies of the page go on to the resource, and the proxy opens at most 6 connections at once, as a browser does, because a small web server of a device does not take more. This is a guess at the cause: if the page still does not open, try "Open in the browser" and tell what you see.
+
 ## 1.5.0-beta.4
 
 - Fix (desktop application): **the folder in the badge of a server in the section Web** had a frame around its name (its class `.fp` is the bordered box of a fingerprint); it is plain text next to the name of the server now.

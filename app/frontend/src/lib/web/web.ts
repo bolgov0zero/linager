@@ -6,6 +6,12 @@ import { t } from '../i18n.svelte';
 export const WEB_ICONS = [
   'globe', 'activity', 'gauge', 'chart-line', 'database', 'hard-drive', 'server', 'container', 'box', 'blocks', 'git-branch', 'bug',
   'router', 'network', 'radio', 'cctv', 'printer', 'house', 'shield-check', 'lock', 'scroll-text', 'wrench', 'cloud', 'bot',
+  'mail', 'camera', 'video', 'shield', 'laptop', 'monitor-cog', 'store', 'book-open', 'calendar', 'chart-bar', 'chart-pie', 'code',
+  'users', 'user', 'tv', 'speaker', 'music', 'thermometer', 'zap', 'battery-charging', 'plug', 'usb', 'bluetooth', 'antenna',
+  'radio-tower', 'satellite-dish', 'workflow', 'git-merge', 'package', 'truck', 'newspaper', 'map', 'lightbulb', 'fan', 'flame', 'droplets',
+  'sun', 'moon', 'alarm-clock', 'fingerprint-pattern', 'scan-line', 'qr-code', 'cable', 'server-cog', 'database-backup', 'cloud-upload', 'cloud-cog', 'folder-open',
+  'files', 'table', 'layout-dashboard', 'ticket', 'message-square', 'phone', 'headphones', 'gamepad-2', 'building-2', 'factory', 'warehouse', 'microchip',
+  'circuit-board', 'boxes', 'puzzle', 'rocket', 'flask-conical', 'brain', 'sparkles',
 ] as const;
 
 /** The scales of a page in a tab (1 is 100%). */
@@ -15,6 +21,12 @@ export const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as 
 export function zoomStep(cur: number, dir: 1 | -1): number {
   if (dir === 1) return ZOOMS.find((z) => z > cur + 1e-9) ?? ZOOMS[ZOOMS.length - 1];
   return [...ZOOMS].reverse().find((z) => z < cur - 1e-9) ?? ZOOMS[0];
+}
+
+/** The scale at which a page that needs `need` pixels fits into `room` pixels (not below 25%), to two places. */
+export function fitZoom(room: number, need: number): number {
+  if (!(room > 0) || !(need > 0)) return 1;
+  return Math.max(0.25, Math.min(2, Math.floor((room / need) * 100) / 100));
 }
 
 export type Level = 'ok' | 'warn' | 'crit' | 'off' | 'chk';

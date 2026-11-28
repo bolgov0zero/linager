@@ -3186,5 +3186,10 @@
   "web.key": "Fill the login and password from a key",
   "web.key.none": "There is no login form on the page",
   "keys.type.web": "Web",
-  "keys.use.web": "For the login form of a web resource (the key button in a Web tab). Keys of the types Any and RDP have a login and a password too and can be picked there as well."
+  "keys.use.web": "For the login form of a web resource (the key button in a Web tab). Keys of the types Any and RDP have a login and a password too and can be picked there as well.",
+  "web.fit": "Fit to width: the page is fitted to the width of the tab",
+  "web.browser": "Open in the browser",
+  "web.browser.failed": "Could not open the browser",
+  "web.scheme.https": "The connection to the resource is HTTPS: encrypted",
+  "web.scheme.http": "The connection to the resource is HTTP: not encrypted, a password goes as plain text"
 }

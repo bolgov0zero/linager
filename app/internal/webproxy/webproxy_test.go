@@ -19,8 +19,9 @@ func backend(t *testing.T) (*httptest.Server, *[]string) {
 		hosts = append(hosts, r.Host+"|"+r.Header.Get("Origin")+"|"+r.Header.Get("Cookie"))
 		switch r.URL.Path {
 		case "/login":
-			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "abc", Path: "/", HttpOnly: true}) //nolint:gosec // a test handler
-			http.Redirect(w, r, "http://"+r.Host+"/home", http.StatusFound)                       //nolint:gosec // a test handler
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "abc", Path: "/", HttpOnly: true})                       //nolint:gosec // a test handler
+			http.SetCookie(w, &http.Cookie{Name: "lang", Value: "en", Path: "/", Domain: "example.test", Secure: true}) //nolint:gosec // a test handler
+			http.Redirect(w, r, "http://"+r.Host+"/home", http.StatusFound)                                             //nolint:gosec // a test handler
 		case "/other":
 			http.Redirect(w, r, "https://elsewhere.example/x", http.StatusFound)
 		case "/login-page":
@@ -115,12 +116,12 @@ func TestProxyGateAndMending(t *testing.T) {
 	}
 	// a redirect to the resource itself comes back here; a cookie of the resource stays in the proxy
 	r, _ = get(t, c, "http://"+i.Addr()+"/login", nil)
-	if r.Header.Get("Location") != "http://"+i.Addr()+"/home" || r.Header.Get("Set-Cookie") != "" {
-		t.Fatalf("redirect %q, cookie %q", r.Header.Get("Location"), r.Header.Get("Set-Cookie"))
+	if cc := r.Header.Values("Set-Cookie"); r.Header.Get("Location") != "http://"+i.Addr()+"/home" || len(cc) != 1 || cc[0] != "lang=en; Path=/" {
+		t.Fatalf("redirect %q, cookies %q: the page gets the cookie it may read, without the domain and Secure, and not the HttpOnly one", r.Header.Get("Location"), r.Header.Values("Set-Cookie"))
 	}
 	get(t, c, "http://"+i.Addr()+"/app", map[string]string{"Cookie": "page=own", "Origin": "http://" + i.Addr()})
 	last := (*seen)[len(*seen)-1]
-	if parts := strings.Split(last, "|"); parts[1] != "http://"+addr || parts[2] != "sid=abc" {
+	if parts := strings.Split(last, "|"); parts[1] != "http://"+addr || parts[2] != "page=own; lang=en; sid=abc" {
 		t.Fatalf("origin and cookie of the request: %q", last)
 	}
 	// somewhere else stays somewhere else

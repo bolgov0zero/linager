@@ -12,7 +12,7 @@ const en = JSON.parse(read('../locales/en.json'));
 test('the icons of the pack are the ones the server accepts', () => {
   const ts = [...read('./web.ts').match(/WEB_ICONS = \[([\s\S]*?)\] as const/)[1].matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
   const go = [...read('../../../../../server/api_web.go').match(/var webIcons = \[\]string\{([\s\S]*?)\}/)[1].matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
-  assert.equal(ts.length, 24);
+  assert.ok(ts.length >= 80 && new Set(ts).size === ts.length); // many icons, each once
   assert.deepEqual(ts, go);
 });
 
@@ -71,7 +71,7 @@ test('the zoom of a page: steps from the list, 100% resets, kept per resource, t
   const p = read('./WebPane.svelte');
   assert.match(p, /linager\.webzoom\.\$\{resId\}/);
   assert.match(p, /style="width:\{100 \/ zoom\}%;height:\{100 \/ zoom\}%;transform:scale\(\{zoom\}\)"/);
-  assert.match(p, /onclick=\{\(\) => setZoom\(1\)\}>\{Math\.round\(zoom \* 100\)\}%/);
+  assert.match(p, /onclick=\{\(\) => manual\(1\)\}>\{Math\.round\(zoom \* 100\)\}%/); // 100% is a scale by hand: it turns the fit off
   assert.ok(p.indexOf('wzoom') < p.indexOf("t('web.refresh')")); // the buttons stand next to Refresh, before it
 });
 
@@ -90,6 +90,25 @@ test('the folder in the badge of a server has a class of its own: ".fp" is the b
   assert.match(read('./WebSection.svelte'), /<span class="sb-fp">/);
   assert.doesNotMatch(read('./WebSection.svelte'), /class="fp"/);
   assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.sb \.sb-fp\{/);
+});
+
+test('the fit button uses the size the page reports; the buttons of a row stand in one centred line; a resource can be opened in the browser', () => {
+  const p = read('./WebPane.svelte');
+  assert.match(p, /getPref\(`linager\.webfit\.\$\{resId\}`\) !== '0'/); // on by default
+  assert.match(p, /if \(!fitOn \|\| !box \|\| size\.sw <= size\.cw \+ 1\) return;/);
+  assert.match(p, /function manual\(z: number\): void \{\s*setFit\(false\);/); // a scale by hand turns it off
+  assert.match(p, /onclick=\{toggleFit\}/);
+  assert.match(p, /native\.webBrowser\(resId\)/);
+  assert.match(read('./WebSection.svelte'), /<td class="ac"><div class="acw">/);
+  assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.web-tbl \.acw\{display:flex;align-items:center/);
+  assert.match(readFileSync(new URL('../../../../internal/webproxy/loginform.js', import.meta.url), 'utf8'), /sw: sw, cw: cw/);
+});
+
+test('the route has a badge of the scheme (a key and a dot, red for http, green for https), and the block of icons scrolls', () => {
+  const p = read('./WebPane.svelte');
+  assert.match(p, /<span class="sb sch"[^>]*><Icon name="key-round" size=\{13\} \/><span class="dot" class:crit=\{!secure\}><\/span><\/span>/);
+  assert.ok(p.indexOf('name="globe"') < p.indexOf('class="sb sch"')); // to the right of the globe
+  assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.web-icons\{[^}]*max-height:\d+px;overflow-y:auto/);
 });
 
 test('the section Web is the third section of the top bar, and an operator gets no buttons to change', () => {

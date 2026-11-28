@@ -133,6 +133,7 @@ func main() {
 			w.SetPosition(x, y)
 			return nil
 		}
+		opts.OpenBrowser = func(url string) error { return wins.app.Browser.OpenURL(url) }
 		opts.PickFile = func(ext string) (string, bool, error) {
 			path, err := wins.app.Dialog.OpenFile().AddFilter("Linager keys", "*"+ext).CanChooseFiles(true).CanChooseDirectories(false).PromptForSingleSelection()
 			return path, path != "", err

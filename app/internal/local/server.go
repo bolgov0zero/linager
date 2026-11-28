@@ -50,6 +50,8 @@ type Options struct {
 	PickFile func(ext string) (path string, ok bool, err error)
 	// OpenWindow opens (or raises) a native window of a kind ("terminal") for a server; nil in the headless run.
 	OpenWindow func(kind, id, title, arg string) error
+	// OpenBrowser opens an address in the browser of the system (a web resource that does not work in a frame); nil in the headless run.
+	OpenBrowser func(url string) error
 	// Update checks for and installs a new version of the application; nil in the headless run (nothing to replace).
 	Update *update.Updater
 	// Tray keeps the connections of the tray; OnTray is called when what the tray shows may have changed (a connection, a
@@ -172,6 +174,7 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("DELETE /app/update/token", s.tokenDelete)
 	inner.HandleFunc("POST /app/web/open", s.webOpen)
 	inner.HandleFunc("POST /app/web/close", s.webClose)
+	inner.HandleFunc("POST /app/web/browser", s.webBrowser)
 	inner.HandleFunc("/api/", s.api)
 	if s.o.Assets != nil {
 		inner.Handle("/", http.FileServerFS(s.o.Assets))

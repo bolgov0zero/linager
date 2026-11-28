@@ -37,8 +37,18 @@ const (
 )
 
 // webIcons is the pack of the icons a resource can choose (Lucide names).
-var webIcons = []string{"globe", "activity", "gauge", "chart-line", "database", "hard-drive", "server", "container", "box", "blocks", "git-branch", "bug",
-	"router", "network", "radio", "cctv", "printer", "house", "shield-check", "lock", "scroll-text", "wrench", "cloud", "bot"}
+var webIcons = []string{
+	"globe", "activity", "gauge", "chart-line", "database", "hard-drive", "server", "container", "box", "blocks",
+	"git-branch", "bug", "router", "network", "radio", "cctv", "printer", "house", "shield-check", "lock",
+	"scroll-text", "wrench", "cloud", "bot", "mail", "camera", "video", "shield", "laptop", "monitor-cog",
+	"store", "book-open", "calendar", "chart-bar", "chart-pie", "code", "users", "user", "tv", "speaker",
+	"music", "thermometer", "zap", "battery-charging", "plug", "usb", "bluetooth", "antenna", "radio-tower", "satellite-dish",
+	"workflow", "git-merge", "package", "truck", "newspaper", "map", "lightbulb", "fan", "flame", "droplets",
+	"sun", "moon", "alarm-clock", "fingerprint-pattern", "scan-line", "qr-code", "cable", "server-cog", "database-backup", "cloud-upload",
+	"cloud-cog", "folder-open", "files", "table", "layout-dashboard", "ticket", "message-square", "phone", "headphones", "gamepad-2",
+	"building-2", "factory", "warehouse", "microchip", "circuit-board", "boxes", "puzzle", "rocket", "flask-conical", "brain",
+	"sparkles",
+}
 
 // webView is a resource as the application sees it. The state is what the person sees: "off" when the intermediary of the
 // server is off or the server is offline (nothing can be checked), else the last check.

@@ -155,8 +155,8 @@
                 <td><span class="sb" title={t('web.route.via', { server: r.server_name })}><span class="dot" class:off={!r.online}></span>{r.server_name}{#if folderOf(r.group_id)}<span class="sb-fp">{folderOf(r.group_id)}</span>{/if}</span></td>
                 <td><div class="av" title="GET {r.address}"><span class="dot {levelOf(r)}"></span><span><b>{st.name}</b><small>{st.sub}</small></span></div></td>
                 {#if admin}<td>{#if r.access.length === 0}<span class="web-acc none" title={t('web.access.none')}>{t('web.access.admins')}</span>{:else}<span class="web-acc" title={r.access.map(opName).join(', ')}>{r.access.slice(0, 2).map(opName).join(', ')}{#if r.access.length > 2}<em>+{r.access.length - 2}</em>{/if}</span>{/if}</td>{/if}
-                <td class="ac"><button class="btn sm" type="button" onclick={(ev) => { ev.stopPropagation(); onopen(r); }}><Icon name="external-link" size={13} />{t('web.open')}</button>
-                  {#if admin}<span class="ra"><button class="btn xs" type="button" title={t('web.edit')} aria-label={t('web.edit')} onclick={(ev) => { ev.stopPropagation(); form = { r }; }}><Icon name="pencil" size={14} /></button><button class="btn xs dng" type="button" title={t('web.delete')} aria-label={t('web.delete')} onclick={(ev) => { ev.stopPropagation(); void remove(r); }}><Icon name="trash-2" size={14} /></button></span>{/if}</td>
+                <td class="ac"><div class="acw"><button class="btn sm" type="button" onclick={(ev) => { ev.stopPropagation(); onopen(r); }}><Icon name="external-link" size={13} />{t('web.open')}</button>
+                  {#if admin}<span class="ra"><button class="btn xs" type="button" title={t('web.edit')} aria-label={t('web.edit')} onclick={(ev) => { ev.stopPropagation(); form = { r }; }}><Icon name="pencil" size={14} /></button><button class="btn xs dng" type="button" title={t('web.delete')} aria-label={t('web.delete')} onclick={(ev) => { ev.stopPropagation(); void remove(r); }}><Icon name="trash-2" size={14} /></button></span>{/if}</div></td>
               </tr>
             {/each}
           </tbody></table></div>

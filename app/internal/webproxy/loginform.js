@@ -39,10 +39,13 @@
   var last = '';
   function report() {
     var f = find();
-    var sig = f ? 'y' + (f.user ? 1 : 0) + (f.btn ? 1 : 0) : 'n';
+    var de = document.documentElement;
+    // the width the page needs and the width it has: when the first is bigger the page scrolls sideways (the button "fit to width")
+    var sw = Math.max(de.scrollWidth, document.body ? document.body.scrollWidth : 0), cw = de.clientWidth;
+    var sig = (f ? 'y' + (f.user ? 1 : 0) + (f.btn ? 1 : 0) : 'n') + ':' + sw + 'x' + cw;
     if (sig === last) return;
     last = sig;
-    window.parent.postMessage({ lgr: 'form', found: !!f, user: !!(f && f.user), submit: !!(f && f.btn) }, '*');
+    window.parent.postMessage({ lgr: 'form', found: !!f, user: !!(f && f.user), submit: !!(f && f.btn), sw: sw, cw: cw }, '*');
   }
   var timer = 0;
   function soon() { if (!timer) timer = setTimeout(function () { timer = 0; report(); }, 250); }

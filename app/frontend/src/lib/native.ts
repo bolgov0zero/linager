@@ -52,6 +52,8 @@ export const native = {
   state: () => call<AppState>('GET', 'state'),
   /** The loopback address that shows a web resource (a proxy through the server and its agent); reload: the page that was open last. */
   webOpen: (id: number, address: string, reload = false) => call<{ url: string }>('POST', 'web/open', { id, address, reload }),
+  /** Opens the page of a resource (its proxy is running) in the browser of the system. */
+  webBrowser: (id: number) => call<{ ok: boolean }>('POST', 'web/browser', { id }),
   webClose: (id: number) => call<{ ok: boolean }>('POST', 'web/close', { id }),
   probe: (address: string) => call<{ fingerprint: string }>('POST', 'probe', { address }),
   connect: (address: string, fingerprint: string, name = '') => call<AppState>('POST', 'connect', { address, fingerprint, name }),

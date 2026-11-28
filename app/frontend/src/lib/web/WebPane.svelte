@@ -5,11 +5,12 @@
   import { isAdmin } from '../me.svelte';
   import { t } from '../i18n.svelte';
   import { native } from '../native';
+  import { showToast } from '../toast';
   import KeyPicker from '../keys/KeyPicker.svelte';
   import { accountOf, type Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
   import { putWeb, resource } from './store.svelte';
-  import { whyText, ZOOMS, zoomStep } from './web';
+  import { fitZoom, whyText, ZOOMS, zoomStep } from './web';
 
   // A web resource in a tab of the Console. Under the tab is the route of the connection: this computer, the server the resource is
   // opened through, the resource (the dashes move while it connects and while the page reloads, and break where the way is closed),
@@ -36,10 +37,39 @@
   // the script that the proxy puts into the page says whether a login form is there; a key is then picked for it
   let frame = $state<HTMLIFrameElement | null>(null);
   let form = $state({ found: false, user: false, submit: false });
+  // the width the page needs (sw) and the width it has (cw), in the pixels of the page
+  let size = $state({ sw: 0, cw: 0 });
+  let box = $state<HTMLDivElement | null>(null);
   function onMessage(ev: MessageEvent): void {
-    const d = ev.data as { lgr?: string; found?: boolean; user?: boolean; submit?: boolean } | null;
+    const d = ev.data as { lgr?: string; found?: boolean; user?: boolean; submit?: boolean; sw?: number; cw?: number } | null;
     if (!frame || ev.source !== frame.contentWindow || d?.lgr !== 'form') return;
     form = { found: !!d.found, user: !!d.user, submit: !!d.submit };
+    size = { sw: Number(d.sw) || 0, cw: Number(d.cw) || 0 };
+    autoFit();
+  }
+  // "fit to width" is on by default: while it is on, a page that scrolls sideways is made smaller until it does not, whenever it says so. A
+  // scale chosen by hand turns it off; the button turns it on again.
+  // svelte-ignore state_referenced_locally
+  let fitOn = $state(getPref(`linager.webfit.${resId}`) !== '0');
+  function setFit(on: boolean): void {
+    fitOn = on;
+    setPref(`linager.webfit.${resId}`, on ? '1' : '0');
+  }
+  function autoFit(): void {
+    if (!fitOn || !box || size.sw <= size.cw + 1) return;
+    const z = fitZoom(box.clientWidth, size.sw);
+    if (z < zoom - 0.005) setZoom(z);
+  }
+  /** The button: on, the page is fitted at once (one that fits goes back to 100%); off, the scale stays as it is. */
+  function toggleFit(): void {
+    if (fitOn) return setFit(false);
+    setFit(true);
+    if (box) setZoom(size.sw > size.cw + 1 ? fitZoom(box.clientWidth, size.sw) : 1);
+  }
+  /** A scale chosen by hand. */
+  function manual(z: number): void {
+    setFit(false);
+    setZoom(z);
   }
   /** Fills the form with a key the person picked: the login, the password, or both and the button (what the Assistant types in the same way). */
   function fillKey(e: Entry, action: 'login' | 'password' | 'signin'): void {
@@ -56,6 +86,8 @@
     if (phase !== 'ready') return ['go warn fast', 'go warn fast'];
     return ['go', r?.state === 'warn' ? 'go warn' : 'go'];
   });
+  /** The way to the resource is encrypted (https); with http everything, a password too, goes as it is from the server to the resource. */
+  const secure = $derived((r?.address ?? '').toLowerCase().startsWith('https:'));
   const busy = $derived(!fail && phase !== 'ready');
   const serverDot = $derived(busy ? 'chk' : fail === 'proxy_off' || fail === 'offline' ? 'off' : 'ok');
 
@@ -109,16 +141,19 @@
       <span class="sb" title={t('web.route.via', { server: r?.server_name ?? '' })}><span class="dot {serverDot}"></span>{r?.server_name ?? ''}</span>
       <span class="ln {lines[1]}"></span>
       <span class="rt-end" class:ok={!fail && phase === 'ready'} class:bad={!!fail} title={r?.name ?? ''}><Icon name="globe" size={16} /></span>
+      <span class="sb sch" title={secure ? t('web.scheme.https') : t('web.scheme.http')}><Icon name="key-round" size={13} /><span class="dot" class:crit={!secure}></span></span>
     </div>
     <span class="grow"></span>
     {#if url && !fail}
       {#if form.found}<KeyPicker serverId={r?.server_id ?? ''} use="web" variant="icon" title={t('web.key')} onact={fillKey} />
       {:else}<button class="btn sm icon" type="button" disabled title={t('web.key.none')} aria-label={t('web.key.none')}><Icon name="key-round" size={14} /></button>{/if}
     {/if}
+    {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
     <div class="wzoom" role="group" aria-label={t('web.zoom')}>
-      <button class="btn icon sm" type="button" title={t('web.zoom.out')} aria-label={t('web.zoom.out')} disabled={zoom <= ZOOMS[0]} onclick={() => setZoom(zoomStep(zoom, -1))}><Icon name="minus" size={14} /></button>
-      <button class="btn sm wz-v" type="button" title={t('web.zoom.reset')} aria-label={t('web.zoom.reset')} onclick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-      <button class="btn icon sm" type="button" title={t('web.zoom.in')} aria-label={t('web.zoom.in')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => setZoom(zoomStep(zoom, 1))}><Icon name="plus" size={14} /></button>
+      <button class="btn icon sm" type="button" title={t('web.zoom.out')} aria-label={t('web.zoom.out')} disabled={zoom <= ZOOMS[0]} onclick={() => manual(zoomStep(zoom, -1))}><Icon name="minus" size={14} /></button>
+      <button class="btn icon sm" type="button" title={t('web.fit')} aria-label={t('web.fit')} aria-pressed={fitOn} onclick={toggleFit}><Icon name="maximize-2" size={14} /></button>
+      <button class="btn sm wz-v" type="button" title={t('web.zoom.reset')} aria-label={t('web.zoom.reset')} onclick={() => manual(1)}>{Math.round(zoom * 100)}%</button>
+      <button class="btn icon sm" type="button" title={t('web.zoom.in')} aria-label={t('web.zoom.in')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => manual(zoomStep(zoom, 1))}><Icon name="plus" size={14} /></button>
     </div>
     <button class="btn icon sm" type="button" title={t('web.refresh')} aria-label={t('web.refresh')} onclick={() => void start(!!url && !fail)}><Icon name="refresh-cw" size={14} /></button>
     {#if busy}<span class="pbar" aria-hidden="true"></span>{/if}
@@ -135,7 +170,7 @@
     </div>
   {:else if url}
     <!-- a scaled frame: it is made 1/zoom larger and shrunk back, so the page lays out as in a window of that size -->
-    <div class="wfw">
+    <div class="wfw" bind:this={box}>
       {#key key}
         <iframe bind:this={frame} class="wframe" class:ld={phase !== 'ready'} style="width:{100 / zoom}%;height:{100 / zoom}%;transform:scale({zoom})" title={r?.name ?? ''} src={url} referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write; fullscreen" onload={loaded}></iframe>
       {/key}

@@ -95,3 +95,29 @@ func (s *Server) webClose(w http.ResponseWriter, r *http.Request) {
 	s.web.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
+
+// webBrowser opens the page of a resource, whose proxy is running, in the browser of the system.
+func (s *Server) webBrowser(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID int64 `json:"id"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	s.web.mu.Lock()
+	e := s.web.open[req.ID]
+	s.web.mu.Unlock()
+	if e == nil {
+		fail(w, http.StatusNotFound, "not_open")
+		return
+	}
+	if s.o.OpenBrowser == nil {
+		fail(w, http.StatusNotImplemented, "no_browser")
+		return
+	}
+	if err := s.o.OpenBrowser(e.inst.URL(false)); err != nil {
+		fail(w, http.StatusInternalServerError, "browser")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
