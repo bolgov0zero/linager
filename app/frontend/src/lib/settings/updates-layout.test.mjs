@@ -44,17 +44,17 @@ test('no line of the update blocks wraps: the rows do not wrap, long texts have 
   for (const k of ['set.upd.autoShort', 'st.upd.srv.updateShort', 'st.upd.agents.stopOnErrorShort', 'st.upd.agents.runSelectedShort', 'st.upd.agents.runAllShort']) assert.ok(ru[k] && en[k], k);
 });
 
-test('the table of the agents: columns of a fixed width, three states (going on, up to date, an error) with a mark, no column of progress', () => {
+test('the table of the agents: columns of a fixed width, four states (going on, up to date, an error, an update to take) with a mark, no column of progress', () => {
   const a = src('./UpdAgentsPanel.svelte');
   assert.match(a, /<colgroup>/);
   assert.doesNotMatch(a, /colProgress|class="prow"|UpdAgentSteps|upb/);
-  assert.match(a, /type St = 'run' \| 'ok' \| 'err' \| ''/);
-  for (const [status, st] of [['updating', 'run'], ['queued', 'run'], ['current', 'ok'], ['failed', 'err'], ['rollback', 'err'], ['unsupported', 'err']]) {
+  assert.match(a, /type St = 'run' \| 'ok' \| 'err' \| 'upd' \| ''/);
+  for (const [status, st] of [['updating', 'run'], ['queued', 'run'], ['current', 'ok'], ['available', 'upd'], ['failed', 'err'], ['rollback', 'err'], ['unsupported', 'err']]) {
     assert.match(a, new RegExp(`case '${status}':[\\s\\S]*?return '${st}'`), status);
   }
   assert.match(src('../../app.css'), /\.uag\{table-layout:fixed;width:100%\}/);
   const ru = JSON.parse(src('../locales/ru.json')), en = JSON.parse(src('../locales/en.json'));
-  for (const k of ['st.upd.ag3.run', 'st.upd.ag3.ok', 'st.upd.ag3.err']) assert.ok(ru[k] && en[k], k);
+  for (const k of ['st.upd.ag3.run', 'st.upd.ag3.ok', 'st.upd.ag3.err', 'st.upd.ag3.upd']) assert.ok(ru[k] && en[k], k);
 });
 
 test('the agents, the cache and the history are plain panels (no folds)', () => {
@@ -83,4 +83,18 @@ test('the buttons of the rollout stand at the right of one line, and the summary
 
 test('the controls of the agents are kept apart from the table by a gap', () => {
   assert.match(src('../../app.css'), /\.upd-agents\{display:flex;flex-direction:column;gap:12px/);
+});
+
+test('the sidebars of the Servers and of the Web are the sidebar of the Console', () => {
+  const css = src('../../app.css');
+  for (const f of ['../DashFolders.svelte', '../web/WebSection.svelte']) {
+    const c = src(f);
+    assert.match(c, /<aside class="con-side/, f);
+    assert.match(c, /class="con-head"/, f);
+    assert.match(c, /class="con-list"/, f);
+    assert.match(c, /class="con-fo"/, f); // the folders are the headers of the groups of the Console
+    assert.match(c, /class="con-srv"/, f);
+  }
+  assert.match(css, /\.view:has\(>\.web\),\.view:has\(>\.dash\.with-side\)\{padding:0/);
+  assert.doesNotMatch(css, /\.web-side|\.dash-side|\.ds-it|\.web-it/);
 });

@@ -39,16 +39,16 @@
   });
 </script>
 
-<aside class="dash-side" aria-label={t('dash.side.title')}>
-  <div class="dash-sh"><Icon name="folders" size={14} />{t('dash.side.title')}</div>
-  <div class="dash-sl">
-    <button class="ds-it all" class:on={value === 'all'} type="button" onclick={() => onselect('all')}><Icon name="server" size={14} /><span class="nm">{t('dash.side.all')}</span><em>{cards.length}</em></button>
+<aside class="con-side dash-side" aria-label={t('dash.side.title')}>
+  <div class="con-head"><Icon name="folders" size={14} />{t('dash.side.title')}</div>
+  <div class="con-list">
+    <button class="con-srv" class:on={value === 'all'} type="button" onclick={() => onselect('all')}><Icon name="server" size={14} /><span class="nm">{t('dash.side.all')}</span><em>{cards.length}</em></button>
     {#each rows as e (e.node.id)}
-      <div class="ds-fo" class:on={value === String(e.node.id)} style="--d:{e.node.depth}">
+      <div class="con-fo" class:on={value === String(e.node.id)} style="--d:{e.node.depth}">
         {#if e.node.children.length > 0}<button class="cv" type="button" aria-label={t('dash.side.fold')} aria-expanded={!folded[e.node.id]} onclick={() => fold(e.node.id)}><Icon name={folded[e.node.id] ? 'chevron-right' : 'chevron-down'} size={13} /></button>{:else}<span class="cv"></span>{/if}
-        <button class="nm" type="button" onclick={() => onselect(String(e.node.id))}><Icon name={e.node.children.length > 0 && !folded[e.node.id] ? 'folder-open' : 'folder'} size={14} /><span>{e.node.name}</span><em>{e.n}</em></button>
+        <button class="nm" type="button" onclick={() => onselect(String(e.node.id))}><span>{e.node.name}</span><em>{e.n}</em></button>
       </div>
     {/each}
-    {#if loose > 0}<button class="ds-it none" class:on={value === 'none'} type="button" onclick={() => onselect('none')}><Icon name="folder" size={14} /><span class="nm">{t('dash.group.none')}</span><em>{loose}</em></button>{/if}
+    {#if loose > 0}<button class="con-srv" class:on={value === 'none'} type="button" onclick={() => onselect('none')}><Icon name="folder" size={14} /><span class="nm">{t('dash.group.none')}</span><em>{loose}</em></button>{/if}
   </div>
 </aside>

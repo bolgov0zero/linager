@@ -37,8 +37,8 @@
     for (const a of applicable) next[a.id] = on;
     picked = next;
   }
-  /** The three states a row shows: going on (updating, waiting in the queue), up to date, an error. A row that only waits for the button has none. */
-  type St = 'run' | 'ok' | 'err' | '';
+  /** The four states a row shows: going on (updating, waiting in the queue), up to date, an error, an update to take. */
+  type St = 'run' | 'ok' | 'err' | 'upd' | '';
   function stateOf(a: AgentUpdateRow): St {
     switch (a.status) {
       case 'updating':
@@ -46,6 +46,8 @@
         return 'run';
       case 'current':
         return 'ok';
+      case 'available':
+        return 'upd';
       case 'failed':
       case 'rollback':
       case 'unsupported':
@@ -88,7 +90,7 @@
           <td>{#if isApplicable}<input type="checkbox" aria-label={t('st.upd.agents.select', { name: agent.name })} bind:checked={picked[agent.id]} disabled={!canAct} />{/if}</td>
           <td class="srvc"><div class="cut"><b>{agent.name}</b></div><div class="dim cut" title="{agent.os} · {agent.address}">{shortOs(agent.os)} · {agent.address}</div><div class="nm-ver mono cut">{agent.version}</div></td>
           <td class="mono cut">{agent.version}</td>
-          <td>{#if st}<span class="ust s-{st}" title={statusTitle(agent)}><span class="uic" aria-hidden="true">{#if st === 'run'}<span class="spin"><i></i><i></i></span>{:else if st === 'ok'}<Icon name="check" size={12} />{:else}<Icon name="x" size={12} />{/if}</span><span class="ut">{t(`st.upd.ag3.${st}`)}</span></span>{/if}</td>
+          <td>{#if st}<span class="ust s-{st}" title={statusTitle(agent)}><span class="uic" aria-hidden="true">{#if st === 'run'}<span class="spin"><i></i><i></i></span>{:else if st === 'ok'}<Icon name="circle-check" size={16} />{:else if st === 'upd'}<Icon name="triangle-alert" size={16} />{:else}<Icon name="circle-x" size={16} />{/if}</span><span class="ut">{t(`st.upd.ag3.${st}`)}</span></span>{/if}</td>
           <td class="r">{#if isApplicable}<button class="btn sm" type="button" disabled={!canAct} onclick={() => run([agent.id])}>{t('st.upd.agents.update')}</button>{/if}</td>
         </tr>
       {:else}

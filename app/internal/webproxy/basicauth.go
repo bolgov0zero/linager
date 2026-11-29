@@ -2,12 +2,12 @@ package webproxy
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"html"
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 )
@@ -20,20 +20,12 @@ import (
 // authPath is where the form is sent to.
 const authPath = "/__lgr/auth"
 
-var realmRe = regexp.MustCompile(`(?i)realm="([^"]*)"`)
-
-// basicChallenge reports whether the answer asks for Basic authentication, and the realm it names.
-func basicChallenge(h http.Header) (realm string, ok bool) {
-	for _, v := range h.Values("Www-Authenticate") {
-		if len(v) >= 5 && strings.EqualFold(v[:5], "basic") {
-			if m := realmRe.FindStringSubmatch(v); m != nil {
-				realm = m[1]
-			}
-			return realm, true
-		}
-	}
-	return "", false
-}
+// pageCSS is the look of the small pages of the proxy (the form of the sign-in, the note about a move).
+const pageCSS = `:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:14px system-ui,sans-serif;background:Canvas;color:CanvasText}` +
+	`form{width:300px;display:flex;flex-direction:column;gap:10px}h3{margin:0 0 2px;font-size:16px}p{margin:0;opacity:.7;line-height:1.4;word-break:break-word}` +
+	`.bad{color:#d44;opacity:1}label{display:flex;flex-direction:column;gap:4px;font-size:12px;opacity:.85}` +
+	`input{font:inherit;padding:7px 9px;border:1px solid GrayText;border-radius:6px;background:Field;color:FieldText}` +
+	`button{font:inherit;font-weight:600;padding:8px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer}`
 
 type authTexts struct{ title, realm, login, pass, button, wrong string }
 
@@ -54,13 +46,8 @@ func authPage(tx authTexts, host, realm, next string, wrong bool) []byte {
 	if wrong {
 		bad = `<p class="bad">` + html.EscapeString(tx.wrong) + `</p>`
 	}
-	const css = `:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:14px system-ui,sans-serif;background:Canvas;color:CanvasText}` +
-		`form{width:300px;display:flex;flex-direction:column;gap:10px}h3{margin:0 0 2px;font-size:16px}p{margin:0;opacity:.7;line-height:1.4;word-break:break-word}` +
-		`.bad{color:#d44;opacity:1}label{display:flex;flex-direction:column;gap:4px;font-size:12px;opacity:.85}` +
-		`input{font:inherit;padding:7px 9px;border:1px solid GrayText;border-radius:6px;background:Field;color:FieldText}` +
-		`button{font:inherit;font-weight:600;padding:8px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer}`
 	var b bytes.Buffer
-	fmt.Fprintf(&b, `<!doctype html><meta charset="utf-8"><title>%s</title><style>%s</style><body><form method="post" action="%s">`, html.EscapeString(tx.title), css, authPath)
+	fmt.Fprintf(&b, `<!doctype html><meta charset="utf-8"><title>%s</title><style>%s</style><body><form method="post" action="%s">`, html.EscapeString(tx.title), pageCSS, authPath)
 	fmt.Fprintf(&b, `<h3>%s</h3><p>%s</p>%s`, html.EscapeString(tx.title), strings.Replace(html.EscapeString(tx.realm), "%s", who, 1), bad)
 	fmt.Fprintf(&b, `<input type="hidden" name="next" value="%s">`, html.EscapeString(next))
 	fmt.Fprintf(&b, `<label>%s<input name="user" autocomplete="username" autofocus required></label>`, html.EscapeString(tx.login))
@@ -72,7 +59,7 @@ func authPage(tx authTexts, host, realm, next string, wrong bool) []byte {
 
 // askAuth replaces an answer 401 to a page by the form. A name that was sent and refused is forgotten, and the form says so.
 func (i *Instance) askAuth(resp *http.Response) {
-	realm, _ := basicChallenge(resp.Header)
+	_, realm, _, _ := challenge(resp.Header)
 	i.mu.Lock()
 	wrong := i.hasAuth
 	i.hasAuth, i.user, i.pass = false, "", ""
@@ -113,12 +100,55 @@ func (i *Instance) takeAuth(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, next, http.StatusSeeOther) //nolint:gosec // a relative address on this very listener
 }
 
-// authorize puts the kept name and password on a request that has no authorization of its own.
+// authorize signs a request that has no authorization of its own with the kept name and password: Digest when the resource asked
+// for it, Basic otherwise.
 func (i *Instance) authorize(out *http.Request) {
 	i.mu.Lock()
-	has, u, p := i.hasAuth, i.user, i.pass
-	i.mu.Unlock()
-	if has && out.Header.Get("Authorization") == "" {
-		out.SetBasicAuth(u, p)
+	defer i.mu.Unlock()
+	if !i.hasAuth || out.Header.Get("Authorization") != "" {
+		return
 	}
+	if i.dg != nil {
+		out.Header.Set("Authorization", i.dg.header(i.user, i.pass, out.Method, out.URL.RequestURI()))
+		return
+	}
+	out.SetBasicAuth(i.user, i.pass)
+}
+
+// noteChallenge keeps what the resource asked for, so that the next requests are signed with it.
+func (i *Instance) noteChallenge(kind string, dg *digest) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if kind == "digest" {
+		i.dg = dg
+	} else {
+		i.dg = nil
+	}
+}
+
+type retried struct{}
+
+// retryStale signs the request again with the new nonce when the old one has run out (stale=true): a person typed nothing wrong, and
+// a page must not ask for the password again. Only a request without a body can be sent twice.
+func (i *Instance) retryStale(resp *http.Response) bool {
+	req := resp.Request
+	if req.Context().Value(retried{}) != nil {
+		return false // once is enough
+	}
+	i.mu.Lock()
+	ok := i.hasAuth && i.dg != nil && (req.Method == http.MethodGet || req.Method == http.MethodHead) && (req.Body == nil || req.Body == http.NoBody)
+	i.mu.Unlock()
+	if !ok {
+		return false
+	}
+	again := req.Clone(context.WithValue(req.Context(), retried{}, true))
+	again.Header.Del("Authorization")
+	i.authorize(again)
+	r2, err := i.tr.RoundTrip(again)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	*resp = *r2
+	return true
 }

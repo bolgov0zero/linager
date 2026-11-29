@@ -3209,5 +3209,6 @@
   "st.upd.agents.runAllShort": "Все ({count})",
   "st.upd.ag3.run": "Обновляется",
   "st.upd.ag3.ok": "Актуальна",
-  "st.upd.ag3.err": "Ошибка"
+  "st.upd.ag3.err": "Ошибка",
+  "st.upd.ag3.upd": "Доступно обновление"
 }

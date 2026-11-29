@@ -63,6 +63,7 @@ type Instance struct {
 	last    string // the last page (path and query) that was loaded in a frame, for the button "Refresh"
 	hasAuth bool   // the name and the password typed into the form of Basic authentication (kept here only, never written)
 	user    string
+	dg      *digest // the Digest challenge of the resource (nil: Basic)
 	pass    string
 }
 
@@ -190,10 +191,16 @@ func (i *Instance) gate(next http.Handler) http.Handler {
 	})
 }
 
-// isDocument tells a request of a page (a document or a frame) from the requests a page makes.
+// isDocument tells a request of a page (a document or a frame) from the requests a page makes. A web view that sends no Sec-Fetch
+// headers is told by what the request asks for: a page asks for HTML and navigates.
 func isDocument(r *http.Request) bool {
-	d := r.Header.Get("Sec-Fetch-Dest")
-	return d == "document" || d == "iframe"
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "document", "iframe", "frame":
+		return true
+	case "":
+		return r.Header.Get("Sec-Fetch-Mode") != "cors" && strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Header.Get("Accept"))), "text/html")
+	}
+	return false
 }
 
 var (
@@ -286,15 +293,27 @@ func (i *Instance) modify(resp *http.Response) error {
 			}
 		}
 	}
+	if isDocument(resp.Request) {
+		if to, ok := i.movedTo(resp); ok {
+			i.showMoved(resp, to)
+			return nil
+		}
+	}
 	if loc := resp.Header.Get("Location"); loc != "" {
 		if u, err := url.Parse(loc); err == nil && u.IsAbs() && strings.EqualFold(u.Host, i.target.Host) {
 			resp.Header.Set("Location", i.local()+u.RequestURI())
 		}
 	}
-	if resp.StatusCode == http.StatusUnauthorized && isDocument(resp.Request) {
-		if _, ok := basicChallenge(resp.Header); ok {
-			i.askAuth(resp)
-			return nil
+	if resp.StatusCode == http.StatusUnauthorized {
+		if kind, _, dg, stale := challenge(resp.Header); kind != "" {
+			i.noteChallenge(kind, dg)
+			if stale && i.retryStale(resp) {
+				return i.modify(resp) // the answer to the signed request goes the same way
+			}
+			if isDocument(resp.Request) {
+				i.askAuth(resp)
+				return nil
+			}
 		}
 	}
 	if isDocument(resp.Request) && resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {

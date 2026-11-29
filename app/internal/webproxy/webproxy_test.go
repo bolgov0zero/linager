@@ -252,3 +252,65 @@ func TestProxyBasicAuthForm(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 }
+
+func TestIsDocument(t *testing.T) {
+	h := func(kv ...string) *http.Request {
+		r, _ := http.NewRequest("GET", "http://x/", nil)
+		for ; len(kv) >= 2; kv = kv[2:] {
+			r.Header.Set(kv[0], kv[1])
+		}
+		return r
+	}
+	for name, c := range map[string]struct {
+		r    *http.Request
+		want bool
+	}{
+		"iframe":                    {h("Sec-Fetch-Dest", "iframe"), true},
+		"document":                  {h("Sec-Fetch-Dest", "document"), true},
+		"frame":                     {h("Sec-Fetch-Dest", "frame"), true},
+		"script":                    {h("Sec-Fetch-Dest", "script", "Accept", "text/html"), false},
+		"no headers, asks for html": {h("Accept", "text/html,application/xhtml+xml,*/*;q=0.8"), true},
+		"no headers, an xhr":        {h("Accept", "application/json"), false},
+		"no headers at all":         {h(), false},
+	} {
+		if got := isDocument(c.r); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestProxyMovedToAnotherScheme(t *testing.T) {
+	be := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/same":
+			http.Redirect(w, r, "http://"+r.Host+"/home", http.StatusFound) //nolint:gosec // a test handler
+		case "/other-host":
+			http.Redirect(w, r, "https://elsewhere.example/", http.StatusFound)
+		default:
+			http.Redirect(w, r, "https://"+strings.Split(r.Host, ":")[0]+"/", http.StatusFound) //nolint:gosec // a test handler
+		}
+	}))
+	t.Cleanup(be.Close)
+	addr := strings.TrimPrefix(be.URL, "http://")
+	i := start(t, "http://"+addr+"/", addr)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get(t, c, i.URL(false), nil)
+	frame := map[string]string{"Sec-Fetch-Dest": "iframe", "Accept-Language": "ru"}
+	host := strings.Split(addr, ":")[0]
+	// http that goes to https of the same host: a note with the address, not a redirect that would go round
+	r, body := get(t, c, "http://"+i.Addr()+"/", frame)
+	if r.StatusCode != 200 || r.Header.Get("Location") != "" || !strings.Contains(body, "<b>https://"+host+"/</b>") || !strings.Contains(body, "другому адресу") {
+		t.Fatalf("the note: %d %q %q", r.StatusCode, r.Header.Get("Location"), body)
+	}
+	// the same address stays a redirect to this proxy, another host stays where it is, a request of a script is not touched
+	if r, _ = get(t, c, "http://"+i.Addr()+"/same", frame); r.StatusCode != http.StatusFound || r.Header.Get("Location") != "http://"+i.Addr()+"/home" {
+		t.Fatalf("the same address: %d %q", r.StatusCode, r.Header.Get("Location"))
+	}
+	if r, _ = get(t, c, "http://"+i.Addr()+"/other-host", frame); r.StatusCode != http.StatusFound || r.Header.Get("Location") != "https://elsewhere.example/" {
+		t.Fatalf("another host: %d %q", r.StatusCode, r.Header.Get("Location"))
+	}
+	if r, _ = get(t, c, "http://"+i.Addr()+"/", map[string]string{"Sec-Fetch-Dest": "empty"}); r.StatusCode != http.StatusFound {
+		t.Fatalf("a request of a script: %d", r.StatusCode)
+	}
+}

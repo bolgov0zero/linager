@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0-beta.8
+
+- New (desktop application): **HTTP Digest sign-in of a web resource** (Apache with `mod_auth_digest`, many devices): the page ended as the bare "Unauthorized" because the proxy knew only Basic. The same form (with the key button) now serves Digest too; the proxy signs every request (MD5, SHA-256, `qop=auth`) and signs again when the nonce has run out. NTLM and Negotiate are not supported.
+- Fix (desktop application): **the form of the Basic sign-in** is shown also when the web view sends no `Sec-Fetch-*` headers: a request that asks for HTML is taken for a page.
+- Fix (desktop application): **a resource that redirects from http to https** (or to another port of the same host) went round in a circle: the redirect came back to the proxy. The proxy now shows a page with the address to put into the resource.
+- Change (desktop application): **the sidebars of the Servers and of the Web look as the sidebar of the Console**: the same width, header, rows and folders (the header of a group with a chevron and the number), and flush with the edges of the window.
+- Change (desktop application): **the table of the agents in Settings**: the marks of the states are plain icons without a frame (a check, a cross) and stand straight; the new state **"Update available"** (a triangle with "!", orange); the button "Update" no longer carries dots after it (its column was too narrow).
+
 ## 1.5.0-beta.7
 
 - Fix (desktop application): **a web resource with HTTP Basic sign-in** ended as the bare "Unauthorized": the web view does not show its window for a name and a password in a frame. The intermediary now shows its own form ("Sign-in needed", in the language of the system) in place of the answer 401, keeps the name and the password in memory while the resource is open and sends them with every request. The key button of the resource works on this form like on any other (Keys, "Use for" Web or Any): the login, the password, or both and the button. A wrong password brings the form back with a note. Digest and NTLM are not supported.

@@ -112,22 +112,22 @@
 </script>
 
 <div class="web">
-  <aside class="web-side">
-    <div class="web-sh"><Icon name="server" size={14} />{t('web.servers')}</div>
-    <div class="web-list">
-      <button class="web-it all" class:on={sel.t === 'all'} type="button" onclick={() => (sel = { t: 'all' })}><Icon name="globe" size={14} /><span class="nm">{t('web.all')}</span><em>{web.list.length}</em></button>
+  <aside class="con-side">
+    <div class="con-head"><Icon name="server" size={14} />{t('web.servers')}</div>
+    <div class="con-list">
+      <button class="con-srv" class:on={sel.t === 'all'} type="button" onclick={() => (sel = { t: 'all' })}><Icon name="globe" size={14} /><span class="nm">{t('web.all')}</span><em>{web.list.length}</em></button>
       {#each rows as e (e.k === 'f' ? 'f' + e.node.id : 's' + e.s.id)}
         {#if e.k === 'f'}
-          <div class="web-fo" class:on={sel.t === 'folder' && sel.id === e.node.id} style="--d:{e.node.depth}">
+          <div class="con-fo" class:on={sel.t === 'folder' && sel.id === e.node.id} style="--d:{e.node.depth}">
             <button class="cv" type="button" aria-label={t('web.fold')} onclick={() => (collapsed['f' + e.node.id] = !collapsed['f' + e.node.id])}><Icon name={collapsed['f' + e.node.id] ? 'chevron-right' : 'chevron-down'} size={13} /></button>
-            <button class="nm" type="button" onclick={() => (sel = { t: 'folder', id: e.node.id })}><Icon name="folder" size={14} /><span>{e.node.name}</span><em>{e.n}</em></button>
+            <button class="nm" type="button" onclick={() => (sel = { t: 'folder', id: e.node.id })}><span>{e.node.name}</span><em>{e.n}</em></button>
           </div>
         {:else}
-          <button class="web-it" class:on={sel.t === 'server' && sel.id === e.s.id} class:off={!e.s.online} style="--d:{e.depth}" type="button" onclick={() => (sel = { t: 'server', id: e.s.id })}><span class="dot" class:off={!e.s.online}></span><span class="nm">{e.s.name}</span><em>{countOf((r) => r.server_id === e.s.id)}</em></button>
+          <button class="con-srv" class:on={sel.t === 'server' && sel.id === e.s.id} class:off={!e.s.online} style="--d:{e.depth}" type="button" onclick={() => (sel = { t: 'server', id: e.s.id })}><span class="dot" class:off={!e.s.online}></span><span class="nm">{e.s.name}</span><em>{countOf((r) => r.server_id === e.s.id)}</em></button>
         {/if}
       {/each}
     </div>
-    <div class="web-foot">{admin ? t('web.foot.admin') : t('web.foot.op')}</div>
+    <div class="con-foot note">{admin ? t('web.foot.admin') : t('web.foot.op')}</div>
   </aside>
   <section class="web-main">
     <div class="web-head">

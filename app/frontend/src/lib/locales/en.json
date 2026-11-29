@@ -3208,5 +3208,6 @@
   "st.upd.agents.runAllShort": "All ({count})",
   "st.upd.ag3.run": "Updating",
   "st.upd.ag3.ok": "Up to date",
-  "st.upd.ag3.err": "Error"
+  "st.upd.ag3.err": "Error",
+  "st.upd.ag3.upd": "Update available"
 }
