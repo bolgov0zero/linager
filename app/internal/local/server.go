@@ -175,6 +175,7 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("POST /app/web/open", s.webOpen)
 	inner.HandleFunc("POST /app/web/close", s.webClose)
 	inner.HandleFunc("POST /app/web/browser", s.webBrowser)
+	inner.HandleFunc("POST /app/web/external", s.webExternal)
 	inner.HandleFunc("/api/", s.api)
 	if s.o.Assets != nil {
 		inner.Handle("/", http.FileServerFS(s.o.Assets))

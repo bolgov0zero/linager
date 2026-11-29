@@ -52,8 +52,8 @@ test('the settings of a server have the sections Tags, Autorun, Tray and Interme
 
 test('the tab of a resource stops its proxy when it closes, and opens it through the server first', () => {
   const p = read('./WebPane.svelte');
-  assert.match(p, /onDestroy\(\(\) => \{[\s\S]*native\.webClose\(resId\)/);
-  assert.match(p, /api\.webOpen\(resId\)[\s\S]*api\.webCheckOne\(resId\)[\s\S]*native\.webOpen\(resId, cur\.address, reload\)/);
+  assert.match(p, /onDestroy\(\(\) => \{[\s\S]*native\.webClose\(resId, String\(tabId\)\)/);
+  assert.match(p, /api\.webOpen\(resId\)[\s\S]*api\.webCheckOne\(resId\)[\s\S]*native\.webOpen\(resId, cur\.address, reload, String\(tabId\), reload \? curPath : startPath\)/);
   assert.match(p, /referrerpolicy="no-referrer"/); // the address of the application has a secret in it
   assert.match(p, /aria-label=\{t\('web\.refresh'\)\}/);
 });
@@ -128,4 +128,31 @@ test('the Console keeps the web tabs: one tab per resource, and a favourite is a
   assert.match(st, /x\.mode === 'web' && x\.resId === resId/);
   assert.match(read('../console/Console.svelte'), /api\.webFavorite\(r\.id, !r\.favorite\)/);
   assert.ok(readdirSync(new URL('.', import.meta.url)).includes('WebPane.svelte'));
+});
+
+test('a link that asks for a new tab: a page of the resource is a tab of the Console, another site goes to the browser', async () => {
+  const { linkTarget } = await import('./link.ts');
+  const frame = 'http://127.0.0.1:50000';
+  const res = 'https://192.168.44.4/admin';
+  assert.deepEqual(linkTarget('http://127.0.0.1:50000/graphs?id=3&x=1#top', frame, res), { kind: 'page', path: '/graphs?id=3&x=1' });
+  // a link with the real address of the resource is the same resource
+  assert.deepEqual(linkTarget('https://192.168.44.4/other', frame, res), { kind: 'page', path: '/other' });
+  assert.deepEqual(linkTarget('https://192.168.44.4:8443/other', frame, res), { kind: 'external', url: 'https://192.168.44.4:8443/other' });
+  assert.deepEqual(linkTarget('https://example.org/help', frame, res), { kind: 'external', url: 'https://example.org/help' });
+  assert.equal(linkTarget('javascript:alert(1)', frame, res), null);
+  assert.equal(linkTarget('file:///etc/passwd', frame, res), null);
+  assert.equal(linkTarget('not a url', frame, res), null);
+});
+
+test('the tabs of one resource: a new tab has its own path, the proxy is freed by the last one, a refresh reloads the page the tab is on', () => {
+  const pane = read('./WebPane.svelte');
+  assert.match(pane, /native\.webOpen\(resId, cur\.address, reload, String\(tabId\), reload \? curPath : startPath\)/);
+  assert.match(pane, /native\.webClose\(resId, String\(tabId\)\)/);
+  assert.match(pane, /d\?\.lgr === 'open'/);
+  assert.match(pane, /native\.webExternal\(target\.url\)/);
+  const store = read('../console/store.svelte.ts');
+  assert.match(store, /export function openWebTabAt/);
+  assert.match(store, /path\?: string/);
+  assert.match(read('../console/Console.svelte'), /openWebTabAt\(r\.id, r\.name, r\.server_id, r\.icon, path\)/);
+  assert.match(read('../native.ts'), /webExternal/);
 });

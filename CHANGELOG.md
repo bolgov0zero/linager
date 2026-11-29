@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- New (desktop application): **a link of a web resource that asks for a new tab** (`target="_blank"`, Ctrl/Cmd or the middle click, a GET form with such a target, `window.open` after a click) **opens a new tab of the Console of the same resource** with that page; before, a window of its own had no way to the resource. A link to another site goes to the browser of the system. The proxy of a resource serves all its tabs and stops with the last one; the button "Refresh" of a tab reloads the page that tab is on (also a route of a single-page interface), not the first page of the resource.
+
 ## 1.5.0
 
 - New (server, agent, desktop application): **web resources through an intermediary** ([docs/en/web.md](docs/en/web.md)). A web interface that only one server can reach (Grafana on `127.0.0.1`, Portainer, a router of the office) is opened from the application through the Linager server and the agent of that server, with nothing opened on the network. The section **Web**, the mode **Web** of the Console with the route of the connection, favorites, the key type **Web** and the key button for the login form, zoom and "Fit to width", 90+ icons, the badge of the scheme, "Open in the browser" for pages that need the whole window. The access is given to each resource separately (only administrators add and change them); the agent module `proxy` (Linux) with an optional list of allowed addresses; the settings of a server are a window with a sidebar (Tags, Autorun command, Tray, Intermediary).

@@ -42,11 +42,47 @@
     var de = document.documentElement;
     // the width the page needs and the width it has: when the first is bigger the page scrolls sideways (the button "fit to width")
     var sw = Math.max(de.scrollWidth, document.body ? document.body.scrollWidth : 0), cw = de.clientWidth;
-    var sig = (f ? 'y' + (f.user ? 1 : 0) + (f.btn ? 1 : 0) : 'n') + ':' + sw + 'x' + cw;
+    var path = location.pathname + location.search; // the page the frame is on: the button "Refresh" of a tab reloads this one
+    var sig = (f ? 'y' + (f.user ? 1 : 0) + (f.btn ? 1 : 0) : 'n') + ':' + sw + 'x' + cw + ':' + path;
     if (sig === last) return;
     last = sig;
-    window.parent.postMessage({ lgr: 'form', found: !!f, user: !!(f && f.user), submit: !!(f && f.btn), sw: sw, cw: cw }, '*');
+    window.parent.postMessage({ lgr: 'form', found: !!f, user: !!(f && f.user), submit: !!(f && f.btn), sw: sw, cw: cw, path: path }, '*');
   }
+  // A link that asks for a new tab (target="_blank", Ctrl/Cmd or the middle button, a GET form with such a target, window.open after a
+  // click) is not opened here: a window of its own would have no way to the resource. The application opens it in a tab of its own, or in
+  // the browser of the system when it leads to another site. Only what a person did by a click counts.
+  function ask(href) {
+    var u;
+    try { u = new URL(href, document.baseURI); } catch (e) { return false; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    u.hash = '';
+    window.parent.postMessage({ lgr: 'open', url: u.href }, '*');
+    return true;
+  }
+  function newTabClick(ev) {
+    if (ev.defaultPrevented || ev.button > 1) return;
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a || a.hasAttribute('download')) return;
+    var blank = (a.getAttribute('target') || '').toLowerCase() === '_blank';
+    var modified = ev.ctrlKey || ev.metaKey || ev.button === 1;
+    if ((blank || modified) && ask(a.href)) ev.preventDefault();
+  }
+  document.addEventListener('click', newTabClick, true);
+  document.addEventListener('auxclick', newTabClick, true);
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (ev.defaultPrevented || !f || (f.target || '').toLowerCase() !== '_blank' || (f.method || 'get').toLowerCase() !== 'get') return;
+    var q = new URLSearchParams(new FormData(f)).toString();
+    var u = new URL(f.action || document.baseURI, document.baseURI);
+    u.search = q;
+    if (ask(u.href)) ev.preventDefault();
+  }, true);
+  var nativeOpen = window.open;
+  window.open = function (href) {
+    if (href && String(href) !== 'about:blank' && navigator.userActivation && navigator.userActivation.isActive && ask(String(href))) return null;
+    return nativeOpen.apply(window, arguments);
+  };
+
   var timer = 0;
   function soon() { if (!timer) timer = setTimeout(function () { timer = 0; report(); }, 250); }
   new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, attributes: true });

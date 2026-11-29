@@ -51,10 +51,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const native = {
   state: () => call<AppState>('GET', 'state'),
   /** The loopback address that shows a web resource (a proxy through the server and its agent); reload: the page that was open last. */
-  webOpen: (id: number, address: string, reload = false) => call<{ url: string }>('POST', 'web/open', { id, address, reload }),
+  webOpen: (id: number, address: string, reload = false, tab = '', path = '') => call<{ url: string }>('POST', 'web/open', { id, address, reload, tab, path }),
+  /** Opens an address of another site (a link of a page of a resource that asked for a new tab) in the browser of the system. */
+  webExternal: (url: string) => call<{ ok: boolean }>('POST', 'web/external', { url }),
   /** Opens the page of a resource (its proxy is running) in the browser of the system. */
   webBrowser: (id: number) => call<{ ok: boolean }>('POST', 'web/browser', { id }),
-  webClose: (id: number) => call<{ ok: boolean }>('POST', 'web/close', { id }),
+  /** A tab of the resource was closed; the proxy of the resource stops with its last tab. */
+  webClose: (id: number, tab = '') => call<{ ok: boolean }>('POST', 'web/close', { id, tab }),
   probe: (address: string) => call<{ fingerprint: string }>('POST', 'probe', { address }),
   connect: (address: string, fingerprint: string, name = '') => call<AppState>('POST', 'connect', { address, fingerprint, name }),
   use: (id: string) => call<AppState>('POST', 'use', { id }),

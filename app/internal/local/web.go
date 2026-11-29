@@ -22,6 +22,7 @@ type webSet struct {
 type webEntry struct {
 	address string
 	inst    *webproxy.Instance
+	tabs    map[string]bool // the tabs that show this resource: the proxy stops with the last of them
 }
 
 // closeWeb stops every proxy: the connection to the server they go through is gone (or another one takes its place).
@@ -40,8 +41,16 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 		ID      int64  `json:"id"`
 		Address string `json:"address"`
 		Reload  bool   `json:"reload"`
+		// Tab is the tab that asks (the proxy of a resource serves all its tabs and stops with the last one); Path the page it wants, when
+		// it is not the first page of the resource (a link that asked for a new tab, a refresh of the page a tab is on).
+		Tab  string `json:"tab"`
+		Path string `json:"path"`
 	}
 	if !decode(w, r, &req) {
+		return
+	}
+	if len(req.Tab) > 64 || (req.Path != "" && !webproxy.ValidPath(req.Path)) {
+		fail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	if u, err := url.Parse(req.Address); req.ID < 1 || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -73,24 +82,35 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "web")
 			return
 		}
-		e = &webEntry{address: req.Address, inst: inst}
+		e = &webEntry{address: req.Address, inst: inst, tabs: map[string]bool{}}
 		s.web.open[id] = e
+	}
+	e.tabs[req.Tab] = true
+	if req.Path != "" {
+		if u, ok := e.inst.URLAt(req.Path); ok {
+			writeJSON(w, http.StatusOK, map[string]string{"url": u})
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": e.inst.URL(req.Reload)})
 }
 
-// webClose stops the proxy of a resource whose tab was closed.
+// webClose says that a tab of a resource was closed; the proxy of the resource stops when no tab is left.
 func (s *Server) webClose(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID int64 `json:"id"`
+		ID  int64  `json:"id"`
+		Tab string `json:"tab"`
 	}
 	if !decode(w, r, &req) {
 		return
 	}
 	s.web.mu.Lock()
 	if e := s.web.open[req.ID]; e != nil {
-		e.inst.Close()
-		delete(s.web.open, req.ID)
+		delete(e.tabs, req.Tab)
+		if len(e.tabs) == 0 {
+			e.inst.Close()
+			delete(s.web.open, req.ID)
+		}
 	}
 	s.web.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -116,6 +136,31 @@ func (s *Server) webBrowser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.o.OpenBrowser(e.inst.URL(false)); err != nil {
+		fail(w, http.StatusInternalServerError, "browser")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// webExternal opens an address of another site, which a page of a resource linked to in a new tab, in the browser of the system. Only
+// http and https, only what a person did by a click (the page of the resource says so; the application passes it on).
+func (s *Server) webExternal(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL string `json:"url"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	u, err := url.Parse(req.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || len(req.URL) > 2048 {
+		fail(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if s.o.OpenBrowser == nil {
+		fail(w, http.StatusNotImplemented, "no_browser")
+		return
+	}
+	if err := s.o.OpenBrowser(u.String()); err != nil {
 		fail(w, http.StatusInternalServerError, "browser")
 		return
 	}

@@ -10,13 +10,14 @@
   import { accountOf, type Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
   import { putWeb, resource } from './store.svelte';
+  import { linkTarget } from './link';
   import { fitZoom, whyText, ZOOMS, zoomStep } from './web';
 
   // A web resource in a tab of the Console. Under the tab is the route of the connection: this computer, the server the resource is
   // opened through, the resource (the dashes move while it connects and while the page reloads, and break where the way is closed),
   // and the button "Refresh" at the right edge. The page itself is a frame on a loopback address: the proxy of the application behind it
   // carries every connection through the server and its agent.
-  let { resId, onedit }: { resId: number; onedit: () => void } = $props();
+  let { resId, tabId = 0, path: startPath = '', onlink, onedit }: { resId: number; /** The tab: a resource may be open in several, and its proxy stops with the last. */ tabId?: number; /** The page the tab opens first (a link that asked for a new tab). */ path?: string; /** A page of this resource asked for a new tab. */ onlink?: (path: string) => void; onedit: () => void } = $props();
 
   type Phase = 'conn' | 'ready' | 'reload';
   /** Why there is no page: the intermediary of the server is off, its agent is offline, the resource does not answer, it is gone. */
@@ -40,9 +41,14 @@
   // the width the page needs (sw) and the width it has (cw), in the pixels of the page
   let size = $state({ sw: 0, cw: 0 });
   let box = $state<HTMLDivElement | null>(null);
+  // the page the frame is on now (it says so): the button "Refresh" reloads this one, and not the first page of the resource
+  let curPath = '';
   function onMessage(ev: MessageEvent): void {
-    const d = ev.data as { lgr?: string; found?: boolean; user?: boolean; submit?: boolean; sw?: number; cw?: number } | null;
-    if (!frame || ev.source !== frame.contentWindow || d?.lgr !== 'form') return;
+    const d = ev.data as { lgr?: string; found?: boolean; user?: boolean; submit?: boolean; sw?: number; cw?: number; path?: string; url?: string } | null;
+    if (!frame || ev.source !== frame.contentWindow) return;
+    if (d?.lgr === 'open' && typeof d.url === 'string' && url) return void openLink(d.url);
+    if (d?.lgr !== 'form') return;
+    if (typeof d.path === 'string' && d.path.startsWith('/') && !d.path.startsWith('//')) curPath = d.path;
     form = { found: !!d.found, user: !!d.user, submit: !!d.submit };
     size = { sw: Number(d.sw) || 0, cw: Number(d.cw) || 0 };
     if (measuring && zoom === 1) {
@@ -51,6 +57,13 @@
       return;
     }
     autoFit();
+  }
+  /** A link of the page that asked for a new tab: a page of this resource is a new tab of the Console, another site goes to the browser of the system. */
+  function openLink(href: string): void {
+    const target = linkTarget(href, new URL(url).origin, r?.address ?? '');
+    if (!target) return;
+    if (target.kind === 'page') onlink?.(target.path);
+    else void native.webExternal(target.url).catch(() => showToast(t('web.browser.failed')));
   }
   // "fit to width" is on by default: while it is on, a page that scrolls sideways is made smaller until it does not, whenever it says so. A
   // scale chosen by hand turns it off; the button turns it on again.
@@ -118,7 +131,7 @@
       if (!alive) return;
       if (cur.state === 'crit') return void (fail = 'down');
       if (!cur.online) return void (fail = 'offline');
-      const o = await native.webOpen(resId, cur.address, reload);
+      const o = await native.webOpen(resId, cur.address, reload, String(tabId), reload ? curPath : startPath);
       url = o.url;
       key++; // a new frame: the same address would not reload the page
     } catch (e) {
@@ -132,7 +145,7 @@
   });
   onDestroy(() => {
     alive = false;
-    if (opened) void native.webClose(resId).catch(() => undefined);
+    if (opened) void native.webClose(resId, String(tabId)).catch(() => undefined);
   });
 
   function loaded(): void {

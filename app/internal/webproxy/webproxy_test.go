@@ -314,3 +314,28 @@ func TestProxyMovedToAnotherScheme(t *testing.T) {
 		t.Fatalf("a request of a script: %d", r.StatusCode)
 	}
 }
+
+func TestPathOfAPageForANewTab(t *testing.T) {
+	for p, ok := range map[string]bool{"/": true, "/a/b?c=d&e=f": true, "/%E2%82%AC": true, "": false, "a/b": false, "//evil.example/x": false, `/a\b`: false, "/a\nb": false, "/a\x7fb": false, "/" + strings.Repeat("a", 2100): false} {
+		if ValidPath(p) != ok {
+			t.Errorf("%q: %v", p, !ok)
+		}
+	}
+	be, _ := backend(t)
+	addr := strings.TrimPrefix(be.URL, "http://")
+	i := start(t, "http://"+addr+"/app?x=1", addr)
+	u, ok := i.URLAt("/other/page?y=2")
+	if !ok || !strings.HasPrefix(u, "http://"+i.Addr()+"/other/page?y=2&"+gateParam+"=") {
+		t.Fatalf("the address of the new tab: %q %v", u, ok)
+	}
+	if _, ok := i.URLAt("//evil.example/"); ok {
+		t.Fatal("a protocol-relative path is not a page of the resource")
+	}
+	// the script that stands in every page asks the application for a new tab instead of opening a window that has no way to the resource
+	js := string(loginScript)
+	for _, want := range []string{"lgr: 'open'", "closest('a[href]')", "window.open = function", "userActivation", "'_blank'", "path: path"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("loginform.js lacks %s", want)
+		}
+	}
+}

@@ -15,7 +15,7 @@
   import DesktopPane from '../desktop/DesktopPane.svelte';
   import { assistantOffered, isWindows, levelOf } from '../status';
   import Terminal from '../Terminal.svelte';
-  import { activate, closeTab, con, favKey, moveTab, openTab, openWebTab, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type RailMode, type TabMode } from './store.svelte';
+  import { activate, closeTab, con, favKey, moveTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type RailMode, type TabMode } from './store.svelte';
   import { showToast } from '../toast';
   import { dropWeb, loadWeb, putWeb, resource, web } from '../web/store.svelte';
   import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
@@ -315,7 +315,7 @@
             {#if tab.mode === 'term'}<Terminal id={tab.serverId} title={tab.name} embedded {nativeWindows} onwindow={() => inWindow(tab, 'terminal')} />
             {:else if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
             {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} onwindow={() => inWindow(tab, 'asst')} />
-            {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
+            {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="square-terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}
         </div>

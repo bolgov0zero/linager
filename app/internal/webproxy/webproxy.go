@@ -134,11 +134,40 @@ func (i *Instance) URL(reload bool) string {
 		}
 		i.mu.Unlock()
 	}
+	return i.withSecret(p)
+}
+
+func (i *Instance) withSecret(p string) string {
 	sep := "?"
 	if strings.Contains(p, "?") {
 		sep = "&"
 	}
 	return "http://" + i.Addr() + p + sep + gateParam + "=" + i.secret
+}
+
+// maxPath is the longest path of a page (the server keeps addresses no longer than 2048 bytes).
+const maxPath = 2048
+
+// ValidPath tells a path and a query of a page of the resource ("/a/b?c=d") from anything else: it starts with one slash, has no
+// control characters or backslashes (which a browser reads as slashes) and is not longer than an address may be.
+func ValidPath(p string) bool {
+	if p == "" || len(p) > maxPath || p[0] != '/' || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") {
+		return false
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// URLAt is what a frame opens for a page of the resource at path (a link that wanted a new tab); false when the path is not valid.
+func (i *Instance) URLAt(path string) (string, bool) {
+	if !ValidPath(path) {
+		return "", false
+	}
+	return i.withSecret(path), true
 }
 
 // Close stops the proxy and the connections.

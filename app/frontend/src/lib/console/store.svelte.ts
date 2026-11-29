@@ -18,6 +18,8 @@ export interface ConTab {
   /** The id of the web resource (a tab of the mode "web" only) and its icon. */
   resId?: number;
   icon?: string;
+  /** The page the tab opens first (a tab that a link of another page asked for); the first page of the resource when missing. */
+  path?: string;
 }
 
 export interface ConFilter {
@@ -93,6 +95,14 @@ export function openWebTab(resId: number, name: string, serverId: string, icon: 
     con.tabs.push(tab);
     con.active = tab.id;
   }
+  save();
+}
+
+/** Opens a page of a web resource in a tab of its own, next to the others of that resource (a link that asked for a new tab). */
+export function openWebTabAt(resId: number, name: string, serverId: string, icon: string, path: string): void {
+  const tab: ConTab = { id: ++seq, serverId, name, mode: 'web', resId, icon, path };
+  con.tabs.push(tab);
+  con.active = tab.id;
   save();
 }
 
