@@ -135,7 +135,7 @@
   const rowDepth = (r: Row): number => (r.t === 'f' ? r.f.depth : r.t === 'u' ? 0 : r.depth);
 
   const clean = (v: string): string => v.split(/\s+/).filter(Boolean).join(' ');
-  const osTag = (s: Srv): string => (/windows/i.test(s.os) ? 'WIN' : 'LIN');
+  const osTag = (s: Srv): string => (/windows/i.test(s.os) ? 'W' : 'L');
   function parts(name: string): [string, string, string] {
     const i = q ? name.toLowerCase().indexOf(q) : -1;
     return i < 0 ? [name, '', ''] : [name.slice(0, i), name.slice(i, i + q.length), name.slice(i + q.length)];
@@ -635,7 +635,7 @@
             <span class="ft-cv nil"></span>
             <span class="ft-ico"><Icon name="server" size={15} /></span>
             <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
-            <span class="ft-os" class:win={osTag(s) === 'WIN'}>{osTag(s)}</span>
+            <span class="ft-os" class:win={osTag(s) === 'W'} title={osTag(s) === 'W' ? 'Windows' : 'Linux'}>{osTag(s)}</span>
             <span class="ft-addr">{s.address}</span>
             <span class="ft-sp"></span>
             <span class="ft-ra"><button class="btn xs" type="button" data-a="menu" title={t('fld.more')} aria-label={t('fld.more')}><Icon name="ellipsis" size={15} /></button></span>

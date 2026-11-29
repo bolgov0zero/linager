@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import SideGrip from '../SideGrip.svelte';
+  import { side } from '../side-width.svelte';
   import { api, subscribeLive, type Group, type ServerCard, type WebResource } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { errorText } from '../errors';
@@ -255,7 +257,7 @@
       </button>
     {/each}
   </nav>
-  <aside class="con-side">
+  <aside class="con-side" style:width="{side.w}px">
     <div class="con-head" data-mode={con.mode}><Icon name={RAIL.find((m) => m.id === con.mode)!.icon} size={14} />{modeLabel(con.mode)}</div>
     <div class="con-search"><SearchField placeholder={t('pult.search')} bind:value={q} /></div>
     <div class="con-list">
@@ -267,12 +269,12 @@
           {#if e.k === 's'}
             {@const c = e.card}
             <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.serverId === c.id && x.mode === e.mode && x.id === con.active)} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
-                  <span class="dot {levelOf(c)}"></span><span class="nm">{c.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={13} /></span>{:else if favs.has(favKey(c.id, e.mode))}<span class="fav"><Icon name="star" size={12} /></span>{/if}<span class="os" class:os-windows={isWindows(c.os)}>{isWindows(c.os) ? 'WIN' : 'LIN'}</span>
+                  <span class="dot {levelOf(c)}"></span><span class="nm">{c.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={13} /></span>{:else if favs.has(favKey(c.id, e.mode))}<span class="fav"><Icon name="star" size={12} /></span>{/if}<span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span>
                 </button>
           {:else if e.k === 'w'}
             {@const r = e.res}
-            <button class="con-srv" data-mode="web" style="--d:{e.depth}" class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title={r.address} onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
-              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="globe" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}<span class="sv">{r.server_name}</span>
+            <button class="con-srv" data-mode="web" style="--d:{e.depth}" class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title="{r.address} · {r.server_name}" onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
+              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="globe" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
             </button>
           {:else}
             <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><span>{e.name}</span><em>{e.count}</em></button>
@@ -291,6 +293,7 @@
         </div>
       {/if}
     </div>
+    <SideGrip />
   </aside>
 
   <section class="con-main">

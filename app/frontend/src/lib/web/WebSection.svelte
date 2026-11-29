@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import SideGrip from '../SideGrip.svelte';
+  import { side } from '../side-width.svelte';
   import { api, type Group, type UserRow, type WebResource } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { errorText } from '../errors';
@@ -111,7 +113,7 @@
 </script>
 
 <div class="web">
-  <aside class="con-side">
+  <aside class="con-side" style:width="{side.w}px">
     <div class="con-head"><Icon name="server" size={14} />{t('web.servers')}</div>
     <div class="con-list">
       <button class="con-srv" class:on={sel.t === 'all'} type="button" onclick={() => (sel = { t: 'all' })}><Icon name="globe" size={14} /><span class="nm">{t('web.all')}</span><em>{web.list.length}</em></button>
@@ -127,6 +129,7 @@
       {/each}
     </div>
     <div class="con-foot note">{admin ? t('web.foot.admin') : t('web.foot.op')}</div>
+    <SideGrip />
   </aside>
   <section class="web-main">
     <div class="web-head">

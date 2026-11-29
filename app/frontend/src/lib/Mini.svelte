@@ -35,7 +35,7 @@
   <header class="c-head">
     <span class="dot {level}"></span>
     <h3>{card.name}</h3>
-    <span class="os" class:os-windows={isWindows(card.os)}>{isWindows(card.os) ? 'WIN' : 'LIN'}</span>
+    <span class="os" class:os-windows={isWindows(card.os)} title={isWindows(card.os) ? 'Windows' : 'Linux'}>{isWindows(card.os) ? 'W' : 'L'}</span>
   </header>
   <div class="mini-m">
     {#each cols as c (c.l)}

@@ -92,7 +92,7 @@
         ondragstart={(e) => edit?.dragStart(e, c.id)} ondragover={(e) => edit?.dragOver(e, c.id)} ondrop={(e) => edit?.drop(e, c.id)} ondragend={() => edit?.dragEnd()}
         oncontextmenu={(e) => onmenu?.(e, c)}
         onclick={(e) => !edit && !(e.target as Element).closest('button') && openServer(c.id)}>
-        <td><span class="dot {lv}"></span><b>{c.name}</b> <span class="os" class:os-windows={isWindows(c.os)}>{isWindows(c.os) ? 'WIN' : 'LIN'}</span></td>
+        <td><span class="dot {lv}"></span><b>{c.name}</b> <span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span></td>
         <td class="mono">{c.address}</td>
         <td class="nw" title={c.os}>{shortOs(c.os)}</td>
         {#each [s?.cpu, s?.mem_pct, s?.disk_pct] as v, i (i)}

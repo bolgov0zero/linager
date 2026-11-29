@@ -144,7 +144,7 @@
     <aside class="sp-nav">
       <div class="sp-id">
         <button class="btn ghost sm back" type="button" onclick={openDashboard} title={t('sp.back')}><Icon name="arrow-left" size={14} /><span>{t('sp.back')}</span></button>
-        <div class="sp-name"><span class="dot {level}"></span><b>{s.name}</b><span class="os" class:os-windows={win}>{win ? 'WIN' : 'LIN'}</span></div>
+        <div class="sp-name"><span class="dot {level}"></span><b>{s.name}</b><span class="os" class:os-windows={win} title={win ? 'Windows' : 'Linux'}>{win ? 'W' : 'L'}</span></div>
         <div class="sp-ip mono">{s.address}</div>
       </div>
       <div class="sp-groups">

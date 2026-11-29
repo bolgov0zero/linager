@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Group, ServerCard } from './api';
+  import SideGrip from './SideGrip.svelte';
+  import { side } from './side-width.svelte';
   import { buildTree, subtreeIds, type FolderNode } from './folders';
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
@@ -39,7 +41,7 @@
   });
 </script>
 
-<aside class="con-side dash-side" aria-label={t('dash.side.title')}>
+<aside class="con-side dash-side" style:width="{side.w}px" aria-label={t('dash.side.title')}>
   <div class="con-head"><Icon name="folders" size={14} />{t('dash.side.title')}</div>
   <div class="con-list">
     <button class="con-srv" class:on={value === 'all'} type="button" onclick={() => onselect('all')}><Icon name="server" size={14} /><span class="nm">{t('dash.side.all')}</span><em>{cards.length}</em></button>
@@ -51,4 +53,5 @@
     {/each}
     {#if loose > 0}<button class="con-srv" class:on={value === 'none'} type="button" onclick={() => onselect('none')}><Icon name="folder" size={14} /><span class="nm">{t('dash.group.none')}</span><em>{loose}</em></button>{/if}
   </div>
+  <SideGrip />
 </aside>

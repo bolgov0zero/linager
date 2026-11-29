@@ -87,7 +87,7 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .badge{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;border:1px solid transparent;white-space:nowrap}
 .b-mute{color:var(--text2);background:var(--bg2);border-color:var(--border)}
 .b-ok{color:var(--ok-t);background:var(--ok-s)}.b-warn{color:var(--warn-t);background:var(--warn-s)}.b-crit{color:var(--crit-t);background:var(--crit-s)}.b-info{color:var(--accent-t);background:var(--accent-soft)}
-.os{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.04em;padding:0 5px;border-radius:4px;margin-left:auto;border:1px solid var(--border-h);color:var(--text2);line-height:16px}
+.os{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.04em;padding:0 5px;min-width:18px;box-sizing:border-box;text-align:center;border-radius:4px;margin-left:auto;border:1px solid var(--border-h);color:var(--text2);line-height:16px}
 .os-windows{color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
 .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
 .dot.warn{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 20%,transparent)}.dot.crit{background:var(--crit);box-shadow:0 0 0 3px color-mix(in srgb,var(--crit) 22%,transparent)}.dot.off{background:var(--off);box-shadow:none}
@@ -583,7 +583,7 @@ tr.hl td:first-child{box-shadow:inset 2px 0 0 var(--warn)}
 .view:has(>.con-host:not([hidden])){padding:0;overflow:hidden;display:flex}
 .con-host{flex:1;min-width:0;min-height:0;display:flex}.con-host[hidden]{display:none}
 .con{flex:1;display:flex;min-width:0;min-height:0}
-.con-side{width:236px;flex:none;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--bg2);min-height:0}
+.con-side{position:relative;width:236px;flex:none;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--bg2);min-height:0}
 .con-search{padding:0 8px 8px}.con-search .field{width:100%}
 .con-list{flex:1;min-height:0;overflow:auto;padding:0 6px 6px}
 .con-gh{display:flex;align-items:center;gap:5px;width:100%;padding:5px 4px 5px calc(4px + var(--d,0)*12px);border:0;background:none;color:var(--text3);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;text-align:left}
@@ -1060,7 +1060,6 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .wpane .pe h3{color:var(--text);font-size:15px;margin-bottom:6px}.wpane .pe p{line-height:1.55}
 .wpane .pe .row{display:flex;justify-content:center;gap:8px;margin-top:14px}
 .con-srv .ri{flex:none;color:var(--text2);display:inline-grid}
-.con-srv .sv{margin-left:auto;font:400 11px var(--mono);color:var(--text3);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* the settings of a server: a sidebar of sections and the section */
 .dlg.mdl.wide:has(.ssm){width:min(800px,94vw);height:min(560px,calc(100vh - 32px))}
@@ -1152,3 +1151,10 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 @container app (max-width: 460px){
   .u-ctl .ck .t-short,.u-ctl .alb .al{display:none}
 }
+
+/* the edge of a sidebar the mouse drags to change its width (SideGrip) */
+.side-grip{position:absolute;top:0;bottom:0;right:-4px;width:8px;cursor:col-resize;z-index:6;touch-action:none;outline:0}
+.side-grip::after{content:'';position:absolute;top:0;bottom:0;left:3px;width:2px;border-radius:1px;background:transparent;transition:background .12s}
+.side-grip:hover::after,.side-grip:focus-visible::after,.side-grip.drag::after{background:var(--accent)}
+body.side-dragging{cursor:col-resize;user-select:none}
+body.side-dragging iframe{pointer-events:none}

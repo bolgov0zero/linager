@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.5
+
+- New (desktop application): **the sidebars of the Console, of the Servers and of the Web can be made wider or narrower with the mouse**: drag the right edge (180 to 520 pixels, and the page on the right always keeps its room); what is on the right changes with the sidebar at once, also over a page of a web resource. The arrows move the edge by 16 pixels, a double click puts the width back; it is one width for the three sidebars and is remembered.
+- Change (desktop application): **the badge of the system is one letter, L or W,** in the Console, on the dashboard (cards and rows), on the page of a server and in the folders of the settings; the full name is in the tooltip.
+- Change (desktop application): **a web resource in the sidebar of the Console no longer names its server** (it took a lot of room); the server is in the tooltip next to the address.
+
 ## 1.5.4
 
 - Change (iOS): **the page of a server has no bar at the bottom.** The sections (Overview, Metrics, Files, the pages of management) and the ways to connect are the icons of a narrow panel under the page, opened by a swipe from the left edge to the right or by the button next to the cross; the icons of Updates and Docker have a badge with the number of packages and images to update. Inside a folder of the Files the swipe goes back one folder as before. The placeholders "Network", "Firewall", "Security" and "Users" ("soon") are gone from the page until the sections come.
