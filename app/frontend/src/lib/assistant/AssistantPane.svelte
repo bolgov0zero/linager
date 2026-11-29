@@ -9,6 +9,7 @@
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
   import AssistantBadge from './AssistantBadge.svelte';
+  import { peersLabel } from './protocol';
   import AssistantQuality from './AssistantQuality.svelte';
   import AssistantSessionView, { type AssistInfo, type AssistPhase } from './AssistantSession.svelte';
   import KeyPicker from '../keys/KeyPicker.svelte';
@@ -24,6 +25,7 @@
 
   let phase = $state<AssistPhase>('connecting');
   let info = $state<AssistInfo | null>(null);
+  let peers = $state<string[]>([]);
   let screen = $state<AssistantSessionView | null>(null);
   let session = $state('console');
   // the mode of the picture is remembered for each server (by the application)
@@ -141,7 +143,7 @@
 {#snippet bar()}
     <span class="dot" class:ok={online && phase === 'open'}></span>
     <b>{t('assist.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
-    {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{/if}
+    {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
     <span class="grow"></span>
     {#if online}
       <button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>
@@ -163,7 +165,7 @@
   {#if !online}<p class="dim pad">{t('assist.offline')}</p>
   {:else}
     <div class="asst-box">
-      <div class="asst-screen"><AssistantSessionView {serverId} {session} bind:phase bind:info bind:this={screen} /></div>
+      <div class="asst-screen"><AssistantSessionView {serverId} {session} bind:phase bind:info bind:peers bind:this={screen} /></div>
       {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={() => (quality = true)} />{/if}
     </div>
   {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { assistantApi, ApiError, desktopApi, type AssistSas, type AssistSession, type DesktopState, type ServerDetail } from '../../api';
+  import { assistantApi, ApiError, desktopApi, type AssistSas, type AssistSession, type AssistSettings, type DesktopState, type ServerDetail } from '../../api';
   import AssistantQuality from '../../assistant/AssistantQuality.svelte';
   import { t } from '../../i18n.svelte';
   import Modal from '../../Modal.svelte';
@@ -60,6 +60,28 @@
       showToast(err(e));
     } finally {
       rdpBusy = false;
+    }
+  }
+
+  // ---- operators in one session ----
+  let picked = $state<AssistSettings | null>(null);
+  let pickedError = $state('');
+  let pickedBusy = $state(false);
+  $effect(() => {
+    void serverId;
+    picked = null;
+    assistantApi.settings(serverId).then((x) => ((picked = x), (pickedError = '')), (e) => (pickedError = err(e)));
+  });
+  async function setOperators(n: number): Promise<void> {
+    if (!picked || pickedBusy || (picked.sessions ?? 1) === n) return;
+    pickedBusy = true;
+    try {
+      picked = (await assistantApi.saveSettings(serverId, { ...picked, sessions: n })).settings;
+      showToast(t('manage.operatorsSaved', { n }));
+    } catch (e) {
+      showToast(err(e));
+    } finally {
+      pickedBusy = false;
     }
   }
 
@@ -144,6 +166,16 @@
           {/if}
         </section>
       {/if}
+
+      <section class="panel">
+        <h4 class="ph">{t('manage.operators')}</h4>
+        {#if pickedError}<div class="err" role="alert">{pickedError}</div>
+        {:else if !picked}<p class="dim">{t('dash.loading')}</p>
+        {:else}
+          <div class="seg" role="radiogroup" style="margin:4px 0 8px" aria-label={t('manage.operators')}>{#each [1, 2, 3, 4] as n (n)}<button type="button" role="radio" aria-checked={(picked.sessions ?? 1) === n} class:on={(picked.sessions ?? 1) === n} disabled={pickedBusy} onclick={() => void setOperators(n)}>{n}</button>{/each}</div>
+          <p class="dim">{t('manage.operatorsNote')}</p>
+        {/if}
+      </section>
 
       <section class="panel">
         <h4 class="ph">{t('manage.sessions')}</h4>

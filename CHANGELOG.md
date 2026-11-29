@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0
+
+- New (server, agent, desktop application): **web resources through an intermediary** ([docs/en/web.md](docs/en/web.md)). A web interface that only one server can reach (Grafana on `127.0.0.1`, Portainer, a router of the office) is opened from the application through the Linager server and the agent of that server, with nothing opened on the network. The section **Web**, the mode **Web** of the Console with the route of the connection, favorites, the key type **Web** and the key button for the login form, zoom and "Fit to width", 90+ icons, the badge of the scheme, "Open in the browser" for pages that need the whole window. The access is given to each resource separately (only administrators add and change them); the agent module `proxy` (Linux) with an optional list of allowed addresses; the settings of a server are a window with a sidebar (Tags, Autorun command, Tray, Intermediary).
+- New (desktop application): **sign-in of a web resource in the frame**: HTTP Basic and Digest (MD5, SHA-256) are asked by a form of the proxy (the web view has no window for it), the form is filled with a key like any login form; a redirect from http to https gets a page with the address to put into the resource.
+- New (desktop application, server): **several operators in one session of the Assistant (Windows)**: "Operators in one session" (1–4) on the tab Management; everybody sees and controls, every window shows "Also in the session".
+- Change (desktop application): **the dashboard has the tree of folders** on the left (the select of a folder and the view "Cards" are gone: compact cards and rows are left); the sidebars of the Servers and of the Web look as the sidebar of the Console; the empty Console says what each mode opens.
+- Change (desktop application): **the blocks of updates in Settings never wrap** (the application, the server, the agents); the table of the agents has fixed columns and four states with a mark (in progress, up to date, an error, an update to take).
+- Fix (desktop application, server): **a device removed from the trusted ones (or refused) signs the open application out at once** (the event `signedout` on the live stream, and any 401 in an open application leads to the sign-in screen).
+- Fix (desktop application): the button "Fit to width" after a change of the scale; pages of old devices that did not open (cookies that their own pages set); the dialog of a resource that did not enable "Add".
+
+The details of every step are in the sections 1.5.0-beta.1 … 1.5.0-beta.9 below.
+
+## 1.5.0-beta.9
+
+- New (desktop application, server): **several operators in one session of the Assistant (Windows).** The tab "Management" has "Operators in one session" (1–4, one by default and always one on Linux). Everybody sees the screen and everybody may control it; each has a stream and a helper of their own (their own picture; the load and the traffic grow with the number of windows). Every window shows "Also in the session: logins". Without the setting a second window is refused as before. Settings `sessions`, the frame `Peers` (8), audit `assistant.open` has `others`.
+- Fix (desktop application, server): **a device removed from the trusted ones (or refused) did not sign the desktop application out**: the sessions were deleted on the server, but an open application only found it out when a request failed, and then showed an empty page. The server now says so on the live stream (`signedout`, only to that device) and the application goes to the sign-in screen at once with the reason; a 401 (or `device_denied`) of any request in an open application does the same.
+
 ## 1.5.0-beta.8
 
 - New (desktop application): **HTTP Digest sign-in of a web resource** (Apache with `mod_auth_digest`, many devices): the page ended as the bare "Unauthorized" because the proxy knew only Basic. The same form (with the key button) now serves Digest too; the proxy signs every request (MD5, SHA-256, `qop=auth`) and signs again when the nonce has run out. NTLM and Negotiate are not supported.

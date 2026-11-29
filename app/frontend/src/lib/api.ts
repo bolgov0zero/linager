@@ -322,6 +322,14 @@ export class ApiError extends Error {
 
 let csrf = '';
 
+/** Called when the server no longer knows this client while the application is open (the session ended, the device was removed or refused). Set by the application. */
+let authLost: ((code: string) => void) | null = null;
+export function onAuthLost(fn: ((code: string) => void) | null): void {
+  authLost = fn;
+}
+/** The paths whose 401 is an answer of their own (a wrong password, "who am I" at the start), not a lost session. */
+const ownAuth = (path: string): boolean => path === 'api/login' || path === 'api/me' || path === 'api/logout';
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -342,6 +350,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       // no JSON body
     }
+    if (authLost && !ownAuth(path) && (res.status === 401 || (res.status === 403 && code === 'device_denied'))) authLost(code ?? 'unauthorized');
     throw new ApiError(res.status, code, body);
   }
   const text = await res.text();
@@ -828,7 +837,7 @@ export const desktopApi = {
 /** A Windows session the Assistant can show; `screen` is false for a disconnected one (nothing to look at). */
 export interface AssistSession { id: number; type: 'console' | 'rdp' | 'other'; user: string; state: string; client?: string; console: boolean; screen: boolean }
 /** `show_cursor`: the pointer of the computer is drawn into the picture; off by default (the page then shows its own, without lag). */
-export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean }
+export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean; /** How many operators may have one session open at once (Windows; missing is one). */ sessions?: number }
 /** Whether Windows lets the agent service send Ctrl+Alt+Del (the secure attention sequence). */
 export interface AssistSas { policy: number; enabled: boolean }
 

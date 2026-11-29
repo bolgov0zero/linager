@@ -25,6 +25,7 @@ const (
 	TypeClip     byte = 5  // JSON Clip: the text of the clipboard of the computer, the answer to TypeClipGet
 	TypeWaking   byte = 6  // JSON Waking: the screen of the computer is off and is being woken, or it is awake again
 	TypeTyped    byte = 7  // JSON Typed: the answer to TypeType (it was typed, or why it was refused)
+	TypePeers    byte = 8  // JSON Peers: who else has this session open (made by the panel, never by the agent)
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
@@ -141,6 +142,11 @@ type Stats struct {
 	Kbps    int     `json:"kbps"`
 	Quality int     `json:"q"`
 	Desktop string  `json:"desktop,omitempty"` // "default", or "winlogon" while the screen is locked, a sign-in or a UAC prompt is shown
+}
+
+// Peers names the other operators that have the same session open now.
+type Peers struct {
+	Others []string `json:"others"`
 }
 
 // End is the reason the helper stops.

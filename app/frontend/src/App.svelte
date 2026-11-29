@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type Session } from './lib/api';
+  import { api, ApiError, onAuthLost, subscribeLive, type Session } from './lib/api';
   import Connect from './lib/Connect.svelte';
   import Dashboard from './lib/Dashboard.svelte';
   import { t } from './lib/i18n.svelte';
@@ -87,6 +87,25 @@
     setMode('web');
     setSection('console');
   }
+
+  /** The server does not know this client any more (the device was removed or refused, the session ended): the sign-in screen, with the reason. */
+  function signedOut(text: string): void {
+    if (stage !== 'main' && stage !== 'waiting') return;
+    notice = text;
+    session = null;
+    stage = 'login';
+    void api.me().catch(() => undefined); // the application forgets the kept session when the server says 401
+  }
+  $effect(() => {
+    if (stage !== 'main' || win) return;
+    onAuthLost((code) => signedOut(code === 'device_denied' ? t('login.err.deviceDenied') : t('login.err.sessionEnded')));
+    // an administrator removed or refused this device: the server says so on the live stream, and the answer is at once
+    const stop = subscribeLive(() => signedOut(t('login.err.deviceGone')), ['signedout']);
+    return () => {
+      onAuthLost(null);
+      stop();
+    };
+  });
 
   async function logout(): Promise<void> {
     try {

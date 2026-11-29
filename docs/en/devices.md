@@ -14,7 +14,7 @@ After the server is installed the confirmation is **off**. An administrator turn
 
 1. A new device signs in with the login, the password and the 2FA code. The session opens, but the device is "waiting for approval": the server answers everything but "who am I" and the sign-out with 403 `approval_pending`. The device shows a "Waiting for approval" screen.
 2. An administrator sees the request in "Devices" (the device, the user, the version, the IP, the time) and presses "Approve" or "Deny". An administrator may approve themselves, but only from the desktop application of a device that is approved already.
-3. An approved device passes without questions at its next sign-in. A denied one cannot sign in (403 `device_denied`). "Remove" erases the device and signs it out at once.
+3. An approved device passes without questions at its next sign-in. A denied one cannot sign in (403 `device_denied`). "Remove" erases the device and signs it out at once. An open application of such a device learns about it at once (the event `signedout` on the stream `/api/live`, to that device only) and goes to the sign-in screen with the reason; the same happens when any request gets 401.
 4. Every decision goes to the audit log: `device.request`, `device.approve`, `device.deny`, `device.remove`, `device.label`, `device.gate.on`, `device.gate.off`.
 
 While the confirmation is on, the cookie of the session is not enough: every request must come with the token of the device. A stolen cookie without the token does not work (401). A client with no token at all (an old version of the application) cannot sign in (403 `device_required`): update the application.

@@ -58,7 +58,7 @@ type Admin struct {
 	desks   map[string]int // open remote desktops per server (guarded by termMu)
 	tunnels map[int64]int  // open tunnels of the web resources (guarded by termMu)
 
-	assists    map[string]int                        // open Assistants per server and session (guarded by termMu)
+	assists    map[string][]*assistPeer              // open Assistants per server and session (guarded by termMu)
 	assistLive map[string]map[*StreamHandle]struct{} // the streams of the open Assistants per server (guarded by termMu)
 
 	editJobs dockerEditJobs // settings of a container waiting for their stream (api_docker_edit.go)

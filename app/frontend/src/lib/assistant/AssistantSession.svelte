@@ -32,6 +32,8 @@
     MSG_CLIP,
     MSG_TYPED,
     MSG_WAKING,
+    MSG_PEERS,
+    cleanPeers,
     MSG_END,
     MSG_HELLO,
     MSG_STATS,
@@ -64,11 +66,14 @@
     session,
     phase = $bindable('connecting'),
     info = $bindable(null),
+    peers = $bindable([]),
   }: {
     serverId: string;
     session: string;
     phase?: AssistPhase;
     info?: AssistInfo | null;
+    /** The logins of the other operators that have this session open now. */
+    peers?: string[];
   } = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -206,6 +211,7 @@
     waking = false;
     phase = 'closed';
     if (!quiet) info = null;
+    peers = [];
   }
 
   async function handle(mine: number, data: Uint8Array): Promise<void> {
@@ -237,6 +243,9 @@
         waking = false;
         return;
       }
+      case MSG_PEERS:
+        peers = cleanPeers(json<unknown>(body));
+        return;
       case MSG_WAKING:
         waking = json<{ on?: boolean }>(body)?.on === true;
         return;

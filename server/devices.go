@@ -393,6 +393,9 @@ func (a *Admin) deviceDecide(status, action string) func(http.ResponseWriter, *h
 		}
 		a.audit(r, u, action, "device", strconv.FormatInt(d.ID, 10), deviceName(d), "ok", map[string]any{"user": d.Login, "platform": d.Platform, "model": d.Model, "app": d.AppVersion, "ip": d.LastIP})
 		a.Live.PublishAdmin("devices", map[string]any{"id": d.ID})
+		if status == store.DeviceDenied { // its sessions are gone: an open client leaves at once
+			a.Live.PublishDevice(d.ID, "signedout", map[string]string{"reason": "denied"})
+		}
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	}
 }
@@ -416,6 +419,7 @@ func (a *Admin) deviceRemove(w http.ResponseWriter, r *http.Request, u *store.Us
 	}
 	a.audit(r, u, "device.remove", "device", strconv.FormatInt(d.ID, 10), deviceName(d), "ok", map[string]any{"user": d.Login, "platform": d.Platform, "model": d.Model, "ip": d.LastIP})
 	a.Live.PublishAdmin("devices", map[string]any{"id": d.ID})
+	a.Live.PublishDevice(d.ID, "signedout", map[string]string{"reason": "removed"}) // an open client leaves at once
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

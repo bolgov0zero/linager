@@ -22,6 +22,9 @@ type liveMsg struct {
 	b      []byte
 	// admin: only administrators get it (the devices waiting for approval and the like).
 	admin bool
+	// device: only the client of this device gets it (0: everybody); end: the stream of that client is closed after the event.
+	device int64
+	end    bool
 }
 
 // NewLive creates an empty fan-out.
@@ -54,6 +57,16 @@ func (l *Live) PublishAdmin(event string, data any) {
 		return
 	}
 	l.send(liveMsg{b: []byte(fmt.Sprintf("event: %s\ndata: %s\n\n", event, b)), admin: true})
+}
+
+// PublishDevice sends an event to the clients of one device only and closes their streams after it: the device was removed or refused
+// and its sessions are gone, so a client that is open must go to the sign-in screen at once, not when its next request fails.
+func (l *Live) PublishDevice(deviceID int64, event string, data any) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	l.send(liveMsg{b: []byte(fmt.Sprintf("event: %s\ndata: %s\n\n", event, b)), device: deviceID, end: true})
 }
 
 func (l *Live) send(msg liveMsg) {
@@ -108,6 +121,10 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 		}
 		return visible[id]
 	}
+	myDevice := int64(0)
+	if d := deviceOfRequest(r); d != nil {
+		myDevice = d.ID
+	}
 	_, _ = w.Write([]byte("retry: 3000\n\n"))
 	fl.Flush()
 	tick := time.NewTicker(15 * time.Second)
@@ -117,6 +134,9 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 		case <-r.Context().Done():
 			return
 		case m := <-ch:
+			if m.device != 0 && m.device != myDevice {
+				continue
+			}
 			if m.admin && u.Role != store.RoleAdmin {
 				continue
 			}
@@ -127,6 +147,9 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 				return
 			}
 			fl.Flush()
+			if m.end {
+				return
+			}
 		case <-tick.C:
 			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
 				return

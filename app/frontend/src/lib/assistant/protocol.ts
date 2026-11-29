@@ -10,6 +10,8 @@ export const MSG_CLIP = 5;
 export const MSG_WAKING = 6;
 /** The answer to a MSG_TYPE: `{ok: true}`, or `{ok: false, reason}` with "desktop" (the screen is not a sign-in or a UAC prompt now), "unsupported" or "failed". */
 export const MSG_TYPED = 7;
+/** Who else has this session open: `{others: [login, ...]}`. Made by the panel, sent on every arrival and departure. */
+export const MSG_PEERS = 8;
 /** Browser to server. */
 export const MSG_INPUT = 16;
 export const MSG_CLIP_SET = 18;
@@ -133,3 +135,17 @@ export class WheelNotches {
 }
 
 const clampNotch = (n: number): number => Math.max(-10, Math.min(10, n));
+
+/** The logins of the other operators of a Peers message: strings only, no more than eight, without control characters. */
+export function cleanPeers(v: unknown): string[] {
+  const list = v && typeof v === 'object' ? (v as { others?: unknown }).others : null;
+  if (!Array.isArray(list)) return [];
+  // eslint-disable-next-line no-control-regex
+  return list.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).filter(Boolean).slice(0, 8);
+}
+
+/** "anna, boris" or "anna, boris +2". */
+export function peersLabel(list: readonly string[], shown = 2): string {
+  const head = list.slice(0, shown).join(', ');
+  return list.length > shown ? `${head} +${list.length - shown}` : head;
+}

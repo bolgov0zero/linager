@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -15,8 +16,8 @@ import (
 	"github.com/bolgov0zero/linager/server/store"
 )
 
-// assistLimitCode is the WebSocket close code sent when the Assistant of this session is already open: one person
-// at a time sees and controls a session.
+// assistLimitCode is the WebSocket close code sent when the session has as many Assistants open as it may (one, unless the
+// administrator raised the limit of a Windows computer).
 const assistLimitCode websocket.StatusCode = 4031
 
 // maxAssistTypings is how many texts of keys a browser may type into the sign-in or UAC screen in one open Assistant.
@@ -25,25 +26,71 @@ const maxAssistTypings = 60
 // assistSessionRe is the session the browser asks for: the one at the console of the computer or a number of Windows.
 var assistSessionRe = regexp.MustCompile(`^(console|[0-9]{1,6})$`)
 
-// assistSlot counts the open Assistants per session of a computer; delta +1 reserves, -1 releases.
-func (a *Admin) assistSlot(serverID, session string, delta int) bool {
+// assistPeer is one open Assistant of a session. nudge says that the people in the session changed.
+type assistPeer struct {
+	login string
+	nudge chan struct{}
+}
+
+// assistJoin reserves a place in a session of a computer: nil when `limit` Assistants are open on it already. Everyone in the
+// session (the new one too) is told that the people in it changed.
+func (a *Admin) assistJoin(serverID, session, login string, limit int) *assistPeer {
 	key := serverID + "/" + session
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
 	if a.assists == nil {
-		a.assists = map[string]int{}
+		a.assists = map[string][]*assistPeer{}
 	}
-	if delta > 0 {
-		if a.assists[key] >= 1 {
-			return false
+	if len(a.assists[key]) >= limit {
+		return nil
+	}
+	p := &assistPeer{login: login, nudge: make(chan struct{}, 1)}
+	a.assists[key] = append(a.assists[key], p)
+	a.assistNudge(key)
+	return p
+}
+
+// assistLeave gives the place back.
+func (a *Admin) assistLeave(serverID, session string, p *assistPeer) {
+	key := serverID + "/" + session
+	a.termMu.Lock()
+	defer a.termMu.Unlock()
+	list := a.assists[key]
+	for i, x := range list {
+		if x == p {
+			list = append(list[:i:i], list[i+1:]...)
+			break
 		}
-		a.assists[key]++
-		return true
 	}
-	if a.assists[key] > 0 {
-		a.assists[key]--
+	if len(list) == 0 {
+		delete(a.assists, key)
+		return
 	}
-	return true
+	a.assists[key] = list
+	a.assistNudge(key)
+}
+
+// assistNudge wakes the open Assistants of a session (termMu is held).
+func (a *Admin) assistNudge(key string) {
+	for _, p := range a.assists[key] {
+		select {
+		case p.nudge <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// assistOthers are the logins of the other operators in the session of p.
+func (a *Admin) assistOthers(serverID, session string, p *assistPeer) []string {
+	a.termMu.Lock()
+	defer a.termMu.Unlock()
+	out := []string{}
+	for _, x := range a.assists[serverID+"/"+session] {
+		if x != p {
+			out = append(out, x.login)
+		}
+	}
+	return out
 }
 
 // assistLiveSet adds or removes (add false) a stream of an open Assistant, so a change of the settings reaches it.
@@ -118,13 +165,20 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	if !a.assistSlot(s.ID, session, +1) {
+	// one person at a time on Linux and where the limit is not raised; on Windows the administrator may let up to
+	// assist.MaxSessions operators into one session (the setting "Sessions" of the tab Management)
+	limit := 1
+	if isWindowsOS(s.OS) {
+		limit = set.Limit()
+	}
+	me := a.assistJoin(s.ID, session, u.Login, limit)
+	if me == nil {
 		if ws, err := websocket.Accept(w, r, nil); err == nil {
 			_ = ws.Close(assistLimitCode, "this session is already open in the Assistant")
 		}
 		return
 	}
-	defer a.assistSlot(s.ID, session, -1)
+	defer a.assistLeave(s.ID, session, me)
 	ws, err := websocket.Accept(w, r, nil) // same-origin check is on by default
 	if err != nil {
 		return
@@ -146,7 +200,7 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	}
 	start := time.Now()
 	a.audit(r, u, "assistant.open", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
-		"colors": set.Colors, "fps": set.FPS})
+		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, session, me))})
 	var bytesOut int64
 	var clipSet, clipGet, typed atomic.Int32
 
@@ -232,6 +286,11 @@ loop:
 				break
 			}
 			break loop
+		case <-me.nudge: // somebody came into the session or left it
+			b, _ := json.Marshal(assist.Peers{Others: a.assistOthers(s.ID, session, me)})
+			if loopErr = ws.Write(ctx, websocket.MessageBinary, append([]byte{assist.TypePeers}, b...)); loopErr != nil {
+				break loop
+			}
 		case <-ctx.Done():
 			break loop
 		}

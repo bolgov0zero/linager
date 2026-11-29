@@ -1,5 +1,6 @@
 // Run with: node --test src/lib/assistant/assistant.test.mjs (Node 22.18 or newer strips the types by itself).
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles } from './protocol.ts';
 import { scanKey } from './scancodes.ts';
@@ -176,4 +177,29 @@ test('only the sign-in desktop gets a typing (the screen saver and the usual des
   assert.equal(isSignInDesktop('screen-saver'), false);
   assert.equal(isSignInDesktop(undefined), false);
   assert.equal(isSecureDesktop('screen-saver'), true);
+});
+
+test('the operators of the same session: the message of the panel is cleaned and the badge is short', async () => {
+  const { MSG_PEERS, cleanPeers, peersLabel } = await import('./protocol.ts');
+  assert.equal(MSG_PEERS, 8);
+  assert.deepEqual(cleanPeers({ others: ['anna', ' boris\n', 5, '', null] }), ['anna', 'boris']);
+  assert.deepEqual(cleanPeers(null), []);
+  assert.deepEqual(cleanPeers({ others: 'x' }), []);
+  assert.equal(cleanPeers({ others: Array.from({ length: 20 }, (_, i) => 'u' + i) }).length, 8);
+  assert.equal(peersLabel(['anna', 'boris']), 'anna, boris');
+  assert.equal(peersLabel(['a', 'b', 'c', 'd']), 'a, b +2');
+});
+
+test('the limit of operators per session is set on the tab Management and shown in every window', () => {
+  const manage = readFileSync(new URL('../server/win/ManageTab.svelte', import.meta.url), 'utf8');
+  assert.match(manage, /saveSettings\(serverId, \{ \.\.\.picked, sessions: n \}\)/);
+  const pane = readFileSync(new URL('./AssistantPane.svelte', import.meta.url), 'utf8');
+  assert.match(pane, /bind:peers/);
+  assert.match(pane, /assist\.peers/);
+  const session = readFileSync(new URL('./AssistantSession.svelte', import.meta.url), 'utf8');
+  assert.match(session, /case MSG_PEERS:/);
+  for (const l of ['ru', 'en']) {
+    const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
+    for (const k of ['assist.peers', 'assist.peersTitle', 'manage.operators', 'manage.operatorsNote', 'manage.operatorsSaved']) assert.ok(j[k], `${l} ${k}`);
+  }
 });

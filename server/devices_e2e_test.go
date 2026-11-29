@@ -6,6 +6,7 @@ import (
 	"net/http/cookiejar"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bolgov0zero/linager/server"
 	"github.com/bolgov0zero/linager/server/store"
@@ -268,3 +269,83 @@ func TestDevicesGateKeepsOrCutsOpenSessions(t *testing.T) {
 }
 
 var _ = store.DeviceApproved
+
+// A device that is removed or refused while its application is open is told at once on its live stream (the event signedout, then the
+// stream ends), so the application goes to the sign-in screen without waiting for its next request to fail. Other devices hear nothing.
+func TestDeviceRemovalSignsOutTheOpenClient(t *testing.T) {
+	base, _ := startAccountsServer(t)
+	desk := deviceClient(t, base, token('D'), "macos", "Mac")
+	if code, _ := desk.login("admin", "a-long-test-password", nil); code != 200 {
+		t.Fatalf("login: %d", code)
+	}
+	open := func(c *apiClient) (chan string, func()) {
+		ctx, cancel := context.WithCancel(context.Background())
+		req, _ := http.NewRequestWithContext(ctx, "GET", c.base+"/api/live", nil)
+		for k, v := range c.headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := c.hc.Do(req)
+		if err != nil || resp.StatusCode != 200 {
+			cancel()
+			t.Fatalf("live: %v", err)
+		}
+		out := make(chan string, 1)
+		go func() {
+			defer func() { _ = resp.Body.Close() }()
+			buf, got := make([]byte, 1024), ""
+			for {
+				n, err := resp.Body.Read(buf)
+				got += string(buf[:n])
+				if err != nil {
+					out <- got + "|EOF"
+					return
+				}
+			}
+		}()
+		return out, cancel
+	}
+	for _, how := range []string{"remove", "deny"} {
+		phone := deviceClient(t, base, token(how[0]), "ios", "iPhone")
+		if code, _ := phone.login("admin", "a-long-test-password", nil); code != 200 {
+			t.Fatalf("phone login: %d", code)
+		}
+		other := deviceClient(t, base, token('Z'), "ios", "iPad")
+		if code, _ := other.login("admin", "a-long-test-password", nil); code != 200 {
+			t.Fatalf("other login: %d", code)
+		}
+		gone, stop := open(phone)
+		stayed, stopOther := open(other)
+		var id int64
+		for _, d := range devices(t, desk).Devices {
+			if d.Model == "iPhone" && d.Status != "denied" {
+				id = d.ID
+			}
+		}
+		if id == 0 {
+			t.Fatal("no phone")
+		}
+		if how == "remove" {
+			if code := desk.do("DELETE", "/api/devices/"+itoa(id), map[string]any{"confirm": true}, nil); code != 200 {
+				t.Fatalf("remove: %d", code)
+			}
+		} else if code := desk.do("POST", "/api/devices/"+itoa(id)+"/deny", nil, nil); code != 200 {
+			t.Fatalf("deny: %d", code)
+		}
+		select {
+		case got := <-gone:
+			if !strings.Contains(got, "event: signedout") || !strings.Contains(got, `"reason":"`+map[string]string{"remove": "removed", "deny": "denied"}[how]+`"`) || !strings.HasSuffix(got, "|EOF") {
+				t.Fatalf("%s: the stream of the device: %q", how, got)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the open client was not told", how)
+		}
+		select {
+		case got := <-stayed:
+			t.Fatalf("%s: another device heard: %q", how, got)
+		case <-time.After(300 * time.Millisecond):
+		}
+		stop()
+		stopOther()
+		<-stayed
+	}
+}
