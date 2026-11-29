@@ -124,7 +124,7 @@ export interface WebResource {
 }
 export interface WebInput { name: string; icon: string; server_id: string; address: string; access: number[] }
 export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null }
-export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[] }
+export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[] }
 export interface UserRow {
   id: number; login: string; role: string; totp_enabled: boolean; recovery_left: number;
   created_at: string; current: boolean;
@@ -541,6 +541,7 @@ export interface ServerDetail {
   note?: string;
   /** The command that runs by itself in a new terminal of the server (the administrators get it). */
   terminal_autorun?: string;
+  terminal_autorun_enabled?: boolean;
   /** The intermediary of the server (web resources) is on; the list of the allowed addresses is for the administrators. */
   proxy_enabled?: boolean;
   proxy_allow?: string;
@@ -599,7 +600,7 @@ export interface DiskScan { scanned_at: number; mount: string; partial: boolean;
 
 const enc = encodeURIComponent;
 export const serverApi = {
-  setTerminalAutorun: (id: string, command: string) => request<{ command: string }>('PUT', `api/servers/${enc(id)}/terminal-autorun`, { command }),
+  setTerminalAutorun: (id: string, command: string, enabled: boolean) => request<{ command: string; enabled: boolean }>('PUT', `api/servers/${enc(id)}/terminal-autorun`, { command, enabled }),
   setTags: (id: string, tags: string[]) => request<{ tags: string[]; tag_items: TagItem[] }>('PUT', `api/servers/${enc(id)}/tags`, { tags }),
   detail: (id: string) => request<ServerDetail>('GET', `api/servers/${enc(id)}`),
   history: (id: string, period: Period) => request<History>('GET', `api/servers/${enc(id)}/metrics?period=${period}`),

@@ -9,7 +9,7 @@
 
   let { onauthlost }: { onauthlost: () => void } = $props();
 
-  const empty = (): UserAccess => ({ servers: [], groups: [], tags: [], modules: [] });
+  const empty = (): UserAccess => ({ servers: [], groups: [], tags: [], modules: [], web: [] });
 
   let users = $state<UserRow[]>([]);
   let loaded = $state(false);
@@ -74,7 +74,7 @@
 
   function startEdit(user: UserRow): void {
     pwFor = null;
-    editing = { user, role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules] } : empty() };
+    editing = { user, role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules], web: [...(user.access.web ?? [])] } : empty() };
     actionError = '';
   }
   async function saveEdit(): Promise<void> {

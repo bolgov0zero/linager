@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"sync"
 	"syscall"
 	"time"
 
@@ -68,6 +69,48 @@ func termEnv(shell string, base []string) []string {
 	return env
 }
 
+var (
+	scopeOnce sync.Once
+	scopeBin  string
+)
+
+// systemdRunPath is the path of systemd-run when a terminal can be started in a systemd scope of its own, "" when it cannot (no
+// systemd, no systemd-run, or the scope cannot be made: then the shell is started directly, as before). It is probed once.
+func systemdRunPath() string {
+	scopeOnce.Do(func() {
+		if _, err := os.Stat("/run/systemd/system"); err != nil {
+			return
+		}
+		p, err := exec.LookPath("systemd-run")
+		if err != nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if exec.CommandContext(ctx, p, scopeArgs("true")...).Run() == nil { //nolint:gosec // systemd-run found in PATH, the command is `true`
+			scopeBin = p
+		}
+	})
+	return scopeBin
+}
+
+// scopeArgs are the arguments of systemd-run that start a command in a transient scope: the calling process itself moves into the
+// scope and then runs the command (no helper stays behind), and the scope is removed when its last process ends.
+func scopeArgs(command string, args ...string) []string {
+	return append([]string{"--scope", "--quiet", "--collect", "--description=Linager terminal", "--", command}, args...)
+}
+
+// termCommand builds the command of a terminal shell. The agent runs as a systemd service, and when the service is restarted (an
+// update of the agent, a restart by hand) systemd ends every process of its control group, so a tmux or screen server started
+// from a terminal was lost with it. The shell is therefore started in a scope of its own, outside the control group of the agent:
+// the terminal that was open ends with the connection as before, but what it left behind (tmux, screen, nohup) keeps running.
+func termCommand(command string, args ...string) *exec.Cmd {
+	if sr := systemdRunPath(); sr != "" {
+		return exec.Command(sr, scopeArgs(command, args...)...) //nolint:gosec // the terminal is a root shell by design; gated by the terminal module and audit
+	}
+	return exec.Command(command, args...) //nolint:gosec // see above
+}
+
 // termStream runs a login shell in a PTY and bridges it to the stream.
 func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 	var p termParams
@@ -76,7 +119,7 @@ func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 	if _, err := os.Stat(shell); err != nil {
 		shell = "/bin/sh"
 	}
-	cmd := exec.Command(shell, "-l") //nolint:gosec // the terminal is a root shell by design; gated by the terminal module and audit
+	cmd := termCommand(shell, "-l")
 	cmd.Env = termEnv(shell, os.Environ())
 	cmd.Dir = homeDir()
 	if p.User != "" {
@@ -84,7 +127,7 @@ func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 		if err != nil {
 			return err
 		}
-		cmd = exec.Command("runuser", "-l", name) //nolint:gosec // the name is a regular account found in /etc/passwd
+		cmd = termCommand("runuser", "-l", name) // the name is a regular account found in /etc/passwd
 		cmd.Env = []string{"TERM=xterm-256color", "LANG=C.UTF-8", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
 	}
 	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(clampSize(p.Cols, 80)), Rows: uint16(clampSize(p.Rows, 24))}) //nolint:gosec // bounded by clampSize

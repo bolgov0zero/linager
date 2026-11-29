@@ -29,6 +29,10 @@ func (r *Registry) registerPlatform(cfg *config.Agent, _ Collector, _ *slog.Logg
 	if cfg.Enabled("logs") {
 		r.streams["logs"] = logsStream
 	}
+	if cfg.Enabled("proxy") {
+		r.streams["proxy"] = proxyStream
+		r.cmds["proxy.check"] = proxyCheck
+	}
 	if cfg.Enabled("desktop") {
 		r.streams["desktop"] = desktopStream
 		r.cmds["desktop.state"] = desktopStateCmd

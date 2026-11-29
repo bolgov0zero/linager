@@ -41,11 +41,12 @@ test('the languages have the same web keys', () => {
   assert.ok(keys(ru).length > 80);
 });
 
-test('the settings of a server have the sections Tags, Autorun, Tray and Intermediary, and the intermediary only for Linux', () => {
+test('the settings of a server have the sections Tags, Autorun, Tray and Intermediary, for Linux and Windows servers', () => {
   const m = read('../server/ServerSettingsModal.svelte');
   const ids = [...m.match(/const SECTIONS[\s\S]*?\];/)[0].matchAll(/id: '(\w+)'/g)].map((x) => x[1]);
   assert.deepEqual(ids, ['tags', 'autorun', 'tray', 'proxy']);
-  assert.match(m, /\.\.\.\(server\.linux \? \[\{ id: 'proxy' as const/);
+  assert.doesNotMatch(m, /server\.linux/); // Windows agents have the module too
+  assert.doesNotMatch(read('./WebForm.svelte') + read('./WebSection.svelte'), /isWindows/);
   assert.match(m, /api\.setProxy\(server\.id, proxyOn, limit \? allow : ''\)/); // without the switch "limit" the list is cleared
   assert.match(m, /let limit = \$state\(server\.proxy\.allow\.trim\(\) !== ''\)/); // the list is optional: off when there is none
 });

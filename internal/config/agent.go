@@ -13,11 +13,10 @@ import (
 var AgentModules = ModulesFor(runtime.GOOS)
 
 // ModulesFor lists the agent modules of a platform ("windows" or anything else for Linux). The Windows agent
-// has the modules that map onto Windows directly; the others (apt, firewall, network, users, docker, disk,
-// security) are Linux-only.
+// has the modules that map onto Windows directly; the others (apt, firewall, docker, security) are Linux-only.
 func ModulesFor(goos string) []string {
 	if goos == "windows" {
-		return []string{"metrics", "terminal", "desktop", "assistant", "services", "processes", "logs", "files", "disk", "users", "programs", "winupdate", "network"}
+		return []string{"metrics", "terminal", "desktop", "assistant", "services", "processes", "logs", "files", "disk", "users", "programs", "winupdate", "network", "proxy"}
 	}
 	return []string{"metrics", "terminal", "assistant", "services", "apt", "processes", "logs", "files", "disk", "network", "firewall", "security", "users", "docker", "proxy"}
 }

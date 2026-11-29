@@ -1,5 +1,3 @@
-//go:build !windows
-
 package agent
 
 import (
@@ -122,9 +120,17 @@ func shortNetError(err error) string {
 		return "timeout"
 	}
 	msg := err.Error()
-	for _, k := range []string{"connection refused", "no route to host", "network is unreachable", "no such host", "connection reset", "tls:", "EOF"} {
-		if strings.Contains(msg, k) {
-			return strings.TrimSuffix(k, ":")
+	// the same things as the words of Windows (Winsock) say them
+	for _, k := range []struct{ in, out string }{
+		{"connection refused", "connection refused"}, {"actively refused", "connection refused"},
+		{"no route to host", "no route to host"}, {"unreachable host", "no route to host"},
+		{"network is unreachable", "network is unreachable"}, {"unreachable network", "network is unreachable"},
+		{"no such host", "no such host"},
+		{"connection reset", "connection reset"}, {"forcibly closed", "connection reset"},
+		{"tls:", "tls"}, {"EOF", "EOF"},
+	} {
+		if strings.Contains(msg, k.in) {
+			return k.out
 		}
 	}
 	return "unreachable"

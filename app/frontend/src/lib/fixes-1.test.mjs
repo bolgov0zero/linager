@@ -39,8 +39,11 @@ test('the padding of the terminal is on the .xterm element, which is the only on
 test('the settings of a server have the autorun command, for administrators, saved with the other settings', () => {
   const m = read('./server/ServerSettingsModal.svelte');
   assert.match(m, /<textarea[^>]*bind:value=\{autorun\}/);
-  assert.match(m, /serverApi\.setTerminalAutorun\(server\.id, autorun\)/);
-  assert.match(m, /\{#if canTags\}\s*<textarea/);
+  assert.match(m, /serverApi\.setTerminalAutorun\(server\.id, autorun, autorunOn/);
+  assert.match(m, /\{#if canTags\}\s*<div class="ssm-card">/);
+  // the command is edited only with the switch on, and is kept (not cleared) when it is turned off
+  assert.match(m, /<input type="checkbox" bind:checked=\{autorunOn\} \/>/);
+  assert.match(m, /\{#if autorunOn\}\s*<textarea/);
   assert.match(read('./api.ts'), /api\/servers\/\$\{enc\(id\)\}\/terminal-autorun/);
-  for (const k of ['ssm.autorun', 'ssm.autorun.hint', 'ssm.autorun.ph', 'ssm.autorun.admin']) assert.ok(ru[k] && en[k], k);
+  for (const k of ['ssm.autorun', 'ssm.autorun.hint', 'ssm.autorun.ph', 'ssm.autorun.admin', 'ssm.autorun.switch', 'ssm.autorun.switch.on', 'ssm.autorun.switch.off', 'ssm.autorun.kept']) assert.ok(ru[k] && en[k], k);
 });

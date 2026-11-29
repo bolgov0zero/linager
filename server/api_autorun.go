@@ -25,6 +25,9 @@ func autorunInput(command string) []byte {
 func (a *Admin) serverAutorunSet(w http.ResponseWriter, r *http.Request, u *store.User) {
 	var req struct {
 		Command string `json:"command"`
+		// Enabled is the switch; a client that does not know it (an older application) leaves it out, and then the command runs
+		// when there is one, as it always did.
+		Enabled *bool `json:"enabled"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
 		jsonErr(w, http.StatusBadRequest, "bad request")
@@ -35,8 +38,12 @@ func (a *Admin) serverAutorunSet(w http.ResponseWriter, r *http.Request, u *stor
 		jsonErr(w, http.StatusUnprocessableEntity, "the command is too long or is not text")
 		return
 	}
+	enabled := cmd != ""
+	if req.Enabled != nil {
+		enabled = *req.Enabled
+	}
 	id := r.PathValue("id")
-	if err := a.DB.SetTerminalAutorun(r.Context(), id, cmd); err != nil {
+	if err := a.DB.SetTerminalAutorun(r.Context(), id, cmd, enabled); err != nil {
 		jsonErr(w, http.StatusNotFound, "server not found")
 		return
 	}
@@ -45,6 +52,6 @@ func (a *Admin) serverAutorunSet(w http.ResponseWriter, r *http.Request, u *stor
 		name = s.Name
 	}
 	// the command itself goes to the journal: it runs by itself on every open terminal of the server
-	a.audit(r, u, "server.autorun", "server", id, name, "ok", map[string]any{"command": cmd})
-	writeJSON(w, http.StatusOK, map[string]string{"command": cmd})
+	a.audit(r, u, "server.autorun", "server", id, name, "ok", map[string]any{"command": cmd, "enabled": enabled})
+	writeJSON(w, http.StatusOK, map[string]any{"command": cmd, "enabled": enabled})
 }

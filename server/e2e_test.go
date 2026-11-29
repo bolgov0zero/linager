@@ -530,9 +530,10 @@ func TestEndToEnd(t *testing.T) {
 	}
 	var withAuto struct {
 		Autorun string `json:"terminal_autorun"`
+		On      bool   `json:"terminal_autorun_enabled"`
 	}
-	if code := api.do("GET", "/api/servers/"+id, nil, &withAuto); code != 200 || withAuto.Autorun != "echo auto-$((20+1))-run" {
-		t.Fatalf("the detail carries the command for an administrator: %d %q", code, withAuto.Autorun)
+	if code := api.do("GET", "/api/servers/"+id, nil, &withAuto); code != 200 || withAuto.Autorun != "echo auto-$((20+1))-run" || !withAuto.On {
+		t.Fatalf("the detail carries the command and its switch (on without a word from an older client) for an administrator: %d %q %v", code, withAuto.Autorun, withAuto.On)
 	}
 	xctx, xcancel := context.WithTimeout(ctx, 20*time.Second)
 	xc, _, err := websocket.Dial(xctx, wsURL, &websocket.DialOptions{HTTPClient: api.hc})
@@ -553,6 +554,34 @@ func TestEndToEnd(t *testing.T) {
 	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action='server.autorun' AND target_id=$1 AND details->>'command'='echo auto-$((20+1))-run'`, id).Scan(&nAuto); err != nil || nAuto != 1 {
 		t.Fatalf("the audit holds the command: %d %v", nAuto, err)
 	}
+	// the switch off: the command stays saved and does not run
+	if code := api.do("PUT", "/api/servers/"+id+"/terminal-autorun", map[string]any{"command": "echo auto-$((20+1))-run", "enabled": false}, nil); code != http.StatusOK {
+		t.Fatalf("switch the autorun command off: %d", code)
+	}
+	if code := api.do("GET", "/api/servers/"+id, nil, &withAuto); code != 200 || withAuto.Autorun != "echo auto-$((20+1))-run" || withAuto.On {
+		t.Fatalf("the command is kept while the switch is off: %d %q %v", code, withAuto.Autorun, withAuto.On)
+	}
+	offCtx, offCancel := context.WithTimeout(ctx, 20*time.Second)
+	oc, _, err := websocket.Dial(offCtx, wsURL, &websocket.DialOptions{HTTPClient: api.hc})
+	if err != nil {
+		t.Fatalf("terminal websocket: %v", err)
+	}
+	if err := oc.Write(offCtx, websocket.MessageBinary, []byte("echo off-$((1+1))\r")); err != nil {
+		t.Fatalf("type into the terminal: %v", err)
+	}
+	var off strings.Builder
+	for !strings.Contains(off.String(), "off-2\r\n") {
+		_, b, err := oc.Read(offCtx)
+		if err != nil {
+			t.Fatalf("the terminal did not answer (%v): %q", err, off.String())
+		}
+		off.Write(b)
+	}
+	if strings.Contains(off.String(), "auto-21-run") {
+		t.Fatalf("the command ran with the switch off: %q", off.String())
+	}
+	_ = oc.Close(websocket.StatusNormalClosure, "")
+	offCancel()
 	if code := api.do("PUT", "/api/servers/"+id+"/terminal-autorun", map[string]string{"command": ""}, nil); code != http.StatusOK {
 		t.Fatalf("clear the autorun command: %d", code)
 	}

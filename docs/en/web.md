@@ -13,7 +13,7 @@ The address is opened **from the server itself**: `127.0.0.1` in the address is 
 ## Who may do what
 
 - **Administrators** add, change and remove resources, turn the intermediary on and off, and open every resource.
-- **Operators** only open. Access is given **to each resource separately**, by a list of operators in the resource. The access to a server does not give access to its resources, and the access to a resource does not need the access to its server. With nobody marked, only administrators see the resource.
+- **Operators** only open. Access is given **to each resource separately**, by a list of operators in the resource, or from the other side: in Settings → Users, the form of an operator has the button "Web resources" (next to "Servers", "Tags" and "Modules") with the list of the resources to tick. It is one list: a change made in either place shows in the other. The access to a server does not give access to its resources, and the access to a resource does not need the access to its server. With nobody marked, only administrators see the resource.
 - **Auditors** have none.
 - Every opening and every change is in the audit journal (`web.open`, `web.create`, `web.update`, `web.delete`, `server.proxy`).
 
@@ -39,11 +39,11 @@ Next to **Refresh**: **−**, **Fit to width**, the scale (a click returns **100
 
 ## Limits and notes
 
-- The intermediary is for **Linux** servers (the agent module `proxy`; on by default in `agent.yaml`). An older agent has no such module: the settings say to update it.
+- The intermediary works on **Linux and Windows** servers (the agent module `proxy`; on by default in `agent.yaml`; on Windows it came in 1.5.3, so the agent must be updated: an older agent has no such module, and the settings say to update it). The connections of a resource start at the computer of the agent, so `127.0.0.1` in the address is that very Windows computer.
 - The page is shown in a frame behind a small proxy on a local address of the application. The proxy puts the right `Host` on the requests, turns the redirects of the resource back, keeps the cookies of the resource itself (the page does not see the ones marked HttpOnly; a cookie that scripts may read is given to the page too, because the pages of old devices read their own cookies, and such cookies are shared by the resources of the application, as all cookies of one host are) and takes off `X-Frame-Options` and `frame-ancestors`, so the page can be shown in the tab. It changes nothing in the pages except one thing: it puts a small script into HTML pages that finds the login form (see above). The address of a resource is not reachable by anyone else: it needs a secret that only the frame has.
 - The certificate of an `https://` resource is **not verified** (internal interfaces mostly have their own): the way to it goes through the tunnel of the server and the agent.
 - The button **Refresh** loads the last page that was opened in the frame (a page of a single-page application starts from its start address).
 - A link of a page of a resource "in a new tab" (`target="_blank"`, Ctrl/Cmd or the middle click, a GET form with such a target, `window.open` after a click) opens **a new tab of the Console of the same resource** with that page; a link to another site goes to the browser of the system. One proxy serves all the tabs of a resource and stops with the last one; "Refresh" reloads the page the tab is on. A window that a page opens and then talks to through `opener` (print popups, OAuth) does not work this way.
 - A resource that sends http to https (or to another port) of the same host: the tunnel goes to the address that was saved and cannot follow, so instead of a redirect that would go round forever the intermediary shows a page with the right address. Put it into the resource (the pencil in the route).
 - A page with an HTTP sign-in (Basic or Digest): the window of the browser for a name and a password may not appear in a frame, so the intermediary shows its own form ("Sign-in needed"); the name and the password are kept only in the memory of the opened resource and go to the resource with every request while the tab is open. The form can be filled with a key like any other login form (the key button in the route strip). Basic and Digest are supported (MD5, SHA-256, qop auth; the intermediary signs the Digest requests and signs again when the nonce has run out); NTLM and Negotiate (Kerberos) are not.
-- Not yet: Windows agents, the iPhone application.
+- Not yet: the iPhone application.

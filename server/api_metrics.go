@@ -226,7 +226,7 @@ func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, u *store.Us
 	on, allow, _ := a.DB.ServerProxy(r.Context(), s.ID)
 	detail["proxy_enabled"] = on
 	if u.Role == store.RoleAdmin { // the command that runs in a new terminal and the intermediary are for the administrators to see and change
-		detail["terminal_autorun"], _ = a.DB.TerminalAutorun(r.Context(), s.ID)
+		detail["terminal_autorun"], detail["terminal_autorun_enabled"], _ = a.DB.TerminalAutorun(r.Context(), s.ID)
 		detail["proxy_allow"] = allow
 	}
 	writeJSON(w, http.StatusOK, detail)

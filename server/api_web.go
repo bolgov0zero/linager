@@ -154,10 +154,6 @@ func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput)
 		jsonErr(w, http.StatusUnprocessableEntity, "server not found")
 		return nil, false
 	}
-	if strings.Contains(strings.ToLower(s.OS), "windows") {
-		jsonErr(w, http.StatusUnprocessableEntity, "the intermediary is for Linux servers")
-		return nil, false
-	}
 	if on, _, err := a.DB.ServerProxy(r.Context(), s.ID); err != nil || !on {
 		jsonErr(w, http.StatusUnprocessableEntity, "proxy_off")
 		return nil, false
@@ -573,10 +569,6 @@ func (a *Admin) serverProxySet(w http.ResponseWriter, r *http.Request, u *store.
 	}
 	s := a.serverOr404(w, r)
 	if s == nil {
-		return
-	}
-	if strings.Contains(strings.ToLower(s.OS), "windows") {
-		jsonErr(w, http.StatusUnprocessableEntity, "the intermediary is for Linux servers")
 		return
 	}
 	lines := protocol.SplitAllow(req.Allow)

@@ -7,7 +7,6 @@
   import { t } from '../i18n.svelte';
   import Icon from '../Icon.svelte';
   import Modal from '../Modal.svelte';
-  import { isWindows } from '../status';
   import { WEB_ICONS, whyText } from './web';
 
   // The dialog of a web resource (administrators): the name, the icon, the server it is opened through, the address, and who may open it.
@@ -51,7 +50,7 @@
   const options = $derived.by(() => {
     const path = new Map(flatten(groups).map((f) => [f.id, f.path]));
     return servers
-      .filter((s) => !isWindows(s.os) && (s.proxy_enabled || s.id === serverId))
+      .filter((s) => s.proxy_enabled || s.id === serverId)
       .map((s) => {
         const where = s.group_id != null ? path.get(s.group_id) : undefined;
         return { v: s.id, t: s.name, b: where ? `${s.name} · ${where}` : s.name, i: 'server' };

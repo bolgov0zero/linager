@@ -263,6 +263,11 @@ func (w *windows) show(kind, id, title, arg string) error {
 	if sp.noMaximise {
 		o.MaximiseButtonState = application.ButtonDisabled
 	}
+	// macOS: a window made while the window the person works in is on the full screen would itself go to the full screen (its own
+	// Space). As an auxiliary window of the full-screen one it stays the small window it is and floats over it.
+	if cur, ok := w.app.Window.Current().(*application.WebviewWindow); ok && cur != nil {
+		o.Mac.CollectionBehavior = macBehaviorOver(cur.IsFullscreen())
+	}
 	win := w.app.Window.NewWithOptions(o)
 	w.open[key] = win
 	win.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
@@ -271,6 +276,16 @@ func (w *windows) show(kind, id, title, arg string) error {
 		w.mu.Unlock()
 	})
 	return nil
+}
+
+// macBehaviorOver is the Spaces behaviour of a new window: over a window that is on the full screen it is an auxiliary window (it opens in
+// the Space of that window, at its own size); otherwise the default (the window may go to the full screen by itself, as the remote desktop
+// and the Assistant do).
+func macBehaviorOver(openerFullscreen bool) application.MacWindowCollectionBehavior {
+	if openerFullscreen {
+		return application.MacWindowCollectionBehaviorManaged | application.MacWindowCollectionBehaviorFullScreenAuxiliary
+	}
+	return application.MacWindowCollectionBehaviorDefault
 }
 
 func queryEscape(s string) string { return url.QueryEscape(s) }

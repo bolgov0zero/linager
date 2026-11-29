@@ -56,12 +56,14 @@ type userReq struct {
 	Groups  []int64  `json:"groups"`
 	Tags    []int64  `json:"tags"`
 	Modules []string `json:"modules"`
+	// Web is the web resources an operator may open; left out (an older application) it keeps what the user has.
+	Web *[]int64 `json:"web"`
 }
 
 // accessOf checks a role with its access and returns what is to be stored: an administrator has no list,
 // an auditor has no modules, and a module that cannot be given is refused.
-func accessOf(role string, servers []string, groups, tags []int64, modules []string) (store.Access, string) {
-	acc := store.Access{Servers: []string{}, Groups: []int64{}, Tags: []int64{}, Modules: []string{}}
+func accessOf(role string, servers []string, groups, tags []int64, modules []string, web *[]int64) (store.Access, string) {
+	acc := store.Access{Servers: []string{}, Groups: []int64{}, Tags: []int64{}, Modules: []string{}, Web: []int64{}}
 	switch role {
 	case store.RoleAdmin:
 		return acc, ""
@@ -71,6 +73,15 @@ func accessOf(role string, servers []string, groups, tags []int64, modules []str
 	}
 	if len(servers) > 5000 || len(groups) > 1000 || len(tags) > store.MaxTagsTotal {
 		return acc, "too many servers, groups or tags"
+	}
+	if role == store.RoleOperator {
+		acc.Web = nil // not sent: the user keeps the resources
+		if web != nil {
+			if len(*web) > maxWebResources {
+				return acc, "too many web resources"
+			}
+			acc.Web = append([]int64{}, *web...)
+		}
 	}
 	acc.Servers = append(acc.Servers, servers...)
 	acc.Groups = append(acc.Groups, groups...)
@@ -109,7 +120,7 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 	if role == "" {
 		role = store.RoleAdmin
 	}
-	acc, msg := accessOf(role, req.Servers, req.Groups, req.Tags, req.Modules)
+	acc, msg := accessOf(role, req.Servers, req.Groups, req.Tags, req.Modules, req.Web)
 	if msg != "" {
 		jsonErr(w, http.StatusUnprocessableEntity, msg)
 		return
@@ -124,7 +135,7 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		if err := a.DB.SetUserAccess(r.Context(), nu.ID, role, acc); err != nil {
 			_ = a.DB.DeleteUser(r.Context(), nu.ID)
 			a.audit(r, u, "user.create", "user", "", login, "failed", nil)
-			jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group or tag")
+			jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group, tag or web resource")
 			return
 		}
 	}
@@ -133,7 +144,7 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 }
 
 func accessDetails(role string, acc store.Access) map[string]any {
-	return map[string]any{"role": role, "servers": len(acc.Servers), "groups": len(acc.Groups), "tags": len(acc.Tags), "modules": acc.Modules}
+	return map[string]any{"role": role, "servers": len(acc.Servers), "groups": len(acc.Groups), "tags": len(acc.Tags), "modules": acc.Modules, "web": len(acc.Web)}
 }
 
 // userAccess changes the role and the access of another user. The rights are read from the database at every
@@ -152,7 +163,7 @@ func (a *Admin) userAccess(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusConflict, "you cannot change your own role")
 		return
 	}
-	acc, msg := accessOf(req.Role, req.Servers, req.Groups, req.Tags, req.Modules)
+	acc, msg := accessOf(req.Role, req.Servers, req.Groups, req.Tags, req.Modules, req.Web)
 	if msg != "" {
 		jsonErr(w, http.StatusUnprocessableEntity, msg)
 		return
@@ -170,7 +181,7 @@ func (a *Admin) userAccess(w http.ResponseWriter, r *http.Request, u *store.User
 	}
 	if err := a.DB.SetUserAccess(r.Context(), t.ID, req.Role, acc); err != nil {
 		a.audit(r, u, "user.access", "user", strconv.FormatInt(t.ID, 10), t.Login, "failed", nil)
-		jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group or tag")
+		jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group, tag or web resource")
 		return
 	}
 	d := accessDetails(req.Role, acc)

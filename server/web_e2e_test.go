@@ -67,12 +67,14 @@ func TestWebResources(t *testing.T) {
 	if code := admin.do("POST", "/api/web/resources", input("Grafana", "http://127.0.0.1:3000/", ids[0]), nil); code != http.StatusUnprocessableEntity {
 		t.Fatalf("the intermediary is off: %d", code)
 	}
-	// the intermediary: on, with a list that is checked; not for Windows
+	// the intermediary: on, with a list that is checked; Windows has it too
 	if code := admin.do("PUT", "/api/servers/"+ids[0]+"/proxy", map[string]any{"enabled": true, "allow": "10.0.0.0/24\nbad entry !"}, nil); code != http.StatusUnprocessableEntity {
 		t.Fatalf("a bad entry of the list: %d", code)
 	}
-	if code := admin.do("PUT", "/api/servers/"+ids[2]+"/proxy", map[string]any{"enabled": true}, nil); code != http.StatusUnprocessableEntity {
-		t.Fatalf("Windows has no intermediary: %d", code)
+	for _, on := range []bool{true, false} { // a Windows server takes the switch as a Linux one does (turned off again: the rest of the test counts on it)
+		if code := admin.do("PUT", "/api/servers/"+ids[2]+"/proxy", map[string]any{"enabled": on}, nil); code != 200 {
+			t.Fatalf("the intermediary of a Windows server (%v): %d", on, code)
+		}
 	}
 	if code := annaC.do("PUT", "/api/servers/"+ids[0]+"/proxy", map[string]any{"enabled": true}, nil); code != http.StatusForbidden {
 		t.Fatalf("an operator cannot turn it on: %d", code)
@@ -95,13 +97,13 @@ func TestWebResources(t *testing.T) {
 
 	// what an administrator may type
 	for name, in := range map[string]map[string]any{
-		"empty name":      input(" ", "http://127.0.0.1:3000/", ids[0]),
-		"unknown icon":    {"name": "X", "icon": "skull", "server_id": ids[0], "address": "http://a/"},
-		"address":         input("X", "127.0.0.1:3000", ids[0]),
-		"credentials":     input("X", "http://u:p@host/", ids[0]),
-		"unknown server":  input("X", "http://a/", "00000000-0000-0000-0000-000000000000"),
-		"windows server":  input("X", "http://a/", ids[2]),
-		"proxy off there": input("X", "http://a/", ids[1]),
+		"empty name":                input(" ", "http://127.0.0.1:3000/", ids[0]),
+		"unknown icon":              {"name": "X", "icon": "skull", "server_id": ids[0], "address": "http://a/"},
+		"address":                   input("X", "127.0.0.1:3000", ids[0]),
+		"credentials":               input("X", "http://u:p@host/", ids[0]),
+		"unknown server":            input("X", "http://a/", "00000000-0000-0000-0000-000000000000"),
+		"windows server, proxy off": input("X", "http://a/", ids[2]),
+		"proxy off there":           input("X", "http://a/", ids[1]),
 	} {
 		if code := admin.do("POST", "/api/web/resources", in, nil); code != http.StatusUnprocessableEntity {
 			t.Fatalf("%s: %d", name, code)
@@ -223,7 +225,108 @@ func TestWebResources(t *testing.T) {
 	}
 	var n int
 	_ = db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action IN ('web.create','web.update','web.delete','web.open','server.proxy')`).Scan(&n)
-	if n != 7 { // proxy on, 2 create, open, update, proxy off, delete
+	if n != 9 { // proxy on, 2 create, open, update, proxy off, delete, and the switch of a Windows server on and off
 		t.Fatalf("the actions are in the journal: %d", n)
+	}
+}
+
+// TestOperatorWebAccess: the web resources of an operator are given in the form of the user (like the servers), in the same
+// list that the form of a resource keeps; a client that does not send the list leaves it as it is, an empty list takes it off,
+// and a role other than operator has none.
+func TestOperatorWebAccess(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	var sid string
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('web-01','web-01','10.0.0.1',decode(md5('web-01'),'hex'),'Debian','0.1.0',1) RETURNING id::text`).Scan(&sid); err != nil {
+		t.Fatal(err)
+	}
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	if code := admin.do("PUT", "/api/servers/"+sid+"/proxy", map[string]any{"enabled": true, "allow": ""}, nil); code != 200 {
+		t.Fatalf("intermediary on: %d", code)
+	}
+	var g, p webRes
+	for i, r := range []*webRes{&g, &p} {
+		body := map[string]any{"name": []string{"Grafana", "Prometheus"}[i], "icon": "activity", "server_id": sid, "address": []string{"http://127.0.0.1:3000/", "http://127.0.0.1:9090/"}[i], "access": []int64{}}
+		if code := admin.do("POST", "/api/web/resources", body, r); code != 200 {
+			t.Fatalf("create resource %d: %d", i, code)
+		}
+	}
+	// the user is created with a resource, in the same form as its servers and modules
+	var out struct {
+		ID int64 `json:"id"`
+	}
+	if code := admin.do("POST", "/api/users", map[string]any{"login": "olga", "password": "op-long-password", "role": "operator", "modules": []string{}, "web": []int64{g.ID}}, &out); code != 200 {
+		t.Fatalf("create the operator: %d", code)
+	}
+	webOf := func() []int64 {
+		var list struct {
+			Users []struct {
+				ID     int64 `json:"id"`
+				Access *struct {
+					Web []int64 `json:"web"`
+				} `json:"access"`
+			} `json:"users"`
+		}
+		admin.do("GET", "/api/users", nil, &list)
+		for _, u := range list.Users {
+			if u.ID == out.ID && u.Access != nil {
+				return u.Access.Web
+			}
+		}
+		t.Fatal("the operator has no access in the list")
+		return nil
+	}
+	if w := webOf(); len(w) != 1 || w[0] != g.ID {
+		t.Fatalf("the resource of the form: %v", w)
+	}
+	olga := mustLogin(t, base, "olga", "op-long-password")
+	var l []webRes
+	if code := olga.do("GET", "/api/web/resources", nil, &l); code != 200 || len(l) != 1 || l[0].ID != g.ID {
+		t.Fatalf("she opens the given resource and no other: %d %+v", code, l)
+	}
+	// the form of the resource shows the same grant, and a change there shows in the form of the user
+	if code := admin.do("PUT", "/api/web/resources/"+itoa(p.ID), map[string]any{"name": "Prometheus", "icon": "activity", "server_id": sid, "address": "http://127.0.0.1:9090/", "access": []int64{out.ID}}, nil); code != 200 {
+		t.Fatalf("give from the form of a resource: %d", code)
+	}
+	if w := webOf(); len(w) != 2 {
+		t.Fatalf("both ways are one list: %v", w)
+	}
+	// a client that does not know the list leaves it as it is
+	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "operator", "modules": []string{"terminal"}}, nil); code != 200 {
+		t.Fatalf("change without the list: %d", code)
+	}
+	if w := webOf(); len(w) != 2 {
+		t.Fatalf("a request without the list keeps the resources: %v", w)
+	}
+	// an unknown resource is refused and changes nothing
+	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "operator", "modules": []string{}, "web": []int64{g.ID, 987654}}, nil); code != http.StatusUnprocessableEntity {
+		t.Fatalf("an unknown resource: %d", code)
+	}
+	if w := webOf(); len(w) != 2 {
+		t.Fatalf("a refused change changes nothing: %v", w)
+	}
+	// a list replaces; an empty list takes everything off
+	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "operator", "modules": []string{}, "web": []int64{p.ID}}, nil); code != 200 {
+		t.Fatalf("replace the list: %d", code)
+	}
+	if w := webOf(); len(w) != 1 || w[0] != p.ID {
+		t.Fatalf("the list replaces: %v", w)
+	}
+	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "operator", "modules": []string{}, "web": []int64{}}, nil); code != 200 {
+		t.Fatalf("empty the list: %d", code)
+	}
+	if w := webOf(); len(w) != 0 {
+		t.Fatalf("an empty list takes it all off: %v", w)
+	}
+	// an auditor has no web resources: the change of the role takes them off
+	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "operator", "modules": []string{}, "web": []int64{g.ID}}, nil); code != 200 {
+		t.Fatalf("give again: %d", code)
+	}
+	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "auditor", "servers": []string{sid}}, nil); code != 200 {
+		t.Fatalf("make an auditor: %d", code)
+	}
+	if w := webOf(); len(w) != 0 {
+		t.Fatalf("an auditor has none: %v", w)
 	}
 }

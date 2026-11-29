@@ -27,16 +27,16 @@ func (s *Store) SetServerNote(ctx context.Context, serverID, text, by string) (S
 	return n, notFound(err)
 }
 
-// TerminalAutorun returns the command that runs when a terminal of the server is opened (empty when there is none).
-func (s *Store) TerminalAutorun(ctx context.Context, serverID string) (string, error) {
-	var c string
-	err := s.Pool.QueryRow(ctx, `SELECT terminal_autorun FROM servers WHERE id::text=$1`, serverID).Scan(&c)
-	return c, notFound(err)
+// TerminalAutorun returns the command that runs when a terminal of the server is opened (empty when there is none) and whether
+// its switch is on: a command that is kept while the switch is off does not run.
+func (s *Store) TerminalAutorun(ctx context.Context, serverID string) (command string, enabled bool, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT terminal_autorun, terminal_autorun_enabled FROM servers WHERE id::text=$1`, serverID).Scan(&command, &enabled)
+	return command, enabled, notFound(err)
 }
 
-// SetTerminalAutorun replaces that command.
-func (s *Store) SetTerminalAutorun(ctx context.Context, serverID, command string) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE servers SET terminal_autorun=$2 WHERE id::text=$1`, serverID, command)
+// SetTerminalAutorun replaces that command and the switch.
+func (s *Store) SetTerminalAutorun(ctx context.Context, serverID, command string, enabled bool) error {
+	tag, err := s.Pool.Exec(ctx, `UPDATE servers SET terminal_autorun=$2, terminal_autorun_enabled=$3 WHERE id::text=$1`, serverID, command, enabled)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}

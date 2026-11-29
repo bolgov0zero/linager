@@ -17,23 +17,22 @@
   // its connections in the tray menu (kept by the application) and the intermediary (web resources that only this server can reach).
   // offered lists what this server can open: the terminal always, remote desktop and Assistant by the agent.
   let { server, offered, nativeApp, onclose, onsaved, onautorun, onproxy }: {
-    server: { id: string; name: string; tags: TagItem[]; autorun: string; linux: boolean; proxy: { enabled: boolean; allow: string; supported: boolean } };
+    server: { id: string; name: string; tags: TagItem[]; autorun: string; autorunOn: boolean; proxy: { enabled: boolean; allow: string; supported: boolean } };
     offered: TrayMode[];
     nativeApp: boolean;
     onclose: () => void;
     onsaved: (tags: TagItem[]) => void;
-    onautorun: (command: string) => void;
+    onautorun: (command: string, enabled: boolean) => void;
     onproxy: (enabled: boolean, allow: string) => void;
   } = $props();
 
   type Section = 'tags' | 'autorun' | 'tray' | 'proxy';
-  // the intermediary is for Linux servers (and is not set up here for a Windows one)
   // svelte-ignore state_referenced_locally
   const SECTIONS: { id: Section; icon: string }[] = [
     { id: 'tags', icon: 'tag' },
     { id: 'autorun', icon: 'terminal' },
     { id: 'tray', icon: 'panel-top' },
-    ...(server.linux ? [{ id: 'proxy' as const, icon: 'route' }] : []),
+    { id: 'proxy', icon: 'route' },
   ];
   let section = $state<Section>('tags');
 
@@ -53,6 +52,8 @@
   let draft = $state('');
   // svelte-ignore state_referenced_locally
   let autorun = $state(server.autorun); // the command that runs by itself in a new terminal
+  // svelte-ignore state_referenced_locally
+  let autorunOn = $state(server.autorunOn); // its switch: the command stays saved while the switch is off
   // svelte-ignore state_referenced_locally
   let proxyOn = $state(server.proxy.enabled);
   // svelte-ignore state_referenced_locally
@@ -120,11 +121,11 @@
         const r = await serverApi.setTags(server.id, tags);
         onsaved(r.tag_items);
       }
-      if (canTags && autorun.trimEnd() !== server.autorun) {
-        const r = await serverApi.setTerminalAutorun(server.id, autorun);
-        onautorun(r.command);
+      if (canTags && (autorun.trimEnd() !== server.autorun || autorunOn !== server.autorunOn)) {
+        const r = await serverApi.setTerminalAutorun(server.id, autorun, autorunOn && autorun.trim() !== '');
+        onautorun(r.command, r.enabled);
       }
-      if (canTags && server.linux && (proxyOn !== server.proxy.enabled || (limit ? allow : '') !== server.proxy.allow)) {
+      if (canTags && (proxyOn !== server.proxy.enabled || (limit ? allow : '') !== server.proxy.allow)) {
         const r = await api.setProxy(server.id, proxyOn, limit ? allow : '');
         onproxy(r.enabled, r.allow);
       }
@@ -146,6 +147,7 @@
         <button type="button" aria-current={section === sct.id ? 'true' : undefined} onclick={() => (section = sct.id)}>
           <Icon name={sct.icon} size={15} />{t(`ssm.sec.${sct.id}`)}
           {#if sct.id === 'tags' && tags.length > 0}<em>{tags.length}</em>{/if}
+          {#if sct.id === 'autorun'}<span class="sdot" class:off={!autorunOn} title={autorunOn ? t('ssm.autorun.switch.on') : t('ssm.autorun.switch.off')}></span>{/if}
           {#if sct.id === 'proxy'}<span class="sdot" class:off={!proxyOn} title={proxyOn ? t('ssm.proxy.on') : t('ssm.proxy.off')}></span>{/if}
         </button>
       {/each}
@@ -168,7 +170,13 @@
         <h4>{t('ssm.autorun')}</h4>
         <p class="dim">{t('ssm.autorun.hint')}</p>
         {#if canTags}
-          <textarea class="mono area" rows="5" maxlength={MAX_AUTORUN} spellcheck="false" autocomplete="off" placeholder={t('ssm.autorun.ph')} aria-label={t('ssm.autorun')} bind:value={autorun}></textarea>
+          <div class="ssm-card">
+            <label class="sw-row"><span><b>{t('ssm.autorun.switch')}</b><small>{autorunOn ? t('ssm.autorun.switch.on') : t('ssm.autorun.switch.off')}</small></span>
+              <span class="sw"><input type="checkbox" bind:checked={autorunOn} /><i></i></span></label>
+            {#if autorunOn}
+              <textarea class="mono area" rows="5" maxlength={MAX_AUTORUN} spellcheck="false" autocomplete="off" placeholder={t('ssm.autorun.ph')} aria-label={t('ssm.autorun')} bind:value={autorun}></textarea>
+            {:else if autorun.trim() !== ''}<p class="dim">{t('ssm.autorun.kept')}</p>{/if}
+          </div>
         {:else}<p class="dim">{t('ssm.autorun.admin')}</p>{/if}
       {:else if section === 'tray'}
         <h4>{t('ssm.tray')}</h4>

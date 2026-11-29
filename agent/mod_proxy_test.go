@@ -1,10 +1,9 @@
-//go:build !windows
-
 package agent
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -124,5 +123,22 @@ func TestProxyCheck(t *testing.T) {
 	raw, _ := json.Marshal(protocol.ProxyCheck{URL: "http://" + addr + "/"})
 	if _, err := proxyCheck(context.Background(), raw, false); err == nil || err.Error() != "connection refused" {
 		t.Fatalf("nothing listens: %v", err)
+	}
+}
+
+// The words of Windows (Winsock) for the same things are told in the same few words as those of Linux.
+func TestShortNetErrorUnderstandsWindows(t *testing.T) {
+	for in, want := range map[string]string{
+		"dial tcp 10.0.0.5:80: connectex: No connection could be made because the target machine actively refused it.": "connection refused",
+		"dial tcp 10.0.0.5:80: connectex: A socket operation was attempted to an unreachable host.":                    "no route to host",
+		"dial tcp 10.0.0.5:80: connectex: A socket operation was attempted to an unreachable network.":                 "network is unreachable",
+		"read tcp 1.1.1.1:2->10.0.0.5:80: wsarecv: An existing connection was forcibly closed by the remote host.":     "connection reset",
+		"dial tcp: lookup nope.example: no such host":                                                                  "no such host",
+		"dial tcp 10.0.0.5:80: connection refused":                                                                     "connection refused",
+		"something else": "unreachable",
+	} {
+		if got := shortNetError(errors.New(in)); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
 	}
 }

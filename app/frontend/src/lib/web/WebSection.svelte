@@ -8,7 +8,6 @@
   import Icon from '../Icon.svelte';
   import { isAdmin } from '../me.svelte';
   import SearchField from '../SearchField.svelte';
-  import { isWindows } from '../status';
   import { showToast } from '../toast';
   import { checkWeb, dropWeb, loadWeb, putWeb, web } from './store.svelte';
   import { levelOf, matches, stateText } from './web';
@@ -37,7 +36,7 @@
         groups = await api.groups();
         if (admin) {
           users = (await api.users()).users;
-          servers = (await api.serversAll()).filter((s) => s.proxy_enabled && !isWindows(s.os));
+          servers = (await api.serversAll()).filter((s) => s.proxy_enabled);
         }
       } catch {
         // the lists of the sidebar are an addition: the resources themselves are loaded
