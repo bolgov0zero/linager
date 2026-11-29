@@ -167,7 +167,7 @@
     </div>
     <span class="grow"></span>
     {#if url && !fail}
-      {#if form.found}<KeyPicker serverId={r?.server_id ?? ''} use="web" variant="icon" title={t('web.key')} onact={fillKey} />
+      {#if form.found}<KeyPicker serverId={r?.server_id ?? ''} resourceId={resId} use="web" variant="icon" title={t('web.key')} onact={fillKey} />
       {:else}<button class="btn sm icon" type="button" disabled title={t('web.key.none')} aria-label={t('web.key.none')}><Icon name="key-round" size={14} /></button>{/if}
     {/if}
     {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}

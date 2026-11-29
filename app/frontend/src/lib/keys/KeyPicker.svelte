@@ -10,8 +10,8 @@
 
   // The list "Key" of a login form of a server: the keys of the open vault that fit it, this server's first. Picking one
   // hands it to the form. In the icon variant (a toolbar) each key has the buttons of what to type.
-  let { serverId, use, variant = 'field', picked = null, onpick, onact, title = '' }: {
-    serverId: string; use: KeyUse; variant?: 'field' | 'icon'; picked?: string | null;
+  let { serverId, resourceId, use, variant = 'field', picked = null, onpick, onact, title = '' }: {
+    serverId: string; /** The web resource whose login form it is (a key can be bound to a resource). */ resourceId?: number; use: KeyUse; variant?: 'field' | 'icon'; picked?: string | null;
     onpick?: (entry: Entry) => void; onact?: (entry: Entry, action: 'login' | 'password' | 'signin') => void; title?: string;
   } = $props();
 
@@ -47,10 +47,10 @@
     try {
       const dir = await loadDirectory();
       const here = dir.servers.find((s) => s.id === serverId);
-      target = { serverId, groupId: here?.group_id ?? null, groupChain: chainOf(dir.groups, here?.group_id ?? null) };
+      target = { serverId, resourceId, groupId: here?.group_id ?? null, groupChain: chainOf(dir.groups, here?.group_id ?? null) };
       serverName = here?.name ?? '';
       groupName = pathOf(dir.groups, target.groupId);
-      known = { servers: new Set(dir.servers.map((s) => s.id)), groups: new Set(dir.groups.map((g) => String(g.id))) };
+      known = { servers: new Set([...dir.servers.map((s) => s.id), ...dir.resources.map((r) => r.id)]), groups: new Set(dir.groups.map((g) => String(g.id))) };
     } catch {
       // the order is then by what is known
     }

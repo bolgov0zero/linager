@@ -5,7 +5,8 @@
   import Modal from '../Modal.svelte';
   import KeyBindModal from './KeyBindModal.svelte';
   import { TYPES, bindText } from './labels';
-  import { loadDirectory, putEntry, type Directory } from './store';
+  import { bindables, fitBinding, type Directory } from './bind';
+  import { loadDirectory, putEntry } from './store';
   import { LIMITS, blankEntry, type Entry, type EntryType, type Ref } from './vault';
 
   // Adds a key (`entry` is null) or changes one. The change goes into the open vault in memory; the file is saved from the window.
@@ -32,24 +33,30 @@
 
   // what the panel does not know any more stays in the key until it is taken off here
   const goneGroups = $derived(dir ? groups.filter((g) => !dir!.groups.some((x) => String(x.id) === g.id)) : []);
-  const goneServers = $derived(dir ? servers.filter((s) => !dir!.servers.some((x) => x.id === s.id)) : []);
+  const goneServers = $derived(dir ? servers.filter((s) => !dir!.servers.some((x) => x.id === s.id) && !dir!.resources.some((x) => x.id === s.id)) : []);
 
   function applyBinding(pickedServers: string[], pickedGroups: number[]): void {
     if (!dir) return;
     const d = dir;
     const groupSet = subtreesOf(d.groups, pickedGroups); // a folder covers the folders under it
+    const items = bindables(d, type);
     const keepG = groups.filter((g) => !d.groups.some((x) => String(x.id) === g.id));
-    const keepS = servers.filter((s) => !d.servers.some((x) => x.id === s.id));
+    const keepS = servers.filter((s) => !d.servers.some((x) => x.id === s.id) && !d.resources.some((x) => x.id === s.id)); // what the panel does not know any more
     groups = [...pickedGroups.map((id) => ({ id: String(id), name: d.groups.find((g) => g.id === id)?.name ?? String(id) })), ...keepG];
     // a server of a chosen group is covered by the group
     servers = [
       ...pickedServers.filter((id) => {
-        const gid = d.servers.find((s) => s.id === id)?.group_id;
+        const gid = items.find((s) => s.id === id)?.group_id;
         return gid == null || !groupSet.has(gid);
-      }).map((id) => ({ id, name: d.servers.find((s) => s.id === id)?.name ?? id })),
+      }).map((id) => ({ id, name: items.find((s) => s.id === id)?.name ?? id })),
       ...keepS,
     ];
     picking = false;
+  }
+  /** A new type: what it cannot be bound to (a Linux server for the remote desktop, a server for a web login) is taken off the binding. */
+  function setType(next: EntryType): void {
+    type = next;
+    if (dir) servers = fitBinding(servers, dir, next);
   }
   const forget = (kind: 'g' | 's', id: string): void => {
     if (kind === 'g') groups = groups.filter((g) => g.id !== id);
@@ -73,7 +80,7 @@
 <Modal title={entry ? t('keys.edit.title', { name: entry.name }) : t('keys.edit.new')} {onclose}>
   <label class="fl"><span>{t('keys.f.name')}</span><span class="field"><input bind:value={name} maxlength={LIMITS.name} placeholder={t('keys.f.name.ph')} autocomplete="off" /></span></label>
   <div class="fl"><span>{t('keys.f.use')}</span>
-    <div class="row">{#each TYPES as ty (ty)}<button class="chip" type="button" aria-pressed={type === ty} onclick={() => (type = ty)}>{t(`keys.type.${ty}`)}</button>{/each}</div>
+    <div class="row">{#each TYPES as ty (ty)}<button class="chip" type="button" aria-pressed={type === ty} onclick={() => setType(ty)}>{t(`keys.type.${ty}`)}</button>{/each}</div>
     <small>{t(`keys.use.${type}`)}</small></div>
   <div class="fl"><span>{t('keys.f.bind')}</span>
     <button class="btn" type="button" style="justify-content:space-between" disabled={!dir} onclick={() => (picking = true)}><span>{bindText({ groups, servers }, t)}</span><span class="dim">{t('keys.f.bind.change')}</span></button>
@@ -100,4 +107,4 @@
     <button class="btn primary" type="button" onclick={submit}>{t('keys.edit.done')}</button>
   {/snippet}
 </Modal>
-{#if picking && dir}<KeyBindModal {dir} servers={servers.map((s) => s.id)} groups={groups.map((g) => Number(g.id)).filter((n) => Number.isFinite(n))} onapply={applyBinding} onclose={() => (picking = false)} />{/if}
+{#if picking && dir}<KeyBindModal {dir} {type} servers={servers.map((s) => s.id)} groups={groups.map((g) => Number(g.id)).filter((n) => Number.isFinite(n))} onapply={applyBinding} onclose={() => (picking = false)} />{/if}

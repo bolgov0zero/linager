@@ -8,6 +8,8 @@ import { confirmAsk } from '../dialogs.svelte';
 import { t } from '../i18n.svelte';
 import { rememberedVaultFile, saveVaultFile, writeVaultFile, type Picked } from './vaultFile';
 import { DEFAULT_FILE, VaultError, cleanEntry, newSession, openVault, sealVault, wipe, type Entry, type Session } from './vault';
+import { assistantOffered, rdpOffered } from '../status';
+import { WEB_REF, type Directory } from './bind';
 
 export interface VaultState {
   /** The name of the file it was opened from, and the name a save is offered under. */
@@ -243,25 +245,22 @@ export function removeEntry(id: string): void {
 }
 
 // ---- the servers and the groups of the panel (what a key can be bound to) ----
-export interface DirServer {
-  id: string;
-  name: string;
-  group_id: number | null;
-}
-export interface Directory {
-  servers: DirServer[];
-  /** The folders (with parent_id): a key bound to a folder is bound to everything under it. */
-  groups: Group[];
-}
-
 let cached: { at: number; value: Directory } | null = null;
 
 /** The servers and the groups of the panel. Kept for half a minute, so that a form and a window do not both ask. */
 export async function loadDirectory(force = false): Promise<Directory> {
   if (!force && cached && Date.now() - cached.at < 30_000) return cached.value;
-  const [d, groups] = await Promise.all([api.dashboard(), api.groups()]);
-  cached = { at: Date.now(), value: { servers: d.items.map((c) => ({ id: c.id, name: c.name, group_id: c.group_id })), groups } };
+  const [d, groups, web] = await Promise.all([api.dashboard(), api.groups(), api.webList().catch(() => [])]);
+  cached = {
+    at: Date.now(),
+    value: {
+      servers: d.items.map((c) => ({ id: c.id, name: c.name, group_id: c.group_id, rdp: rdpOffered(c), asst: assistantOffered(c.os, c.sample) })),
+      resources: web.map((r) => ({ id: WEB_REF + r.id, name: r.name, group_id: r.group_id, server_id: r.server_id })),
+      groups,
+    },
+  };
   return cached.value;
 }
 
 export { VaultError };
+export { bindables, fitBinding, type DirItem, type DirResource, type DirServer, type Directory } from './bind';

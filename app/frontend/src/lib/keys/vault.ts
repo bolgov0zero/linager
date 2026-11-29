@@ -253,6 +253,8 @@ export interface Target {
   groupId: number | null;
   /** The folder and the folders above it (a key bound to any of them is for this server). Without it only `groupId` counts. */
   groupChain?: number[];
+  /** The web resource, when the form is the login form of one: a key bound to that resource (`web:` and its number) is for it. */
+  resourceId?: number;
 }
 
 /** The servers and the groups the panel knows now: a key bound only to things that are gone is "not found". */
@@ -291,7 +293,7 @@ export function sectionsFor(entries: readonly Entry[], target: Target, known: Kn
   for (const e of entries) {
     if (e.type !== 'any' && e.type !== use && !(use === 'web' && e.type === 'rdp')) continue; // a web key is not offered for the desktop or a prompt
     if (isForAll(e) || isLost(e, known)) out.all.push(e);
-    else if (e.servers.some((s) => s.id === target.serverId)) out.here.push(e);
+    else if (e.servers.some((s) => s.id === target.serverId || (target.resourceId !== undefined && s.id === `web:${target.resourceId}`))) out.here.push(e);
     else if (chain.some((id) => e.groups.some((g) => g.id === String(id)))) out.group.push(e);
     else out.other.push(e);
   }

@@ -78,7 +78,7 @@ test('the zoom of a page: steps from the list, 100% resets, kept per resource, t
 test('the key button: the page says whether it has a login form, a picked key is sent to the frame only, and web keys are the types any and rdp', () => {
   const p = read('./WebPane.svelte');
   assert.match(p, /ev\.source !== frame\.contentWindow/);
-  assert.match(p, /<KeyPicker serverId=\{r\?\.server_id \?\? ''\} use="web" variant="icon"/);
+  assert.match(p, /<KeyPicker serverId=\{r\?\.server_id \?\? ''\} resourceId=\{resId\} use="web" variant="icon"/);
   assert.match(p, /postMessage\(\{ lgr: 'fill', user: action === 'password' \? undefined : accountOf\(e\), pass: action === 'login' \? undefined : e\.password, submit: action === 'signin' \}, new URL\(url\)\.origin\)/); // the origin of the frame, not "*"
   assert.match(read('../keys/vault.ts'), /!\(use === 'web' && e\.type === 'rdp'\)/);
   const js = readFileSync(new URL('../../../../internal/webproxy/loginform.js', import.meta.url), 'utf8');

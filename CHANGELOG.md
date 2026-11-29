@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- Change (desktop application): **the binding of a key shows only what its type fits**: "RDP" the servers with RDP, "UAC" the servers with the Assistant (Windows and Linux with a graphical console), "Web" only the web resources (a key can now be bound to a resource and is offered first in its login form), "Any" every server; the folders are all shown. A change of the type takes off the bindings that the new type does not fit.
+
 ## 1.5.1
 
 - New (desktop application): **a link of a web resource that asks for a new tab** (`target="_blank"`, Ctrl/Cmd or the middle click, a GET form with such a target, `window.open` after a click) **opens a new tab of the Console of the same resource** with that page; before, a window of its own had no way to the resource. A link to another site goes to the browser of the system. The proxy of a resource serves all its tabs and stops with the last one; the button "Refresh" of a tab reloads the page that tab is on (also a route of a single-page interface), not the first page of the resource.

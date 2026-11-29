@@ -29,6 +29,8 @@ The dot on the key button (in the top bar and on the Assistant and RDP panel) sh
 | Name | Shown in the lists instead of the login and the password. |
 | Use for | **RDP**, **UAC**, **Web** or **Any**. The RDP form offers the keys RDP and Any. **Web** is for the login form of a [web resource](web.md) (the key button of its tab offers the keys Web, Any and RDP). A Web key is kept in the file as an ordinary Any key with the mark `web`, so the iPhone application and older versions still open the file and show it as Any. The type UAC is for typing into the UAC prompt and the Windows sign-in screen in the Assistant (see below). |
 | Binding | To folders and servers of the panel (several of them): the servers are laid out in folders, the switch of a folder covers all its servers and the folders under it, the ones that appear later too. Nothing chosen: the key is for all servers. |
+
+**What the list of the binding shows.** It depends on the type of the key: "RDP" only the servers with RDP (Windows with the remote desktop on), "UAC" only the servers with the Assistant (Windows and Linux with a graphical console; the Assistant shows RDP sessions too), "Web" only the web resources, "Any" every server. All the folders are shown; the key of a folder also fits the resources of the servers of that folder. A Web key bound to a resource is offered first in the login form of that resource (in the file such a binding is kept as `web:` and the number of the resource; Web keys that were bound to a server before work as they did). A change of the type of a key takes off the bindings that the new type does not fit.
 | Login, domain | The domain is optional. |
 | Password | Can be shown, and a random one (20 characters) can be generated. |
 | Note | Optional. |
