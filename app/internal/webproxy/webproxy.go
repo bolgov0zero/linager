@@ -332,6 +332,25 @@ func (i *Instance) ownRequest(r *http.Request) bool {
 	return false
 }
 
+// noSecret takes the secret of the address out of a path and query (a Referer that names the page by the address that was opened, with
+// the secret still on it, must not reach the resource: it would be the key to this proxy in the logs of the resource). The secret is
+// removed by value as well as by name, wherever it stands, and a Referer that cannot be told apart from it is cut down to its path.
+func (i *Instance) noSecret(p string) string {
+	if !strings.Contains(p, gateParam) && !strings.Contains(p, i.secret) {
+		return p
+	}
+	if u, err := url.Parse(p); err == nil {
+		q := u.Query()
+		q.Del(gateParam)
+		u.RawQuery = q.Encode()
+		p = u.String()
+	}
+	if strings.Contains(p, i.secret) { // the secret in another place (a path, a fragment, a name of another parameter)
+		p = strings.ReplaceAll(p, i.secret, "")
+	}
+	return p
+}
+
 // isDocument tells a request of a page (a document or a frame) from the requests a page makes. A web view that sends no Sec-Fetch
 // headers is told by what the request asks for: a page asks for HTML and navigates.
 func isDocument(r *http.Request) bool {
@@ -397,7 +416,7 @@ func (i *Instance) rewrite(pr *httputil.ProxyRequest) {
 		pr.Out.Header.Set("Origin", origin)
 	}
 	if ref := pr.Out.Header.Get("Referer"); ref != "" {
-		pr.Out.Header.Set("Referer", origin+strings.TrimPrefix(ref, i.local()))
+		pr.Out.Header.Set("Referer", origin+i.noSecret(strings.TrimPrefix(ref, i.local())))
 	}
 	pr.Out.Header.Del("X-Forwarded-For")
 	i.authorize(pr.Out)

@@ -217,7 +217,9 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:default;overscroll-behavior:none}
 a,img,svg{-webkit-user-drag:none}
 button,.chip,.seg button,.csel{cursor:default}
-input,textarea,.fp,.term-host,.term-host *{-webkit-user-select:text;user-select:text}
+input,textarea,.fp{-webkit-user-select:text;user-select:text}
+/* the terminal keeps its selection itself (xterm): the text of its rows is not selectable as the text of the page, or the page would select it too and copy that */
+.term-host,.term-host *{-webkit-user-select:none;user-select:none}.term-host textarea{-webkit-user-select:text;user-select:text}
 input{cursor:text}
 .tbl .btn .ic{margin:0;vertical-align:baseline}
 .btn.logout:hover{background:var(--crit-s);border-color:color-mix(in srgb,var(--crit) 45%,transparent);color:var(--crit-t)}

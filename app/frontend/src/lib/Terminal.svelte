@@ -8,7 +8,9 @@
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
   import Menu from './Menu.svelte';
+  import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { native } from './native';
+  import { showToast } from './toast';
 
   let { id, title, embedded = false, nativeWindows = false, initialUser = '', onwindow }: { id: string; title: string; embedded?: boolean; nativeWindows?: boolean; initialUser?: string; /** The button "in a separate window" (a Console tab gives it, like the Assistant and RDP do). */ onwindow?: () => void } = $props();
 
@@ -25,6 +27,10 @@
   let users = $state<string[]>([]);
   let snippets = $state<Snippet[]>([]);
   let current: { send: (s: string) => void; focus: () => void } | null = null;
+  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
+  const mac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
+  /** The key that copies: Cmd+C on a Mac, Ctrl+Shift+C elsewhere (Ctrl+C is the interrupt of the shell). */
+  const copyKey = (e: KeyboardEvent): boolean => e.key.toLowerCase() === 'c' && !e.altKey && (mac ? e.metaKey && !e.ctrlKey && !e.shiftKey : e.ctrlKey && e.shiftKey && !e.metaKey);
 
   onMount(() => {
     // the people of the server (the shell can be opened as one of them) and the snippets of the panel
@@ -42,6 +48,41 @@
     term.loadAddon(fit);
     term.open(host);
     fit.fit();
+    // The selection is xterm's own (it lives in the terminal, not in the page), so it is copied from there by hand: the copy of the web
+    // view takes the text of the page and ends with a word, or with nothing, when a long text is selected.
+    const copy = async (): Promise<void> => {
+      const text = term.getSelection();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        showToast(t('term.copyFailed'));
+      }
+    };
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.type !== 'keydown' || !copyKey(e) || !term.hasSelection()) return true;
+      e.preventDefault();
+      void copy();
+      return false;
+    });
+    const onMenu = (e: MouseEvent): void => {
+      e.preventDefault();
+      e.stopPropagation(); // neither xterm (it would select the word under the pointer instead of keeping the selection) nor the web view
+      const has = term.hasSelection();
+      menu = {
+        x: e.clientX,
+        y: e.clientY,
+        items: [
+          { key: 'copy', label: t('common.copy'), icon: 'clipboard-copy', hint: mac ? '⌘C' : 'Ctrl+Shift+C', disabled: !has, onselect: () => void copy() },
+          {
+            key: 'paste', label: t('term.paste'), icon: 'clipboard-paste', hint: mac ? '⌘V' : 'Ctrl+Shift+V',
+            onselect: () => void navigator.clipboard.readText().then((s) => s && term.paste(s)).catch(() => showToast(t('term.pasteFailed'))),
+          },
+          { key: 'all', label: t('term.selectAll'), icon: 'list-checks', separated: true, onselect: () => term.selectAll() },
+        ],
+      };
+    };
+    host.addEventListener('contextmenu', onMenu, true);
     const enc = new TextEncoder();
     const ws = openTerminal(id, term.cols, term.rows, as);
     phase = 'connecting';
@@ -79,6 +120,8 @@
     term.focus();
     return () => {
       current = null;
+      el.removeEventListener('contextmenu', onMenu, true);
+      menu = null;
       ro.disconnect();
       data.dispose();
       size.dispose();
@@ -117,3 +160,4 @@
   <div class="term-host" bind:this={host}></div>
   {#if note}<div class="term-note">{note}</div>{/if}
 </div>
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => { menu = null; current?.focus(); }} />{/if}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.6
+
+- Fix (desktop application): **the terminal copied only a word, never a long selection**, from the menu or with the shortcut. The selection of the terminal is its own (xterm keeps it), and the page selected the text of the rows as well and copied that. The rows are not selectable as the text of the page any more, Cmd+C (Ctrl+Shift+C off a Mac) copies the selection of the terminal whole, and the right button opens a menu of the terminal (Copy, Paste, Select all) that does not touch the selection.
+- Fix (server): **a download, a zip or an upload of files went on after the sign-in that began it was gone** (a person who was signed out, or whose device was refused, kept receiving the file). Transfers are tied to their session like a terminal, and are closed at once or within five seconds; an upload gets "unauthorized".
+- Fix (desktop application): **the secret of the address of a web resource could reach the resource in the `Referer`** of a request whose page was named by the address it was opened with. The proxy now takes the secret out of the `Referer` it passes on, by name and by value.
+- Fix (agent, tests): **`go test ./agent/` restarted the live agent** installed on the same machine (and stopped its timers). Everything that reaches the init system (the restart of the service, the timer of the rollback) is behind a hook that `TestMain` turns off for the whole package.
+
 ## 1.5.5
 
 - New (desktop application): **the sidebars of the Console, of the Servers and of the Web can be made wider or narrower with the mouse**: drag the right edge (180 to 520 pixels, and the page on the right always keeps its room); what is on the right changes with the sidebar at once, also over a page of a web resource. The arrows move the edge by 16 pixels, a double click puts the width back; it is one width for the three sidebars and is remembered.

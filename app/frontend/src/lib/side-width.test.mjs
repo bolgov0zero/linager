@@ -41,3 +41,14 @@ test('a web resource in the sidebar of the Console does not name its server (it 
   assert.doesNotMatch(s, /class="sv"/);
   assert.match(s, /title="\{r\.address\} · \{r\.server_name\}"/);
 });
+
+test('the terminal copies its own selection (xterm keeps it, the web view cannot copy it) and has a menu of its own', () => {
+  const t = read('./Terminal.svelte');
+  assert.match(t, /term\.getSelection\(\)/);
+  assert.match(t, /attachCustomKeyEventHandler/);
+  assert.match(t, /host\.addEventListener\('contextmenu', onMenu, true\)/); // before xterm, which would select the word under the pointer
+  assert.match(t, /e\.stopPropagation\(\)/);
+  const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.term-host,\.term-host \*\{-webkit-user-select:none;user-select:none\}/); // the rows are not text of the page
+  assert.match(css, /\.term-host textarea\{-webkit-user-select:text/);
+});

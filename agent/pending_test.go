@@ -110,11 +110,18 @@ func TestRollbackUpdateRestoresPreviousBinary(t *testing.T) {
 		t.Fatal("without a marker the binary must stay")
 	}
 	_ = os.WriteFile(markerPath(dir), []byte(`{"from":"v1","to":"v2"}`), 0o600)
-	_ = RollbackUpdate(dir, exe)                           // systemctl restart fails in tests; the file restore must still have happened
+	restarts := 0
+	old := restartServiceFn
+	restartServiceFn = func() error { restarts++; return nil } // the service of a real agent on this machine is not touched
+	t.Cleanup(func() { restartServiceFn = old })
+	_ = RollbackUpdate(dir, exe)
 	if b, _ := os.ReadFile(exe); string(b) != "OLD-GOOD" { //nolint:gosec // test fixture
 		t.Fatalf("the previous binary must be restored, got %q", b)
 	}
 	if _, err := os.Stat(markerPath(dir)); err == nil {
 		t.Fatal("the marker must be removed")
+	}
+	if restarts != 1 {
+		t.Fatalf("the rollback restarts the service once, through the hook: %d", restarts)
 	}
 }

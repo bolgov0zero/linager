@@ -808,6 +808,54 @@ func TestEndToEnd(t *testing.T) {
 	if !bytes.Equal(dlBody, payload) {
 		t.Fatalf("downloaded %d bytes, want %d identical bytes", len(dlBody), len(payload))
 	}
+	// a download that is under way ends with the sign-in that began it: the file is big, the client reads a little, the session is signed
+	// out, and what is left of the file never arrives
+	{
+		const huge = 96 << 20
+		hf, err := os.Create(fdir + "/huge.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := hf.Truncate(huge); err != nil {
+			t.Fatal(err)
+		}
+		_ = hf.Close()
+		other := newClient(t, api.base)
+		if code, _ := other.login("admin", "a-long-test-password", nil); code != 200 {
+			t.Fatalf("second sign-in: %d", code)
+		}
+		req, _ := http.NewRequest("GET", api.base+"/api/servers/"+id+"/files/download?path="+fdir+"/huge.bin", nil)
+		resp, err := other.hc.Do(req)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("big download: %v", err)
+		}
+		head := make([]byte, 4096)
+		if _, err := io.ReadFull(resp.Body, head); err != nil {
+			t.Fatalf("the first bytes of the download: %v", err)
+		}
+		if code := other.do("POST", "/api/logout", map[string]any{}, nil); code != 200 {
+			t.Fatalf("logout: %d", code)
+		}
+		type result struct {
+			n   int64
+			err error
+		}
+		done := make(chan result, 1)
+		go func() {
+			n, err := io.Copy(io.Discard, resp.Body)
+			done <- result{n, err}
+		}()
+		select {
+		case r := <-done:
+			if r.err == nil && r.n+4096 >= huge {
+				t.Fatalf("the download went on to the end (%d bytes) after its session was signed out", r.n+4096)
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("the download of a signed-out session did not end")
+		}
+		_ = resp.Body.Close()
+		_ = os.Remove(fdir + "/huge.bin")
+	}
 	if code := api.do("POST", "/api/servers/"+id+"/files/delete", map[string]any{"path": fdir + "/big.bin"}, nil); code != http.StatusConflict {
 		t.Fatalf("delete without confirmation must be refused, got %d", code)
 	}

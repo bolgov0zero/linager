@@ -376,10 +376,15 @@ func copyExecutable(src, dst string) error {
 	return os.Rename(tmp, dst)
 }
 
-// Hooks that the tests replace: the path of the running binary and the arming of the systemd timer.
+// Hooks that the tests replace: the path of the running binary and everything that reaches the init system of the machine the tests run
+// on (the timer of the rollback, the restart of the service). A test of the update must never touch a live agent that is installed on the
+// same machine: TestMain (main_test.go) turns them all off for every test of the package.
 var (
-	executablePath = os.Executable
-	armRollbackFn  = armRollback
+	executablePath    = os.Executable
+	armRollbackFn     = armRollback
+	stopRollbackFn    = stopRollbackTimer
+	restartServiceFn  = restartService
+	prepareRollbackFn = prepareRollback
 )
 
 // ConfirmUpdate is called once the new agent is connected: it cancels the rollback timer. It reports whether
@@ -392,7 +397,7 @@ func ConfirmUpdate(dir string, log func(string, ...any)) bool {
 	var mk updateMarker
 	_ = json.Unmarshal(b, &mk)
 	_ = os.Remove(markerPath(dir))
-	stopRollbackTimer()
+	stopRollbackFn()
 	if log != nil {
 		log("update confirmed", "from", mk.From, "to", mk.To)
 	}
@@ -405,20 +410,20 @@ func RollbackUpdate(dir, exe string) error {
 	if _, err := os.Stat(markerPath(dir)); err != nil {
 		return nil // already confirmed
 	}
-	prepareRollback() // Windows: the service is stopped first, so that its file can be replaced
+	prepareRollbackFn() // Windows: the service is stopped first, so that its file can be replaced
 	if err := restoreExecutable(prevPath(dir), exe); err != nil {
 		return err
 	}
 	_ = os.Remove(markerPath(dir))
 	rollbackDone()
-	return restartService()
+	return restartServiceFn()
 }
 
 // restartSoon restarts the service after the caller had time to answer the server.
 func restartSoon() {
 	go func() {
 		time.Sleep(1500 * time.Millisecond)
-		_ = restartService()
+		_ = restartServiceFn()
 	}()
 }
 

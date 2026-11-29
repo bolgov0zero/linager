@@ -114,7 +114,10 @@ func (a *Admin) fileDownload(w http.ResponseWriter, r *http.Request, u *store.Us
 	if !ok {
 		return
 	}
-	sh, err := a.Hub.OpenStream(r.Context(), s.ID, "files.download", map[string]string{"path": p})
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "files"))() // a transfer ends with the sign-in that began it, like a terminal
+	sh, err := a.Hub.OpenStream(ctx, s.ID, "files.download", map[string]string{"path": p})
 	if err != nil {
 		callErr(w, err)
 		return
@@ -159,7 +162,7 @@ func (a *Admin) fileDownload(w http.ResponseWriter, r *http.Request, u *store.Us
 				w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, safeFile(path.Base(p))))
 			}
 			return
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		}
 	}
@@ -334,7 +337,10 @@ func (a *Admin) fileZip(w http.ResponseWriter, r *http.Request, u *store.User) {
 			return
 		}
 	}
-	sh, err := a.Hub.OpenStream(r.Context(), s.ID, "files.zip", map[string]any{"dir": dir, "names": names})
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "files"))()
+	sh, err := a.Hub.OpenStream(ctx, s.ID, "files.zip", map[string]any{"dir": dir, "names": names})
 	if err != nil {
 		callErr(w, err)
 		return
@@ -378,7 +384,7 @@ func (a *Admin) fileZip(w http.ResponseWriter, r *http.Request, u *store.User) {
 				callErr(w, &AgentError{Msg: reason})
 			}
 			return
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		}
 	}
@@ -393,7 +399,9 @@ func (a *Admin) fileUpload(w http.ResponseWriter, r *http.Request, u *store.User
 	if !ok {
 		return
 	}
-	ctx := r.Context()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "files"))()
 	sh, err := a.Hub.OpenStream(ctx, s.ID, "files.upload", map[string]string{"path": p})
 	if err != nil {
 		callErr(w, err)
@@ -426,6 +434,9 @@ func (a *Admin) fileUpload(w http.ResponseWriter, r *http.Request, u *store.User
 	}
 	select {
 	case <-sh.Done():
+	case <-ctx.Done(): // the sign-in that began the upload is gone
+		jsonErr(w, http.StatusUnauthorized, "unauthorized")
+		return
 	case <-time.After(60 * time.Second):
 		callErr(w, ErrCallTimeout)
 		return

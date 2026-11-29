@@ -437,3 +437,37 @@ func TestHTTPSCertificatePolicy(t *testing.T) {
 		t.Error("an unknown mode must not start")
 	}
 }
+
+// The secret of the address never goes to the resource, not even in the Referer of a page that was named by the address it was opened with.
+func TestProxyDoesNotPassTheSecretInTheReferer(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Referer")
+		_, _ = io.WriteString(w, "ok")
+	}))
+	t.Cleanup(srv.Close)
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	i := start(t, "http://"+addr+"/app", addr)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get(t, c, i.URL(false), map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"})
+	local := "http://" + i.Addr()
+	for name, ref := range map[string]string{
+		"the opened address":          local + "/app?x=1&" + gateParam + "=" + i.secret,
+		"only the secret":             local + "/app?" + gateParam + "=" + i.secret,
+		"the secret as a plain value": local + "/app?other=" + i.secret,
+		"in the path":                 local + "/" + i.secret + "/page",
+	} {
+		got = ""
+		get(t, c, local+"/page", map[string]string{"Referer": ref, "Sec-Fetch-Site": "same-origin"})
+		if got == "" || strings.Contains(got, i.secret) || strings.Contains(got, gateParam) {
+			t.Errorf("%s: the resource got the Referer %q", name, got)
+		}
+	}
+	// what has no secret is kept, with the address of the resource
+	got = ""
+	get(t, c, local+"/page", map[string]string{"Referer": local + "/app?x=1", "Sec-Fetch-Site": "same-origin"})
+	if got != "http://"+addr+"/app?x=1" {
+		t.Errorf("a plain Referer: %q", got)
+	}
+}
