@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -76,6 +77,9 @@ func TestAnOldFileWithTheAdminPanelKeysStillLoads(t *testing.T) {
 }
 
 func TestLoadServerClosesAnOpenConfigFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("permission bits mean nothing on Windows")
+	}
 	path := filepath.Join(t.TempDir(), "server.yaml")
 	if err := os.WriteFile(path, []byte("database:\n  dsn: postgres://x\nagents:\n  listen: \":7000\"\napp:\n  listen: \":7001\"\n"), 0o644); err != nil { //nolint:gosec // the point of the test
 		t.Fatal(err)

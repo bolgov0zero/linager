@@ -3,11 +3,15 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 // A key that came back from a backup with open permissions is closed again; a closed one and a missing one are left alone.
 func TestSecureKeyFilesClosesOpenKeys(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("permission bits mean nothing on Windows")
+	}
 	dir := t.TempDir()
 	if err := InitKeys(dir, []string{"127.0.0.1"}); err != nil {
 		t.Fatal(err)
