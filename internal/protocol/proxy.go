@@ -1,6 +1,8 @@
 package protocol
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"net"
 	"net/url"
@@ -22,17 +24,53 @@ type ProxyOpen struct {
 	Allow []string `json:"allow,omitempty"`
 }
 
-// ProxyCheck are the parameters of the command proxy.check: a GET of URL from the server of the agent.
+// How the certificate of an https resource is judged (the field tls_mode of a resource).
+const (
+	TLSOff    = "off"    // not at all: the interface of a device with a certificate of its own, on a network that is trusted
+	TLSPin    = "pin"    // only the certificate with the fingerprint that the administrator accepted
+	TLSVerify = "verify" // a certificate that is valid for the name of the resource
+)
+
+// ValidTLSMode reports whether m is one of the modes.
+func ValidTLSMode(m string) bool { return m == TLSOff || m == TLSPin || m == TLSVerify }
+
+// ErrCertChanged and ErrCertUntrusted are what a check answers when the certificate is not the accepted one or is not valid.
+const (
+	ErrCertChanged   = "cert_changed"
+	ErrCertUntrusted = "cert_untrusted"
+)
+
+// ProxyCheck are the parameters of the command proxy.check: a GET of URL from the server of the agent. TLSMode and TLSPin say how the
+// certificate of an https address is judged ("" or "off": it is only read).
 type ProxyCheck struct {
-	URL   string   `json:"url"`
-	Allow []string `json:"allow,omitempty"`
+	URL     string   `json:"url"`
+	Allow   []string `json:"allow,omitempty"`
+	TLSMode string   `json:"tls_mode,omitempty"`
+	TLSPin  string   `json:"tls_pin,omitempty"`
 }
 
-// ProxyCheckResult is the answer of a check: the status line of the answer of the resource and how long it took.
+// ProxyCert is the certificate that an https resource showed to the agent, for the administrator who decides whether to accept it.
+type ProxyCert struct {
+	Pin      string `json:"pin"` // SHA256:<base64> of the certificate (the same form as the fingerprints of the server)
+	Subject  string `json:"subject"`
+	Issuer   string `json:"issuer"`
+	NotAfter string `json:"not_after"` // RFC 3339
+	Valid    bool   `json:"valid"`     // a chain to the authorities of the system and the name of the address
+}
+
+// ProxyCheckResult is the answer of a check: the status line of the answer of the resource and how long it took, and for an https address
+// the certificate it showed.
 type ProxyCheckResult struct {
-	Code   int    `json:"code"`
-	Status string `json:"status"`
-	MS     int    `json:"ms"`
+	Code   int        `json:"code"`
+	Status string     `json:"status"`
+	MS     int        `json:"ms"`
+	Cert   *ProxyCert `json:"cert,omitempty"`
+}
+
+// CertPin is the fingerprint of a certificate in DER form, the way the fingerprints of the server are written.
+func CertPin(der []byte) string {
+	h := sha256.Sum256(der)
+	return "SHA256:" + strings.TrimRight(base64.StdEncoding.EncodeToString(h[:]), "=")
 }
 
 // MaxWebAddress is the longest address of a resource.

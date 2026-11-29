@@ -183,9 +183,11 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	if err != nil {
 		return
 	}
+	defer func() { _ = ws.CloseNow() }()
 	ws.SetReadLimit(assist.MaxClipFrame + 16) // a clipboard text is the largest thing that comes up
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "assistant"))()
 	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant", map[string]any{"session": session})
 	if err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the Assistant")

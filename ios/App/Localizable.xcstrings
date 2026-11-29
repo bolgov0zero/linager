@@ -5561,23 +5561,6 @@
         }
       }
     },
-    "srv.connect": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подключение"
-          }
-        }
-      }
-    },
     "srv.cores": {
       "extractionState": "manual",
       "localizations": {
@@ -7516,57 +7499,6 @@
         }
       }
     },
-    "srv.grp.care": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Care and upkeep"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Обслуживание"
-          }
-        }
-      }
-    },
-    "srv.grp.net": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Network and security"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сеть и безопасность"
-          }
-        }
-      }
-    },
-    "srv.grp.system": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "System"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Система"
-          }
-        }
-      }
-    },
     "srv.job.finished": {
       "extractionState": "manual",
       "localizations": {
@@ -7835,23 +7767,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "За этот период данных пока нет"
-          }
-        }
-      }
-    },
-    "srv.more": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ещё"
           }
         }
       }
@@ -8825,6 +8740,23 @@
         }
       }
     },
+    "srv.rail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделы"
+          }
+        }
+      }
+    },
     "srv.sec.disk": {
       "extractionState": "manual",
       "localizations": {
@@ -9008,23 +8940,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Разделы"
-          }
-        }
-      }
-    },
-    "srv.soon": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soon"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скоро"
           }
         }
       }

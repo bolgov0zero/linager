@@ -43,10 +43,14 @@ func backend(t *testing.T) (*httptest.Server, *[]string) {
 }
 
 func start(t *testing.T, address string, backendAddr string) *Instance {
+	return startWith(t, address, backendAddr, TLSPolicy{})
+}
+
+func startWith(t *testing.T, address string, backendAddr string, policy TLSPolicy) *Instance {
 	i, err := Start(address, func(ctx context.Context) (net.Conn, error) {
 		var d net.Dialer
 		return d.DialContext(ctx, "tcp", backendAddr)
-	})
+	}, policy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,10 +121,10 @@ func TestProxyGateAndMending(t *testing.T) {
 	}
 	// a redirect to the resource itself comes back here; a cookie of the resource stays in the proxy
 	r, _ = get(t, c, "http://"+i.Addr()+"/login", nil)
-	if cc := r.Header.Values("Set-Cookie"); r.Header.Get("Location") != "http://"+i.Addr()+"/home" || len(cc) != 1 || cc[0] != "lang=en; Path=/" {
+	if cc := r.Header.Values("Set-Cookie"); r.Header.Get("Location") != "http://"+i.Addr()+"/home" || len(cc) != 1 || cc[0] != i.cp+"lang=en; Path=/" {
 		t.Fatalf("redirect %q, cookies %q: the page gets the cookie it may read, without the domain and Secure, and not the HttpOnly one", r.Header.Get("Location"), r.Header.Values("Set-Cookie"))
 	}
-	get(t, c, "http://"+i.Addr()+"/app", map[string]string{"Cookie": "page=own", "Origin": "http://" + i.Addr()})
+	get(t, c, "http://"+i.Addr()+"/app", map[string]string{"Cookie": i.cp + "page=own; page2=foreign; lgr_1=x", "Origin": "http://" + i.Addr()})
 	last := (*seen)[len(*seen)-1]
 	if parts := strings.Split(last, "|"); parts[1] != "http://"+addr || parts[2] != "page=own; lang=en; sid=abc" {
 		t.Fatalf("origin and cookie of the request: %q", last)
@@ -139,7 +143,7 @@ func TestProxyGateAndMending(t *testing.T) {
 }
 
 func TestProxyTunnelRefused(t *testing.T) {
-	i, err := Start("http://10.0.0.5:8080/", func(context.Context) (net.Conn, error) { return nil, &net.OpError{Op: "dial"} })
+	i, err := Start("http://10.0.0.5:8080/", func(context.Context) (net.Conn, error) { return nil, &net.OpError{Op: "dial"} }, TLSPolicy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,5 +341,99 @@ func TestPathOfAPageForANewTab(t *testing.T) {
 		if !strings.Contains(js, want) {
 			t.Errorf("loginform.js lacks %s", want)
 		}
+	}
+}
+
+// A page of another loopback address (another resource that is open in the application) sends the cookie of this address along with the
+// requests it makes: such a request must not reach the resource, whatever the cookie says.
+func TestProxyRefusesRequestsOfAnotherPage(t *testing.T) {
+	be, seen := backend(t)
+	addr := strings.TrimPrefix(be.URL, "http://")
+	i := start(t, "http://"+addr+"/app?x=1", addr)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get(t, c, i.URL(false), map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}) // the frame opens: the cookie is set
+	other := "http://127.0.0.1:9999"
+	do := func(method string, hdr map[string]string) int {
+		t.Helper()
+		req, _ := http.NewRequest(method, "http://"+i.Addr()+"/login", strings.NewReader("a=1"))
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	for name, c := range map[string]struct {
+		method string
+		hdr    map[string]string
+		pass   bool
+	}{
+		"a form of another page":              {"POST", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Origin": other}, false},
+		"a script of another page":            {"POST", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "empty", "Origin": other}, false},
+		"a GET that another page fires":       {"GET", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image"}, false},
+		"a cross-site request":                {"POST", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty"}, false},
+		"a web view without Sec-Fetch, other": {"POST", map[string]string{"Origin": other}, false},
+		"a web view without Sec-Fetch, null":  {"POST", map[string]string{"Origin": "null"}, false},
+		"the page itself":                     {"POST", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Origin": "http://" + i.Addr()}, true},
+		"a form of the page itself":           {"POST", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}, true},
+		"the application opens the frame":     {"GET", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}, true},
+		"a web view without Sec-Fetch, own":   {"POST", map[string]string{"Origin": "http://" + i.Addr()}, true},
+	} {
+		before := len(*seen)
+		code := do(c.method, c.hdr)
+		reached := len(*seen) > before
+		if c.pass && (code == http.StatusForbidden || !reached) || !c.pass && (code != http.StatusForbidden || reached) {
+			t.Errorf("%s: status %d, reached the resource: %v, wanted it to pass: %v", name, code, reached, c.pass)
+		}
+	}
+}
+
+// An https resource is judged by what the administrator chose for it: with "pin" only the certificate that was accepted gets the
+// request, with "verify" a self-signed one does not, and with "off" any does.
+func TestHTTPSCertificatePolicy(t *testing.T) {
+	hits := 0
+	be := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		_, _ = io.WriteString(w, "secret page")
+	}))
+	t.Cleanup(be.Close)
+	addr := strings.TrimPrefix(be.URL, "https://")
+	right := Pin(be.Certificate().Raw)
+	wrong := "SHA256:" + strings.Repeat("A", 43)
+	frame := map[string]string{"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "cross-site"}
+	for name, c := range map[string]struct {
+		policy TLSPolicy
+		want   int
+		hit    bool
+	}{
+		"off, any certificate":         {TLSPolicy{Mode: TLSOff}, 200, true},
+		"no mode (an older client)":    {TLSPolicy{}, 200, true},
+		"pin, the accepted one":        {TLSPolicy{Mode: TLSPin, Pin: right}, 200, true},
+		"pin, another certificate":     {TLSPolicy{Mode: TLSPin, Pin: wrong}, 502, false},
+		"verify, a self-signed one":    {TLSPolicy{Mode: TLSVerify}, 502, false},
+		"pin, the accepted one, again": {TLSPolicy{Mode: TLSPin, Pin: right}, 200, true},
+	} {
+		hits = 0
+		i := startWith(t, "https://"+addr+"/", addr, c.policy)
+		jar, _ := cookiejar.New(nil)
+		cl := &http.Client{Jar: jar}
+		get(t, cl, i.URL(false), frame)
+		r, body := get(t, cl, "http://"+i.Addr()+"/", frame)
+		if r.StatusCode != c.want || (hits > 0) != c.hit {
+			t.Errorf("%s: status %d, reached the resource %v, body %q", name, r.StatusCode, hits > 0, body)
+		}
+		if c.want == 502 && (strings.Contains(body, "secret") || !(strings.Contains(body, "certificate"))) {
+			t.Errorf("%s: the page of the refusal: %q", name, body)
+		}
+	}
+	if _, err := Start("https://x/", func(context.Context) (net.Conn, error) { return nil, net.ErrClosed }, TLSPolicy{Mode: TLSPin}); err == nil {
+		t.Error("a pinned resource without a fingerprint must not start")
+	}
+	if _, err := Start("https://x/", func(context.Context) (net.Conn, error) { return nil, net.ErrClosed }, TLSPolicy{Mode: "maybe"}); err == nil {
+		t.Error("an unknown mode must not start")
 	}
 }

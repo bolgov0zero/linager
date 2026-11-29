@@ -2,19 +2,23 @@ import Charts
 import LinagerKit
 import SwiftUI
 
-/// The page of a server: the system tab bar with Overview, Metrics, Files and More. The ways to connect (terminal, Assistant, RDP) are in More.
+/// The page of a server: one section on the whole screen. The sections (Overview, Metrics, Files and the pages of management) and the ways to
+/// connect (terminal, Assistant, RDP) are icons of a narrow panel under the page, which a swipe from the left edge (or a button of the bar) opens.
 struct ServerPageScreen: View {
     let card: ServerCard
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
 
-    enum PageTab: Hashable { case overview, metrics, files, more }
-
-    @State private var tab: PageTab = .overview
+    @State private var section: ServerSection = .overview
+    @State private var railOpen = false
+    /// How deep the stack of folders of the files is: inside a folder the swipe from the edge goes back one folder instead of opening the panel.
+    @State private var filesDepth = 0
     @State private var detail: ServerDetail?
     /// The last hour of the metrics: the chart of the network on the overview.
     @State private var recent: [HistoryPoint] = []
+    @State private var loadedAt: Date?
+    @State private var recentAt: Date?
     @State private var failure: LinagerError?
     @State private var terminalCard: ServerCard?
     @State private var remoteCard: ServerCard?
@@ -40,17 +44,74 @@ struct ServerPageScreen: View {
     private var canFiles: Bool { isAdmin || detail == nil || (detail?.modules.contains("files") ?? false) }
 
     var body: some View {
-        pageTabs
-            .environment(\.serverDanger, isAdmin ? { askDanger($0) } : nil)
-            .noteOverlay(notes.text, bottom: 70)
-            .sheet(item: $nameFor) { kind in
-                NameConfirmSheet(kind: kind, name: live.name) { Task { await proceed(kind) } }
+        RailDrawer(open: $railOpen, swipeOpens: !(shown == .files && filesDepth > 0), rail: rail) {
+            pageContent
+                .environment(\.serverRail, { withAnimation(railAnimation) { railOpen = true } })
+                .noteOverlay(notes.text)
+        }
+        .environment(\.serverDanger, isAdmin ? { askDanger($0) } : nil)
+        .sheet(item: $nameFor) { kind in
+            NameConfirmSheet(kind: kind, name: live.name) { Task { await proceed(kind) } }
+        }
+        .confirmationDialog(L("srv.danger.delete.title", live.name), isPresented: $deleting, titleVisibility: .visible) {
+            Button("srv.danger.delete.uninstall", role: .destructive) { Task { await remove(uninstall: true) } }
+            Button("srv.danger.delete.keep", role: .destructive) { Task { await remove(uninstall: false) } }
+            Button("common.cancel", role: .cancel) {}
+        } message: { Text("srv.danger.delete.choose") }
+    }
+
+    // MARK: the sections
+
+    private var windowsServer: Bool { isWindows(live.os) }
+
+    /// The sections that the server and the account have (an operator: the modules given, an agent: its modules; an old agent that does not report them is trusted
+    /// with the pages it always had).
+    private var available: [ServerSection] {
+        let modules = detail?.modules ?? []
+        return ServerSection.allCases.filter { s in
+            switch s {
+            case .overview, .metrics: true
+            case .files: canFiles
+            default:
+                s.offered(onWindows: windowsServer) && (model.session?.can(s.right) ?? false)
+                    && (modules.isEmpty ? s.knownByOldAgents : modules.contains(s.module(windows: windowsServer)))
             }
-            .confirmationDialog(L("srv.danger.delete.title", live.name), isPresented: $deleting, titleVisibility: .visible) {
-                Button("srv.danger.delete.uninstall", role: .destructive) { Task { await remove(uninstall: true) } }
-                Button("srv.danger.delete.keep", role: .destructive) { Task { await remove(uninstall: false) } }
-                Button("common.cancel", role: .cancel) {}
-            } message: { Text("srv.danger.delete.choose") }
+        }
+    }
+
+    /// The section on the screen (the overview when the one chosen is no longer there).
+    private var shown: ServerSection { available.contains(section) ? section : .overview }
+
+    private var connectActions: [RailAction] {
+        func close(_ run: @escaping () -> Void) -> () -> Void {
+            { withAnimation(railAnimation) { railOpen = false }; run() }
+        }
+        var out: [RailAction] = []
+        if let a = actions.terminal { out.append(RailAction(id: "terminal", symbol: "apple.terminal", title: "kind.terminal", enabled: live.online, run: close(a))) }
+        if let a = actions.assistant { out.append(RailAction(id: "assistant", symbol: "cursorarrow.rays", title: "kind.assistant", enabled: live.online, run: close(a))) }
+        if let a = actions.rdp { out.append(RailAction(id: "rdp", symbol: "display", title: "kind.rdp", enabled: live.online, run: close(a))) }
+        return out
+    }
+
+    /// The numbers on the icons: the packages to update (red when some are for security) and the images of Docker to update.
+    private var badges: [ServerSection: RailBadge] {
+        let updates = detail?.sample?.updates ?? live.sample?.updates ?? 0
+        let security = detail?.sample?.securityUpdates ?? live.sample?.securityUpdates ?? 0
+        let images = detail?.sample?.imageUpdates ?? live.sample?.imageUpdates ?? 0
+        var out: [ServerSection: RailBadge] = [:]
+        if updates > 0 { out[.updates] = RailBadge(count: updates, color: security > 0 ? .red : .accentColor) }
+        if images > 0 { out[.docker] = RailBadge(count: images, color: .orange) }
+        return out
+    }
+
+    private var rail: ServerRail {
+        ServerRail(sections: available, selection: shown, connect: connectActions, badges: badges) { chosen in
+            filesDepth = 0
+            withAnimation(railAnimation) {
+                section = chosen
+                railOpen = false
+            }
+        }
     }
 
     private func askDanger(_ kind: DangerKind) {
@@ -87,23 +148,8 @@ struct ServerPageScreen: View {
         }
     }
 
-    private var pageTabs: some View {
-        TabView(selection: $tab) {
-            Tab("srv.overview", systemImage: "gauge.with.dots.needle.50percent", value: PageTab.overview) {
-                ServerOverviewTab(card: live, detail: detail, recent: recent, failure: failure, refresh: load, actions: actions)
-            }
-            Tab("srv.metrics", systemImage: "chart.xyaxis.line", value: PageTab.metrics) {
-                ServerMetricsTab(card: live, close: { dismiss() })
-            }
-            if canFiles {
-                Tab("srv.files", systemImage: "folder", value: PageTab.files) {
-                    ServerFilesTab(card: live, close: { dismiss() })
-                }
-            }
-            Tab("srv.more", systemImage: "ellipsis", value: PageTab.more) {
-                ServerMoreTab(card: live, detail: detail, actions: actions, close: { dismiss() })
-            }
-        }
+    private var pageContent: some View {
+        sectionView
         .fullScreenCover(item: $terminalCard) { TerminalScreen(card: $0) }
         .fullScreenCover(item: $remoteCard) { RemoteScreen(card: $0) }
         .sheet(item: $rdpLoginCard, onDismiss: {
@@ -115,24 +161,64 @@ struct ServerPageScreen: View {
             }
         }
         .fullScreenCover(item: $rdpTarget) { RemoteScreen(card: $0.card, rdp: $0.params) }
-        // the page keeps itself fresh: every few seconds, at once when the dashboard has had news (the live stream of the application), and on
-        // the return of the application from the background
+        // the page keeps itself fresh as the desktop application does: every 15 seconds, and when the dashboard has had news (the live stream of
+        // the application) but not more often than every 5 seconds, and on the return of the application from the background
         .task {
             while !Task.isCancelled {
                 await load()
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(Self.pollEvery))
             }
         }
-        .onChange(of: model.updatedAt) { Task { await load() } }
+        .onChange(of: model.updatedAt) { Task { await load(onlyIfOlderThan: Self.newsEvery) } }
         .onChange(of: phase) { _, new in if new == .active { Task { await load() } } }
+        .onChange(of: shown) { _, new in if new == .overview { Task { await load() } } }
     }
 
-    private func load() async {
+    @ViewBuilder private var sectionView: some View {
+        switch shown {
+        case .overview:
+            ServerOverviewTab(card: live, detail: detail, recent: recent, failure: failure, refresh: { await load(force: true) }, actions: actions)
+        case .metrics:
+            ServerMetricsTab(card: live, close: { dismiss() })
+        case .files:
+            ServerFilesTab(card: live, close: { dismiss() }, depth: { filesDepth = $0 })
+        default:
+            ManageHost(close: { dismiss() }) { managePage(shown) }
+        }
+    }
+
+    @ViewBuilder private func managePage(_ s: ServerSection) -> some View {
+        switch s {
+        case .services: ServicesPage(card: live, windows: windowsServer)
+        case .processes: ProcessesPage(card: live, windows: windowsServer)
+        case .docker: DockerPage(card: live)
+        case .logs: LogsPage(card: live)
+        case .disk: DiskPage(card: live)
+        case .updates:
+            if windowsServer { WinUpdatesPage(card: live) } else { UpdatesPage(card: live) }
+        default: EmptyView()
+        }
+    }
+
+    private static let pollEvery = 15.0
+    private static let newsEvery = 5.0
+    /// The chart of the last hour hardly changes within a minute: it is not asked for with every refresh.
+    private static let chartEvery = 60.0
+
+    /// `onlyIfOlderThan`: the seconds the last answer may be old before it is asked for again. `force` is a pull to refresh: the chart is asked for too.
+    private func load(onlyIfOlderThan age: Double = 0, force: Bool = false) async {
+        if age > 0, let at = loadedAt, Date().timeIntervalSince(at) < age { return }
+        loadedAt = Date()
         do {
             detail = try await model.serverDetail(serverID: card.id)
             failure = nil
-            // the chart is a gentle extra: when it cannot be had the overview stays as it is
-            if let h = try? await model.history(serverID: card.id, period: .hour) { recent = h.points }
+            // the chart is a gentle extra: when it cannot be had the overview stays as it is; only the overview draws it
+            if shown == .overview, force || recentAt.map({ Date().timeIntervalSince($0) >= Self.chartEvery }) ?? true {
+                if let h = try? await model.history(serverID: card.id, period: .hour) {
+                    recent = h.points
+                    recentAt = Date()
+                }
+            }
         } catch let e as LinagerError {
             failure = e
         } catch {
@@ -407,10 +493,11 @@ struct ServerToolbar<Extra: View>: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItemGroup(placement: .topBarLeading) {
             // a cross, not an arrow: it closes the whole page of the server (inside the folders the arrow of the system goes up one folder)
             Button(action: close) { Image(systemName: "xmark") }
                 .accessibilityLabel(Text("common.close"))
+            RailButton()
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -431,113 +518,23 @@ struct ServerToolbar<Extra: View>: ToolbarContent {
     }
 }
 
-// MARK: more
+// MARK: pages of management
 
-private struct MoreSection: Identifiable {
-    let id: String
-    let symbol: String
-    let title: LocalizedStringKey
-}
-
-struct ServerMoreTab: View {
-    let card: ServerCard
-    let detail: ServerDetail?
-    let actions: ServerActions
+/// A page of management as a section: a stack of its own with the cross and the button of the panel in the bar (the page itself has its title and menu).
+struct ManageHost<Content: View>: View {
     let close: () -> Void
-    @Environment(AppModel.self) private var model
-
-    /// The management pages: the module of the agent that backs each, and the page. A Windows computer has four of them (services, processes, disk,
-    /// Windows Update); Docker and the journal are the matter of a Linux server.
-    private enum Page: String, CaseIterable {
-        case services, processes, docker, logs, disk, updates
-
-        /// The module of the agent behind the page.
-        func module(windows: Bool) -> String { self == .updates ? (windows ? "winupdate" : "apt") : rawValue }
-        /// The right of an operator that opens the page.
-        var right: String { self == .updates ? "apt" : rawValue }
-        func offered(onWindows: Bool) -> Bool { !onWindows || self == .services || self == .processes || self == .disk || self == .updates }
-        var symbol: String {
-            switch self {
-            case .services: "gearshape.2"
-            case .processes: "cpu"
-            case .docker: "shippingbox"
-            case .logs: "doc.text"
-            case .disk: "internaldrive"
-            case .updates: "arrow.up.circle"
-            }
-        }
-        var title: LocalizedStringKey { LocalizedStringKey("srv.sec." + rawValue) }
-        /// What an agent that does not report its modules (an old one) is trusted to have.
-        var knownByOldAgents: Bool { self == .services || self == .processes || self == .logs || self == .updates }
-    }
-
-    /// The sections in groups, as the page was drawn first: the system, the journal and the disk, then the ones that come later.
-    private static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
-        ("srv.grp.system", [.services, .processes, .docker]),
-        ("srv.grp.care", [.logs, .disk, .updates]),
-    ]
-    private static let soon: [MoreSection] = [
-        MoreSection(id: "network", symbol: "network", title: "srv.sec.network"), MoreSection(id: "firewall", symbol: "flame", title: "srv.sec.firewall"),
-        MoreSection(id: "security", symbol: "lock.shield", title: "srv.sec.security"), MoreSection(id: "users", symbol: "person.2", title: "srv.sec.users"),
-    ]
-
-    private var windows: Bool { isWindows(card.os) }
-
-    /// What the server and the account have, group by group (an empty group is not drawn).
-    private var pageGroups: [(title: LocalizedStringKey, pages: [Page])] {
-        let modules = detail?.modules ?? []
-        return Self.groups.map { group in
-            (group.title, group.pages.filter { p in
-                p.offered(onWindows: windows) && (model.session?.can(p.right) ?? false)
-                    && (modules.isEmpty ? p.knownByOldAgents : modules.contains(p.module(windows: windows)))
-            })
-        }.filter { !$0.pages.isEmpty }
-    }
-
-    @ViewBuilder private func destination(_ p: Page) -> some View {
-        switch p {
-        case .services: ServicesPage(card: card, windows: windows)
-        case .processes: ProcessesPage(card: card, windows: windows)
-        case .docker: DockerPage(card: card)
-        case .logs: LogsPage(card: card)
-        case .disk: DiskPage(card: card)
-        case .updates:
-            if windows { WinUpdatesPage(card: card) } else { UpdatesPage(card: card) }
-        }
-    }
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
         NavigationStack {
-            List {
-                if actions.terminal != nil || actions.assistant != nil || actions.rdp != nil {
-                    Section("srv.connect") {
-                        if let a = actions.terminal { Button(action: a) { Label("kind.terminal", systemImage: "apple.terminal") }.disabled(!card.online) }
-                        if let a = actions.assistant { Button(action: a) { Label("kind.assistant", systemImage: "cursorarrow.rays") }.disabled(!card.online) }
-                        if let a = actions.rdp { Button(action: a) { Label("kind.rdp", systemImage: "display") }.disabled(!card.online) }
+            content()
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        Button(action: close) { Image(systemName: "xmark") }
+                            .accessibilityLabel(Text("common.close"))
+                        RailButton()
                     }
                 }
-                ForEach(Array(pageGroups.enumerated()), id: \.offset) { _, group in
-                    Section(group.title) {
-                        ForEach(group.pages, id: \.self) { p in
-                            NavigationLink { destination(p) } label: { Label(p.title, systemImage: p.symbol) }
-                        }
-                    }
-                }
-                Section("srv.grp.net") {
-                    ForEach(Self.soon) { s in
-                        HStack {
-                            Label(s.title, systemImage: s.symbol)
-                            Spacer()
-                            Text("srv.soon").font(.footnote).foregroundStyle(.tertiary)
-                        }
-                        .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("srv.more")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar { ServerToolbar(card: card, close: close, refresh: {}) }
         }
     }
 }

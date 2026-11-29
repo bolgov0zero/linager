@@ -234,10 +234,10 @@ func TestNestedFolders(t *testing.T) {
 		t.Fatalf("the children of Prod are on the top level now, where Prod was: %s", got)
 	}
 
-	// an operator reads the folders but cannot change them
+	// an operator reads the folders it was given and cannot change them; the access that Prod gave is gone, so it knows no folder now
 	var l []folderRow
-	if code := op.do("GET", "/api/groups", nil, &l); code != 200 || len(l) == 0 {
-		t.Fatalf("an operator reads the folders: %d", code)
+	if code := op.do("GET", "/api/groups", nil, &l); code != 200 || len(l) != 0 {
+		t.Fatalf("an operator reads only the folders that concern it: %d %v", code, l)
 	}
 	if code := op.do("PUT", "/api/groups/"+gid(test.ID)+"/move", map[string]any{"parent_id": nil}, nil); code != http.StatusForbidden {
 		t.Fatalf("an operator must not move a folder: %d", code)

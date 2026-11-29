@@ -142,3 +142,37 @@ func TestShortNetErrorUnderstandsWindows(t *testing.T) {
 		}
 	}
 }
+
+// The certificate of an https address is read by the check and judged by the mode of the resource: "pin" lets in only the accepted
+// fingerprint, "verify" refuses a self-signed one, "off" and no mode let in any, and the answer says what certificate was shown.
+func TestProxyCheckJudgesTheCertificate(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	pin := protocol.CertPin(srv.Certificate().Raw)
+	run := func(mode, p string) (protocol.ProxyCheckResult, error) {
+		raw, _ := json.Marshal(protocol.ProxyCheck{URL: srv.URL + "/", TLSMode: mode, TLSPin: p})
+		v, err := proxyCheck(context.Background(), raw, false)
+		if err != nil {
+			return protocol.ProxyCheckResult{}, err
+		}
+		return v.(protocol.ProxyCheckResult), nil
+	}
+	for _, mode := range []string{"", protocol.TLSOff} {
+		r, err := run(mode, "")
+		if err != nil || r.Code != 200 || r.Cert == nil || r.Cert.Pin != pin || r.Cert.Valid {
+			t.Fatalf("mode %q reads the certificate and lets it in (a self-signed one is not valid): %+v %v", mode, r, err)
+		}
+	}
+	if r, err := run(protocol.TLSPin, pin); err != nil || r.Code != 200 {
+		t.Fatalf("the accepted certificate: %+v %v", r, err)
+	}
+	if _, err := run(protocol.TLSPin, "SHA256:"+strings.Repeat("A", 43)); err == nil || err.Error() != protocol.ErrCertChanged {
+		t.Fatalf("another certificate: %v", err)
+	}
+	if _, err := run(protocol.TLSPin, ""); err == nil || err.Error() != protocol.ErrCertChanged {
+		t.Fatalf("a pinned resource with no fingerprint accepts nothing: %v", err)
+	}
+	if _, err := run(protocol.TLSVerify, ""); err == nil || err.Error() != protocol.ErrCertUntrusted {
+		t.Fatalf("a self-signed certificate under verify: %v", err)
+	}
+}

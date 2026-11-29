@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type Group, type UserRow, type WebProbe, type WebResource } from '../api';
+  import { api, ApiError, type Group, type TlsMode, type UserRow, type WebProbe, type WebResource } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
   import { errorText } from '../errors';
   import { flatten } from '../folders';
@@ -32,6 +32,23 @@
   let busy = $state(false);
   let error = $state('');
   let probe = $state<WebProbe | 'busy' | null>(null);
+  // How the certificate of an https address is judged. Nothing chosen yet means "pin": a resource that was not https starts safe.
+  // svelte-ignore state_referenced_locally
+  let tlsChoice = $state<TlsMode | ''>(resource && resource.address.toLowerCase().startsWith('https:') ? resource.tls_mode : '');
+  const isHttps = $derived(address.trim().toLowerCase().startsWith('https://'));
+  const tls = $derived<TlsMode>(tlsChoice || 'pin');
+  /** What the agent read from the address in the last check of this dialog (https only). */
+  const cert = $derived(probe && probe !== 'busy' ? probe.cert : null);
+  /** The fingerprint that was pinned when the resource was saved last, while the address and the server are still the same. */
+  const savedPin = $derived(resource && resource.tls_mode === 'pin' && resource.address === address.trim() && resource.server_id === serverId ? resource.tls_pin : '');
+  /** The fingerprint that is sent: the certificate of the last check, else the one that was pinned (else the server reads it itself). */
+  const pin = $derived(tls === 'pin' ? (cert?.pin ?? savedPin) : '');
+  const tlsOptions = $derived([
+    { v: 'pin', t: t('web.form.tls.pin'), i: 'shield-check' },
+    { v: 'verify', t: t('web.form.tls.verify'), i: 'lock' },
+    { v: 'off', t: t('web.form.tls.off'), i: 'shield' },
+  ]);
+  const until = (iso: string): string => new Date(iso).toLocaleDateString();
 
   onMount(async () => {
     try {
@@ -91,11 +108,11 @@
     if (!valid || busy) return;
     busy = true;
     error = '';
-    const body = { name: name.trim(), icon, server_id: serverId, address: address.trim(), access };
+    const body = { name: name.trim(), icon, server_id: serverId, address: address.trim(), access, ...(isHttps ? { tls_mode: tls, ...(pin ? { tls_pin: pin } : {}) } : {}) };
     try {
       onsaved(resource ? await api.webUpdate(resource.id, body) : await api.webCreate(body));
     } catch (e) {
-      error = e instanceof ApiError && e.code === 'proxy_off' ? t('web.form.proxyOff') : e instanceof ApiError && e.code === 'invalid address' ? t('web.form.addressBad') : errorText(e);
+      error = e instanceof ApiError && e.code === 'proxy_off' ? t('web.form.proxyOff') : e instanceof ApiError && e.code === 'invalid address' ? t('web.form.addressBad') : e instanceof ApiError && e.code === 'cert_unreadable' ? t('web.form.tls.unreadable') : errorText(e);
     } finally {
       busy = false;
     }
@@ -126,6 +143,24 @@
       {#if probe === 'busy'}<span class="web-test"><span class="dot chk"></span>{t('web.form.checking')}</span>
       {:else if probe}<span class="web-test"><span class="dot {probe.state === 'ok' ? '' : probe.state}"></span><b>{probe.state === 'ok' ? t('web.st.ok') : probe.text === 'proxy_denied' ? t('web.st.denied') : probe.state === 'warn' ? t('web.st.warn') : t('web.st.crit')}</b><code>{probe.state === 'ok' ? `${probe.text} · ${probe.ms ?? 0} ${t('web.ms')}` : whyText(probe.text)}</code></span>{/if}
     </div>
+    {#if isHttps}
+      <div class="fl"><span>{t('web.form.tls')}</span>
+        <CustomSelect value={tls} options={tlsOptions} onchange={(v) => (tlsChoice = v as TlsMode)} />
+        {#if tls === 'pin'}
+          <small>{t('web.form.tls.hintPin')}</small>
+          {#if pin}<span class="web-test"><b>{pin === savedPin ? t('web.form.tls.pinned') : t('web.form.tls.willPin')}</b><code>{pin}</code></span>
+          {:else}<small>{t('web.form.tls.later')}</small>{/if}
+        {:else if tls === 'verify'}
+          <small>{t('web.form.tls.hintVerify')}</small>
+          {#if cert}<small class:bad-t={!cert.valid}>{cert.valid ? t('web.form.tls.valid') : t('web.form.tls.invalid')}</small>{/if}
+        {:else}<small class="bad-t">{t('web.form.tls.hintOff')}</small>{/if}
+        {#if cert}
+          <span class="web-test"><b>{t('web.form.tls.subject')}</b><code>{cert.subject}</code></span>
+          <span class="web-test"><b>{t('web.form.tls.issuer')}</b><code>{cert.issuer}</code></span>
+          <span class="web-test"><b>{t('web.form.tls.until')}</b><code>{until(cert.not_after)}</code></span>
+        {/if}
+      </div>
+    {/if}
     <div class="fl"><span class="split">{t('web.form.who')}
       {#if operators.length}<span class="lks"><button type="button" class="lk" onclick={() => (access = operators.map((o) => o.id))}>{t('web.form.all')}</button><button type="button" class="lk" onclick={() => (access = [])}>{t('web.form.none')}</button></span>{/if}
     </span>

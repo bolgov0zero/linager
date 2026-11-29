@@ -87,7 +87,8 @@ const TERM: [string, string][] = [
   ['g', '✔ Keys and certificates created'],
   ['g', '✔ Administrator "admin" created'],
   ['g', '✔ linager-server.service started'],
-  ['b', '  Admin panel: http://203.0.113.10:8080'],
+  ['b', '  Application: 203.0.113.10:8443'],
+  ['b', '  Fingerprint: SHA256:Qm4x…r9Lw'],
   ['m', 'Done. Press Enter to open the Linager menu (the same as typing linager)...'],
 ];
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -258,8 +259,7 @@ function pick(i: number): void {
         <p class="lead">{{ t('h.lead') }}</p>
         <div class="card diagram reveal">
           <svg viewBox="0 0 900 300" role="img" aria-label="architecture">
-            <g><rect class="box" x="20" y="110" width="130" height="70" /><text class="tt" x="85" y="142" text-anchor="middle">{{ t('h.browser') }}</text><text x="85" y="162" text-anchor="middle" fill="var(--muted)">HTTPS</text></g>
-            <g><rect class="box" x="215" y="110" width="150" height="70" stroke-dasharray="6 4" /><text class="tt" x="290" y="142" text-anchor="middle">{{ t('h.proxy') }}</text><text x="290" y="162" text-anchor="middle" fill="var(--muted)">{{ t('h.proxy2') }}</text></g>
+            <g><rect class="box" x="20" y="110" width="130" height="70" /><text class="tt" x="85" y="142" text-anchor="middle">{{ t('h.app') }}</text><text x="85" y="162" text-anchor="middle" fill="var(--muted)">{{ t('h.l1') }}</text></g>
             <g>
               <rect class="box dark" x="430" y="60" width="190" height="170" />
               <text class="tt inv" x="525" y="105" text-anchor="middle">{{ t('h.server') }}</text>
@@ -269,7 +269,7 @@ function pick(i: number): void {
               <text class="sub" x="525" y="196" text-anchor="middle">{{ t('h.db2') }}</text>
             </g>
             <g v-for="(a, i) in [['h.a1', 40], ['h.a2', 130], ['h.a3', 220]]" :key="i"><rect class="box" x="720" :y="a[1]" width="150" height="56" /><text class="tt" x="795" :y="(a[1] as number) + 34" text-anchor="middle">{{ t(a[0] as string) }}</text></g>
-            <path class="ln" d="M150 145 H215" /><path class="ln" d="M365 145 H430" />
+            <path class="ln" d="M150 145 H430" />
             <path class="ln" d="M720 68 H680 V110 H620" /><path class="ln" d="M720 158 H620" /><path class="ln" d="M720 248 H680 V190 H620" />
             <rect class="pk" width="8" height="8" x="-4" y="-4"><animateMotion dur="3s" repeatCount="indefinite" path="M150 145 H430" /></rect>
             <rect class="pk" width="8" height="8" x="-4" y="-4"><animateMotion dur="2.4s" repeatCount="indefinite" path="M720 68 H680 V110 H620" /></rect>

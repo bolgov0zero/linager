@@ -161,3 +161,15 @@ func doJSON(ctx context.Context, hc *http.Client, method, u string, body []byte,
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
+
+// joinCodeFor is the one-time code of an install link that may be sent to the server this agent has just reached. The code tells the server who
+// the host is, so that it appears ready to confirm in one click, without the key and the check code: whoever receives it can claim the host. A
+// service has nobody to compare the fingerprint of the server with, so it sends the code only to a server whose fingerprint it was given at
+// the install; without one it enrols the plain way (the key and the check code, which the administrator compares), and the code stays in its
+// file for an install that has a fingerprint.
+func joinCodeFor(token, fingerprint string) (string, bool) {
+	if token == "" || fingerprint == "" {
+		return "", token != ""
+	}
+	return token, false
+}

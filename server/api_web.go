@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,6 +59,8 @@ type webView struct {
 	Icon       string     `json:"icon"`
 	Address    string     `json:"address"`
 	ServerID   string     `json:"server_id"`
+	TLSMode    string     `json:"tls_mode"` // off, pin or verify: how the certificate of an https address is judged
+	TLSPin     string     `json:"tls_pin"`
 	ServerName string     `json:"server_name"`
 	GroupID    *int64     `json:"group_id"`
 	Online     bool       `json:"online"`
@@ -77,7 +80,7 @@ func (a *Admin) webViewOf(w *store.WebResource, u *store.User) webView {
 	if !w.ProxyOn || !online {
 		state = "off"
 	}
-	v := webView{ID: w.ID, Name: w.Name, Icon: w.Icon, Address: w.Address, ServerID: w.ServerID, ServerName: w.ServerName, GroupID: w.GroupID,
+	v := webView{ID: w.ID, Name: w.Name, Icon: w.Icon, Address: w.Address, TLSMode: w.TLSMode, TLSPin: w.TLSPin, ServerID: w.ServerID, ServerName: w.ServerName, GroupID: w.GroupID,
 		Online: online, ProxyOn: w.ProxyOn, Favorite: w.Favorite, State: state, Code: w.Check.Code, Text: w.Check.Text, MS: w.Check.MS, CheckedAt: w.Check.At, Access: []int64{}}
 	if u.Role == store.RoleAdmin && w.Access != nil {
 		v.Access = w.Access
@@ -127,10 +130,17 @@ type webInput struct {
 	ServerID string  `json:"server_id"`
 	Address  string  `json:"address"`
 	Access   []int64 `json:"access"`
+	// TLSMode and TLSPin say how the certificate of an https address is judged (see store.WebResource). Left out, a new resource pins the
+	// certificate that its address shows now, and a resource that is saved again keeps what it had.
+	TLSMode string `json:"tls_mode"`
+	TLSPin  string `json:"tls_pin"`
 }
 
+// certPinRe is the fingerprint of a certificate as the application shows it: SHA256: and the base64 of 32 bytes without the padding.
+var certPinRe = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
+
 // webValidate checks what an administrator typed and returns the resource to store; it writes the error itself.
-func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput) (*store.WebResource, bool) {
+func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput, old *store.WebResource) (*store.WebResource, bool) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" || utf8.RuneCountInString(name) > maxWebName || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		jsonErr(w, http.StatusUnprocessableEntity, "invalid name")
@@ -163,7 +173,60 @@ func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput)
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return nil, false
 	}
-	return &store.WebResource{ServerID: s.ID, ServerName: s.Name, Name: name, Icon: icon, Address: clean, Access: ops}, true
+	res := &store.WebResource{ServerID: s.ID, ServerName: s.Name, Name: name, Icon: icon, Address: clean, Access: ops}
+	if !a.webTLS(w, r, in, old, res) {
+		return nil, false
+	}
+	return res, true
+}
+
+// webTLS decides how the certificate of the resource is judged. An address with http has none. For https the administrator chooses: with
+// nothing said, a resource that is saved again keeps its mode and its fingerprint while the address stays, and any other starts as "pin",
+// the fingerprint being the one that the agent reads from the address now. Nothing is accepted behind the back of the administrator for a
+// resource that has already been given a fingerprint, and a fingerprint that is typed is checked for its form.
+func (a *Admin) webTLS(w http.ResponseWriter, r *http.Request, in webInput, old *store.WebResource, res *store.WebResource) bool {
+	res.TLSMode = protocol.TLSOff
+	if !strings.HasPrefix(res.Address, "https://") {
+		return true
+	}
+	same := old != nil && old.Address == res.Address && old.ServerID == res.ServerID
+	mode := in.TLSMode
+	switch {
+	case mode == "" && same:
+		mode = old.TLSMode
+	case mode == "":
+		mode = protocol.TLSPin
+	case !protocol.ValidTLSMode(mode):
+		jsonErr(w, http.StatusUnprocessableEntity, "invalid tls_mode")
+		return false
+	}
+	res.TLSMode = mode
+	if mode != protocol.TLSPin {
+		return true
+	}
+	pin := strings.TrimSpace(in.TLSPin)
+	switch {
+	case pin == "" && same && old.TLSMode == protocol.TLSPin:
+		pin = old.TLSPin
+	case pin == "":
+		_, allow, _ := a.DB.ServerProxy(r.Context(), res.ServerID)
+		_, cert, offline := a.runCheck(r.Context(), res.ServerID, res.Address, allow, "", "")
+		switch {
+		case offline:
+			jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
+			return false
+		case cert == nil:
+			jsonErr(w, http.StatusUnprocessableEntity, "cert_unreadable")
+			return false
+		}
+		pin = cert.Pin
+	}
+	if !certPinRe.MatchString(pin) {
+		jsonErr(w, http.StatusUnprocessableEntity, "invalid tls_pin")
+		return false
+	}
+	res.TLSPin = pin
+	return true
 }
 
 func (a *Admin) webCreate(w http.ResponseWriter, r *http.Request, u *store.User) {
@@ -175,7 +238,7 @@ func (a *Admin) webCreate(w http.ResponseWriter, r *http.Request, u *store.User)
 		jsonErr(w, http.StatusUnprocessableEntity, "too many resources")
 		return
 	}
-	res, ok := a.webValidate(w, r, in)
+	res, ok := a.webValidate(w, r, in, nil)
 	if !ok {
 		return
 	}
@@ -185,7 +248,7 @@ func (a *Admin) webCreate(w http.ResponseWriter, r *http.Request, u *store.User)
 		return
 	}
 	res.ID = id
-	a.audit(r, u, "web.create", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"server": res.ServerName, "address": res.Address, "operators": len(res.Access)})
+	a.audit(r, u, "web.create", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"server": res.ServerName, "address": res.Address, "operators": len(res.Access), "tls": res.TLSMode, "pin": res.TLSPin})
 	a.checkLater(id)
 	a.webReply(w, r, u, id, http.StatusOK)
 }
@@ -204,7 +267,7 @@ func (a *Admin) webUpdate(w http.ResponseWriter, r *http.Request, u *store.User)
 	if !decode(w, r, &in) {
 		return
 	}
-	res, ok := a.webValidate(w, r, in)
+	res, ok := a.webValidate(w, r, in, old)
 	if !ok {
 		return
 	}
@@ -217,8 +280,9 @@ func (a *Admin) webUpdate(w http.ResponseWriter, r *http.Request, u *store.User)
 		}
 		return
 	}
-	a.audit(r, u, "web.update", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"was": old.Name, "server": res.ServerName, "address": res.Address, "operators": len(res.Access)})
-	if old.Address != res.Address || old.ServerID != res.ServerID {
+	a.audit(r, u, "web.update", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"was": old.Name, "server": res.ServerName, "address": res.Address, "operators": len(res.Access),
+		"tls": res.TLSMode, "pin": res.TLSPin, "was_tls": old.TLSMode, "was_pin": old.TLSPin})
+	if old.Address != res.Address || old.ServerID != res.ServerID || old.TLSMode != res.TLSMode || old.TLSPin != res.TLSPin {
 		a.checkLater(id)
 	}
 	a.webReply(w, r, u, id, http.StatusOK)
@@ -294,31 +358,33 @@ func checkErrText(err error) string {
 }
 
 // runCheck asks the agent of a server to GET an address; offline is true when nothing could be asked (the result is not kept).
-func (a *Admin) runCheck(ctx context.Context, serverID, address, allow string) (c store.WebCheck, offline bool) {
+// For an https address the certificate it showed comes back too (nil when it showed none or the check failed); tlsMode and tlsPin are how
+// the agent judges it ("" reads it and accepts whatever it is: the dialog of a resource asks for that).
+func (a *Admin) runCheck(ctx context.Context, serverID, address, allow, tlsMode, tlsPin string) (c store.WebCheck, cert *protocol.ProxyCert, offline bool) {
 	ctx, cancel := context.WithTimeout(ctx, webCheckTimeout)
 	defer cancel()
-	raw, err := a.Hub.Call(ctx, serverID, "proxy", "check", protocol.ProxyCheck{URL: address, Allow: protocol.SplitAllow(allow)}, false, webCheckTimeout)
+	raw, err := a.Hub.Call(ctx, serverID, "proxy", "check", protocol.ProxyCheck{URL: address, Allow: protocol.SplitAllow(allow), TLSMode: tlsMode, TLSPin: tlsPin}, false, webCheckTimeout)
 	if err != nil {
 		if errors.Is(err, ErrOffline) || errors.Is(err, ErrAgentDisconect) || errors.Is(err, context.Canceled) {
-			return store.WebCheck{}, true
+			return store.WebCheck{}, nil, true
 		}
-		return store.WebCheck{State: "crit", Text: checkErrText(err)}, false
+		return store.WebCheck{State: "crit", Text: checkErrText(err)}, nil, false
 	}
 	var res protocol.ProxyCheckResult
 	if json.Unmarshal(raw, &res) != nil {
-		return store.WebCheck{State: "crit", Text: "unreachable"}, false
+		return store.WebCheck{State: "crit", Text: "unreachable"}, nil, false
 	}
 	state := "ok"
 	if res.Code < 200 || res.Code >= 400 {
 		state = "warn"
 	}
 	text := strings.TrimSpace(strconv.Itoa(res.Code) + " " + res.Status)
-	return store.WebCheck{State: state, Code: &res.Code, Text: text, MS: &res.MS}, false
+	return store.WebCheck{State: state, Code: &res.Code, Text: text, MS: &res.MS}, res.Cert, false
 }
 
 // checkResource checks one resource and keeps the answer.
 func (a *Admin) checkResource(ctx context.Context, t store.WebTarget) {
-	c, offline := a.runCheck(ctx, t.ServerID, t.Address, t.Allow)
+	c, _, offline := a.runCheck(ctx, t.ServerID, t.Address, t.Allow, t.TLSMode, t.TLSPin)
 	if offline {
 		return
 	}
@@ -411,7 +477,7 @@ func (a *Admin) webCheckOne(w http.ResponseWriter, r *http.Request, u *store.Use
 	}
 	if res.ProxyOn && a.Hub.Online(res.ServerID) {
 		_, allow, _ := a.DB.ServerProxy(r.Context(), res.ServerID)
-		a.checkResource(r.Context(), store.WebTarget{ID: res.ID, ServerID: res.ServerID, Address: res.Address, Allow: allow})
+		a.checkResource(r.Context(), store.WebTarget{ID: res.ID, ServerID: res.ServerID, Address: res.Address, Allow: allow, TLSMode: res.TLSMode, TLSPin: res.TLSPin})
 	}
 	a.webReply(w, r, u, res.ID, http.StatusOK)
 }
@@ -439,12 +505,12 @@ func (a *Admin) webProbe(w http.ResponseWriter, r *http.Request, _ *store.User) 
 		jsonErr(w, http.StatusUnprocessableEntity, "proxy_off")
 		return
 	}
-	c, offline := a.runCheck(r.Context(), in.ServerID, clean, allow)
+	c, cert, offline := a.runCheck(r.Context(), in.ServerID, clean, allow, "", "")
 	if offline {
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"state": c.State, "code": c.Code, "text": c.Text, "ms": c.MS})
+	writeJSON(w, http.StatusOK, map[string]any{"state": c.State, "code": c.Code, "text": c.Text, "ms": c.MS, "cert": cert})
 }
 
 // ---- the tunnel ----
@@ -500,9 +566,11 @@ func (a *Admin) webTunnel(w http.ResponseWriter, r *http.Request, u *store.User)
 	if err != nil {
 		return
 	}
+	defer func() { _ = ws.CloseNow() }()
 	ws.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
+	defer a.hold(r, u, cancel, a.mayWeb(u.ID, res.ID))()
 	sh, err := a.Hub.OpenStream(ctx, res.ServerID, "proxy", protocol.ProxyOpen{Host: host, Port: port, Allow: protocol.SplitAllow(allow)})
 	if err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the connection")

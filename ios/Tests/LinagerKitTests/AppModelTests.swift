@@ -13,6 +13,7 @@ actor FakeAPI: LinagerAPI {
     var foldersResult: [Folder] = []
     var flags: [String: AgentFlag] = [:]
     private(set) var dashboardCalls = 0
+    private(set) var flagsCalls = 0
     private(set) var loggedOut = false
     private(set) var deleted: [String] = []
     private(set) var tokenNow: String? = "tok"
@@ -46,7 +47,10 @@ actor FakeAPI: LinagerAPI {
     }
 
     func folders() async throws -> [Folder] { foldersResult }
-    func agentFlags() async -> [String: AgentFlag] { flags }
+    func agentFlags() async -> [String: AgentFlag] {
+        flagsCalls += 1
+        return flags
+    }
 
     func logout() async {
         loggedOut = true
@@ -189,6 +193,29 @@ struct AppModelTests {
         #expect(r.store.load()?.token == "tok-new")
         #expect(r.store.load()?.login == "admin")
         #expect(r.snaps.load(for: ep)?.cards.count == 2)
+    }
+
+    @Test func theFlagsOfTheAgentsAreNotAskedForWithEveryRefresh() async {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin))
+        await r.api.set(dashboard: .success([cardA, cardB]), flags: ["b": .available])
+        await r.model.launch()
+        await r.model.signIn(login: "admin", password: "x", code: nil)
+        for _ in 0..<5 { await r.model.refresh() }
+        #expect(await r.api.dashboardCalls == 6)
+        #expect(await r.api.flagsCalls == 1)
+        #expect(r.model.agentFlags == ["b": .available])
+    }
+
+    @Test func anOperatorNeverAsksForTheFlagsOfTheAgents() async {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.api.set(loginSession: SessionInfo(csrf: "c2", login: "ops", role: "operator"))
+        await r.model.launch()
+        await r.model.signIn(login: "ops", password: "x", code: nil)
+        await r.model.refresh()
+        #expect(r.model.screen == .dashboard)
+        #expect(await r.api.flagsCalls == 0)
+        #expect(r.model.agentFlags.isEmpty)
     }
 
     @Test func theSecondStepAsksForTheCodeAndAWrongCodeIsAnError() async {

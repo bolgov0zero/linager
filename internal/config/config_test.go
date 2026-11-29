@@ -74,3 +74,20 @@ func TestAnOldFileWithTheAdminPanelKeysStillLoads(t *testing.T) {
 		t.Fatalf("what is still used is kept: %+v", c)
 	}
 }
+
+func TestLoadServerClosesAnOpenConfigFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.yaml")
+	if err := os.WriteFile(path, []byte("database:\n  dsn: postgres://x\nagents:\n  listen: \":7000\"\napp:\n  listen: \":7001\"\n"), 0o644); err != nil { //nolint:gosec // the point of the test
+		t.Fatal(err)
+	}
+	c, err := LoadServer(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 || len(c.Tightened) != 1 {
+		t.Fatalf("the file holds the password of the database: %v %v", st.Mode().Perm(), c.Tightened)
+	}
+	if c, err = LoadServer(path); err != nil || len(c.Tightened) != 0 {
+		t.Fatalf("a closed file is left alone: %v %v", c.Tightened, err)
+	}
+}

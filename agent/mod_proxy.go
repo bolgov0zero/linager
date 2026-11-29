@@ -2,7 +2,9 @@ package agent
 
 import (
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"io"
@@ -83,12 +85,13 @@ func proxyCheck(ctx context.Context, raw json.RawMessage, _ bool) (any, error) {
 	if !protocol.ProxyAllowed(p.Allow, host, port, lookupIPs) {
 		return nil, errors.New(protocol.ErrProxyDenied)
 	}
+	var cert *protocol.ProxyCert
 	cl := &http.Client{
 		Timeout:       proxyCheckTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
 			DialContext:       func(ctx context.Context, _, _ string) (net.Conn, error) { return dialAllowed(ctx, p.Allow, host, port) },
-			TLSClientConfig:   &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}, //nolint:gosec // an internal interface with its own certificate: the check asks only whether it answers
+			TLSClientConfig:   checkTLS(host, p.TLSMode, p.TLSPin, &cert),
 			DisableKeepAlives: true,
 		},
 	}
@@ -104,7 +107,46 @@ func proxyCheck(ctx context.Context, raw json.RawMessage, _ bool) (any, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-	return protocol.ProxyCheckResult{Code: resp.StatusCode, Status: strings.TrimSpace(strings.TrimPrefix(resp.Status, strconv.Itoa(resp.StatusCode))), MS: int(time.Since(start).Milliseconds())}, nil
+	return protocol.ProxyCheckResult{Code: resp.StatusCode, Status: strings.TrimSpace(strings.TrimPrefix(resp.Status, strconv.Itoa(resp.StatusCode))), MS: int(time.Since(start).Milliseconds()), Cert: cert}, nil
+}
+
+// checkTLS is the TLS side of a check. The certificate of the resource is always read (the administrator is shown it, to accept it or not);
+// what is done with it depends on the mode of the resource: "pin" lets in only the certificate with the accepted fingerprint, "verify" only
+// one that is valid for the name, and with "off" (or none) every certificate passes, as an internal interface with a certificate of its own
+// needs. The chain is verified here by hand, so that the answer can say whether it was valid even when the mode does not ask for it.
+func checkTLS(host, mode, pin string, got **protocol.ProxyCert) *tls.Config {
+	return &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12,
+		InsecureSkipVerify: true, //nolint:gosec // the verification is done in VerifyConnection, by the mode of the resource
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 {
+				return errors.New(protocol.ErrCertUntrusted)
+			}
+			c := certInfo(cs.PeerCertificates, host)
+			*got = &c
+			switch mode {
+			case protocol.TLSPin:
+				if pin == "" || subtle.ConstantTimeCompare([]byte(c.Pin), []byte(pin)) != 1 {
+					return errors.New(protocol.ErrCertChanged)
+				}
+			case protocol.TLSVerify:
+				if !c.Valid {
+					return errors.New(protocol.ErrCertUntrusted)
+				}
+			}
+			return nil
+		}}
+}
+
+// certInfo describes the certificate that a resource showed: the leaf, and whether the chain leads to an authority of the system for the name.
+func certInfo(chain []*x509.Certificate, host string) protocol.ProxyCert {
+	leaf := chain[0]
+	inter := x509.NewCertPool()
+	for _, c := range chain[1:] {
+		inter.AddCert(c)
+	}
+	_, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Intermediates: inter})
+	return protocol.ProxyCert{Pin: protocol.CertPin(leaf.Raw), Subject: leaf.Subject.String(), Issuer: leaf.Issuer.String(),
+		NotAfter: leaf.NotAfter.UTC().Format(time.RFC3339), Valid: err == nil}
 }
 
 // shortNetError names what went wrong in a few words ("connection refused", "timeout"), without the address.
@@ -112,6 +154,10 @@ func shortNetError(err error) string {
 	switch {
 	case strings.Contains(err.Error(), protocol.ErrProxyDenied):
 		return protocol.ErrProxyDenied
+	case strings.Contains(err.Error(), protocol.ErrCertChanged):
+		return protocol.ErrCertChanged
+	case strings.Contains(err.Error(), protocol.ErrCertUntrusted):
+		return protocol.ErrCertUntrusted
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
 	}

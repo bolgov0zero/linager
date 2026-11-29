@@ -30,17 +30,20 @@ type WebResource struct {
 	Favorite   bool    // for the user the list was made for
 	Check      WebCheck
 	ProxyOn    bool // the intermediary of its server is on
+	// TLSMode is how the certificate of an https address is judged: "off", "pin" (only the one with the fingerprint TLSPin) or "verify".
+	TLSMode string
+	TLSPin  string
 }
 
 const webCols = `r.id, r.server_id::text, s.name, s.group_id, r.name, r.icon, r.address, r.created_at,
 	COALESCE((SELECT array_agg(a.user_id ORDER BY a.user_id) FROM web_resource_access a WHERE a.resource_id=r.id), '{}'),
 	EXISTS(SELECT 1 FROM web_favorites f WHERE f.resource_id=r.id AND f.user_id=$1),
-	r.check_state, r.check_code, r.check_text, r.check_ms, r.checked_at, s.proxy_enabled`
+	r.check_state, r.check_code, r.check_text, r.check_ms, r.checked_at, s.proxy_enabled, r.tls_mode, r.tls_pin`
 
 func scanWeb(r pgx.Row) (*WebResource, error) {
 	var w WebResource
 	if err := r.Scan(&w.ID, &w.ServerID, &w.ServerName, &w.GroupID, &w.Name, &w.Icon, &w.Address, &w.CreatedAt, &w.Access, &w.Favorite,
-		&w.Check.State, &w.Check.Code, &w.Check.Text, &w.Check.MS, &w.Check.At, &w.ProxyOn); err != nil {
+		&w.Check.State, &w.Check.Code, &w.Check.Text, &w.Check.MS, &w.Check.At, &w.ProxyOn, &w.TLSMode, &w.TLSPin); err != nil {
 		return nil, notFound(err)
 	}
 	return &w, nil
@@ -98,11 +101,13 @@ type WebTarget struct {
 	ServerID string
 	Address  string
 	Allow    string
+	TLSMode  string
+	TLSPin   string
 }
 
 // WebTargets lists the resources whose server has the intermediary on.
 func (s *Store) WebTargets(ctx context.Context) ([]WebTarget, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT r.id, r.server_id::text, r.address, s.proxy_allow FROM web_resources r JOIN servers s ON s.id=r.server_id WHERE s.proxy_enabled ORDER BY r.id`)
+	rows, err := s.Pool.Query(ctx, `SELECT r.id, r.server_id::text, r.address, s.proxy_allow, r.tls_mode, r.tls_pin FROM web_resources r JOIN servers s ON s.id=r.server_id WHERE s.proxy_enabled ORDER BY r.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +115,7 @@ func (s *Store) WebTargets(ctx context.Context) ([]WebTarget, error) {
 	var out []WebTarget
 	for rows.Next() {
 		var t WebTarget
-		if err := rows.Scan(&t.ID, &t.ServerID, &t.Address, &t.Allow); err != nil {
+		if err := rows.Scan(&t.ID, &t.ServerID, &t.Address, &t.Allow, &t.TLSMode, &t.TLSPin); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -126,7 +131,7 @@ func (s *Store) CreateWebResource(ctx context.Context, w *WebResource) (int64, e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO web_resources (server_id, name, icon, address) VALUES ($1,$2,$3,$4) RETURNING id`, w.ServerID, w.Name, w.Icon, w.Address).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO web_resources (server_id, name, icon, address, tls_mode, tls_pin) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, w.ServerID, w.Name, w.Icon, w.Address, w.TLSMode, w.TLSPin).Scan(&id); err != nil {
 		return 0, err
 	}
 	if err := setWebAccess(ctx, tx, id, w.Access); err != nil {
@@ -143,8 +148,8 @@ func (s *Store) UpdateWebResource(ctx context.Context, w *WebResource) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	tag, err := tx.Exec(ctx, `UPDATE web_resources SET name=$2, icon=$3, updated_at=now(),
-		check_state=CASE WHEN server_id=$4::uuid AND address=$5 THEN check_state ELSE 'unknown' END,
-		server_id=$4::uuid, address=$5 WHERE id=$1`, w.ID, w.Name, w.Icon, w.ServerID, w.Address)
+		check_state=CASE WHEN server_id=$4::uuid AND address=$5 AND tls_mode=$6 AND tls_pin=$7 THEN check_state ELSE 'unknown' END,
+		server_id=$4::uuid, address=$5, tls_mode=$6, tls_pin=$7 WHERE id=$1`, w.ID, w.Name, w.Icon, w.ServerID, w.Address, w.TLSMode, w.TLSPin)
 	if err != nil {
 		return err
 	}

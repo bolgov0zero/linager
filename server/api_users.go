@@ -224,6 +224,7 @@ func (a *Admin) userDelete(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	a.kickUser(t.ID, nil)
 	a.audit(r, u, "user.delete", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -253,6 +254,7 @@ func (a *Admin) changeOwnPassword(w http.ResponseWriter, r *http.Request, u *sto
 		keep = HashToken(c.Value)
 	}
 	_ = a.DB.DeleteSessionsOf(r.Context(), u.ID, keep)
+	a.kickUser(u.ID, keep)
 	a.audit(r, u, "user.password.change", "user", strconv.FormatInt(u.ID, 10), u.Login, "ok", nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -286,6 +288,7 @@ func (a *Admin) userSetPassword(w http.ResponseWriter, r *http.Request, u *store
 	}
 	_ = a.DB.RecordLoginSuccess(r.Context(), t.ID) // also lifts a lock-out
 	_ = a.DB.DeleteSessionsOf(r.Context(), t.ID, nil)
+	a.kickUser(t.ID, nil)
 	a.audit(r, u, "user.password.reset", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -311,6 +314,7 @@ func (a *Admin) userReset2FA(w http.ResponseWriter, r *http.Request, u *store.Us
 		return
 	}
 	_ = a.DB.DeleteSessionsOf(r.Context(), t.ID, nil)
+	a.kickUser(t.ID, nil)
 	a.audit(r, u, "user.2fa.reset", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

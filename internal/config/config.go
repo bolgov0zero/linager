@@ -15,8 +15,10 @@ import (
 
 // Server is the content of /etc/linager/server.yaml.
 type Server struct {
-	DataDir  string `yaml:"data_dir"`
-	Database struct {
+	// Tightened lists the configuration files whose permissions LoadServer had to correct (the server writes it to its log).
+	Tightened []string `yaml:"-"`
+	DataDir   string   `yaml:"data_dir"`
+	Database  struct {
 		DSN string `yaml:"dsn"`
 	} `yaml:"database"`
 	// Admin keeps the settings of sign-in. The admin panel (and its listen, base_path and trusted_proxies keys) is gone: an old
@@ -74,6 +76,10 @@ func LoadServer(path string) (*Server, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	c.applyDefaults()
+	// the file holds the password of the database: a copy that came back with open permissions is closed (the owner keeps the access)
+	if st, err := os.Stat(path); err == nil && st.Mode().Perm()&0o077 != 0 && os.Chmod(path, 0o600) == nil {
+		c.Tightened = append(c.Tightened, path)
+	}
 	return &c, c.Validate()
 }
 

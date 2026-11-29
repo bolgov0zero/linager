@@ -9,9 +9,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
+	"crypto/x509"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -39,8 +42,20 @@ type Dial func(ctx context.Context) (net.Conn, error)
 //go:embed loginform.js
 var loginScript []byte
 
+// cookieScript is put into the pages before the script of the login: it keeps the cookies of the page apart from those of the other
+// resources (cookies.js). Its prefix is the one of this proxy, put in when it is served.
+//
+//go:embed cookies.js
+var cookieScript []byte
+
 // scriptPath is where the proxy serves loginScript: on the address of the resource itself, so the policy of the page ('self') lets it run.
 const scriptPath = "/__lgr/login.js"
+
+// cookiePath is where the proxy serves cookieScript.
+const cookiePath = "/__lgr/cookies.js"
+
+// cookiePrefixMark is the place of the prefix in cookies.js.
+const cookiePrefixMark = "__LGR_PREFIX__"
 
 // maxInject is the biggest page the script is put into; a bigger one goes as it is.
 const maxInject = 4 << 20
@@ -48,14 +63,41 @@ const maxInject = 4 << 20
 // gateParam is the query parameter of the first request: it carries the secret of the address and is taken off at once.
 const gateParam = "__lgr"
 
+// How the certificate of an https resource is judged: the modes of a resource on the server.
+const (
+	TLSOff    = "off"    // not at all
+	TLSPin    = "pin"    // only the certificate with the fingerprint Pin
+	TLSVerify = "verify" // a certificate valid for the name of the resource
+)
+
+// ErrCertChanged and ErrCertUntrusted are why the proxy refused to talk to a resource.
+var (
+	ErrCertChanged   = errors.New("the certificate of the resource is not the accepted one")
+	ErrCertUntrusted = errors.New("the certificate of the resource is not valid")
+)
+
+// TLSPolicy is how the certificate of an https resource is judged (the mode and the fingerprint the server keeps for the resource).
+type TLSPolicy struct {
+	Mode string
+	Pin  string // SHA256:<base64 without padding> of the certificate
+}
+
+// Pin is the fingerprint of a certificate, written as the server writes it.
+func Pin(der []byte) string {
+	h := sha256.Sum256(der)
+	return "SHA256:" + strings.TrimRight(base64.StdEncoding.EncodeToString(h[:]), "=")
+}
+
 // Instance is the proxy of one resource.
 type Instance struct {
 	target *url.URL // the address of the resource as it was saved
+	policy TLSPolicy
 	dial   Dial
 	ln     net.Listener
 	srv    *http.Server
 	secret string
 	cookie string
+	cp     string // the prefix of the cookies the page sees: names of cookies of another resource do not start with it
 	jar    *cookiejar.Jar
 	tr     *http.Transport
 
@@ -67,8 +109,8 @@ type Instance struct {
 	pass    string
 }
 
-// Start listens on a free loopback port and serves the resource at address through dial.
-func Start(address string, dial Dial) (*Instance, error) {
+// Start listens on a free loopback port and serves the resource at address through dial. An https resource is judged by policy.
+func Start(address string, dial Dial, policy TLSPolicy) (*Instance, error) {
 	t, err := url.Parse(address)
 	if err != nil || (t.Scheme != "http" && t.Scheme != "https") || t.Host == "" {
 		return nil, errors.New("bad address")
@@ -77,14 +119,26 @@ func Start(address string, dial Dial) (*Instance, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := make([]byte, 24)
+	b := make([]byte, 30) // 24 bytes of the secret, 6 of the prefix of the cookies (not a part of the secret)
 	if _, err := rand.Read(b); err != nil {
 		_ = ln.Close()
 		return nil, err
 	}
 	jar, _ := cookiejar.New(nil)
-	i := &Instance{target: t, dial: dial, ln: ln, secret: hex.EncodeToString(b), jar: jar}
+	switch policy.Mode {
+	case TLSPin:
+		if policy.Pin == "" {
+			_ = ln.Close()
+			return nil, errors.New("a pinned resource needs its fingerprint")
+		}
+	case TLSVerify, TLSOff, "":
+	default:
+		_ = ln.Close()
+		return nil, errors.New("unknown certificate mode")
+	}
+	i := &Instance{target: t, policy: policy, dial: dial, ln: ln, secret: hex.EncodeToString(b[:24]), jar: jar}
 	i.cookie = "lgr_" + portOf(ln.Addr())
+	i.cp = "lgrc" + hex.EncodeToString(b[24:]) + "_" // a prefix of its own for every start of a resource: a port that is used again is not the same resource
 	i.tr = &http.Transport{
 		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
 		DialTLSContext:      i.dialTLS,
@@ -105,14 +159,36 @@ func portOf(a net.Addr) string {
 	return p
 }
 
-// dialTLS runs TLS over a tunnel. A resource is an internal interface (a router, Grafana) that mostly has a certificate of its own,
-// so the certificate is not verified: the tunnel is what carries the trust.
+// tlsConfig is how the certificate of the resource is judged. A resource is mostly an internal interface (a router, Grafana) with a
+// certificate of its own, so what the administrator chose for it decides: "pin" lets in only the certificate with the fingerprint that was
+// accepted, "verify" a certificate that is valid for the name, and "off" (what resources did before the choice existed) any.
+func (i *Instance) tlsConfig() *tls.Config {
+	cfg := &tls.Config{ServerName: i.target.Hostname(), MinVersion: tls.VersionTLS12}
+	switch i.policy.Mode {
+	case TLSVerify:
+		return cfg
+	case TLSPin:
+		pin := i.policy.Pin
+		cfg.InsecureSkipVerify = true //nolint:gosec // the fingerprint is checked below, which is stricter than a chain
+		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 || subtle.ConstantTimeCompare([]byte(Pin(cs.PeerCertificates[0].Raw)), []byte(pin)) != 1 {
+				return ErrCertChanged
+			}
+			return nil
+		}
+		return cfg
+	}
+	cfg.InsecureSkipVerify = true //nolint:gosec // the administrator chose not to check this resource
+	return cfg
+}
+
+// dialTLS runs TLS over a tunnel.
 func (i *Instance) dialTLS(ctx context.Context, _, _ string) (net.Conn, error) {
 	c, err := i.dial(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tc := tls.Client(c, &tls.Config{ServerName: i.target.Hostname(), InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // see above
+	tc := tls.Client(c, i.tlsConfig())
 	if err := tc.HandshakeContext(ctx); err != nil {
 		_ = c.Close()
 		return nil, err
@@ -206,8 +282,18 @@ func (i *Instance) gate(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if !i.ownRequest(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		if r.URL.Path == authPath {
 			i.takeAuth(w, r)
+			return
+		}
+		if r.URL.Path == cookiePath {
+			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(bytes.ReplaceAll(cookieScript, []byte(cookiePrefixMark), []byte(i.cp)))
 			return
 		}
 		if r.URL.Path == scriptPath {
@@ -218,6 +304,32 @@ func (i *Instance) gate(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// ownRequest tells a request that the page of this resource makes (or the application, when it opens the frame) from one that another
+// page makes with the cookie of this address. A cookie does not tell the ports of a host apart, so a page of another loopback address
+// (another resource that is open in the application) would send the cookie along with a request of its own: a form that posts to
+// this proxy, a script that fires a request nobody reads the answer of. The resource would see a request of its own page, and the proxy
+// even puts its own Origin on it. What passes: every request of this very origin, and a plain navigation (GET or HEAD) of a frame or
+// a window, which is how the application opens the page and how a link of the page leads on. Where the web view sends no Sec-Fetch
+// headers, a foreign Origin is refused, and a request that changes something must come from this origin.
+func (i *Instance) ownRequest(r *http.Request) bool {
+	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "same-origin", "none":
+		return true
+	case "":
+		o := r.Header.Get("Origin")
+		return o == "" || o == i.local()
+	}
+	if !safe || r.Header.Get("Sec-Fetch-Mode") != "navigate" {
+		return false
+	}
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "document", "iframe", "frame":
+		return true
+	}
+	return false
 }
 
 // isDocument tells a request of a page (a document or a frame) from the requests a page makes. A web view that sends no Sec-Fetch
@@ -234,7 +346,7 @@ func isDocument(r *http.Request) bool {
 
 var (
 	headTag  = regexp.MustCompile(`(?i)<head(\s[^>]*)?>`)
-	scriptEl = []byte(`<script src="` + scriptPath + `"></script>`)
+	scriptEl = []byte(`<script src="` + cookiePath + `"></script><script src="` + scriptPath + `"></script>`)
 )
 
 // inject puts the script into a page: after the tag <head>, or at the very start when there is none.
@@ -257,14 +369,21 @@ func (i *Instance) rewrite(pr *httputil.ProxyRequest) {
 	pr.Out.URL.Host = i.target.Host
 	pr.Out.Host = i.target.Host
 	origin := i.target.Scheme + "://" + i.target.Host
-	// the cookies of the resource: the ones its pages set themselves (a script of an old device does) and the ones it set in its answers,
-	// which stay here; the secret of this address is not passed on
+	// the cookies of the resource: the ones its pages set themselves (a script of an old device does; they carry the prefix of this proxy,
+	// and only those are taken: a cookie without it was set by another resource or by nobody) and the ones it set in its answers, which
+	// stay here; the secret of this address is not passed on
 	seen := map[string]*http.Cookie{}
 	var names []string
-	for _, c := range append(pr.In.Cookies(), i.jar.Cookies(pr.Out.URL)...) {
-		if strings.HasPrefix(c.Name, "lgr_") {
+	own := pr.In.Cookies()
+	for k := 0; k < len(own); k++ {
+		if !strings.HasPrefix(own[k].Name, i.cp) {
+			own = append(own[:k], own[k+1:]...)
+			k--
 			continue
 		}
+		own[k].Name = strings.TrimPrefix(own[k].Name, i.cp)
+	}
+	for _, c := range append(own, i.jar.Cookies(pr.Out.URL)...) {
 		if seen[c.Name] == nil {
 			names = append(names, c.Name)
 		}
@@ -300,11 +419,12 @@ func (i *Instance) modify(resp *http.Response) error {
 		i.jar.SetCookies(resp.Request.URL, cs)
 	}
 	resp.Header.Del("Set-Cookie")
-	// a cookie that scripts may read (not HttpOnly) is also given to the page: the pages of old devices read their own cookies. The
-	// others stay here, out of reach of the page.
+	// a cookie that scripts may read (not HttpOnly) is also given to the page: the pages of old devices read their own cookies. It goes
+	// with the prefix of this proxy (the script of the page takes it off), so that another resource does not get it. The others stay
+	// here, out of reach of the page.
 	for _, c := range cs {
 		if !c.HttpOnly {
-			c.Domain, c.Secure, c.SameSite = "", false, 0
+			c.Name, c.Domain, c.Secure, c.SameSite = i.cp+c.Name, "", false, 0
 			resp.Header.Add("Set-Cookie", c.String())
 		}
 	}
@@ -382,13 +502,49 @@ func injectBody(resp *http.Response) error {
 }
 
 // fail answers when the resource cannot be reached: a short page that says why.
-func (i *Instance) fail(w http.ResponseWriter, _ *http.Request, err error) {
+func (i *Instance) fail(w http.ResponseWriter, r *http.Request, err error) {
+	ru := strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Header.Get("Accept-Language"))), "ru")
 	msg := "The resource did not answer."
+	if ru {
+		msg = "Ресурс не ответил."
+	}
 	var te *remote.TunnelError
 	if errors.As(err, &te) {
 		msg = fmt.Sprintf("The connection to the resource was refused (%d).", te.Status)
+		if ru {
+			msg = fmt.Sprintf("Соединение с ресурсом отклонено (%d).", te.Status)
+		}
+	}
+	switch certProblem(err) {
+	case ErrCertChanged:
+		msg = "The certificate of the resource is not the one that was accepted for it. Nothing was sent. If the certificate was renewed on purpose, an administrator accepts the new one in the settings of the resource."
+		if ru {
+			msg = "Сертификат ресурса не тот, который для него приняли. Ничего не отправлено. Если сертификат обновили намеренно, администратор принимает новый в настройках ресурса."
+		}
+	case ErrCertUntrusted:
+		msg = "The certificate of the resource is not valid for its name. Nothing was sent. An administrator can accept its fingerprint instead, in the settings of the resource."
+		if ru {
+			msg = "Сертификат ресурса недействителен для его имени. Ничего не отправлено. Администратор может принять его отпечаток в настройках ресурса."
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusBadGateway)
 	_, _ = fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;margin:2rem;color:#555"><h3>502</h3><p>%s</p>`, html.EscapeString(msg))
+}
+
+// certProblem tells a refusal of the certificate of a resource from other errors: nil when it is none.
+func certProblem(err error) error {
+	var (
+		unknown  x509.UnknownAuthorityError
+		host     x509.HostnameError
+		invalid  x509.CertificateInvalidError
+		verified *tls.CertificateVerificationError
+	)
+	switch {
+	case errors.Is(err, ErrCertChanged):
+		return ErrCertChanged
+	case errors.As(err, &unknown), errors.As(err, &host), errors.As(err, &invalid), errors.As(err, &verified), errors.Is(err, ErrCertUntrusted):
+		return ErrCertUntrusted
+	}
+	return nil
 }

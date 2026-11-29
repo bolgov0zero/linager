@@ -53,6 +53,9 @@ type Admin struct {
 	loginL *ipLimiter
 	gate   deviceGate // the confirmation of devices (devices.go)
 
+	leases     leaseSet      // the connections that stay open, tied to their sign-in (lease.go)
+	leaseEvery time.Duration // how often they check it (0: leaseEvery); the tests make it short
+
 	termMu  sync.Mutex
 	terms   map[string]int
 	desks   map[string]int // open remote desktops per server (guarded by termMu)
@@ -470,6 +473,7 @@ func (a *Admin) sessionBody(r *http.Request, u *store.User, csrf string) map[str
 func (a *Admin) logout(w http.ResponseWriter, r *http.Request, u *store.User) {
 	if c, err := r.Cookie(cookieName); err == nil {
 		_ = a.DB.DeleteSession(r.Context(), HashToken(c.Value))
+		a.kickSession(HashToken(c.Value))
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode}) //nolint:gosec // clearing cookie
 	a.audit(r, u, "auth.logout", "user", "", u.Login, "ok", nil)

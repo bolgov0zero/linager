@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -84,6 +85,33 @@ func InitKeys(dir string, hosts []string) error {
 		return writeSecret(filepath.Join(dir, "cmd.key"), pki.MarshalPrivateKey(priv))
 	}
 	return nil
+}
+
+// secretKeyFiles are the files of the data directory that hold a private key.
+var secretKeyFiles = []string{"ca.key", "agents.key", "agents-ec.key", "cmd.key"}
+
+// SecureKeyFiles takes the access of the group and of everybody away from the private keys (InitKeys writes them with 0600, but a
+// restore from a backup, a copy by hand or a umask of an archive tool may bring them back with 0644). It returns the files it had
+// to correct. The owner keeps the access, so the service still reads them.
+func SecureKeyFiles(dir string) (fixed []string, err error) {
+	for _, n := range secretKeyFiles {
+		p := filepath.Join(dir, n)
+		st, err := os.Stat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fixed, err
+		}
+		if st.Mode().Perm()&0o077 == 0 {
+			continue
+		}
+		if err := os.Chmod(p, 0o600); err != nil {
+			return fixed, fmt.Errorf("%s is readable by others and cannot be corrected: %w", p, err)
+		}
+		fixed = append(fixed, p)
+	}
+	return fixed, nil
 }
 
 // LoadKeys reads the key material created by InitKeys.

@@ -13,7 +13,7 @@ import (
 
 // The proxy of a resource serves all its tabs and stops with the last one that was closed; a path that is not a page of the resource is refused.
 func TestWebCloseWaitsForTheLastTab(t *testing.T) {
-	inst, err := webproxy.Start("http://127.0.0.1:1/", func(context.Context) (net.Conn, error) { return nil, net.ErrClosed })
+	inst, err := webproxy.Start("http://127.0.0.1:1/", func(context.Context) (net.Conn, error) { return nil, net.ErrClosed }, webproxy.TLSPolicy{})
 	if err != nil {
 		t.Fatal(err)
 	}

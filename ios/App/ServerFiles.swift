@@ -11,12 +11,15 @@ import UniformTypeIdentifiers
 struct ServerFilesTab: View {
     let card: ServerCard
     let close: () -> Void
+    /// Told how many folders are open on the stack (the page of the server does not open its panel by a swipe inside a folder).
+    let depth: (Int) -> Void
     @State private var stack: [String]
     @AppStorage private var last: String
 
-    init(card: ServerCard, close: @escaping () -> Void) {
+    init(card: ServerCard, close: @escaping () -> Void, depth: @escaping (Int) -> Void = { _ in }) {
         self.card = card
         self.close = close
+        self.depth = depth
         let key = "srv.files.last.\(card.id)"
         _last = AppStorage(wrappedValue: "/", key)
         _stack = State(initialValue: FilePath.chain(UserDefaults.standard.string(forKey: key) ?? "/"))
@@ -27,7 +30,11 @@ struct ServerFilesTab: View {
             FolderPage(card: card, folder: "/", isRoot: true, goTo: goTo, close: close)
                 .navigationDestination(for: String.self) { FolderPage(card: card, folder: $0, isRoot: false, goTo: goTo, close: close) }
         }
-        .onChange(of: stack) { _, now in last = now.last ?? "/" }
+        .onChange(of: stack) { _, now in
+            last = now.last ?? "/"
+            depth(now.count)
+        }
+        .onAppear { depth(stack.count) }
     }
 
     /// Jumps to a folder: the stack becomes the way to it.
@@ -126,10 +133,11 @@ struct FolderPage: View {
         .navigationBarTitleDisplayMode(isRoot ? .large : .inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("srv.files.search"))
         .toolbar {
-            if isRoot {
-                ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                if isRoot {
                     Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel(Text("common.close"))
                 }
+                RailButton()
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 addMenu
@@ -138,10 +146,10 @@ struct FolderPage: View {
         }
         .refreshable { await load() }
         .task(id: folder) {
-            // the folder is read again every 5 seconds while it is on the screen (a file that appears, one that goes)
+            // the folder is read again every 15 seconds while it is on the screen (a file that appears, one that goes)
             while !Task.isCancelled {
                 await load()
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(15))
             }
         }
         .overlay(alignment: .bottom) {

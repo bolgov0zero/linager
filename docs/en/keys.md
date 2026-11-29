@@ -1,26 +1,26 @@
 # Keys
 
-"Keys" is your personal encrypted file of logins and passwords. It saves typing them: in the RDP form you choose a key and the login, the domain and the password are filled in. The item "Keys" is in the menu of the top bar of every user of the panel (an administrator, an operator, an auditor); everyone has their own file. While the vault is open, the item in the menu has an open lock icon of the dark orange colour.
+"Keys" is your personal encrypted file of logins and passwords. It saves typing them: in the RDP form you choose a key and the login, the domain and the password are filled in. The item "Keys" is in the menu of the top bar of every user of the server (an administrator, an operator, an auditor); everyone has their own file. While the vault is open, the item in the menu has an open lock icon of the dark orange colour.
 
 ## The main points
 
-- **The file is kept by you, not by the server.** The database of the panel, `/etc/linager` and the audit journal have neither the keys nor the passphrase. A leaked database or a compromised panel server does not reveal the keys.
-- **Decrypted in the memory of the tab only.** The file is opened once per tab (choose the file and enter the passphrase); the decrypted data lives in the memory of the page and is saved nowhere: not in `localStorage`, not in `sessionStorage`, not in IndexedDB. Closing the tab, reloading the page, signing out and the auto-lock forget everything.
-- **The password goes only to the RDP client** (in the application). It is not sent to the panel server.
+- **The file is kept by you, not by the server.** The database of the server, `/etc/linager` and the audit journal have neither the keys nor the passphrase. A leaked database or a compromised server does not reveal the keys.
+- **Decrypted in the memory of the window only.** The file is opened once per window (choose the file and enter the passphrase); the decrypted data lives in the memory of the window and is saved nowhere: not in `localStorage`, not in `sessionStorage`, not in IndexedDB, not in a file. Closing the window, reloading, signing out and the auto-lock forget everything.
+- **The password goes only to the RDP client** (in the application). It is not sent to the server.
 - **The passphrase cannot be recovered.** A forgotten passphrase means a lost file. Make a copy of the file and keep it apart.
 
 ## How to use it
 
 1. Menu of the top bar → **Keys**.
-2. **Create a vault:** a passphrase (at least 10 characters, several words are better) twice, "Create and download the file". The browser downloads `linager-keys.lvault`; keep it in a safe place.
+2. **Create a vault:** a passphrase (at least 10 characters, several words are better) twice, "Create and download the file". The application asks where to save `linager-keys.lvault` (a dialog of the system); keep it in a safe place.
 3. **Open a file:** "Choose", the `.lvault` file, the passphrase, "Open". Decrypting takes from one to a few seconds, on purpose.
 4. The window then shows the table of the keys: **Add a key**, **Edit**, **Delete** (confirmed in the row), a search and a filter by type.
-5. **Saving is automatic.** Every change (add, change, delete a key) is written into the open file half a second later, with no dialog and no button: through a temporary file, so a break cannot leave half a file; the previous content stays beside it as `<file>.bak`. If the file on the disk changed meanwhile (a sync program, another computer) the application asks: overwrite, or save under another name. If it cannot write (the file was deleted, no rights) the window says "could not save" and shows the button "Save the file". The file is still created through a dialog. A browser (development) has no autosave and keeps the button. The encryption is the same: only encrypted bytes go into the file.
-6. **Close the window** leaves the vault open until the tab is closed. **Close the vault** forgets the decrypted data at once (with unsaved changes it asks what to do).
+5. **Saving is automatic.** Every change (add, change, delete a key) is written into the open file half a second later, with no dialog and no button: through a temporary file, so a break cannot leave half a file; the previous content stays beside it as `<file>.bak`. If the file on the disk changed meanwhile (a sync program, another computer) the application asks: overwrite, or save under another name. If it cannot write (the file was deleted, no rights) the window says "could not save" and shows the button "Save the file". The file is still created through a dialog. The development mode without a window (`make -C app headless`) has no autosave and keeps the button. The encryption is the same: only encrypted bytes go into the file.
+6. **Close the window** leaves the vault open until the window of the application is closed. **Close the vault** forgets the decrypted data at once (with unsaved changes it asks what to do).
 
 The auto-lock (15 minutes of silence by default; 5, 30 or off; the choice is remembered in the application) closes the vault by itself. With unsaved changes it stays open until you save the file, and closes then.
 
-The dot on the key button (in the top bar and on the Assistant and RDP panel) shows the state: green, the vault is open; amber, the auto-lock time came but there are unsaved changes (save the file); red, the vault is closed. The red dot shows only when a vault is known (a file was opened in this window or a file is remembered); otherwise there is no dot. Each application window shows its own state.
+The dot on the key button (in the top bar and on the toolbar of the Assistant and RDP) shows the state: green, the vault is open; amber, the auto-lock time came but there are unsaved changes (save the file); red, the vault is closed. The red dot shows only when a vault is known (a file was opened in this window or a file is remembered); otherwise there is no dot. Each application window shows its own state.
 
 ## A key
 
@@ -28,7 +28,7 @@ The dot on the key button (in the top bar and on the Assistant and RDP panel) sh
 |---|---|
 | Name | Shown in the lists instead of the login and the password. |
 | Use for | **RDP**, **UAC**, **Web** or **Any**. The RDP form offers the keys RDP and Any. **Web** is for the login form of a [web resource](web.md) (the key button of its tab offers the keys Web, Any and RDP). A Web key is kept in the file as an ordinary Any key with the mark `web`, so the iPhone application and older versions still open the file and show it as Any. The type UAC is for typing into the UAC prompt and the Windows sign-in screen in the Assistant (see below). |
-| Binding | To folders and servers of the panel (several of them): the servers are laid out in folders, the switch of a folder covers all its servers and the folders under it, the ones that appear later too. Nothing chosen: the key is for all servers. |
+| Binding | To folders and servers of Linager (several of them): the servers are laid out in folders, the switch of a folder covers all its servers and the folders under it, the ones that appear later too. Nothing chosen: the key is for all servers. |
 
 **What the list of the binding shows.** It depends on the type of the key: "RDP" only the servers with RDP (Windows with the remote desktop on), "UAC" only the servers with the Assistant (Windows and Linux with a graphical console; the Assistant shows RDP sessions too), "Web" only the web resources, "Any" every server. All the folders are shown; the key of a folder also fits the resources of the servers of that folder. A Web key bound to a resource is offered first in the login form of that resource (in the file such a binding is kept as `web:` and the number of the resource; Web keys that were bound to a server before work as they did). A change of the type of a key takes off the bindings that the new type does not fit.
 | Login, domain | The domain is optional. |
@@ -39,7 +39,7 @@ The dot on the key button (in the top bar and on the Assistant and RDP panel) sh
 
 ## The RDP form
 
-In the connection form (the tab "RDP" and the floating window) there is a list **"Key"** above the login. When the vault is closed, the list has the button "Open": it opens a small window with the file and the passphrase (not the whole window "Keys"), and once the vault is open the list of keys unfolds by itself. Choosing a key **connects at once**: the login, the domain and the password go to the RDP client in the application (CredSSP), the password is not sent to the panel server. If the connection fails, the form comes back with the fields filled. The list opens over the page like the other drop-down lists (as a sheet from the bottom on a phone) and does not make the window taller. The connection is written to the audit with the login, as before.
+In the connection form (the tab "RDP" and the floating window) there is a list **"Key"** above the login. When the vault is closed, the list has the button "Open": it opens a small window with the file and the passphrase (not the whole window "Keys"), and once the vault is open the list of keys unfolds by itself. Choosing a key **connects at once**: the login, the domain and the password go to the RDP client in the application (CredSSP), the password is not sent to the server. If the connection fails, the form comes back with the fields filled. The list opens over the page like the other drop-down lists (as a sheet from the bottom on a phone) and does not make the window taller. The connection is written to the audit with the login, as before.
 
 ## Typing on the lock screen, the sign-in screen and into a UAC prompt
 
@@ -54,10 +54,10 @@ When the vault is closed the list has the button "Open" (a small window with the
 How it works and what to expect:
 
 - The text is typed as **characters** (`SendInput` with `KEYEVENTF_UNICODE`), not as keys: the keyboard layout of the computer does not matter and the clipboard is not used, so the password does not stay in it.
-- **The agent types only on the secure desktop and checks it at the moment of typing.** If a UAC prompt went away between the click and the typing, the password is not typed into the window of the person: the helper refuses and the panel shows "Typing refused".
-- **The password passes through the panel server in memory**: the browser, the server, the agent (through the same protected channels as the screen). The server writes it neither to the database nor to the journal, but it sees it in memory while it is typed. Unlike RDP, where the password stays in the application, this cannot be avoided here: the agent types it. There is no "browser to agent" encryption on top of the channel yet.
-- The audit journal gets `assistant.type`: the session, the **name of the key** (the browser sends it), the number of characters and what is pressed after (Tab, Enter); **no text**. `assistant.close` has the number of typings (`typed`). At most 60 typings per opening of the Assistant.
-- **After the sign-in the Assistant connects again by itself.** Signing in changes the session of the computer and the old connection ends. If the connection ends within 30 seconds after the screen was the sign-in (or after a key was typed), the panel connects again silently (at most 12 tries in a minute, two seconds apart: the desktop does not appear at once); the picture and the size of the window stay until a new frame comes. This works for the session "console"; if a session number is picked, the connection goes to the same number.
+- **The agent types only on the secure desktop and checks it at the moment of typing.** If a UAC prompt went away between the click and the typing, the password is not typed into the window of the person: the helper refuses and the application shows "Typing refused".
+- **The password passes through the server in memory**: the application, the server, the agent (through the same protected channels as the screen). The server writes it neither to the database nor to the journal, but it sees it in memory while it is typed. Unlike RDP, where the password stays in the application, this cannot be avoided here: the agent types it. There is no "application to agent" encryption on top of the channel yet.
+- The audit journal gets `assistant.type`: the session, the **name of the key** (the application sends it), the number of characters and what is pressed after (Tab, Enter); **no text**. `assistant.close` has the number of typings (`typed`). At most 60 typings per opening of the Assistant.
+- **After the sign-in the Assistant connects again by itself.** Signing in changes the session of the computer and the old connection ends. If the connection ends within 30 seconds after the screen was the sign-in (or after a key was typed), the application connects again silently (at most 12 tries in a minute, two seconds apart: the desktop does not appear at once); the picture and the size of the window stay until a new frame comes. This works for the session "console"; if a session number is picked, the connection goes to the same number.
 - Rights: the same as for the Assistant (the module "Assistant"); there is no separate right.
 - Windows only. A Linux computer (GNOME, the sign-in screen) has no button. Update the agents to this version: an old agent shows the button but answers that typing is not supported.
 - If the sign-in screen offers a PIN or Windows Hello by default, open "Sign-in options" first and choose the password: Windows decides where the text goes.
@@ -72,4 +72,4 @@ The same file opens on an iPhone too ([ios.md](ios.md)): read only, and signing 
 
 ## What is not included
 
-"Browser to agent" encryption of the password when it is typed into UAC, typing on the usual desktop, syncing the file between devices (the file can be put in iCloud, Syncthing and the like; two copies edited at once are not merged), a shared team file with access control, history and attachments.
+"Application to agent" encryption of the password when it is typed into UAC, typing on the usual desktop, syncing the file between devices (the file can be put in iCloud, Syncthing and the like; two copies edited at once are not merged), a shared team file with access control, history and attachments.

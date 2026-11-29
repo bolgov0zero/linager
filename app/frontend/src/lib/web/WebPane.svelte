@@ -21,7 +21,7 @@
 
   type Phase = 'conn' | 'ready' | 'reload';
   /** Why there is no page: the intermediary of the server is off, its agent is offline, the resource does not answer, it is gone. */
-  type Fail = '' | 'proxy_off' | 'offline' | 'down' | 'gone' | 'failed';
+  type Fail = '' | 'proxy_off' | 'offline' | 'down' | 'cert' | 'gone' | 'failed';
 
   const r = $derived(resource(resId));
   let phase = $state<Phase>('conn');
@@ -103,13 +103,15 @@
 
   /** What the two parts of the route look like: the way from this computer to the server, and from the server to the resource. */
   const lines = $derived.by((): [string, string] => {
-    if (fail === 'down') return ['go', 'bad'];
+    if (fail === 'down' || fail === 'cert') return ['go', 'bad'];
     if (fail) return ['bad', 'idle'];
     if (phase !== 'ready') return ['go warn fast', 'go warn fast'];
     return ['go', r?.state === 'warn' ? 'go warn' : 'go'];
   });
   /** The way to the resource is encrypted (https); with http everything, a password too, goes as it is from the server to the resource. */
   const secure = $derived((r?.address ?? '').toLowerCase().startsWith('https:'));
+  /** https, but the certificate is not checked: a man in the middle would not be seen. */
+  const unchecked = $derived(secure && r?.tls_mode === 'off');
   const busy = $derived(!fail && phase !== 'ready');
   const serverDot = $derived(busy ? 'chk' : fail === 'proxy_off' || fail === 'offline' ? 'off' : 'ok');
 
@@ -129,9 +131,9 @@
       cur = await api.webCheckOne(resId); // a fresh answer: the one of the last minute may be old
       putWeb(cur);
       if (!alive) return;
-      if (cur.state === 'crit') return void (fail = 'down');
+      if (cur.state === 'crit') return void (fail = cur.text === 'cert_changed' || cur.text === 'cert_untrusted' ? 'cert' : 'down');
       if (!cur.online) return void (fail = 'offline');
-      const o = await native.webOpen(resId, cur.address, reload, String(tabId), reload ? curPath : startPath);
+      const o = await native.webOpen(resId, cur.address, reload, String(tabId), reload ? curPath : startPath, { mode: cur.tls_mode, pin: cur.tls_pin });
       url = o.url;
       key++; // a new frame: the same address would not reload the page
     } catch (e) {
@@ -163,7 +165,7 @@
       <span class="sb" title={t('web.route.via', { server: r?.server_name ?? '' })}><span class="dot {serverDot}"></span>{r?.server_name ?? ''}</span>
       <span class="ln {lines[1]}"></span>
       <span class="rt-end" class:ok={!fail && phase === 'ready'} class:bad={!!fail} title={r?.name ?? ''}><Icon name="globe" size={16} /></span>
-      <span class="sb sch" title={secure ? t('web.scheme.https') : t('web.scheme.http')}><Icon name="key-round" size={13} /><span class="dot" class:crit={!secure}></span></span>
+      <span class="sb sch" title={!secure ? t('web.scheme.http') : unchecked ? t('web.scheme.httpsOff') : t('web.scheme.https')}><Icon name="key-round" size={13} /><span class="dot" class:crit={!secure} class:warn={unchecked}></span></span>
     </div>
     <span class="grow"></span>
     {#if url && !fail}

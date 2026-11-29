@@ -50,10 +50,11 @@ func groupFail(w http.ResponseWriter, err error) {
 	}
 }
 
-// groupsList returns every folder with its parent, in the order of the administrator (the order inside a parent is the order
-// of the list). Any role may read it: the names are needed to show the dashboard.
-func (a *Admin) groupsList(w http.ResponseWriter, r *http.Request, _ *store.User) {
-	list, err := a.DB.Groups(r.Context())
+// groupsList returns the folders with their parents, in the order of the administrator (the order inside a parent is the order of the
+// list). Any role may read it, to show the dashboard, but only the folders it needs: an administrator gets all, anybody else the folders they
+// were given, the ones their servers and web resources stand in, and the ones above those.
+func (a *Admin) groupsList(w http.ResponseWriter, r *http.Request, u *store.User) {
+	list, err := a.DB.GroupsFor(r.Context(), u.ID, u.Role)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return

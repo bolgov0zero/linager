@@ -54,7 +54,7 @@ test('the settings of a server have the sections Tags, Autorun, Tray and Interme
 test('the tab of a resource stops its proxy when it closes, and opens it through the server first', () => {
   const p = read('./WebPane.svelte');
   assert.match(p, /onDestroy\(\(\) => \{[\s\S]*native\.webClose\(resId, String\(tabId\)\)/);
-  assert.match(p, /api\.webOpen\(resId\)[\s\S]*api\.webCheckOne\(resId\)[\s\S]*native\.webOpen\(resId, cur\.address, reload, String\(tabId\), reload \? curPath : startPath\)/);
+  assert.match(p, /api\.webOpen\(resId\)[\s\S]*api\.webCheckOne\(resId\)[\s\S]*native\.webOpen\(resId, cur\.address, reload, String\(tabId\), reload \? curPath : startPath, \{ mode: cur\.tls_mode, pin: cur\.tls_pin \}\)/);
   assert.match(p, /referrerpolicy="no-referrer"/); // the address of the application has a secret in it
   assert.match(p, /aria-label=\{t\('web\.refresh'\)\}/);
 });
@@ -108,9 +108,10 @@ test('the fit button uses the size the page reports; the buttons of a row stand 
   assert.match(readFileSync(new URL('../../../../internal/webproxy/loginform.js', import.meta.url), 'utf8'), /sw: sw, cw: cw/);
 });
 
-test('the route has a badge of the scheme (a key and a dot, red for http, green for https), and the block of icons scrolls', () => {
+test('the route has a badge of the scheme (a key and a dot, red for http, amber for https without a check of the certificate, green for https), and the block of icons scrolls', () => {
   const p = read('./WebPane.svelte');
-  assert.match(p, /<span class="sb sch"[^>]*><Icon name="key-round" size=\{13\} \/><span class="dot" class:crit=\{!secure\}><\/span><\/span>/);
+  assert.match(p, /<span class="sb sch"[^>]*><Icon name="key-round" size=\{13\} \/><span class="dot" class:crit=\{!secure\} class:warn=\{unchecked\}><\/span><\/span>/);
+  assert.match(p, /const unchecked = \$derived\(secure && r\?\.tls_mode === 'off'\)/);
   assert.ok(p.indexOf('name="globe"') < p.indexOf('class="sb sch"')); // to the right of the globe
   assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.web-icons\{[^}]*max-height:\d+px;overflow-y:auto/);
 });
@@ -147,7 +148,7 @@ test('a link that asks for a new tab: a page of the resource is a tab of the Con
 
 test('the tabs of one resource: a new tab has its own path, the proxy is freed by the last one, a refresh reloads the page the tab is on', () => {
   const pane = read('./WebPane.svelte');
-  assert.match(pane, /native\.webOpen\(resId, cur\.address, reload, String\(tabId\), reload \? curPath : startPath\)/);
+  assert.match(pane, /native\.webOpen\(resId, cur\.address, reload, String\(tabId\), reload \? curPath : startPath, \{ mode: cur\.tls_mode, pin: cur\.tls_pin \}\)/);
   assert.match(pane, /native\.webClose\(resId, String\(tabId\)\)/);
   assert.match(pane, /d\?\.lgr === 'open'/);
   assert.match(pane, /native\.webExternal\(target\.url\)/);
@@ -156,4 +157,19 @@ test('the tabs of one resource: a new tab has its own path, the proxy is freed b
   assert.match(store, /path\?: string/);
   assert.match(read('../console/Console.svelte'), /openWebTabAt\(r\.id, r\.name, r\.server_id, r\.icon, path\)/);
   assert.match(read('../native.ts'), /webExternal/);
+});
+
+test('a resource whose certificate was refused has a screen of its own, and the dialog offers the three ways to judge a certificate', () => {
+  const pane = read('./WebPane.svelte');
+  assert.match(pane, /cur\.text === 'cert_changed' \|\| cur\.text === 'cert_untrusted' \? 'cert' : 'down'/);
+  const form = read('./WebForm.svelte');
+  assert.match(form, /const tls = \$derived<TlsMode>\(tlsChoice \|\| 'pin'\)/); // nothing chosen: the safe one
+  assert.match(form, /tls_mode: tls/);
+  for (const m of ['pin', 'verify', 'off']) assert.match(form, new RegExp(`v: '${m}'`));
+  const web = read('./web.ts');
+  assert.match(web, /'cert_changed', 'cert_untrusted'/);
+  for (const lang of ['ru', 'en']) {
+    const j = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), 'utf8'));
+    for (const k of ['web.why.cert_changed', 'web.why.cert_untrusted', 'web.fail.cert.title', 'web.fail.cert.text', 'web.scheme.httpsOff', 'web.form.tls.pin', 'web.form.tls.verify', 'web.form.tls.off', 'web.form.tls.unreadable']) assert.ok(j[k], `${lang}: ${k}`);
+  }
 });

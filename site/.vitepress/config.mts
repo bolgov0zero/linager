@@ -9,7 +9,6 @@ const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem
     { text: t.install, link: `${p}/install` },
   ] },
   { text: t.guides, items: [
-    { text: t.proxy, link: `${p}/proxy` },
     { text: t.access, link: `${p}/access` },
     { text: t.devices, link: `${p}/devices` },
     { text: t.connection, link: `${p}/connection` },
@@ -29,12 +28,12 @@ const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem
   { text: t.ref, items: [{ text: t.architecture, link: `${p}/architecture` }] },
 ];
 
-const docsMatch = (p: string) => `^${p}/(introduction|install|proxy|access|devices|connection|app|ios|modules|menu|console|web|keys|windows|updates|security|architecture)`;
+const docsMatch = (p: string) => `^${p}/(introduction|install|access|devices|connection|app|ios|modules|menu|console|web|keys|windows|updates|security|architecture)`;
 
 export default defineConfig({
   srcDir: 'content',
   title: 'Linager',
-  description: 'Open-source server management for Debian and Ubuntu: a web panel and lightweight agents.',
+  description: 'Open-source server management for Debian, Ubuntu and Windows: a desktop application, a server and lightweight agents.',
   base: '/linager/',
   cleanUrls: true,
   lastUpdated: false,
@@ -42,7 +41,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/linager/logo.svg' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Linager: server management for Debian and Ubuntu' }],
-    ['meta', { property: 'og:description', content: 'One web panel, a lightweight agent on every host: live metrics, terminal, files, firewall, Docker.' }],
+    ['meta', { property: 'og:description', content: 'A desktop application and a lightweight agent on every host: live metrics, terminal, files, firewall, Docker.' }],
     ['meta', { property: 'og:image', content: `${SITE}/screenshots/en/dashboard.png` }],
     ['meta', { name: 'theme-color', content: '#2b55d9' }],
   ],
@@ -58,7 +57,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('', {
           start: 'Getting started', guides: 'Guides', ops: 'Operations', ref: 'Reference',
-          introduction: 'Introduction', install: 'Installation', proxy: 'Reverse proxy', access: 'Admin panel access', devices: 'Devices', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application',
+          introduction: 'Introduction', install: 'Installation', access: 'Server access', devices: 'Devices', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application',
           modules: 'Agent modules', menu: 'Terminal menu', console: 'The Console view', web: 'Web resources', keys: 'Keys', windows: 'Windows agent', updates: 'Updates and backups', security: 'Security', architecture: 'Architecture',
         }),
         outline: { label: 'On this page', level: [2, 3] },
@@ -70,7 +69,7 @@ export default defineConfig({
       label: 'Русский',
       lang: 'ru-RU',
       link: '/ru/',
-      description: 'Открытая система управления серверами на Debian и Ubuntu: веб-админка и лёгкие агенты.',
+      description: 'Открытая система управления серверами на Debian, Ubuntu и Windows: приложение для рабочего стола, сервер и лёгкие агенты.',
       themeConfig: {
         nav: [
           { text: 'Главная', link: '/ru/', activeMatch: '^/ru/$' },
@@ -79,7 +78,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('/ru', {
           start: 'Начало работы', guides: 'Руководства', ops: 'Эксплуатация', ref: 'Справочник',
-          introduction: 'Введение', install: 'Установка', proxy: 'Обратный прокси', access: 'Доступ к админке', devices: 'Устройства', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS',
+          introduction: 'Введение', install: 'Установка', access: 'Доступ к серверу', devices: 'Устройства', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS',
           modules: 'Модули агента', menu: 'Меню в терминале', console: 'Вид «Консоль»', web: 'Веб-ресурсы', keys: 'Ключи', windows: 'Агент для Windows', updates: 'Обновления и бэкапы', security: 'Безопасность', architecture: 'Архитектура',
         }),
         outline: { label: 'На этой странице', level: [2, 3] },

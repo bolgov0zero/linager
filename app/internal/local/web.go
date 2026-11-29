@@ -21,6 +21,7 @@ type webSet struct {
 
 type webEntry struct {
 	address string
+	policy  webproxy.TLSPolicy
 	inst    *webproxy.Instance
 	tabs    map[string]bool // the tabs that show this resource: the proxy stops with the last of them
 }
@@ -40,6 +41,9 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID      int64  `json:"id"`
 		Address string `json:"address"`
+		// TLSMode and TLSPin are how the certificate of an https address is judged, as the server keeps them for the resource.
+		TLSMode string `json:"tls_mode"`
+		TLSPin  string `json:"tls_pin"`
 		Reload  bool   `json:"reload"`
 		// Tab is the tab that asks (the proxy of a resource serves all its tabs and stops with the last one); Path the page it wants, when
 		// it is not the first page of the resource (a link that asked for a new tab, a refresh of the page a tab is on).
@@ -70,19 +74,20 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 		s.web.open = map[int64]*webEntry{}
 	}
 	e := s.web.open[req.ID]
-	if e != nil && e.address != req.Address { // the resource was changed on the server
+	policy := webproxy.TLSPolicy{Mode: req.TLSMode, Pin: req.TLSPin}
+	if e != nil && (e.address != req.Address || e.policy != policy) { // the resource was changed on the server
 		e.inst.Close()
 		delete(s.web.open, req.ID)
 		e = nil
 	}
 	if e == nil {
 		id := req.ID
-		inst, err := webproxy.Start(req.Address, func(ctx context.Context) (net.Conn, error) { return sess.Tunnel(ctx, id) })
+		inst, err := webproxy.Start(req.Address, func(ctx context.Context) (net.Conn, error) { return sess.Tunnel(ctx, id) }, policy)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "web")
 			return
 		}
-		e = &webEntry{address: req.Address, inst: inst, tabs: map[string]bool{}}
+		e = &webEntry{address: req.Address, policy: policy, inst: inst, tabs: map[string]bool{}}
 		s.web.open[id] = e
 	}
 	e.tabs[req.Tab] = true

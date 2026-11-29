@@ -305,6 +305,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("agent version not recorded: %+v", servers[0])
 	}
 	checkWebTunnel(t, api, id) // the intermediary: the check, the tunnel and the list of the allowed addresses (web_tunnel_e2e_test.go)
+	checkWebCertificates(t, api, id)
 
 	// --- metrics, dashboard, history ---
 	type dashItem struct {
@@ -520,6 +521,44 @@ func TestEndToEnd(t *testing.T) {
 		_ = db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action IN ('stream.open','stream.close')`).Scan(&nAudit)
 		return nAudit >= 2
 	})
+
+	// a terminal that is open ends with the sign-in that opened it: the administrator signs out in another window of the application
+	{
+		other := newClient(t, api.base)
+		if code, _ := other.login("admin", "a-long-test-password", nil); code != 200 {
+			t.Fatalf("second sign-in: %d", code)
+		}
+		lctx, lcancel := context.WithTimeout(ctx, 20*time.Second)
+		lc, _, err := websocket.Dial(lctx, wsURL, &websocket.DialOptions{HTTPClient: other.hc})
+		if err != nil {
+			t.Fatalf("terminal websocket: %v", err)
+		}
+		if err := lc.Write(lctx, websocket.MessageBinary, []byte("echo lease-$((5+5))\n")); err != nil {
+			t.Fatal(err)
+		}
+		var lease strings.Builder
+		for !strings.Contains(lease.String(), "lease-10\r\n") {
+			_, b, err := lc.Read(lctx)
+			if err != nil {
+				t.Fatalf("terminal output not received (%v): %q", err, lease.String())
+			}
+			lease.Write(b)
+		}
+		if code := other.do("POST", "/api/logout", map[string]any{}, nil); code != 200 {
+			t.Fatalf("logout: %d", code)
+		}
+		endCtx, endCancel := context.WithTimeout(ctx, 4*time.Second)
+		for {
+			if _, _, err := lc.Read(endCtx); err != nil {
+				if endCtx.Err() != nil {
+					t.Fatal("an open terminal must end when its session is signed out")
+				}
+				break
+			}
+		}
+		endCancel()
+		lcancel()
+	}
 
 	// the command of the server runs by itself in a new terminal, with nothing typed by the person; the setting is for administrators
 	if code := api.do("PUT", "/api/servers/"+id+"/terminal-autorun", map[string]string{"command": strings.Repeat("я", 2000+1)}, nil); code != http.StatusUnprocessableEntity {

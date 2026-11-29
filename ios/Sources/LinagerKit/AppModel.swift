@@ -71,6 +71,10 @@ public final class AppModel {
     private let waitDelay: Duration
     private let deviceTokens: any DeviceTokenStore
 
+    /// How often the flags of the agents are asked for again (the desktop application asks every 30 seconds too).
+    private let flagsEvery: Duration
+    private var flagsAt: ContinuousClock.Instant?
+
     private var client: (any LinagerAPI)?
     private var liveTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
@@ -85,7 +89,9 @@ public final class AppModel {
                 now: @escaping @Sendable () -> Date = Date.init,
                 liveDelay: Duration = .seconds(1),
                 retryDelay: Duration = .seconds(3),
-                waitDelay: Duration = .seconds(3)) {
+                waitDelay: Duration = .seconds(3),
+                flagsEvery: Duration = .seconds(30)) {
+        self.flagsEvery = flagsEvery
         self.store = store
         self.snapshots = snapshots
         self.deviceTokens = deviceTokens
@@ -243,13 +249,19 @@ public final class AppModel {
     private func load() async {
         guard let client, let endpoint else { return }
         do {
+            // the flags of the agents (an update is available) change rarely and only an administrator may ask for them: they are asked for
+            // now and then, not with every live event
+            let askFlags = flagsDue()
             async let c = client.dashboard()
             async let f = client.folders()
-            async let a = client.agentFlags()
+            async let a: [String: AgentFlag]? = askFlags ? await client.agentFlags() : nil
             let (newCards, newFolders, flags) = try await (c, f, a)
             cards = newCards
             folders = newFolders
-            agentFlags = flags
+            if let flags {
+                agentFlags = flags
+                flagsAt = ContinuousClock.now
+            }
             offline = false
             pinProblem = nil
             loading = false
@@ -264,6 +276,12 @@ public final class AppModel {
             loading = false
             offline = true
         }
+    }
+
+    private func flagsDue() -> Bool {
+        guard session?.role == "admin" else { return false }
+        guard let at = flagsAt else { return true }
+        return ContinuousClock.now - at >= flagsEvery
     }
 
     private func handle(_ e: LinagerError) {
@@ -290,6 +308,7 @@ public final class AppModel {
     private func endSession(_ notice: LinagerError? = nil) {
         stopLive()
         stopWaiting()
+        flagsAt = nil
         if var p = store.load() {
             p.token = nil
             p.csrf = nil
@@ -587,6 +606,7 @@ public final class AppModel {
         cards = []
         folders = []
         agentFlags = [:]
+        flagsAt = nil
         session = nil
         offline = false
         updatedAt = nil

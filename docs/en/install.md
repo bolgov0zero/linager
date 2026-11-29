@@ -37,7 +37,7 @@ Questions (the ports are required, there are no default values):
 
 Stages: system check, PostgreSQL (from the OS repository, localhost only, `scram-sha-256`), database and role with a random password, configuration `/etc/linager/server.yaml` (permissions 600, owner `linager`) and keys, administrator account, `linager-server` service, startup check (the application port answers). The installation log is written to `/var/log/linager-install.log`.
 
-There is no web panel: the server is managed with the Linager application. The application port accepts a direct TLS connection (no proxy is needed in front of it); open it in the firewall. Who may connect can be restricted in the application, in Settings → Server access ([access.md](access.md)). The optional `--domain` flag adds a DNS name of the server to the certificate.
+The server is managed with the Linager application. The application port accepts a direct TLS connection (no reverse proxy is needed or supported in front of it; a Caddy or nginx that an old installer set up for the web interface that is gone can be removed); open the port in the firewall. Who may connect can be restricted in the application, in Settings → Server access ([access.md](access.md)). The optional `--domain` flag adds a DNS name of the server to the certificate.
 
 At the end, the wizard shows the address and port of the application, the fingerprint of the certificate, the administrator login (and the password when it is generated) and a ready-to-use client installation command. The address and the fingerprint can be shown later with `linager server app-port`; it also switches the application port on for a server that has none.
 

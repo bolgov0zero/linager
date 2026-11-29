@@ -773,9 +773,11 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 		return
 	}
 	defer releaseTerm()
+	defer func() { _ = ws.CloseNow() }() // a connection that a sign-out ended is closed here, whatever branch the loop left by
 	ws.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, streamModule(r.URL.Query().Get("kind"))))()
 
 	sh, err := a.Hub.OpenStream(ctx, s.ID, module, params)
 	if err != nil {

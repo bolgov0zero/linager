@@ -145,9 +145,11 @@ func (a *Admin) desktopWS(w http.ResponseWriter, r *http.Request, u *store.User)
 	if err != nil {
 		return
 	}
+	defer func() { _ = ws.CloseNow() }()
 	ws.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "desktop"))()
 	sh, err := a.Hub.OpenStream(ctx, s.ID, "desktop", map[string]any{})
 	if err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the remote desktop")

@@ -58,11 +58,11 @@ struct ServerMetricsTab: View {
                     }
                 }
             }
-            // the charts follow the page: a new load every 5 seconds, at once when the period changes
+            // the charts follow the page: a new load every 30 seconds (as in the desktop application), at once when the period changes
             .task(id: period) {
                 while !Task.isCancelled {
                     await load()
-                    try? await Task.sleep(for: .seconds(5))
+                    try? await Task.sleep(for: .seconds(30))
                 }
             }
         }

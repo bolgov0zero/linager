@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -103,6 +104,9 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no") // nginx: do not buffer the stream
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer a.holdEvents(r, u, cancel, a.sameRole(u.ID, u.Role))() // a sign-out or a change of the role ends the stream
 	ch, unsub := a.Live.subscribe()
 	defer unsub()
 	// an operator or an auditor only gets the events of the servers they may see (the list is refreshed now and then)
@@ -113,7 +117,7 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 			return true
 		}
 		if visible == nil || time.Since(loaded) > 20*time.Second {
-			v, err := a.DB.AllowedServerIDs(r.Context(), u.ID)
+			v, err := a.DB.AllowedServerIDs(ctx, u.ID)
 			if err != nil {
 				return false
 			}
@@ -131,7 +135,7 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 	defer tick.Stop()
 	for {
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case m := <-ch:
 			if m.device != 0 && m.device != myDevice {

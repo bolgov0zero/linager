@@ -148,7 +148,7 @@ func serveRDCleanPath(ctx context.Context, c msgConn, up net.Conn, upAddr string
 		// the browser client needs TLS: standard RDP security is not carried
 		return fail(rdcpNegotiationError, errors.New("the server does not offer TLS (enable TLS or network level authentication)"))
 	}
-	tc := tls.Client(up, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // RDP servers present self-signed certificates; the client is shown the chain and the person signs in over it
+	tc := tls.Client(up, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // RDP servers present self-signed certificates; the agent dials 127.0.0.1 of the same computer, so there is no network between it and the service to stand in the middle of; the client is shown the chain and signs in over it (CredSSP)
 	hctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	err = tc.HandshakeContext(hctx)
 	cancel()

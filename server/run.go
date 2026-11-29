@@ -65,6 +65,16 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
+	fixed, err := SecureKeyFiles(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	for _, p := range fixed {
+		log.Warn("a private key had open permissions and was set to 0600 (was it restored from a backup?)", "file", p)
+	}
+	for _, p := range cfg.Tightened {
+		log.Warn("the configuration file had open permissions and was set to 0600", "file", p)
+	}
 	keys, err := LoadKeys(cfg.DataDir)
 	if err != nil {
 		return err

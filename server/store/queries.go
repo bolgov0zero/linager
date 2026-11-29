@@ -128,15 +128,27 @@ func (s *Store) CreateSessionFor(ctx context.Context, idHash []byte, userID int6
 	return err
 }
 
-// SessionByHash returns a non-expired session and extends its last-seen time.
+// SessionMaxAge is the longest a session lives, whatever the renewals: the sliding lifetime of a session that is used every day
+// never ends by itself, so a token that was stolen once would work for ever. After this time the person signs in again.
+const SessionMaxAge = 30 * 24 * time.Hour
+
+// SessionByHash returns a live session and extends its last-seen time. The extension never goes past SessionMaxAge since the sign-in.
 func (s *Store) SessionByHash(ctx context.Context, idHash []byte) (*Session, error) {
 	var se Session
-	err := s.Pool.QueryRow(ctx, `UPDATE sessions SET last_seen=now(), expires_at=CASE WHEN sliding_secs>0 THEN now()+make_interval(secs => sliding_secs) ELSE expires_at END WHERE id=$1 AND expires_at>now() RETURNING id,user_id,csrf,expires_at,created_at,device_id`, idHash).
+	err := s.Pool.QueryRow(ctx, `UPDATE sessions SET last_seen=now(), expires_at=CASE WHEN sliding_secs>0 THEN LEAST(now()+make_interval(secs => sliding_secs), created_at+make_interval(secs => $2)) ELSE expires_at END WHERE id=$1 AND expires_at>now() AND created_at+make_interval(secs => $2)>now() RETURNING id,user_id,csrf,expires_at,created_at,device_id`, idHash, SessionMaxAge.Seconds()).
 		Scan(&se.ID, &se.UserID, &se.CSRF, &se.Expires, &se.Created, &se.DeviceID)
 	if err != nil {
 		return nil, notFound(err)
 	}
 	return &se, nil
+}
+
+// SessionAlive tells whether a session still exists and has not run out, without renewing it: a connection that stays open (a terminal, the
+// event stream) asks it now and then to learn that the sign-in it was opened by is gone.
+func (s *Store) SessionAlive(ctx context.Context, idHash []byte) (bool, error) {
+	var ok bool
+	err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sessions WHERE id=$1 AND expires_at>now() AND created_at+make_interval(secs => $2)>now())`, idHash, SessionMaxAge.Seconds()).Scan(&ok)
+	return ok, err
 }
 
 // DeleteSession removes a session.
@@ -147,7 +159,7 @@ func (s *Store) DeleteSession(ctx context.Context, idHash []byte) error {
 
 // PurgeExpired deletes expired sessions and finished enrollments.
 func (s *Store) PurgeExpired(ctx context.Context) error {
-	if _, err := s.Pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at<now()`); err != nil {
+	if _, err := s.Pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at<now() OR created_at+make_interval(secs => $1)<now()`, SessionMaxAge.Seconds()); err != nil {
 		return err
 	}
 	_, err := s.Pool.Exec(ctx, `UPDATE enrollments SET status='expired' WHERE status='pending' AND expires_at<now()`)

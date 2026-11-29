@@ -105,6 +105,9 @@ export interface WebResource {
   name: string;
   icon: string;
   address: string;
+  /** How the certificate of an https address is judged: off (not at all), pin (only the one with the fingerprint tls_pin), verify (valid for the name). */
+  tls_mode: TlsMode;
+  tls_pin: string;
   server_id: string;
   server_name: string;
   group_id: number | null;
@@ -122,8 +125,12 @@ export interface WebResource {
   /** The operators who may open it (administrators get the list). */
   access: number[];
 }
-export interface WebInput { name: string; icon: string; server_id: string; address: string; access: number[] }
-export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null }
+export type TlsMode = 'off' | 'pin' | 'verify';
+/** Left out, a new https resource pins the certificate the agent reads from its address, and a saved one keeps what it had. */
+export interface WebInput { name: string; icon: string; server_id: string; address: string; access: number[]; tls_mode?: TlsMode; tls_pin?: string }
+/** The certificate an https resource showed to the agent. */
+export interface WebCert { pin: string; subject: string; issuer: string; not_after: string; valid: boolean }
+export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null; cert: WebCert | null }
 export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[] }
 export interface UserRow {
   id: number; login: string; role: string; totp_enabled: boolean; recovery_left: number;

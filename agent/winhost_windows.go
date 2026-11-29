@@ -110,6 +110,10 @@ func pairHost(ctx context.Context, o HostOptions, server, fp string) error {
 	if b, err := os.ReadFile(joinFile); err == nil { //nolint:gosec // a fixed name inside the data directory
 		token = strings.TrimSpace(string(b))
 	}
+	token, held := joinCodeFor(token, fp)
+	if held {
+		o.Log.Warn("the code of the install link is not sent: this install has no FINGERPRINT, so the server cannot be told from another one. The host waits for its key to be entered in the application")
+	}
 	err := Enroll(ctx, EnrollOptions{
 		Server: server, Fingerprint: fp, DataDir: o.DataDir, AgentVersion: o.AgentVersion, JoinToken: token,
 		Confirm: func(string) bool { return true },
@@ -120,7 +124,7 @@ func pairHost(ctx context.Context, o HostOptions, server, fp string) error {
 		},
 	})
 	if err == nil && token != "" {
-		_ = os.Remove(joinFile) // the code of the link is used up
+		_ = os.Remove(joinFile) // the code of the link is used up (a code that was held back stays for an install with a fingerprint)
 	}
 	return err
 }

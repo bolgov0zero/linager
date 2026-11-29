@@ -49,7 +49,7 @@ export const canOpen = (r: Pick<WebResource, 'online' | 'proxy_on'>): boolean =>
 
 /** Why a check had no answer, in words (the agent says "proxy_denied", "timeout", "connection refused" and so on). */
 export function whyText(text: string): string {
-  const known = ['proxy_denied', 'no_module', 'timeout', 'unreachable'];
+  const known = ['proxy_denied', 'no_module', 'timeout', 'unreachable', 'cert_changed', 'cert_untrusted'];
   return known.includes(text) ? t(`web.why.${text}`) : text;
 }
 
