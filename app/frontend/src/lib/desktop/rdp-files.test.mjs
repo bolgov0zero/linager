@@ -84,3 +84,24 @@ test('a paste looks at the clipboard of the system through the application, in t
   assert.match(desk, /\.on\('format-list-response'/);
   assert.ok(!read('../assistant/AssistantSession.svelte').includes('clipFiles'), 'the Assistant has no files through the clipboard');
 });
+
+test('a paste without its key (the menu, the context menu) is the same paste, and the menu has an item of its own for the files', () => {
+  const desk = read('./DesktopSession.svelte');
+  assert.match(desk, /if \(!pasteWait && Date\.now\(\) - lastPasteKey > 1500\)/, 'the paste event of the key itself is not a second paste');
+  assert.match(desk, /export async function pasteFilesNow\(\)/);
+  assert.match(desk, /showToast\(t\('desk\.files\.noneHere'\)\)/, 'it says when the clipboard holds no files');
+  assert.match(read('./DesktopPane.svelte'), /hasModule\('files'\)[^\n]*pasteFilesNow\(\)/);
+});
+
+test('files wait for a paste with the mouse: offered when the window gets the focus or is clicked, once, never the ones that came from the remote computer', () => {
+  const desk = read('./DesktopSession.svelte');
+  assert.match(desk, /async function offerWaiting\(loud: boolean\)/);
+  assert.match(desk, /if \(r\.own \|\| r\.items\.length === 0\) return;/, 'the files of the remote computer are not sent back');
+  assert.match(desk, /if \(sig === announcedSig\) return;/, 'offered once');
+  assert.match(desk, /r\.total > FILES_AUTO/, 'only the quick ones are fetched without being asked');
+  assert.match(desk, /void sendPasted\(await pastedOfReading\(r\), false\)/, 'no paste key follows');
+  assert.match(desk, /window\.addEventListener\('focus', onWindowFocus\)/);
+  assert.match(desk, /'mousedown', onScreenDown/);
+  assert.match(desk, /if \(quietUpload && er\.direction === 'upload'\) return;/, 'a wait that ends in nothing is no error');
+  for (const l of ['ru', 'en']) assert.ok(JSON.parse(read(`../locales/${l}.json`))['desk.files.bigMouse'], l);
+});

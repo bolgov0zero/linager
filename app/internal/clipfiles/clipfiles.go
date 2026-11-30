@@ -195,7 +195,9 @@ type Outgoing struct {
 	Items     []Item `json:"items"`
 	Total     int64  `json:"total"`
 	Truncated bool   `json:"truncated,omitempty"`
-	paths     []string
+	// Own is true when the files are the ones this store put on the clipboard (copied on the remote computer): they are not sent back.
+	Own   bool `json:"own,omitempty"`
+	paths []string
 }
 
 // ReadOut reads what the clipboard of the system holds as copied files (folders opened into their contents) and keeps it, so that the files
@@ -210,6 +212,19 @@ func (s *Store) ReadOut() (*Outgoing, error) {
 		return nil, err
 	}
 	o := &Outgoing{Items: []Item{}}
+	o.Own = len(tops) > 0
+	root := s.root
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	for _, top := range tops {
+		if r, err := filepath.EvalSymlinks(top); err == nil {
+			top = r
+		}
+		if rel, err := filepath.Rel(root, top); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			o.Own = false
+		}
+	}
 	add := func(rel, abs string, info os.FileInfo) {
 		if len(o.Items) >= MaxFiles || !SafeItem(rel) {
 			o.Truncated = true

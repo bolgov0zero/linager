@@ -17,8 +17,8 @@
   import { confirmAsk } from '../dialogs.svelte';
   import { hasModule } from '../me.svelte';
   import { native } from '../native';
-  import { clipboardFilesOfThisComputer } from './rdp-clip';
-  import { collectPasted, limitOf, relOf, remotePlan, summarize, type PastedFile, type RemoteFile } from './rdp-files';
+  import { clipboardFilesOfThisComputer, pastedOfReading } from './rdp-clip';
+  import { FILES_AUTO, collectPasted, limitOf, relOf, remotePlan, summarize, type PastedFile, type RemoteFile } from './rdp-files';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import { planKey } from './keys';
@@ -82,6 +82,21 @@
   /** A paste in the window: the application looks at the clipboard of the system for files, and the paste event of the browser may bring some too; whoever finds them first sends them. */
   let pasteWait: { e: KeyboardEvent; viaMeta: boolean; done: boolean } | null = null;
   let remoteBatch = 0;
+  /** When the paste key was last seen: its own paste event, which comes a moment later, is not another paste. */
+  let lastPasteKey = 0;
+
+  /** The item "paste the files of this computer" of the menu: the same as the paste key, and it says when the clipboard holds no files. */
+  export async function pasteFilesNow(): Promise<void> {
+    if (!files || !ui) return;
+    try {
+      const list = await clipboardFilesOfThisComputer();
+      if (list.length === 0) return void showToast(t('desk.files.noneHere'));
+      void sendPasted(list);
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      showToast(code === 'count' ? t('desk.files.tooMany') : code === 'size' ? t('desk.files.tooBig') : t('desk.files.failed', { why: code }));
+    }
+  }
 
   async function pasteMaybeFiles(e: KeyboardEvent, viaMeta: boolean): Promise<void> {
     const w = { e, viaMeta, done: false };
@@ -117,36 +132,86 @@
     return sendPasted(await collectPasted(dt));
   }
 
-  async function sendPasted(list: PastedFile[]): Promise<void> {
+  /**
+   * Offers files of this computer to the remote one. With `paste` the paste key follows when the remote computer has accepted the list;
+   * without it (a menu of the remote computer is open, the person will pick "Paste" there) the files only wait: the remote computer reads
+   * them when it pastes.
+   */
+  async function sendPasted(list: PastedFile[], paste = true): Promise<void> {
     if (list.length === 0 || !files) return;
     const bad = limitOf(list);
     if (bad) return void showToast(t(bad === 'count' ? 'desk.files.tooMany' : 'desk.files.tooBig'));
     const sum = summarize(list);
+    quietUpload = !paste;
     try {
       const rich = list.some((f) => f.path || f.isDirectory); // folders go with their structure, plain files as they are
       const provider = files;
-      // The paste is sent when the remote computer has accepted the list of the files (its answer), not on a guess of the time: sent too
-      // early, it would paste what the clipboard held before.
-      const accepted = new Promise<boolean>((resolve) => {
-        const onAnswer = (ok: boolean): void => {
-          provider.off('format-list-response', onAnswer);
-          resolve(ok);
-        };
-        provider.on('format-list-response', onAnswer);
-        setTimeout(() => onAnswer(true), 4000);
-      });
+      let accepted: Promise<boolean> | null = null;
+      if (paste) {
+        // The paste is sent when the remote computer has accepted the list of the files (its answer), not on a guess of the time: sent
+        // too early, it would paste what the clipboard held before.
+        accepted = new Promise<boolean>((resolve) => {
+          const onAnswer = (ok: boolean): void => {
+            provider.off('format-list-response', onAnswer);
+            resolve(ok);
+          };
+          provider.on('format-list-response', onAnswer);
+          setTimeout(() => onAnswer(true), 4000);
+        });
+      }
       const up = provider.uploadFiles(rich ? list : list.map((f) => f.file));
-      void accepted.then((ok) => {
+      void accepted?.then((ok) => {
         if (ok) setTimeout(() => ui?.ctrlV(), 120);
       });
-      showToast(t('desk.files.sending', { n: sum.files }));
+      if (paste) showToast(t('desk.files.sending', { n: sum.files }));
       await up.completion;
+      quietUpload = false;
       showToast(t('desk.files.sent', { n: sum.files }));
       if (sum.files > 0) void desktopApi.filesReport(serverId, 'up', sum.files, sum.bytes, sum.first).catch(() => undefined);
     } catch (err) {
-      showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
+      if (paste || !quietUpload) showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
+      if (!paste) announcedSig = ''; // they waited in vain: offered again at the next look
+      quietUpload = false;
     }
   }
+
+  // ---- files that wait for a paste with the mouse ----
+  // A paste with the mouse (the context menu of the remote desktop, the button "Paste" of a window there) is the remote computer's own
+  // doing: this page sees no key. So when the person comes back to the window or clicks in it, the files that are on the clipboard of this
+  // computer are offered to the remote one at once, and it reads them when "Paste" is picked. They are offered once (not again until the
+  // clipboard holds other files), and only the ones that are quick to fetch.
+  let announcedSig = '';
+  let announcing = false;
+  let quietUpload = false;
+  let lastLook = 0;
+  let downTarget: HTMLElement | null = null;
+
+  async function offerWaiting(loud: boolean): Promise<void> {
+    if (!files || !ui || announcing || phase !== 'open') return;
+    announcing = true;
+    try {
+      const r = await native.clipFilesRead();
+      if (r.own || r.items.length === 0) return;
+      const sig = r.items.map((i) => `${i.path}|${i.size}|${i.mtime}`).join('\n');
+      if (sig === announcedSig) return;
+      announcedSig = sig;
+      if (r.truncated || r.total > FILES_AUTO) {
+        if (loud) showToast(t('desk.files.bigMouse'));
+        return;
+      }
+      void sendPasted(await pastedOfReading(r), false);
+    } catch {
+      // nothing to offer: the paste key and the menu item still work
+    } finally {
+      announcing = false;
+    }
+  }
+  const onScreenDown = (ev: MouseEvent): void => {
+    if (!ev.isTrusted || Date.now() - lastLook < 1500) return;
+    lastLook = Date.now();
+    void offerWaiting(ev.button === 2);
+  };
+  const onWindowFocus = (): void => void offerWaiting(false);
 
   /** Files were copied on the remote computer: they are fetched and put on the clipboard of this one. Big ones are asked about first. */
   async function fromRemote(list: RemoteFile[]): Promise<void> {
@@ -177,8 +242,19 @@
 
   /** The paste event of the browser: when it carries files itself, they go to the computer (the application's own reading may not have found them). */
   function onPasteEvent(ev: ClipboardEvent): void {
+    if (!ui || document.activeElement !== element) return;
+    if (!pasteWait && Date.now() - lastPasteKey > 1500) {
+      // a paste that came without its key (the menu or the context menu of the window): the same as the key
+      lastPasteKey = Date.now();
+      ev.preventDefault();
+      const e = new KeyboardEvent('keydown', { code: 'KeyV', key: 'v' });
+      if (files && ev.clipboardData && ev.clipboardData.files.length > 0) void sendFiles(ev.clipboardData);
+      else if (files) void pasteMaybeFiles(e, mac);
+      else void paste(e, mac);
+      return;
+    }
     const w = pasteWait;
-    if (!w || w.done || !files || !ui || document.activeElement !== element) return;
+    if (!w || w.done || !files) return;
     if (!ev.clipboardData || ev.clipboardData.files.length === 0) return;
     w.done = true;
     pasteWait = null;
@@ -250,6 +326,7 @@
       fetchClipboard(); // Ctrl+C itself goes as it is
       return;
     }
+    if (plan === 'paste') lastPasteKey = Date.now();
     if (plan === 'paste' && files && !e.repeat) {
       // the key is kept from the client, but not from the browser: its paste event says whether the clipboard holds files
       e.stopImmediatePropagation();
@@ -276,6 +353,11 @@
     }
     if (on) window.addEventListener('paste', onPasteEvent, true);
     else window.removeEventListener('paste', onPasteEvent, true);
+    if (on) window.addEventListener('focus', onWindowFocus);
+    else window.removeEventListener('focus', onWindowFocus);
+    if (on) downTarget = host;
+    downTarget?.[on ? 'addEventListener' : 'removeEventListener']('mousedown', onScreenDown as EventListener, true);
+    if (!on) downTarget = null;
   }
 
   $effect(() => {
@@ -384,7 +466,10 @@
           onUploadFinished: () => ui?.setEnableAutoClipboard(true),
         });
         files.on('files-available', (list: RemoteFile[]) => void fromRemote(list));
-        files.on('error', (er: { message: string }) => showToast(t('desk.files.failed', { why: er.message })));
+        files.on('error', (er: { message: string; direction?: string }) => {
+          if (quietUpload && er.direction === 'upload') return; // files that waited for a paste that did not come
+          showToast(t('desk.files.failed', { why: er.message }));
+        });
         ui.enableFileTransfer(files);
       }
       const config = ui

@@ -108,3 +108,28 @@ func (z *zeros) Read(p []byte) (int, error) {
 	z.n -= int64(len(p))
 	return len(p), nil
 }
+
+// Files that this store put on the clipboard (copied on the remote computer) are told from the person's own, so they are not sent back.
+func TestOutgoingKnowsItsOwnFiles(t *testing.T) {
+	st, err := New(t.TempDir(), func([]string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(st.root, "b1", "a.txt")
+	_ = os.MkdirAll(filepath.Dir(inside), 0o700)
+	_ = os.WriteFile(inside, []byte("x"), 0o600)
+	outside := filepath.Join(t.TempDir(), "b.txt")
+	_ = os.WriteFile(outside, []byte("y"), 0o600)
+	st.Read = func() ([]string, error) { return []string{inside}, nil }
+	if o, err := st.ReadOut(); err != nil || !o.Own {
+		t.Fatalf("the files of the store are its own: %+v %v", o, err)
+	}
+	st.Read = func() ([]string, error) { return []string{inside, outside}, nil }
+	if o, _ := st.ReadOut(); o.Own {
+		t.Fatal("one of the person's own files makes it theirs")
+	}
+	st.Read = func() ([]string, error) { return []string{outside}, nil }
+	if o, _ := st.ReadOut(); o.Own {
+		t.Fatal("a file of the person")
+	}
+}

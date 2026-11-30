@@ -10,6 +10,8 @@ import { rememberedVaultFile, saveVaultFile, writeVaultFile, type Picked } from 
 import { DEFAULT_FILE, VaultError, cleanEntry, newSession, openVault, sealVault, wipe, type Entry, type Session } from './vault';
 import { assistantOffered, rdpOffered } from '../status';
 import { WEB_REF, type Directory } from './bind';
+import { decodeLive, encodeLive, type LiveRecord } from './live';
+import { native } from '../native';
 
 export interface VaultState {
   /** The name of the file it was opened from, and the name a save is offered under. */
@@ -81,6 +83,11 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 // ---- auto-lock ----
 /** Call on every use of the vault (a click in the window, a key picked in a form): the time of silence starts again. */
 export function touch(): void {
+  touchLocal();
+  if (get(vault) && Date.now() - lastPush > ACTIVITY_MS) schedulePush(); // the other windows count the silence from this use
+}
+
+function touchLocal(): void {
   clearTimeout(timer);
   if (!get(vault)) return;
   const minutes = get(lockMinutes);
@@ -97,14 +104,107 @@ export function touch(): void {
   }, minutes * 60_000);
 }
 
-/** Forgets everything that was decrypted: the key and the entries. */
-export function closeVault(): void {
+/** Forgets everything that was decrypted in this window: the key and the entries. */
+function closeLocal(): void {
   clearTimeout(timer);
   clearTimeout(saveTimer);
+  clearTimeout(pushTimer);
   wipe(session);
   session = null;
   lockWaiting.set(false);
   vault.set(null);
+}
+
+/** Locks the vault: here, and in every other window (the application forgets it). */
+export function closeVault(): void {
+  const had = liveSeen;
+  closeLocal();
+  liveSeen = false;
+  if (had) void native.vaultLiveDelete().catch(() => undefined);
+}
+
+// ---- the other windows ----
+// The vault is kept by the application while it is open (in memory only), and the windows follow it: a window that finds it opens it,
+// what is changed in one comes to the others, and a lock in one is a lock in all. A browser in development has no application: nothing
+// is shared there.
+let rev = 0; // the revision this window holds
+let liveSeen = false; // this window gave the vault to the application or took it from there
+let adopting = false;
+let lastPush = 0;
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+const PUSH_DELAY_MS = 300;
+const SYNC_MS = 3000;
+const ACTIVITY_MS = 15_000;
+
+function schedulePush(): void {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => void pushLive(), PUSH_DELAY_MS);
+}
+
+async function pushLive(): Promise<void> {
+  const v = get(vault);
+  if (!v || !session) return;
+  rev = Math.max(rev + 1, Date.now());
+  lastPush = Date.now();
+  const record: LiveRecord = { rev, at: lastPush, file: v.file, sum: v.sum, session, entries: v.entries };
+  try {
+    await native.vaultLivePut(encodeLive(record));
+    liveSeen = true;
+  } catch {
+    // no application here (a browser): nothing is shared
+  }
+}
+
+function adopt(r: LiveRecord): void {
+  adopting = true;
+  try {
+    clearTimeout(saveTimer);
+    if (session && session.key !== r.session.key) wipe(session);
+    session = r.session;
+    vault.set({ file: r.file || DEFAULT_FILE, entries: r.entries, dirty: false, sum: r.sum, saving: false, saveError: false });
+  } finally {
+    adopting = false;
+  }
+  rev = r.rev;
+  liveSeen = true;
+  lastPush = r.at;
+  touchLocal();
+}
+
+/** Looks at what the application holds: opens the vault that was opened elsewhere, follows a change, follows a lock. */
+export async function syncVault(): Promise<void> {
+  let rec: LiveRecord | null;
+  try {
+    rec = decodeLive(await native.vaultLiveGet(), cleanEntry);
+  } catch {
+    return; // no application here
+  }
+  const here = get(vault);
+  if (!rec) {
+    if (here && liveSeen) {
+      liveSeen = false;
+      closeLocal(); // locked in another window
+    }
+    return;
+  }
+  if (!here || rec.rev > rev) adopt(rec);
+  else if (rec.at > lastPush) {
+    lastPush = rec.at; // used in another window: the silence starts again here too
+    touchLocal();
+  }
+}
+
+vault.subscribe((v) => {
+  if (adopting || !v) return;
+  schedulePush();
+});
+
+if (typeof window !== 'undefined') {
+  setInterval(() => {
+    if (!document.hidden) void syncVault();
+  }, SYNC_MS);
+  window.addEventListener('focus', () => void syncVault());
+  void syncVault();
 }
 
 // ---- the file ----
@@ -117,7 +217,7 @@ export async function createVault(passphrase: string): Promise<boolean> {
     wipe(fresh);
     return false;
   }
-  closeVault();
+  closeLocal();
   session = fresh;
   vault.set({ file: saved.name, entries: [], dirty: false, sum: saved.sum ?? '', saving: false, saveError: false });
   touch();
@@ -127,7 +227,7 @@ export async function createVault(passphrase: string): Promise<boolean> {
 /** Opens a picked file with the passphrase. Throws VaultError (`format`, `version`, `auth`, `limit`). */
 export async function openPicked(picked: Picked, passphrase: string): Promise<void> {
   const opened = await openVault(picked.bytes, passphrase);
-  closeVault();
+  closeLocal();
   session = opened.session;
   vault.set({ file: picked.name || DEFAULT_FILE, entries: opened.entries, dirty: false, sum: picked.sum ?? '', saving: false, saveError: false });
   touch();

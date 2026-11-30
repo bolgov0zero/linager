@@ -794,3 +794,35 @@ func TestTheApplicationIsADeviceOfTheServer(t *testing.T) {
 		t.Fatal("a forgotten profile loses its device")
 	}
 }
+
+// The vault that is open in one window is found open by the others, and a lock takes it from all; it stays in memory only.
+func TestOpenVaultIsSharedBetweenWindows(t *testing.T) {
+	dir := t.TempDir()
+	store, _ := profiles.Open(filepath.Join(dir, "profiles.json"))
+	s, err := New(Options{Assets: fstest.MapFS{"index.html": {Data: []byte("x")}}, Profiles: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = s.Serve() }()
+	t.Cleanup(s.Close)
+	var got map[string]any
+	if call(t, "GET", s.URL()+"app/vault/live", nil, &got); len(got) != 0 {
+		t.Fatalf("nothing is open yet: %v", got)
+	}
+	call(t, "PUT", s.URL()+"app/vault/live", map[string]any{"rev": 5, "file": "keys.lvault"}, nil)
+	if call(t, "GET", s.URL()+"app/vault/live", nil, &got); got["file"] != "keys.lvault" {
+		t.Fatalf("the other window must find it: %v", got)
+	}
+	call(t, "DELETE", s.URL()+"app/vault/live", nil, nil)
+	got = nil
+	if call(t, "GET", s.URL()+"app/vault/live", nil, &got); len(got) != 0 {
+		t.Fatalf("a lock takes it from all: %v", got)
+	}
+	// nothing of it is written to the disk
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if e.Name() != "profiles.json" {
+			t.Fatalf("a file appeared: %s", e.Name())
+		}
+	}
+}

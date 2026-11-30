@@ -5,6 +5,7 @@
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
   import { flagValue, parseFlag, parseRdpScale, rdpAutoKey, rdpScaleKey, type RdpScale } from '../display-pref';
+  import { hasModule } from '../me.svelte';
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
   import KeyPanel from '../keys/KeyPanel.svelte';
@@ -61,6 +62,7 @@
       { key: 'alttab', icon: 'arrow-left-right', label: t('desk.altTab'), hint: 'Alt+Tab', onselect: () => s?.combo(['AltLeft', 'Tab']) },
       { key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: true, disabled: !clip, onselect: () => void s?.sendClipboard() },
       { key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => void s?.saveClipboard() },
+      ...(hasModule('files') ? [{ key: 'files', icon: 'upload', label: t('desk.files.pasteMenu'), onselect: () => void s?.pasteFilesNow() }] : []),
       { key: 'off', icon: 'unplug', label: t('desk.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
     ];
   });

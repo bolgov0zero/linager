@@ -84,7 +84,7 @@ export const native = {
   },
   clipFilesCommit: (token: string) => call<{ names: number }>('POST', `clipfiles/${token}/commit`),
   /** The files that the clipboard of this computer holds as copied files (a paste into a remote desktop): the list with sizes, and an id to fetch them by; no items when it holds none. */
-  clipFilesRead: () => call<{ id: string; items: { path: string; size: number; dir?: boolean; mtime: number }[]; total: number; truncated?: boolean }>('POST', 'clipfiles/read'),
+  clipFilesRead: () => call<{ id: string; items: { path: string; size: number; dir?: boolean; mtime: number }[]; total: number; truncated?: boolean; own?: boolean }>('POST', 'clipfiles/read'),
   clipFilesFetch: async (id: string, index: number): Promise<Blob> => {
     const res = await fetch(`app/clipfiles/out/${id}/${index}`);
     if (!res.ok) throw new NativeError(res.status, 'clipfiles');
@@ -121,6 +121,10 @@ export const native = {
   /** The vault file chosen in the last seven days (every use renews the period): the bytes come back without a dialog. */
   vaultLast: () => call<{ name?: string; data?: string; sum?: string }>('GET', 'vault/last'),
   vaultForget: () => call<{ ok: boolean }>('DELETE', 'vault/last'),
+  /** The vault that is open in the windows of the application (kept in its memory): read, put, and taken away at a lock. */
+  vaultLiveGet: () => call<Record<string, unknown>>('GET', 'vault/live'),
+  vaultLivePut: (record: Record<string, unknown>) => call<{ ok: boolean }>('PUT', 'vault/live', record),
+  vaultLiveDelete: () => call<{ ok: boolean }>('DELETE', 'vault/live'),
   /** The application asks where to save the file (a native dialog) and writes the bytes (base64, already encrypted). */
   vaultSave: (name: string, data: string) => call<{ saved?: string; name?: string; sum?: string; cancelled?: boolean }>('POST', 'vault/save', { name, data }),
   /** Writes the vault into the file that is open, with no dialog. `base` is the fingerprint of the file as it was last seen: 409 when the file changed since. */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0-beta.5
+
+- Fix (desktop application): **the key file is open in all windows**: unlocked in the main window, it was locked in a terminal, RDP or Assistant opened in a window of its own. The application now keeps the open vault in its memory (`GET/PUT/DELETE /app/vault/live`, never on the disk), the windows follow it, and a lock in one window locks all; the auto-lock counts from the last use anywhere.
+- Fix (desktop application): **pasting files into RDP with the mouse** (the context menu of the remote desktop, the button "Paste" there) pasted the old clipboard of the remote computer: the files are now offered to it when the window gets the focus or is clicked and the clipboard of this computer holds new files (up to 32 MB, once, never the files that came from the remote computer; `own` in `POST /app/clipfiles/read`). The reading of the clipboard on macOS is one call now.
+- Fix (desktop application): a paste of files into RDP that came without the key (the menu, the context menu) did nothing; it is the same paste now, and the menu "More" has an item "Paste the files of this computer", which says when the clipboard holds no files.
+
 ## 1.6.0-beta.4
 
 - Change (desktop application, server, agent): **the files through the clipboard of the Assistant are removed** (the frames 9 to 11 and 24 to 28, the helper code, the audit entry `assistant.files`); they stay in the remote desktop (RDP) and in the file manager. The text clipboard of the Assistant is as it was.

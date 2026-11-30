@@ -7,7 +7,11 @@ import { limitOf, type PastedFile } from './rdp-files';
  * clipboard holds no files.
  */
 export async function clipboardFilesOfThisComputer(): Promise<PastedFile[]> {
-  const r = await native.clipFilesRead();
+  return pastedOfReading(await native.clipFilesRead());
+}
+
+/** The files of a reading of the clipboard, fetched from the application (the same limits as above). */
+export async function pastedOfReading(r: Awaited<ReturnType<typeof native.clipFilesRead>>): Promise<PastedFile[]> {
   if (r.items.length === 0) return [];
   const bad = r.truncated ? 'count' : limitOf(r.items.map((i) => ({ size: i.size, isDirectory: i.dir })));
   if (bad) throw new Error(bad);

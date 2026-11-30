@@ -22,7 +22,7 @@ test('the display menu has the scale, the resolution and the full screen', () =>
 test('the More menu no longer has them', () => {
   const more = keys(block('moreItems'));
   for (const k of ['fit', 'real', 'auto', 'full']) assert.ok(!more.includes(k), `${k} is not in More`);
-  assert.deepEqual(more, ['tm', 'win', 'lock', 'run', 'alttab', 'send', 'save', 'off']);
+  assert.deepEqual(more, ['tm', 'win', 'lock', 'run', 'alttab', 'send', 'save', 'files', 'off']);
 });
 
 test('the bar has an icon button with the monitor icon that opens the display menu', () => {

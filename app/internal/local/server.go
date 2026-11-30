@@ -80,6 +80,7 @@ type Options struct {
 type Server struct {
 	o     Options
 	vault *vaultMemo
+	live  liveVault // the vault that is open, for the windows (vaultlive.go)
 	token string
 	// client is what the application says about itself to every server (X-Linager-Client)
 	client string
@@ -179,6 +180,9 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("PUT /app/fullscreen", s.fullscreenPut)
 	inner.HandleFunc("PUT /app/window-fit", s.windowFit)
 	inner.HandleFunc("GET /app/vault/last", s.vaultLast)
+	inner.HandleFunc("GET /app/vault/live", s.vaultLiveGet)
+	inner.HandleFunc("PUT /app/vault/live", s.vaultLivePut)
+	inner.HandleFunc("DELETE /app/vault/live", s.vaultLiveDelete)
 	inner.HandleFunc("DELETE /app/vault/last", s.vaultForget)
 	inner.HandleFunc("GET /app/prefs", s.prefsGet)
 	inner.HandleFunc("PUT /app/prefs", s.prefsPut)

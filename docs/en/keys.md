@@ -73,3 +73,5 @@ The same file opens on an iPhone too ([ios.md](ios.md)): read only, and signing 
 ## What is not included
 
 "Application to agent" encryption of the password when it is typed into UAC, typing on the usual desktop, syncing the file between devices (the file can be put in iCloud, Syncthing and the like; two copies edited at once are not merged), a shared team file with access control, history and attachments.
+
+**The key file in several windows.** The open vault is shared by all windows of the application: opened in the main window, it is found open by a terminal, an RDP or an Assistant in a window of its own; locked (or locked by the auto-lock) in one window, it is locked in all. For this the application keeps the decrypted keys in its own memory (they are never written to the disk and go with the application); the windows check with it every few seconds and when they get the focus. The auto-lock counts from the last use in any window.
