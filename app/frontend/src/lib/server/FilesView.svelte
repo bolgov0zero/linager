@@ -8,8 +8,19 @@
   import { t } from '../i18n.svelte';
   import { native } from '../native';
   import { fmtBytes } from '../status';
+  import { DRAG_TYPE, type DragPayload } from '../files-drag';
 
-  let { id, title, nativeWindows, start = '/root', win = false }: { id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean } = $props();
+  let { id, title, nativeWindows, start = '/root', win = false, dual = null, onpath, ontransfer, ondropped }: {
+    id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean;
+    /** The second panel: whether it is open, the button that opens and closes it, and whether it has a folder to send files to. */
+    dual?: { on: boolean; toggle: () => void; peerReady: boolean } | null;
+    /** The folder shown changed (the transfers start from it). */
+    onpath?: (p: string) => void;
+    /** "Transfer": send these names to the other panel. */
+    ontransfer?: (names: string[]) => void;
+    /** Something from the other panel was dropped on this one. */
+    ondropped?: (p: DragPayload) => void;
+  } = $props();
 
   // svelte-ignore state_referenced_locally
   let path = $state(start);
@@ -54,6 +65,7 @@
       const e = await list(p);
       if (p !== path) keepSel = false;
       path = p;
+      onpath?.(p);
       entries = e.slice().sort((a, b) => (a.type === 'dir' ? 0 : 1) - (b.type === 'dir' ? 0 : 1) || a.name.localeCompare(b.name));
       if (!keepSel) sel = {};
       kids[p] = e.filter((x) => x.type === 'dir').map((x) => x.name).sort();
@@ -79,6 +91,11 @@
       loading = false;
     }
     return true;
+  }
+
+  /** Reads the folder again (after a transfer). */
+  export function reload(): Promise<boolean> {
+    return go(path, true);
   }
 
   async function toggle(p: string): Promise<void> {
@@ -248,7 +265,31 @@
   function onDrop(e: DragEvent): void {
     e.preventDefault();
     dragging = false;
+    const raw = e.dataTransfer?.getData(DRAG_TYPE);
+    if (raw) {
+      // from the other panel
+      try {
+        const p = JSON.parse(raw) as DragPayload;
+        if (p.side === 'peer') ondropped?.(p);
+      } catch {
+        // not ours
+      }
+      return;
+    }
     void sendFiles([...(e.dataTransfer?.files ?? [])]);
+  }
+  function dragStart(e: FileEntry, ev: DragEvent): void {
+    if (!dual?.peerReady) {
+      ev.preventDefault(); // nothing to drag to: the row does not start a drag
+      return;
+    }
+    if (!sel[e.name]) {
+      sel = { [e.name]: true };
+      anchor = e.name;
+    }
+    const payload: DragPayload = { side: 'main', names: chosen.filter((x) => x.type === 'dir' || x.type === 'file').map((x) => x.name) };
+    ev.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(payload));
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
   }
 
   // ---- the context menu ----
@@ -259,7 +300,8 @@
       if (one) items.push({ key: 'open', label: t('files.menu.open'), icon: one.type === 'dir' ? 'folder' : 'file-text', disabled: one.type !== 'dir' && one.type !== 'file', onselect: () => openEntry(one) });
       if (one && one.type !== 'dir') items.push({ key: 'dl', label: t('files.menu.download'), icon: 'download', disabled: one.type !== 'file', onselect: () => void download(one) });
       else items.push({ key: 'zip', label: t('files.menu.downloadZip'), icon: 'download', onselect: () => void downloadZip(list) });
-      items.push({ key: 'cut', label: t('files.menu.cut'), icon: 'scissors', separated: true, onselect: () => setClip('cut') });
+      if (dual?.peerReady) items.push({ key: 'transfer', label: t('files.menu.transfer'), icon: 'arrow-left-right', separated: true, onselect: () => ontransfer?.(list.filter((e) => e.type === 'dir' || e.type === 'file').map((e) => e.name)) });
+      items.push({ key: 'cut', label: t('files.menu.cut'), icon: 'scissors', separated: !dual?.peerReady, onselect: () => setClip('cut') });
       items.push({ key: 'copy', label: t('files.menu.copy'), icon: 'copy', onselect: () => setClip('copy') });
       if (clip) {
         if (one?.type === 'dir') items.push({ key: 'pasteInto', label: t('files.menu.pasteInto'), icon: 'clipboard-paste', onselect: () => void paste(join(path, one.name)) });
@@ -320,11 +362,12 @@
   <div class="fm-bar">
     <div class="crumbs"><button type="button" onclick={() => go('/')}>/</button>{#each crumbs as c, i (i)}<i>/</i><button type="button" onclick={() => go('/' + crumbs.slice(0, i + 1).join('/'))}>{c}</button>{/each}</div>
     <span class="grow"></span>
-    <button class="btn sm" type="button" disabled={path === '/'} onclick={() => go(parent(path))}><Icon name="folder-up" size={14} />{t('files.up')}</button>
-    <button class="btn sm" type="button" onclick={() => create('dir')}><Icon name="folder-plus" size={14} />{t('files.newFolder')}</button>
-    <button class="btn sm" type="button" onclick={() => create('file')}><Icon name="file-plus" size={14} />{t('files.newFile')}</button>
-    <button class="btn sm" type="button" disabled={!!upload} onclick={() => picker?.click()}><Icon name="upload" size={14} />{t('files.upload')}</button>
+    <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.up')} aria-label={t('files.up')} disabled={path === '/'} onclick={() => go(parent(path))}><Icon name="folder-up" size={14} />{#if !dual?.on}{t('files.up')}{/if}</button>
+    <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.newFolder')} aria-label={t('files.newFolder')} onclick={() => create('dir')}><Icon name="folder-plus" size={14} />{#if !dual?.on}{t('files.newFolder')}{/if}</button>
+    <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.newFile')} aria-label={t('files.newFile')} onclick={() => create('file')}><Icon name="file-plus" size={14} />{#if !dual?.on}{t('files.newFile')}{/if}</button>
+    <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.upload')} aria-label={t('files.upload')} disabled={!!upload} onclick={() => picker?.click()}><Icon name="upload" size={14} />{#if !dual?.on}{t('files.upload')}{/if}</button>
     <button class="btn sm icon" type="button" title={t('files.refresh')} aria-label={t('files.refresh')} onclick={() => go(path, true)}><Icon name="refresh-cw" size={14} /></button>
+    {#if dual}<button class="btn sm icon" type="button" aria-pressed={dual.on} title={dual.on ? t('files.dual.off') : t('files.dual.on')} aria-label={dual.on ? t('files.dual.off') : t('files.dual.on')} onclick={dual.toggle}><Icon name="columns-2" size={14} /></button>{/if}
     <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
   </div>
   {#if upload}<div class="fm-note"><span>{t('files.uploading', { name: upload.name, index: upload.index, total: upload.total })}</span><span class="bar"><i style="width:{upload.pct}%"></i></span></div>
@@ -333,14 +376,14 @@
     <div class="fm-tree"><div class="tree">{@render node('/', '/', 0)}</div></div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
     <div class="fm-list" class:drop={dragging} tabindex="0" onkeydown={onKey} oncontextmenu={areaMenu} onclick={(e) => e.target === e.currentTarget && (sel = {})}
-      ondragover={(e) => { e.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
+      ondragover={(e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE) && !dual?.peerReady) return; e.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
       {#if error}<div class="err" style="margin:10px">{error}</div>{/if}
       <table class="tbl compact">
         <thead><tr><th>{t('files.name')}</th><th>{t('files.rights')}</th><th>{t('files.owner')}</th><th class="r">{t('files.size')}</th><th>{t('files.modified')}</th></tr></thead>
         <tbody>
           {#each entries as e (e.name)}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <tr class="fr" class:sel={sel[e.name]} onclick={(ev) => { ev.stopPropagation(); pick(e, ev); }} ondblclick={() => openEntry(e)} oncontextmenu={(ev) => rowMenu(e, ev)}>
+            <tr class="fr" class:sel={sel[e.name]} draggable={dual?.peerReady ? 'true' : undefined} ondragstart={(ev) => dragStart(e, ev)} onclick={(ev) => { ev.stopPropagation(); pick(e, ev); }} ondblclick={() => openEntry(e)} oncontextmenu={(ev) => rowMenu(e, ev)}>
               <td><Icon name={e.type === 'dir' ? 'folder' : 'file-text'} size={14} />{e.name}{e.type === 'dir' ? '/' : ''}</td>
               <td class="mono dim">{e.mode_str}</td><td class="dim">{e.owner}</td><td class="mono r">{e.type === 'dir' ? '—' : fmtBytes(e.size)}</td><td class="mono dim">{fmtDate(e.mtime)}</td>
             </tr>

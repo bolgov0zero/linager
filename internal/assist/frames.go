@@ -18,22 +18,30 @@ import (
 
 // Frame types. Frames up to 15 go from the helper to the browser, from 16 on the other way.
 const (
-	TypeHello    byte = 1  // JSON Hello: the screen size, sent first and after every change of it
-	TypeTiles    byte = 2  // packed tiles of changed JPEG pictures, see PackTiles
-	TypeStats    byte = 3  // JSON Stats, about once a second
-	TypeEnd      byte = 4  // JSON End: the helper stops and says why
-	TypeClip     byte = 5  // JSON Clip: the text of the clipboard of the computer, the answer to TypeClipGet
-	TypeWaking   byte = 6  // JSON Waking: the screen of the computer is off and is being woken, or it is awake again
-	TypeTyped    byte = 7  // JSON Typed: the answer to TypeType (it was typed, or why it was refused)
-	TypePeers    byte = 8  // JSON Peers: who else has this session open (made by the panel, never by the agent)
-	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
-	TypeSettings byte = 17 // JSON Settings, from the panel
-	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
-	TypeClipGet  byte = 19 // no payload: send the text of the clipboard of the computer
-	TypeMonitor  byte = 20 // JSON MonitorSel: show this monitor
-	TypePause    byte = 21 // JSON Pause: stop sending pictures (the tab is hidden) or go on
-	TypeType     byte = 22 // JSON Typing: type this text on the sign-in or the UAC screen (Windows only)
-	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
+	TypeHello      byte = 1  // JSON Hello: the screen size, sent first and after every change of it
+	TypeTiles      byte = 2  // packed tiles of changed JPEG pictures, see PackTiles
+	TypeStats      byte = 3  // JSON Stats, about once a second
+	TypeEnd        byte = 4  // JSON End: the helper stops and says why
+	TypeClip       byte = 5  // JSON Clip: the text of the clipboard of the computer, the answer to TypeClipGet
+	TypeWaking     byte = 6  // JSON Waking: the screen of the computer is off and is being woken, or it is awake again
+	TypeTyped      byte = 7  // JSON Typed: the answer to TypeType (it was typed, or why it was refused)
+	TypePeers      byte = 8  // JSON Peers: who else has this session open (made by the panel, never by the agent)
+	TypeFilesOffer byte = 9  // JSON FilesOffer: files were copied on the computer (the clipboard holds them)
+	TypeFileData   byte = 10 // 4 bytes of the index of the file, then a piece of it: the files of an offer that was asked for
+	TypeFilesDone  byte = 11 // JSON FilesDone: a batch of files is whole (down) or is on the clipboard of the computer (up), or why not
+	TypeInput      byte = 16 // JSON Input: mouse and keys, from the browser
+	TypeSettings   byte = 17 // JSON Settings, from the panel
+	TypeClipSet    byte = 18 // JSON Clip: put this text on the clipboard of the computer
+	TypeClipGet    byte = 19 // no payload: send the text of the clipboard of the computer
+	TypeMonitor    byte = 20 // JSON MonitorSel: show this monitor
+	TypePause      byte = 21 // JSON Pause: stop sending pictures (the tab is hidden) or go on
+	TypeType       byte = 22 // JSON Typing: type this text on the sign-in or the UAC screen (Windows only)
+	TypeNotice     byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
+	TypeFilesBegin byte = 24 // JSON FilesBegin: files are coming to the clipboard of the computer (Windows only)
+	TypeFileChunk  byte = 25 // 4 bytes of the index of the file, then a piece of it
+	TypeFilesEnd   byte = 26 // JSON FilesRef: all the files are sent: put them on the clipboard of the computer
+	TypeFilesGet   byte = 27 // JSON FilesRef: send the files of the offer
+	TypeFilesAbort byte = 28 // JSON FilesRef: forget the batch, whichever way it goes
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.

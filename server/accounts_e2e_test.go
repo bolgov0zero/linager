@@ -470,3 +470,88 @@ func TestUserDisableAndNotify(t *testing.T) {
 		t.Errorf("sign-in after turning on: %d", c)
 	}
 }
+
+// The relay of files between servers is for who has the module "files" and sees both servers.
+func TestFilesRelayRights(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	var a, b string
+	for i, name := range []string{"srv-a", "srv-b"} {
+		var id string
+		if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+			VALUES ($1,$1,'10.0.0.1',decode(md5($1),'hex'),'Debian','0.1.0',1) RETURNING id::text`, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			a = id
+		} else {
+			b = id
+		}
+	}
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	mk := func(login string, mods []string, servers []string) *apiClient {
+		if c := admin.do("POST", "/api/users", map[string]any{"login": login, "password": "operator-long-password", "role": "operator", "modules": mods, "servers": servers}, nil); c != 200 {
+			t.Fatalf("create %s: %d", login, c)
+		}
+		return mustLogin(t, base, login, "operator-long-password")
+	}
+	body := map[string]any{"from_id": a, "from_path": "/x", "to_id": b, "to_path": "/y"}
+	nofiles := mk("nofiles", []string{"terminal"}, []string{a, b})
+	if c := nofiles.do("POST", "/api/files/relay", body, nil); c != 403 {
+		t.Errorf("without the module: %d, want 403", c)
+	}
+	onlyA := mk("onlya", []string{"files"}, []string{a})
+	if c := onlyA.do("POST", "/api/files/relay", body, nil); c != 404 {
+		t.Errorf("a server the person may not see: %d, want 404", c)
+	}
+	both := mk("both", []string{"files"}, []string{a, b})
+	if c := both.do("POST", "/api/files/relay", body, nil); c == 403 || c == 404 || c == 400 {
+		t.Errorf("with the module and both servers the rights pass: %d", c) // the agents are not connected here: 502 or 503
+	}
+}
+
+// The report of files copied through a remote desktop is an entry of the audit log, for who has the modules "desktop" and "files".
+func TestDesktopFilesReport(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	var id string
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('win','win','10.0.0.9',decode(md5('win'),'hex'),'Windows 11','0.4.0',1) RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	mk := func(login string, mods []string) *apiClient {
+		if c := admin.do("POST", "/api/users", map[string]any{"login": login, "password": "operator-long-password", "role": "operator", "modules": mods, "servers": []string{id}}, nil); c != 200 {
+			t.Fatalf("create %s: %d", login, c)
+		}
+		return mustLogin(t, base, login, "operator-long-password")
+	}
+	path := "/api/servers/" + id + "/desktop/files"
+	body := map[string]any{"direction": "up", "files": 2, "bytes": 1234, "first": "report.pdf"}
+	if c := admin.do("POST", path, body, nil); c != 200 {
+		t.Fatalf("an administrator reports: %d", c)
+	}
+	if c := mk("rdponly", []string{"desktop"}).do("POST", path, body, nil); c != 403 {
+		t.Errorf("without the module files: %d, want 403", c)
+	}
+	if c := mk("filesonly", []string{"files"}).do("POST", path, body, nil); c != 403 {
+		t.Errorf("without the module desktop: %d, want 403", c)
+	}
+	if c := mk("both", []string{"desktop", "files"}).do("POST", path, body, nil); c != 200 {
+		t.Errorf("with both: %d", c)
+	}
+	for name, b := range map[string]map[string]any{
+		"direction": {"direction": "sideways", "files": 1},
+		"no files":  {"direction": "down", "files": 0},
+		"negative":  {"direction": "down", "files": 1, "bytes": -5},
+	} {
+		if c := admin.do("POST", path, b, nil); c != 400 {
+			t.Errorf("%s: %d, want 400", name, c)
+		}
+	}
+	var n int
+	_ = db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action='desktop.files' AND details->>'direction'='up' AND (details->>'files')::int=2`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("the audit log has %d reports, want 2", n)
+	}
+}

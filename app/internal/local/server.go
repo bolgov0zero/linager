@@ -27,10 +27,12 @@ import (
 	"time"
 
 	"github.com/bolgov0zero/linager/app/internal/autostart"
+	"github.com/bolgov0zero/linager/app/internal/clipfiles"
 	"github.com/bolgov0zero/linager/app/internal/profiles"
 	"github.com/bolgov0zero/linager/app/internal/remote"
 	"github.com/bolgov0zero/linager/app/internal/tray"
 	"github.com/bolgov0zero/linager/app/internal/update"
+	"github.com/bolgov0zero/linager/app/internal/xfer"
 )
 
 // Options configure the server.
@@ -48,6 +50,8 @@ type Options struct {
 	// PickFile asks which file to open (a native dialog) and returns its path; ok is false when it was cancelled. ext is the
 	// extension offered (".lvault"). nil in the headless run: the page opens the file by itself then.
 	PickFile func(ext string) (path string, ok bool, err error)
+	// SetClipboardFiles puts files on the clipboard of the system (nil: the way of the platform, clipfiles.SetFiles); tests set their own.
+	SetClipboardFiles func(paths []string) error
 	// OpenWindow opens (or raises) a native window of a kind ("terminal") for a server; nil in the headless run.
 	OpenWindow func(kind, id, title, arg string) error
 	// OpenBrowser opens an address in the browser of the system (a web resource that does not work in a frame); nil in the headless run.
@@ -85,6 +89,12 @@ type Server struct {
 	prof profiles.Profile
 
 	web webSet // the proxies of the web resources that are open (web.go)
+
+	clipMu sync.Mutex
+	clipSt *clipfiles.Store // the files copied on a remote computer (clipfiles.go)
+
+	xfMu sync.Mutex
+	xf   *xfer.Engine // the transfers of the file manager (xfer.go)
 }
 
 // New starts listening on a free loopback port.
@@ -127,6 +137,11 @@ func (s *Server) Close() {
 	defer cancel()
 	_ = s.srv.Shutdown(ctx)
 	s.closeWeb()
+	s.clipMu.Lock()
+	if s.clipSt != nil {
+		s.clipSt.Close()
+	}
+	s.clipMu.Unlock()
 	s.mu.Lock()
 	if s.sess != nil {
 		s.sess.Close()
@@ -172,6 +187,16 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("GET /app/update/token", s.tokenGet)
 	inner.HandleFunc("PUT /app/update/token", s.tokenPut)
 	inner.HandleFunc("DELETE /app/update/token", s.tokenDelete)
+	inner.HandleFunc("POST /app/clipfiles", s.clipStart)
+	inner.HandleFunc("PUT /app/clipfiles/{token}", s.clipPut)
+	inner.HandleFunc("POST /app/clipfiles/{token}/commit", s.clipCommit)
+	inner.HandleFunc("GET /app/fs/home", s.fsHome)
+	inner.HandleFunc("GET /app/fs/list", s.fsList)
+	inner.HandleFunc("POST /app/fs/mkdir", s.fsMkdir)
+	inner.HandleFunc("POST /app/xfer", s.xferStart)
+	inner.HandleFunc("GET /app/xfer", s.xferList)
+	inner.HandleFunc("POST /app/xfer/{id}/resolve", s.xferResolve)
+	inner.HandleFunc("DELETE /app/xfer/{id}", s.xferCancel)
 	inner.HandleFunc("POST /app/web/open", s.webOpen)
 	inner.HandleFunc("POST /app/web/close", s.webClose)
 	inner.HandleFunc("POST /app/web/browser", s.webBrowser)

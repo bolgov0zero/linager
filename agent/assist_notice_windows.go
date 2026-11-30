@@ -50,7 +50,7 @@ var (
 	procLoadCursor        = modUser32.NewProc("LoadCursorW")
 	procGetDpiForSystem   = modUser32.NewProc("GetDpiForSystem")
 	procCreateSolidBrush  = modGdi32.NewProc("CreateSolidBrush")
-	procGetStockObject    = modGdi32.NewProc("GetStockObject")
+	procFillRect          = modUser32.NewProc("FillRect")
 	procCreatePen         = modGdi32.NewProc("CreatePen")
 	procRoundRect         = modGdi32.NewProc("RoundRect")
 	procMoveToEx          = modGdi32.NewProc("MoveToEx")
@@ -244,7 +244,7 @@ var (
 // noticeLayout is the size of the window for the list that is shown.
 func noticeSize(s float64, rows int, folded bool) (w, h int32) {
 	if folded {
-		return int32(44 * s), int32(44 * s)
+		return int32(48 * s), int32(48 * s)
 	}
 	return int32(292 * s), int32((12 + 34 + 10 + 9 + float64(rows)*25 + 10 + 18 + 10) * s)
 }
@@ -412,25 +412,33 @@ func noticePaint(hwnd uintptr) {
 	_, _, _ = procSetBkMode.Call(dc, bkTransparent)
 	// the card: the graphite surface with the border of the application
 	fillRound(dc, colBG, colBorder, 0, 0, w-1, h-1, px(12))
+	cell := px(2) // a pixel of the logo is a square of cells: crisp at any scale
+	if cell < 2 {
+		cell = 2
+	}
 	if folded {
-		drawMonitor(dc, s, w, h, colAccent)
-		if len(ops) > 1 { // the number of the operators on a badge at the corner
-			fillRound(dc, colBlue, colBlue, w-px(20), px(2), px(18), px(16), px(8))
-			drawText(dc, strconv.Itoa(len(ops)), winRect{w - px(20), px(2), w - px(2), px(18)}, dtVCenter|dtLeft|0x0001 /* DT_CENTER */, rgb(255, 255, 255))
+		// the icon of Linager, with the number of the connected on a badge at the corner and a green dot: the session is on
+		drawLogo(dc, (w-14*cell)/2, (h-14*cell)/2, cell)
+		if len(ops) > 1 {
+			bd := px(18)
+			fillRound(dc, colBlue, colBG, w-bd-px(3), px(3), bd, bd, bd/2)
+			drawText(dc, strconv.Itoa(len(ops)), winRect{w - bd - px(3), px(3), w - px(3), px(3) + bd}, dtVCenter|0x0001 /* DT_CENTER */, rgb(255, 255, 255))
 		}
-		fillRound(dc, colOK, colOK, px(6), h-px(13), px(7), px(7), px(4)) // a session is on
+		fillRound(dc, colOK, colBG, px(5), h-px(14), px(9), px(9), px(4))
 		return
 	}
 	// the head: the tile of the logo, the title, the line under it, and the button that folds
-	fillRound(dc, colAccentS, colAccentS, px(12), px(12), px(30), px(30), px(7))
+	logo := 14 * cell
+	ty := px(12) + (px(34)-logo)/2 // centred on the head
+	drawLogo(dc, px(12), ty, cell)
+	tx := px(12) + logo + px(10)
 	bold := noticeFont(s, 13, fwSemiBold)
 	small := noticeFont(s, 11, fwNormal)
 	body := noticeFont(s, 12, fwNormal)
 	of, _, _ := procSelectObject.Call(dc, bold)
-	drawText(dc, "L", winRect{px(12), px(12), px(42), px(42)}, dtVCenter|0x0001, colAccent)
-	drawText(dc, words.Title, winRect{px(52), px(11), w - px(44), px(28)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
+	drawText(dc, words.Title, winRect{tx, px(11), w - px(44), px(28)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
 	_, _, _ = procSelectObject.Call(dc, small)
-	drawText(dc, words.Via, winRect{px(52), px(27), w - px(44), px(42)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
+	drawText(dc, words.Via, winRect{tx, px(27), w - px(44), px(42)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
 	bx, by, bs := w-px(12)-px(22), px(12), px(22)
 	_, _, _ = procSelectObject.Call(dc, body)
 	drawText(dc, "–", winRect{bx, by, bx + bs, by + bs}, dtVCenter|0x0001, colDim) // the fold button: a dash
@@ -468,20 +476,23 @@ func noticePaint(hwnd uintptr) {
 	}
 }
 
-// drawMonitor draws the icon of the folded square: a screen on a stand.
-func drawMonitor(dc uintptr, s float64, w, h int32, color uintptr) {
-	px := func(v float64) int32 { return int32(v * s) }
-	pen, _, _ := procCreatePen.Call(psSolid, wp(px(2)), color)
-	hollow, _, _ := procGetStockObject.Call(5 /* NULL_BRUSH */)
-	ob, _, _ := procSelectObject.Call(dc, hollow)
-	op, _, _ := procSelectObject.Call(dc, pen)
-	x0, y0 := (w-px(22))/2, (h-px(20))/2
-	_, _, _ = procRoundRect.Call(dc, wp(x0), wp(y0), wp(x0+px(22)), wp(y0+px(14)), wp(px(4)), wp(px(4)))
-	_, _, _ = procMoveToEx.Call(dc, wp(x0+px(7)), wp(y0+px(19)), 0)
-	_, _, _ = procLineTo.Call(dc, wp(x0+px(15)), wp(y0+px(19)))
-	_, _, _ = procSelectObject.Call(dc, op)
-	_, _, _ = procSelectObject.Call(dc, ob)
-	_, _, _ = procDeleteObject.Call(pen)
+// fillBox fills a rectangle with a colour.
+func fillBox(dc uintptr, x, y, w, h int32, color uintptr) {
+	b, _, _ := procCreateSolidBrush.Call(color)
+	r := winRect{x, y, x + w, y + h}
+	_, _, _ = procFillRect.Call(dc, uintptr(unsafe.Pointer(&r)), b)
+	_, _, _ = procDeleteObject.Call(b)
+}
+
+// drawLogo draws the pixel logo of Linager (web/public/icon.svg: a 14 by 14 grid, a dark tile, a cursor of four pixels and a blue
+// bar) with the top left corner at x, y; cell is the side of a pixel of the logo.
+func drawLogo(dc uintptr, x, y, cell int32) {
+	fillRound(dc, rgb(15, 18, 24), colBorder, x, y, 14*cell, 14*cell, 3*cell)
+	white := rgb(230, 233, 239)
+	for _, p := range [][2]int32{{2, 3}, {4, 5}, {6, 7}, {4, 9}} {
+		fillBox(dc, x+p[0]*cell, y+p[1]*cell, 2*cell, 2*cell, white)
+	}
+	fillBox(dc, x+8*cell, y+10*cell, 4*cell, 2*cell, rgb(125, 156, 255))
 }
 
 // RunNoticeDemo is `linager agent notice-demo`: it shows the notice the way the Assistant does, with no server and no service, so that

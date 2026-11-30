@@ -206,3 +206,33 @@ func (a *Admin) desktopEnable(w http.ResponseWriter, r *http.Request, u *store.U
 	}
 	a.secCall(w, r, u, s, "desktop", "enable", "desktop.enable", map[string]any{}, map[string]any{}, 60*time.Second)
 }
+
+// desktopFiles records that files were copied through the clipboard of a remote desktop. The connection is the encrypted RDP of the
+// computer, which the panel only carries, so it cannot see the files: the application reports what it moved (direction "up" from this
+// computer to the remote one, "down" the other way, how many files and bytes), and the report is what the audit log keeps. It needs
+// the module "files", as the file manager does.
+func (a *Admin) desktopFiles(w http.ResponseWriter, r *http.Request, u *store.User) {
+	s := a.serverOr404(w, r)
+	if s == nil {
+		return
+	}
+	if !a.moduleOpen(r, u, "files") {
+		jsonErr(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	var req struct {
+		Direction string `json:"direction"`
+		Files     int    `json:"files"`
+		Bytes     int64  `json:"bytes"`
+		First     string `json:"first"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if (req.Direction != "up" && req.Direction != "down") || req.Files < 1 || req.Files > 100000 || req.Bytes < 0 || len(req.First) > 256 {
+		jsonErr(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	a.audit(r, u, "desktop.files", "server", s.ID, s.Name, "ok", map[string]any{"direction": req.Direction, "files": req.Files, "bytes": req.Bytes, "first": req.First})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}

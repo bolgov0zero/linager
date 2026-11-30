@@ -68,13 +68,6 @@ func (s *leaseSet) kick(match func(*lease) bool) {
 	}
 }
 
-// count is the number of open connections (the tests look at it).
-func (s *leaseSet) count() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.m)
-}
-
 // kickSession closes the connections of one session.
 func (a *Admin) kickSession(sess []byte) {
 	a.leases.kick(func(l *lease) bool { return string(l.sess) == string(sess) })

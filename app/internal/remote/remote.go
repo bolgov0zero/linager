@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -191,6 +192,28 @@ func (s *Session) Fetch(ctx context.Context, pathQuery string) (*http.Response, 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+	return (&http.Client{Transport: s.rt, Jar: s.jar}).Do(req)
+}
+
+// Do makes a request to the server with the pin and the cookies of this session and without a time limit (a transfer may be
+// long); body may be nil, size is its length (-1: not known) and the caller closes the body of the answer.
+func (s *Session) Do(ctx context.Context, method, pathQuery string, body io.Reader, size int64, header http.Header) (*http.Response, error) {
+	u, err := url.Parse(pathQuery)
+	if err != nil {
+		return nil, err
+	}
+	target := s.upstream(u.Path)
+	target.RawQuery = u.RawQuery
+	req, err := http.NewRequestWithContext(ctx, method, target.String(), body)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range header {
+		req.Header[k] = v
+	}
+	if body != nil && size >= 0 {
+		req.ContentLength = size
 	}
 	return (&http.Client{Transport: s.rt, Jar: s.jar}).Do(req)
 }

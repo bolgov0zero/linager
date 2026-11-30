@@ -14,6 +14,10 @@
   import KeyPicker from '../keys/KeyPicker.svelte';
   import { getPref, setPref } from '../prefs';
   import { desktopApi, desktopSocketUrl, type DesktopState } from '../api';
+  import { confirmAsk } from '../dialogs.svelte';
+  import { hasModule } from '../me.svelte';
+  import { native } from '../native';
+  import { collectPasted, limitOf, relOf, remotePlan, summarize, type RemoteFile } from './rdp-files';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import { planKey } from './keys';
@@ -70,6 +74,74 @@
   let metaUsed = false;
   let clipWarned = false;
   let keysOn = false;
+
+  // ---- files through the clipboard (the module "files"): pasted here they go to the computer, copied there they come to this clipboard ----
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let files: any = null; // the file transfer of the RDP client; null when the person has no module "files"
+  /** A paste in the window waits for the paste event of the browser: it says whether the clipboard holds files. */
+  let pasteWait: { e: KeyboardEvent; viaMeta: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  let remoteBatch = 0;
+
+  /** Files from the clipboard of this computer are offered to the remote one, which reads them when the paste comes. */
+  async function sendFiles(dt: DataTransfer): Promise<void> {
+    const list = await collectPasted(dt);
+    if (list.length === 0 || !files) return;
+    const bad = limitOf(list);
+    if (bad) return void showToast(t(bad === 'count' ? 'desk.files.tooMany' : 'desk.files.tooBig'));
+    const sum = summarize(list);
+    try {
+      const rich = list.some((f) => f.path || f.isDirectory); // folders go with their structure, plain files as they are
+      const up = files.uploadFiles(rich ? list : list.map((f) => f.file));
+      setTimeout(() => ui?.ctrlV(), 200); // the remote computer knows about the files now: the paste follows
+      showToast(t('desk.files.sending', { n: sum.files }));
+      await up.completion;
+      showToast(t('desk.files.sent', { n: sum.files }));
+      if (sum.files > 0) void desktopApi.filesReport(serverId, 'up', sum.files, sum.bytes, sum.first).catch(() => undefined);
+    } catch (err) {
+      showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
+    }
+  }
+
+  /** Files were copied on the remote computer: they are fetched and put on the clipboard of this one. Big ones are asked about first. */
+  async function fromRemote(list: RemoteFile[]): Promise<void> {
+    const batch = ++remoteBatch;
+    const sum = summarize(list);
+    if (sum.files === 0 && !list.some((f) => f.isDirectory)) return;
+    const plan = remotePlan(sum.bytes);
+    if (plan === 'skip' || limitOf(list) === 'count') return void showToast(t('desk.files.tooBigRemote'));
+    if (plan === 'ask' && !(await confirmAsk({ title: t('desk.files.askTitle'), text: t('desk.files.ask', { n: sum.files, size: Math.round(sum.bytes / (1 << 20)) }), ok: t('desk.files.askOk') }))) return;
+    try {
+      const { token } = await native.clipFilesStart();
+      for (const f of list) {
+        if (batch !== remoteBatch || !files) return; // a newer copy, or the session ended
+        if (f.isDirectory) await native.clipFilesPut(token, relOf(f), null);
+        else {
+          const blob: Blob = await files.downloadFile(f, list.indexOf(f)).completion;
+          await native.clipFilesPut(token, relOf(f), blob);
+        }
+      }
+      if (batch !== remoteBatch) return;
+      await native.clipFilesCommit(token);
+      showToast(t('desk.files.copied', { n: sum.files }));
+      if (sum.files > 0) void desktopApi.filesReport(serverId, 'down', sum.files, sum.bytes, sum.first).catch(() => undefined);
+    } catch (err) {
+      showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
+    }
+  }
+
+  /** The paste event of the browser: files of the clipboard go to the computer, anything else is the usual paste of text. */
+  function onPasteEvent(ev: ClipboardEvent): void {
+    const w = pasteWait;
+    if (!w || !ui || document.activeElement !== element) return;
+    pasteWait = null;
+    clearTimeout(w.timer);
+    if (files && ev.clipboardData && ev.clipboardData.files.length > 0) {
+      ev.preventDefault();
+      void sendFiles(ev.clipboardData);
+      return;
+    }
+    void paste(w.e, w.viaMeta);
+  }
 
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -135,6 +207,15 @@
       fetchClipboard(); // Ctrl+C itself goes as it is
       return;
     }
+    if (plan === 'paste' && files && !e.repeat) {
+      // the key is kept from the client, but not from the browser: its paste event says whether the clipboard holds files
+      e.stopImmediatePropagation();
+      if (viaMeta) metaUsed = true;
+      if (pasteWait) clearTimeout(pasteWait.timer);
+      const w = { e, viaMeta, timer: setTimeout(() => { if (pasteWait === w) { pasteWait = null; void paste(e, viaMeta); } }, 250) };
+      pasteWait = w;
+      return;
+    }
     stop();
     if (viaMeta) metaUsed = true;
     if (plan === 'paste') {
@@ -152,6 +233,8 @@
       if (on) window.addEventListener(type, onKey, true);
       else window.removeEventListener(type, onKey, true);
     }
+    if (on) window.addEventListener('paste', onPasteEvent, true);
+    else window.removeEventListener('paste', onPasteEvent, true);
   }
 
   $effect(() => {
@@ -241,6 +324,17 @@
       clipWarned = false;
       keys(true);
       ui.onWarningCallback((w: string) => showToast(w));
+      files = null;
+      if (hasModule('files') && rdp.RdpFileTransferProvider) {
+        files = new rdp.RdpFileTransferProvider({
+          // the clipboard of the computer is not watched while files are offered: its polling would replace them with text
+          onUploadStarted: () => ui?.setEnableAutoClipboard(false),
+          onUploadFinished: () => ui?.setEnableAutoClipboard(true),
+        });
+        files.on('files-available', (list: RemoteFile[]) => void fromRemote(list));
+        files.on('error', (er: { message: string }) => showToast(t('desk.files.failed', { why: er.message })));
+        ui.enableFileTransfer(files);
+      }
       const config = ui
         .configBuilder()
         .withUsername(login.trim())
@@ -280,6 +374,10 @@
 
   function cleanup(): void {
     keys(false);
+    files = null;
+    remoteBatch++;
+    if (pasteWait) clearTimeout(pasteWait.timer);
+    pasteWait = null;
     observer?.disconnect();
     clearTimeout(resizeTimer);
     try {

@@ -6,6 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -424,7 +428,8 @@ func TestAssistLoopShowsTheNotice(t *testing.T) {
 	// a payload that does not parse is ignored, and the end of the session takes the notice away once more
 	_ = a.Close()
 	select {
-	case <-done:
+	case err := <-done:
+		_ = err // the pipe was closed under the loop: an error is what it ends with
 	case <-time.After(3 * time.Second):
 		t.Fatal("the loop did not end")
 	}
@@ -456,5 +461,166 @@ func TestNoticeWords(t *testing.T) {
 	}
 	if got := noticeNames([]assist.NoticeOp{{Name: "A"}, {Name: "B"}}); got != "A, B" {
 		t.Fatalf("names: %q", got)
+	}
+}
+
+// readFilesFrames reads frames until a FilesDone, collecting the pieces of files that came before it.
+func readFilesDone(t *testing.T, a net.Conn) (assist.FilesDone, map[uint32][]byte) {
+	t.Helper()
+	pieces := map[uint32][]byte{}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		_ = a.SetReadDeadline(time.Now().Add(2 * time.Second))
+		f, err := assist.ReadFrame(a)
+		if err != nil {
+			t.Fatalf("waiting for the end of a batch: %v", err)
+		}
+		switch f.Type {
+		case assist.TypeFileData:
+			i, d, err := assist.ParseChunk(f.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pieces[i] = append(pieces[i], d...)
+		case assist.TypeFilesDone:
+			var d assist.FilesDone
+			if err := json.Unmarshal(f.Data, &d); err != nil {
+				t.Fatal(err)
+			}
+			return d, pieces
+		}
+	}
+	t.Fatal("no end of the batch")
+	return assist.FilesDone{}, nil
+}
+
+// Files pasted by the operator are written whole under the folder of the computer and put on its clipboard; a batch that is not whole is not.
+func TestAssistLoopPastesFilesOntoTheClipboard(t *testing.T) {
+	a, host, _ := startLoop(t)
+	readUntil(t, a, assist.TypeHello)
+	items := []assist.FileItem{{Path: "docs", Dir: true}, {Path: "docs/a.txt", Size: 5}, {Path: "b.bin", Size: 3}}
+	if err := assist.WriteJSON(a, assist.TypeFilesBegin, assist.FilesBegin{ID: "up1", Items: items}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		i uint32
+		d string
+	}{{1, "he"}, {1, "llo"}, {2, "xyz"}} {
+		if err := assist.WriteFrame(a, assist.TypeFileChunk, assist.AppendChunk(nil, c.i, []byte(c.d))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := assist.WriteJSON(a, assist.TypeFilesEnd, assist.FilesRef{ID: "up1"}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := readFilesDone(t, a)
+	if !d.OK || !d.Up || d.ID != "up1" || d.Names != 2 {
+		t.Fatalf("done: %+v", d)
+	}
+	got, _ := host.ClipboardFiles()
+	if len(got) != 2 {
+		t.Fatalf("the clipboard: %v", got)
+	}
+	var a1, b1 []byte
+	for _, p := range got {
+		switch filepath.Base(p) {
+		case "docs":
+			a1, _ = os.ReadFile(filepath.Join(p, "a.txt")) //nolint:gosec // a file of the test in its temp folder
+		case "b.bin":
+			b1, _ = os.ReadFile(p) //nolint:gosec // a file of the test in its temp folder
+		}
+	}
+	if string(a1) != "hello" || string(b1) != "xyz" {
+		t.Fatalf("the files: %q %q", a1, b1)
+	}
+
+	// a batch that is short of a file is not put on the clipboard (the clipboard keeps what it had)
+	_ = assist.WriteJSON(a, assist.TypeFilesBegin, assist.FilesBegin{ID: "up2", Items: []assist.FileItem{{Path: "c.txt", Size: 4}}})
+	_ = assist.WriteFrame(a, assist.TypeFileChunk, assist.AppendChunk(nil, 0, []byte("ab")))
+	_ = assist.WriteJSON(a, assist.TypeFilesEnd, assist.FilesRef{ID: "up2"})
+	if d, _ := readFilesDone(t, a); d.OK || !strings.Contains(d.Reason, "not whole") {
+		t.Fatalf("a short file: %+v", d)
+	}
+	// a file longer than announced stops the batch
+	_ = assist.WriteJSON(a, assist.TypeFilesBegin, assist.FilesBegin{ID: "up3", Items: []assist.FileItem{{Path: "d.txt", Size: 2}}})
+	_ = assist.WriteFrame(a, assist.TypeFileChunk, assist.AppendChunk(nil, 0, []byte("abc")))
+	if d, _ := readFilesDone(t, a); d.OK || !strings.Contains(d.Reason, "longer") {
+		t.Fatalf("a long file: %+v", d)
+	}
+	if after, _ := host.ClipboardFiles(); len(after) != 2 {
+		t.Fatalf("the clipboard keeps what it had: %v", after)
+	}
+	// the end of a batch that was never announced
+	_ = assist.WriteJSON(a, assist.TypeFilesEnd, assist.FilesRef{ID: "ghost"})
+	if d, _ := readFilesDone(t, a); d.OK {
+		t.Fatalf("no such batch: %+v", d)
+	}
+}
+
+// The operator copies files on the computer: after the keys of a copy the clipboard is read, the files are offered, and they are sent
+// when asked for.
+func TestAssistLoopOffersAndSendsCopiedFiles(t *testing.T) {
+	a, host, _ := startLoop(t)
+	readUntil(t, a, assist.TypeHello)
+	root := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(root, "folder", "inner"), 0o700)
+	big := strings.Repeat("0123456789", 20000) // 200 KB: several pieces
+	_ = os.WriteFile(filepath.Join(root, "folder", "inner", "big.txt"), []byte(big), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "single.txt"), []byte("one"), 0o600)
+	if err := host.SetClipboardFiles([]string{filepath.Join(root, "folder"), filepath.Join(root, "single.txt")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := assist.WriteFrame(a, assist.TypeClipGet, nil); err != nil {
+		t.Fatal(err)
+	}
+	var offer assist.FilesOffer
+	if err := json.Unmarshal(readUntil(t, a, assist.TypeFilesOffer).Data, &offer); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, it := range offer.Items {
+		names = append(names, it.Path)
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "folder,folder/inner,folder/inner/big.txt,single.txt" || offer.Total != int64(len(big))+3 || offer.ID == "" {
+		t.Fatalf("the offer: %+v", offer)
+	}
+	if err := assist.WriteJSON(a, assist.TypeFilesGet, assist.FilesRef{ID: offer.ID}); err != nil {
+		t.Fatal(err)
+	}
+	d, pieces := readFilesDone(t, a)
+	if !d.OK || d.Up {
+		t.Fatalf("done: %+v", d)
+	}
+	for i, it := range offer.Items {
+		if it.Dir {
+			continue
+		}
+		want := big
+		if it.Path == "single.txt" {
+			want = "one"
+		}
+		if string(pieces[uint32(i)]) != want {
+			t.Fatalf("%s: %d bytes, want %d", it.Path, len(pieces[uint32(i)]), len(want))
+		}
+	}
+	// a request for an offer that was not made is answered, not obeyed
+	_ = assist.WriteJSON(a, assist.TypeFilesGet, assist.FilesRef{ID: "ghost"})
+	if d, _ := readFilesDone(t, a); d.OK {
+		t.Fatalf("no such offer: %+v", d)
+	}
+	// nothing on the clipboard: no offer follows a copy
+	_ = host.SetClipboardFiles(nil)
+	_ = assist.WriteFrame(a, assist.TypeClipGet, nil)
+	readUntil(t, a, assist.TypeClip)
+	_ = a.SetReadDeadline(time.Now().Add(400 * time.Millisecond))
+	for {
+		f, err := assist.ReadFrame(a)
+		if err != nil {
+			break
+		}
+		if f.Type == assist.TypeFilesOffer {
+			t.Fatal("an offer of nothing")
+		}
 	}
 }

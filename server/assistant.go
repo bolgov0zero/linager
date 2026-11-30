@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -263,7 +264,11 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		return
 	}
 	defer func() { _ = ws.CloseNow() }()
-	ws.SetReadLimit(assist.MaxClipFrame + 16) // a clipboard text is the largest thing that comes up
+	ws.SetReadLimit(max(assist.MaxClipFrame, assist.MaxFileChunk+64) + 16) // a clipboard text or a piece of a file is the largest thing that comes up
+	// files through the clipboard need the module "files" (the right to the files of the computer), as the file manager does; a person who
+	// only watches moves none
+	canFiles := !watch && a.moduleOpen(r, u, "files")
+	files := &assistFiles{}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
 	mode := "assistant"
@@ -328,6 +333,8 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 					a.audit(r, u, "assistant.type", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
 						"label": t.Label, "chars": utf8.RuneCountInString(t.Text), "after": t.After})
 				}
+			case assist.TypeFilesBegin, assist.TypeFileChunk, assist.TypeFilesEnd, assist.TypeFilesGet, assist.TypeFilesAbort:
+				ok = canFiles && isWindowsOS(s.OS) && files.fromBrowser(b[0], b[1:])
 			case assist.TypeMonitor:
 				_, err := assist.ParseMonitor(b[1:])
 				ok = err == nil
@@ -348,6 +355,11 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	forward := func(chunk []byte) error {
 		frames, err := re.Push(chunk)
 		for _, f := range frames {
+			if (f.Type == assist.TypeFilesOffer || f.Type == assist.TypeFileData || f.Type == assist.TypeFilesDone) && !files.fromHelper(f.Type, f.Data, canFiles, func(dir string, n int, bytes int64) {
+				a.audit(r, u, "assistant.files", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID, "direction": dir, "files": n, "bytes": bytes})
+			}) {
+				continue // the person has no right to files, or it is not a frame of the batch
+			}
 			bytesOut += int64(len(f.Data))
 			if werr := ws.Write(ctx, websocket.MessageBinary, append([]byte{f.Type}, f.Data...)); werr != nil {
 				return werr
@@ -512,4 +524,114 @@ func (a *Admin) assistantSas(w http.ResponseWriter, r *http.Request, u *store.Us
 		return
 	}
 	a.secCall(w, r, u, s, "assistant", "sas", "assistant.sas", map[string]any{"enable": req.Enable}, map[string]any{"enable": req.Enable}, 30*time.Second)
+}
+
+// assistFiles follows the batches of files of one Assistant window: what the operator announced (so that the pieces that come are
+// counted and the audit log says what was moved) and what the computer offered. It is used by two goroutines, so it has a lock.
+type assistFiles struct {
+	mu       sync.Mutex
+	upID     string
+	upItems  int
+	upBytes  int64
+	upSent   int64
+	offerID  string
+	offerN   int
+	offerTot int64
+	wanted   string // the offer the operator asked for
+	downGot  int64
+}
+
+// fromBrowser checks a frame of the operator and notes it; false drops it.
+func (f *assistFiles) fromBrowser(typ byte, b []byte) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch typ {
+	case assist.TypeFilesBegin:
+		begin, err := assist.ParseFilesBegin(b)
+		if err != nil {
+			return false
+		}
+		f.upID, f.upItems, f.upBytes, f.upSent = begin.ID, 0, 0, 0
+		for _, it := range begin.Items {
+			if !it.Dir {
+				f.upItems++
+				f.upBytes += it.Size
+			}
+		}
+		return true
+	case assist.TypeFileChunk:
+		_, data, err := assist.ParseChunk(b)
+		if err != nil || f.upID == "" {
+			return false
+		}
+		if f.upSent+int64(len(data)) > f.upBytes {
+			return false // more than was announced is not carried
+		}
+		f.upSent += int64(len(data))
+		return true
+	case assist.TypeFilesEnd, assist.TypeFilesAbort:
+		ref, err := assist.ParseFilesRef(b)
+		if err != nil {
+			return false
+		}
+		if typ == assist.TypeFilesAbort && ref.ID == f.upID {
+			f.upID = ""
+		}
+		return true
+	case assist.TypeFilesGet:
+		ref, err := assist.ParseFilesRef(b)
+		if err != nil || ref.ID != f.offerID {
+			return false
+		}
+		f.wanted, f.downGot = ref.ID, 0
+		return true
+	}
+	return false
+}
+
+// fromHelper checks a frame of the computer; report is called when a batch is whole. False drops the frame.
+func (f *assistFiles) fromHelper(typ byte, b []byte, allowed bool, report func(dir string, files int, bytes int64)) bool {
+	if !allowed {
+		return false
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch typ {
+	case assist.TypeFilesOffer:
+		var o assist.FilesOffer
+		if json.Unmarshal(b, &o) != nil || assist.CheckOffer(o) != nil {
+			return false
+		}
+		f.offerID, f.offerN, f.offerTot, f.wanted = o.ID, 0, o.Total, ""
+		for _, it := range o.Items {
+			if !it.Dir {
+				f.offerN++
+			}
+		}
+		return true
+	case assist.TypeFileData:
+		if f.wanted == "" || f.wanted != f.offerID {
+			return false // nothing was asked for
+		}
+		if f.downGot+int64(len(b))-4 > f.offerTot {
+			return false // more than was offered is not carried
+		}
+		f.downGot += int64(len(b)) - 4
+		return true
+	case assist.TypeFilesDone:
+		var d assist.FilesDone
+		if json.Unmarshal(b, &d) != nil {
+			return false
+		}
+		if d.OK && d.Up && d.ID == f.upID && f.upID != "" {
+			report("up", f.upItems, f.upBytes)
+			f.upID = ""
+		}
+		if d.OK && !d.Up && d.ID == f.wanted && f.wanted != "" {
+			report("down", f.offerN, f.downGot)
+			f.wanted = ""
+		}
+		return true
+	}
+	return false
 }

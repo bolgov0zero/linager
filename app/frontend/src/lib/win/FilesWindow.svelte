@@ -3,7 +3,7 @@
   import { serverApi } from '../api';
   import { t } from '../i18n.svelte';
   import { isWindows } from '../status';
-  import FilesView from '../server/FilesView.svelte';
+  import FilesDual from '../server/FilesDual.svelte';
 
   let { id, title, nativeWindows, start = '' }: { id: string; title: string; nativeWindows: boolean; start?: string } = $props();
   // the first folder: the one asked for, else the home of root (the agent works as root), on Windows the drive C:
@@ -18,4 +18,4 @@
   });
 </script>
 
-<div class="win-full">{#if first !== null}<FilesView {id} {title} {nativeWindows} start={first} win />{/if}</div>
+<div class="win-full">{#if first !== null}<FilesDual {id} {title} {nativeWindows} start={first} win />{/if}</div>

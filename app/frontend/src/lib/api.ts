@@ -335,6 +335,8 @@ export class ApiError extends Error {
 }
 
 let csrf = '';
+/** The token of this sign-in, for the calls that the application itself makes on the server (the transfers of files). */
+export const getCsrf = (): string => csrf;
 
 /** Called when the server no longer knows this client while the application is open (the session ended, the device was removed or refused). Set by the application. */
 let authLost: ((code: string) => void) | null = null;
@@ -852,6 +854,9 @@ export const desktopApi = {
   state: (id: string) => request<DesktopState>('GET', `api/servers/${enc(id)}/desktop/state`),
   enable: (id: string) => request<DesktopState>('POST', `api/servers/${enc(id)}/desktop/enable`, { confirm: true }),
   disable: (id: string) => request<DesktopState>('POST', `api/servers/${enc(id)}/desktop/disable`, { confirm: true }),
+  /** Reports files that went through the clipboard of the remote desktop (the audit log keeps it: the panel cannot see inside the RDP). */
+  filesReport: (id: string, direction: 'up' | 'down', files: number, bytes: number, first: string) =>
+    request<{ ok: boolean }>('POST', `api/servers/${enc(id)}/desktop/files`, { direction, files, bytes, first }),
 };
 
 // ---- the Assistant (the screen of a Windows session) ----

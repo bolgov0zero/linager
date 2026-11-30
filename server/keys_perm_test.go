@@ -20,12 +20,12 @@ func TestSecureKeyFilesClosesOpenKeys(t *testing.T) {
 		t.Fatalf("keys that InitKeys wrote are closed already: %v %v", fixed, err)
 	}
 	for _, n := range []string{"ca.key", "cmd.key"} {
-		if err := os.Chmod(filepath.Join(dir, n), 0o644); err != nil {
+		if err := os.Chmod(filepath.Join(dir, n), 0o644); err != nil { //nolint:gosec // the test makes the keys too open on purpose
 			t.Fatal(err)
 		}
 	}
 	_ = os.Remove(filepath.Join(dir, "agents-ec.key")) // a key that is not there is not an error
-	_ = os.Chmod(filepath.Join(dir, "ca.crt"), 0o644)  // a certificate is public: not touched
+	_ = os.Chmod(filepath.Join(dir, "ca.crt"), 0o644)  //nolint:gosec // a certificate is public: not touched
 	fixed, err := SecureKeyFiles(dir)
 	if err != nil || len(fixed) != 2 {
 		t.Fatalf("two open keys: %v %v", fixed, err)

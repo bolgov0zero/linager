@@ -27,6 +27,28 @@ export interface TrayEntry { server_id: string; name: string; modes: TrayMode[] 
 
 export type WindowKind = 'terminal' | 'note' | 'files' | 'manager' | 'editor' | 'rdp' | 'asst' | 'settings';
 
+/** A file or a folder of the disk of this computer, or of a server, as the two panels of the file manager list it. */
+export interface FsEntry { name: string; dir: boolean; size: number; mtime: number }
+export interface XferEndpoint { kind: 'local' | 'server'; id?: string }
+export interface XferRequest { from: XferEndpoint; from_dir: string; to: XferEndpoint; to_dir: string; names: string[]; csrf: string; policy?: 'ask' | 'replace' | 'skip' | 'both' }
+export interface XferSide { size: number; mtime: number }
+export interface XferJob {
+  id: number;
+  state: 'planning' | 'running' | 'waiting' | 'done' | 'failed' | 'cancelled';
+  title: string;
+  current: string;
+  total: number;
+  done: number;
+  files: number;
+  files_done: number;
+  skipped: number;
+  error?: string;
+  /** The question of a job that waits: a name that is already at the destination. */
+  conflict?: { name: string; src: XferSide; dst: XferSide };
+  started: number;
+  finished?: number;
+}
+
 export class NativeError extends Error {
   constructor(
     readonly status: number,
@@ -50,6 +72,23 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const native = {
   state: () => call<AppState>('GET', 'state'),
+  /** The disk of this computer for the second panel of the file manager: where to start, and a folder with its parent ('' at the top). */
+  fsHome: () => call<{ home: string; roots: string[]; sep: string }>('GET', 'fs/home'),
+  fsList: (path: string) => call<{ path: string; parent: string; entries: FsEntry[] }>('GET', `fs/list?path=${encodeURIComponent(path)}`),
+  fsMkdir: (path: string) => call<{ ok: boolean }>('POST', 'fs/mkdir', { path }),
+  /** Files copied on a remote computer: a batch is started, the files are handed over one by one (a folder with dir), and the batch is put on the clipboard of the system. */
+  clipFilesStart: () => call<{ token: string; max_bytes: number; max_files: number }>('POST', 'clipfiles'),
+  clipFilesPut: async (token: string, path: string, body: Blob | null): Promise<void> => {
+    const res = await fetch(`app/clipfiles/${token}?path=${encodeURIComponent(path)}${body ? '' : '&dir=1'}`, { method: 'PUT', body: body ?? undefined });
+    if (!res.ok) throw new NativeError(res.status, 'clipfiles');
+  },
+  clipFilesCommit: (token: string) => call<{ names: number }>('POST', `clipfiles/${token}/commit`),
+  /** The transfers between the two panels: the application moves the files, the page starts a job, watches it and answers its question. */
+  xferStart: (req: XferRequest) => call<XferJob>('POST', 'xfer', req),
+  xferList: () => call<{ jobs: XferJob[] }>('GET', 'xfer'),
+  xferResolve: (id: number, action: 'replace' | 'skip' | 'both', all: boolean) => call<{ ok: boolean }>('POST', `xfer/${id}/resolve`, { action, all }),
+  /** Stops a job that runs, or forgets one that is over. */
+  xferCancel: (id: number) => call<{ ok: boolean }>('DELETE', `xfer/${id}`),
   /** The loopback address that shows a web resource (a proxy through the server and its agent); reload: the page that was open last. */
   webOpen: (id: number, address: string, reload = false, tab = '', path = '', tls: { mode: string; pin: string } = { mode: 'off', pin: '' }) =>
     call<{ url: string }>('POST', 'web/open', { id, address, tls_mode: tls.mode, tls_pin: tls.pin, reload, tab, path }),
