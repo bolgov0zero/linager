@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { api, ApiError } from '../api';
+  import { api, ApiError, type WebCert } from '../api';
+  import CopyButton from '../CopyButton.svelte';
   import Icon from '../Icon.svelte';
   import { isAdmin } from '../me.svelte';
-  import { t } from '../i18n.svelte';
+  import { i18n, t } from '../i18n.svelte';
   import { native } from '../native';
   import { showToast } from '../toast';
-  import KeyPicker from '../keys/KeyPicker.svelte';
+  import WebKeyPanel from '../keys/WebKeyPanel.svelte';
   import { accountOf, type Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
   import { putWeb, resource } from './store.svelte';
@@ -113,6 +114,46 @@
   /** https, but the certificate is not checked: a man in the middle would not be seen. */
   const unchecked = $derived(secure && r?.tls_mode === 'off');
   const busy = $derived(!fail && phase !== 'ready');
+
+  // ---- the certificate: a click on the key of the route opens a card; the agent of the server reads the certificate again ----
+  let certOpen = $state(false);
+  let cert = $state<WebCert | null>(null);
+  let certState = $state<'idle' | 'busy' | 'none' | 'failed'>('idle');
+  async function toggleCert(): Promise<void> {
+    certOpen = !certOpen;
+    if (!certOpen || !secure || !r) return;
+    certState = 'busy';
+    try {
+      cert = (await api.webProbe(r.server_id, r.address)).cert;
+      certState = cert ? 'idle' : 'none';
+    } catch {
+      cert = null;
+      certState = 'failed';
+    }
+  }
+  /** What the certificate says against the way it is judged: the pinned fingerprint must be the one that is shown now. */
+  const certVerdict = $derived.by((): { tone: 'ok' | 'bad' | 'warn'; key: string } | null => {
+    if (!cert || !r) return null;
+    if (r.tls_mode === 'pin') return cert.pin === r.tls_pin ? { tone: 'ok', key: 'web.cert.pinOk' } : { tone: 'bad', key: 'web.cert.pinBad' };
+    if (r.tls_mode === 'verify') return cert.valid ? { tone: 'ok', key: 'web.cert.verifyOk' } : { tone: 'bad', key: 'web.cert.verifyBad' };
+    return { tone: 'warn', key: 'web.cert.offNote' };
+  });
+  const certDate = (iso: string): string => (iso ? new Date(iso).toLocaleDateString(i18n.locale, { year: 'numeric', month: 'long', day: 'numeric' }) : '—');
+  $effect(() => {
+    if (!certOpen) return;
+    const close = (e: MouseEvent): void => {
+      if (!(e.target as Element | null)?.closest('.wcert-w')) certOpen = false;
+    };
+    const esc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') certOpen = false;
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  });
   const serverDot = $derived(busy ? 'chk' : fail === 'proxy_off' || fail === 'offline' ? 'off' : 'ok');
 
   /** Connects: says to the server that the resource is opened (the journal), asks the agent whether it answers, starts the proxy. */
@@ -165,12 +206,36 @@
       <span class="sb" title={t('web.route.via', { server: r?.server_name ?? '' })}><span class="dot {serverDot}"></span>{r?.server_name ?? ''}</span>
       <span class="ln {lines[1]}"></span>
       <span class="rt-end" class:ok={!fail && phase === 'ready'} class:bad={!!fail} title={r?.name ?? ''}><Icon name="globe" size={16} /></span>
-      <span class="sb sch" title={!secure ? t('web.scheme.http') : unchecked ? t('web.scheme.httpsOff') : t('web.scheme.https')}><Icon name="key-round" size={13} /><span class="dot" class:crit={!secure} class:warn={unchecked}></span></span>
+      <span class="wcert-w">
+        <button class="sb sch" type="button" aria-expanded={certOpen} title={!secure ? t('web.scheme.http') : unchecked ? t('web.scheme.httpsOff') : t('web.scheme.https')} onclick={() => void toggleCert()}><Icon name="key-round" size={13} /><span class="dot" class:crit={!secure} class:warn={unchecked}></span></button>
+        {#if certOpen}
+          <div class="wcert" role="dialog" aria-label={t('web.cert.title')}>
+            <h4>{t('web.cert.title')}</h4>
+            {#if !secure}
+              <p class="bad">{t('web.cert.http')}</p>
+            {:else}
+              <p class="dim">{t('web.cert.mode')}: <b>{t(`web.cert.mode.${r?.tls_mode ?? 'off'}`)}</b></p>
+              {#if certState === 'busy'}<p class="dim">{t('dash.loading')}</p>
+              {:else if certState === 'failed'}<p class="bad">{t('web.cert.failed')}</p>
+              {:else if certState === 'none' || !cert}<p class="bad">{t('web.cert.none')}</p>
+              {:else}
+                <dl>
+                  <div><dt>{t('web.cert.subject')}</dt><dd>{cert.subject || '—'}</dd></div>
+                  <div><dt>{t('web.cert.issuer')}</dt><dd>{cert.issuer || '—'}</dd></div>
+                  <div><dt>{t('web.cert.until')}</dt><dd>{certDate(cert.not_after)}</dd></div>
+                  <div><dt>{t('web.cert.pin')}</dt><dd class="mono">{cert.pin}<CopyButton text={cert.pin} label={t('web.cert.pin')} /></dd></div>
+                </dl>
+                {#if certVerdict}<p class="verdict {certVerdict.tone}">{t(certVerdict.key)}</p>{/if}
+              {/if}
+              <small class="dim">{t('web.cert.note')}</small>
+            {/if}
+          </div>
+        {/if}
+      </span>
     </div>
     <span class="grow"></span>
     {#if url && !fail}
-      {#if form.found}<KeyPicker serverId={r?.server_id ?? ''} resourceId={resId} use="web" variant="icon" title={t('web.key')} onact={fillKey} />
-      {:else}<button class="btn sm icon" type="button" disabled title={t('web.key.none')} aria-label={t('web.key.none')}><Icon name="key-round" size={14} /></button>{/if}
+      <WebKeyPanel serverId={r?.server_id ?? ''} resourceId={resId} canFill={form.found} onact={fillKey} />
     {/if}
     {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
     <div class="wzoom" role="group" aria-label={t('web.zoom')}>

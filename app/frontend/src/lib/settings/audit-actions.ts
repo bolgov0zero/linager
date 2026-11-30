@@ -1,7 +1,7 @@
 /** Known audit action keys. Each one has an `st.audit.action.<key>` translation; other keys are shown raw. */
 export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'auth.login', 'auth.logout', 'auth.totp.enable', 'auth.totp.disable', 'auth.recovery.regenerate',
-  'user.create', 'user.delete', 'user.password.change', 'user.password.reset', 'user.2fa.reset',
+  'user.create', 'user.rename', 'user.disable', 'user.enable', 'user.notify', 'user.delete', 'user.password.change', 'user.password.reset', 'user.2fa.reset',
   'security.session.terminate',
   'hostuser.add', 'hostuser.update', 'hostuser.delete', 'hostuser.password', 'hostuser.kill',
   'snippet.create', 'snippet.update', 'snippet.delete', 'snippet.order', 'snippet.run',
@@ -16,7 +16,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'update.check', 'update.channel', 'update.prefetch', 'update.cache.prune', 'update.server', 'update.agents',
   'stream.open', 'stream.close',
   'desktop.open', 'desktop.close', 'desktop.enable', 'desktop.disable',
-  'assistant.open', 'assistant.close', 'assistant.settings', 'assistant.sas',
+  'assistant.open', 'assistant.close', 'assistant.settings', 'assistant.operators', 'assistant.sas',
   'metrics.export',
   'dashboard.add', 'dashboard.remove', 'dashboard.reorder',
   'group.create', 'group.rename', 'group.delete', 'group.assign', 'group.move',

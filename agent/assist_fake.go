@@ -23,7 +23,8 @@ type fakeHost struct {
 	locked     bool
 	clip       string
 	showCursor bool
-	typed      []string // what TypeText was asked to type, "text|after"
+	typed      []string        // what TypeText was asked to type, "text|after"
+	notices    []assist.Notice // what ShowNotice was told, in order
 }
 
 const (
@@ -201,3 +202,10 @@ func fakeAssistStream(log *slog.Logger) StreamFunc {
 
 // FakeAssistStream is the Assistant of a drawn desktop, for the tests of the panel and for the simulator.
 func FakeAssistStream() StreamFunc { return fakeAssistStream(nil) }
+
+// ShowNotice keeps what the panel told, so that the tests can read it.
+func (f *fakeHost) ShowNotice(n assist.Notice) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notices = append(f.notices, n)
+}

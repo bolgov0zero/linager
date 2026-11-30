@@ -6,6 +6,7 @@
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
   import { asstDisplayKey, parseAsstDisplay, type AsstDisplay } from '../display-pref';
+  import { canControlAssistant } from '../me.svelte';
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
   import AssistantBadge from './AssistantBadge.svelte';
@@ -21,8 +22,10 @@
 
   // The Assistant of a computer: the bar (the session, the display, Ctrl+Alt+Del, the menu), the screen and the line under it.
   // Used in a Console tab and on the server page. A hidden pane stops the pictures (paused).
-  let { serverId, name, online, paused = false, nativeWindows = false, onwindow }: { serverId: string; name: string; online: boolean; paused?: boolean; nativeWindows?: boolean; onwindow?: () => void } = $props();
+  let { serverId, name, online, paused = false, nativeWindows = false, onwindow, watch = false }: { serverId: string; name: string; online: boolean; paused?: boolean; nativeWindows?: boolean; onwindow?: () => void; /** Opened to watch only (the window of the menu item for watching). */ watch?: boolean } = $props();
 
+  /** Only the picture: asked for, or the person was not given the control. */
+  const watching = $derived(watch || !canControlAssistant());
   let phase = $state<AssistPhase>('connecting');
   let info = $state<AssistInfo | null>(null);
   let peers = $state<string[]>([]);
@@ -115,6 +118,13 @@
       ...mons.map((m, i) => ({ key: `mon${i}`, icon: 'monitor', label: `${t('assist.monitorN', { n: i + 1 })}${m.primary ? ` (${t('assist.monitorPrimary')})` : ''} · ${m.w}×${m.h}`, selected: picked === i, separated: i === 0, onselect: () => s?.selectMonitor(i) })),
       { key: 'monall', icon: 'monitor', label: t('assist.monitorAll'), selected: picked === -1, onselect: () => s?.selectMonitor(-1) },
     ];
+    if (watching) {
+      return [
+        ...monitors,
+        { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, separated: monitors.length > 0, onselect: toggleAssistInfo },
+        { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
+      ];
+    }
     return [
       ...(linux ? [] : [{ key: 'tm', icon: 'activity', label: t('assist.taskManager'), hint: 'Ctrl+Shift+Esc', onselect: () => s?.combo(['ControlLeft', 'ShiftLeft', 'Escape']) }]),
       { key: 'win', icon: 'layout-grid', label: t('assist.winKey'), hint: 'Win', onselect: () => s?.winKey() },
@@ -129,7 +139,7 @@
       { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
     ];
   });
-  const canType = $derived(live && !linux && isSignInDesktop(info?.desktop));
+  const canType = $derived(live && !watching && !linux && isSignInDesktop(info?.desktop));
   /** Types the login, the password, or both (login, Tab, password, Enter) of a key on the sign-in or UAC screen. */
   function typeKey(e: Entry, action: 'login' | 'password' | 'signin'): void {
     const s = screen;
@@ -143,14 +153,14 @@
 {#snippet bar()}
     <span class="dot" class:ok={online && phase === 'open'}></span>
     <b>{t('assist.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
-    {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
+    {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} />{t('assist.watch')}</span>{/if}{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
     <span class="grow"></span>
     {#if online}
       <button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>
       <button class="btn sm icon" type="button" title={t('assist.display')} aria-label={t('assist.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
       {#if live}
         {#if canType}<KeyPicker {serverId} use="uac" variant="icon" title={t('keys.act.title')} onact={typeKey} />{/if}
-        {#if !linux}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
+        {#if !linux && !watching}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
         <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
       {/if}
     {/if}
@@ -165,8 +175,8 @@
   {#if !online}<p class="dim pad">{t('assist.offline')}</p>
   {:else}
     <div class="asst-box">
-      <div class="asst-screen"><AssistantSessionView {serverId} {session} bind:phase bind:info bind:peers bind:this={screen} /></div>
-      {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={() => (quality = true)} />{/if}
+      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} /></div>
+      {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={watching ? undefined : () => (quality = true)} />{/if}
     </div>
   {/if}
 </div>

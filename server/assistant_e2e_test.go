@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -77,5 +78,89 @@ func TestAssistantRights(t *testing.T) {
 	var n int
 	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action='assistant.settings'`).Scan(&n); err != nil || n < 2 {
 		t.Errorf("the journal records the changes of the settings: %d %v", n, err)
+	}
+}
+
+// The number of operators per session is one setting of the whole system: only an administrator reads and changes it, one
+// operator is the default, and what is outside 1..4 is refused.
+func TestAssistantOperatorsSetting(t *testing.T) {
+	base, _ := startAccountsServer(t)
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "helper", "password": "operator-long-password", "role": "operator",
+		"modules": []string{"assistant"}}, nil); c != 200 {
+		t.Fatalf("create: %d", c)
+	}
+	var got struct {
+		Operators int `json:"operators"`
+		Max       int `json:"max"`
+	}
+	if c := admin.do("GET", "/api/assistant/operators", nil, &got); c != 200 || got.Operators != 1 || got.Max != assist.MaxOperators {
+		t.Fatalf("the default: %d %+v", c, got)
+	}
+	for _, n := range []int{0, -1, assist.MaxOperators + 1} {
+		if c := admin.do("PUT", "/api/assistant/operators", map[string]any{"operators": n}, nil); c != http.StatusUnprocessableEntity {
+			t.Errorf("%d operators: %d, want 422", n, c)
+		}
+	}
+	if c := admin.do("PUT", "/api/assistant/operators", map[string]any{"operators": 3}, nil); c != 200 {
+		t.Fatalf("save: %d", c)
+	}
+	if c := admin.do("GET", "/api/assistant/operators", nil, &got); c != 200 || got.Operators != 3 {
+		t.Fatalf("saved: %d %+v", c, got)
+	}
+	op := mustLogin(t, base, "helper", "operator-long-password")
+	if c := op.do("GET", "/api/assistant/operators", nil, nil); c != 403 {
+		t.Errorf("an operator reads it: %d, want 403", c)
+	}
+	if c := op.do("PUT", "/api/assistant/operators", map[string]any{"operators": 2}, nil); c != 403 {
+		t.Errorf("an operator saves it: %d, want 403", c)
+	}
+}
+
+// The two ways to open the Assistant are two modules: "assistant" controls the computer, "assistant_view" only watches. An operator
+// gets the way that was given, an administrator has both, and the settings of the picture stay with the one who controls.
+func TestAssistantWatchModule(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	var id string
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('ws','ws','10.0.0.2','\x01','Windows 11','0.4.0',1) RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	for login, mods := range map[string][]string{"driver": {"assistant"}, "watcher": {"assistant_view"}, "both": {"assistant", "assistant_view"}} {
+		if c := admin.do("POST", "/api/users", map[string]any{"login": login, "password": "operator-long-password", "role": "operator",
+			"servers": []string{id}, "modules": mods}, nil); c != 200 {
+			t.Fatalf("create %s: %d", login, c)
+		}
+	}
+	// the server has no agent here: a request that passes the rights ends at "the agent is offline"
+	const open = "/api/servers/%s/assistant?session=console"
+	for _, tc := range []struct {
+		login       string
+		control     int
+		watch       int
+		setSettings int
+	}{
+		{"driver", 503, 403, 200},
+		{"watcher", 403, 503, 403},
+		{"both", 503, 503, 200},
+	} {
+		c := mustLogin(t, base, tc.login, "operator-long-password")
+		if code := c.do("GET", fmt.Sprintf(open, id), nil, nil); code != tc.control {
+			t.Errorf("%s opens to control: %d, want %d", tc.login, code, tc.control)
+		}
+		if code := c.do("GET", fmt.Sprintf(open, id)+"&mode=watch", nil, nil); code != tc.watch {
+			t.Errorf("%s opens to watch: %d, want %d", tc.login, code, tc.watch)
+		}
+		if code := c.do("PUT", "/api/servers/"+id+"/assistant/settings", assist.DefaultSettings(), nil); (code == 200) != (tc.setSettings == 200) {
+			t.Errorf("%s saves the picture settings: %d", tc.login, code)
+		}
+		if code := c.do("GET", "/api/servers/"+id+"/assistant/settings", nil, nil); code != 200 {
+			t.Errorf("%s reads the picture settings: %d", tc.login, code)
+		}
+	}
+	if c := admin.do("GET", fmt.Sprintf(open, id)+"&mode=watch", nil, nil); c != 503 {
+		t.Errorf("an administrator opens to watch: %d, want 503 (no agent here)", c)
 	}
 }

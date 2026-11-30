@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linager · макет: панель ключа веб-ресурса</title>
+<!-- Mockup of the key panel of a web resource (the chosen variant: a list and the card of the key). The button "key" of the route is
+     always active now (it was active only when the page had a login form). The panel opens under the button. It is a small password
+     manager: the keys of the open vault that fit the resource, each with the login and the password to copy (and paste by hand) and
+     the buttons that fill the form of the page. A locked vault shows the window of unlocking that the application has now (a single
+     field under the button). Nothing here is wired to the application. Same tokens, fonts and icons as index.html (variant A). -->
+<link rel="stylesheet" href="style.css">
+<style>
+body{padding:22px 26px 70px;overflow:auto;height:auto}
+h1{font-size:18px;margin:0 0 4px}.lead{color:var(--text2);max-width:900px;margin:0 0 14px;line-height:1.55}
+.ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:10px 12px;margin-bottom:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);position:sticky;top:0;z-index:40}
+.ctl label{display:flex;align-items:center;gap:8px;color:var(--text2);font-size:12.5px}
+.var{max-width:980px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+.var>p{margin:0;padding:9px 12px 11px;color:var(--text2);font-size:12.5px;line-height:1.5;border-top:1px solid var(--border)}
+
+/* the pane of the web resource: the route, and the frame with the page that has a login form */
+.pane{position:relative;height:440px;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.route{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;flex:none;border-bottom:1px solid var(--border);background:var(--bg2);position:relative}
+.rt{display:flex;align-items:center;gap:6px;color:var(--text2);font-size:12px}
+.rt-end{width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:8px;background:var(--surface);color:var(--ok-t)}
+.rt .ln{width:26px;height:2px;border-radius:1px;background:var(--ok)}
+.rt .sb{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:1px solid var(--border-h);border-radius:6px;background:var(--surface);color:var(--text2);font-size:12px}
+.rt .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.route .grow{flex:1}
+.kw{position:relative}
+.kbtn{position:relative}
+.kbtn[data-state=open]::after,.kbtn[data-state=locked]::after{content:"";position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--bg2)}
+.kbtn[data-state=open]::after{background:var(--ok)}.kbtn[data-state=locked]::after{background:var(--text3)}
+.kbtn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-t)}
+.page{flex:1;position:relative;display:grid;place-items:center;background:#f4f5f7;color:#1c2330;overflow:hidden}
+.page .card{width:250px;padding:20px;border-radius:10px;background:#fff;box-shadow:0 8px 30px rgba(20,30,60,.12);display:flex;flex-direction:column;gap:10px;font-family:system-ui,sans-serif}
+.page .card h5{margin:0 0 4px;font-size:15px}.page .card i{display:block;height:30px;border:1px solid #d5d9e0;border-radius:6px;background:#fff;font-style:normal;color:#8a93a3;font-size:12px;line-height:28px;padding:0 9px}
+.page .card i.fill{color:#1c2330;border-color:#6aa8ff;box-shadow:0 0 0 2px rgba(59,130,246,.18)}
+.page .card u{display:block;height:30px;border-radius:6px;background:#2563eb;text-decoration:none;color:#fff;text-align:center;font-size:12.5px;line-height:30px}
+.page .nolf{width:250px;text-align:center;color:#6b7482;font:13px system-ui,sans-serif;line-height:1.5}
+
+/* the panel: opens under the key button and ends at its right edge, over the page (the page does not move) */
+.kp{position:absolute;top:calc(100% + 6px);right:-30px;z-index:20;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:var(--radius);box-shadow:var(--shadow-pop);font-size:12.5px;line-height:1.4;color:var(--text);display:flex;overflow:hidden}
+.kp .find{display:flex;align-items:center;gap:7px;height:32px;margin:8px;padding:0 9px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text3)}
+.kp .find input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;outline:none}
+.kp .none{padding:18px 14px;text-align:center;color:var(--text3);line-height:1.5}
+.hint{color:var(--text3);font-size:11.5px}
+.ib{display:inline-grid;place-items:center;width:26px;height:26px;border:0;border-radius:5px;background:none;color:var(--text2);flex:none;position:relative}
+.ib:hover{background:var(--hover);color:var(--text)}.ib.ok{color:var(--ok-t)}
+.ib .cd{position:absolute;right:-2px;bottom:-3px;font:600 8.5px var(--mono);color:var(--ok-t);background:var(--pop-bg);border-radius:4px;padding:0 2px}
+.pw{font-family:var(--mono);letter-spacing:.14em;color:var(--text2)}
+.disabled{opacity:.45;pointer-events:none}
+
+/* the list and the card */
+.kB{width:560px;height:360px}
+.kB .ls{width:204px;flex:none;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.kB .ls .scroll{flex:1;min-height:0;overflow:auto;padding:2px 0 12px}
+.kB .ls .gh{padding:8px 16px 3px;color:var(--text3);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.kB .ls .it{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;margin:1px 8px;border-radius:var(--radius-sm);cursor:default}
+.kB .ls .it:hover{background:var(--hover)}.kB .ls .it.on{background:var(--accent-soft)}
+.kB .ls .it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.kB .ls .ft{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 14px;border-top:1px solid var(--border);color:var(--text3);font-size:11.5px}
+.kB .ls .ft .grow{flex:1}
+.kB .dt{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.kB .dt h4{margin:14px 14px 2px;font-size:14px}.kB .dt .sub{margin:0 14px 10px;color:var(--text3);font-size:11.5px}
+.kB .f{display:grid;grid-template-columns:78px 1fr auto;align-items:center;gap:6px;margin:0 14px;padding:6px 0;border-top:1px solid var(--border)}
+.kB .f dt{color:var(--text3)}.kB .f dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:12px}
+.kB .acts{margin:auto 14px 14px;display:flex;gap:6px}
+.kB .acts .btn{flex:1;justify-content:center}
+.kB .note{margin:0 14px 8px}
+
+/* the window of unlocking that the application has now (KeyOpenForm, compact): one box, a small popover */
+.kc-pop{width:320px;padding:4px 4px 4px 10px;flex-direction:column}
+.kc{position:relative;display:flex;flex-direction:column;gap:4px}
+.kc-box{display:flex;align-items:center;gap:8px}.kc-ic{flex:none;display:grid;color:var(--accent-t)}.kc-ic.dim{color:var(--text3)}
+.kc-in{flex:1;min-width:0;height:30px;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:13px}
+.kc-pick{flex:1;min-width:0;height:30px;border:0;background:none;color:var(--text);font:500 13px var(--sans);text-align:left;padding:0}
+.kc-dots{flex:none;width:26px;height:30px;display:grid;place-items:center;border:0;border-radius:5px;background:none;color:var(--text2)}
+.kc-go{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1px solid #2563eb;border-radius:6px;background:linear-gradient(180deg,#4c97ff,#2563eb);color:#fff;opacity:.55}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:7px 12px;border-radius:8px;background:#0b0c0f;border:1px solid var(--border-hh);color:var(--text);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap;z-index:9}
+.toast b{color:var(--ok-t);font-weight:600}
+</style>
+</head>
+<body>
+<h1>Панель ключа веб-ресурса</h1>
+<p class="lead">Выбран вариант B: слева ключи, справа карточка выбранного. Панель открывается под кнопкой ключа в маршруте и не сдвигает страницу; кнопка ключа активна всегда. У логина и пароля есть копирование (после него идёт отсчёт 30 секунд до очистки буфера), у пароля ещё показ глазом; «Войти», «Только логин» и «Только пароль» заполняют форму на странице и неактивны, если формы там нет. Если хранилище закрыто, под кнопкой то же окно разблокировки, что и сейчас. Переключатели меняют состояние; кнопки внутри панели отвечают.</p>
+
+<div class="ctl">
+  <label>Хранилище
+    <span class="seg" id="vault"><button data-v="open" class="on">Открыто</button><button data-v="locked">Закрыто</button><button data-v="nofile">Файл не выбран</button></span>
+  </label>
+  <label>Страница
+    <span class="seg" id="form"><button data-v="yes" class="on">Есть форма входа</button><button data-v="no">Нет формы</button></span>
+  </label>
+  <label>Ключей для ресурса
+    <span class="seg" id="keys"><button data-v="3" class="on">3</button><button data-v="1">1</button><button data-v="0">нет</button></span>
+  </label>
+  <label>Выбран
+    <span class="seg" id="sel"><button data-v="0" class="on">первый</button><button data-v="2">последний</button></span>
+  </label>
+</div>
+
+<section class="var" id="var"></section>
+
+<script src="icons.js"></script>
+<script>
+const EXTRA={
+  eye:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  'eye-off':'<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>'
+};
+const ic=(n,s=14)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${window.ICONS[n]||EXTRA[n]||''}</svg>`;
+const KEYS=[
+  {id:1,name:'Grafana: admin',login:'admin',scope:'here',pw:'Gr4fana-2026!',note:'Админ-доступ к панели мониторинга'},
+  {id:2,name:'Мониторинг: оператор',login:'ops.reader',scope:'group',pw:'reader-only-7',note:'Только чтение'},
+  {id:3,name:'Общий веб-вход',login:'DOMAIN\\s.ivanova',scope:'all',pw:'x9!QmTz2pL',note:''}
+];
+const SCOPE={here:'Для Grafana',group:'Для папки «Мониторинг»',all:'Для всех'};
+const st={vault:'open',form:'yes',keys:3,sel:0,copied:{},eye:{}};
+const keys=()=>KEYS.slice(0,st.keys);
+const copy=(k,what)=>{const id=k+what;const c=st.copied[id];return `<button class="ib ${c?'ok':''}" data-copy="${id}" title="Скопировать ${what==='l'?'логин':'пароль'}">${ic(c?'check':'copy',14)}${c&&what==='p'?`<span class="cd">${c}</span>`:''}</button>`};
+const fillDis=()=>st.form==='no'?'disabled':'';
+const noKeys=()=>`<div class="none">Для этого ресурса ключей нет.<br><span class="hint">Создайте ключ в «Ключах» и привяжите его к серверу или папке.</span></div>`;
+
+function openPanel(){
+  const l=keys();
+  if(!l.length)return `<div class="kp kB"><div class="ls"><div class="find">${ic('search',14)}<input placeholder="Найти"></div><div class="scroll"></div><div class="ft">${ic('lock-open',12)}<span>14 мин</span><span class="grow"></span><button class="btn xs" style="width:auto;padding:0 7px" title="Закрыть хранилище">Закрыть</button></div></div><div class="dt">${noKeys()}</div></div>`;
+  const k=l[Math.min(st.sel,l.length-1)];
+  let list='',last='';
+  l.forEach((x,i)=>{if(x.scope!==last){list+=`<div class="gh">${SCOPE[x.scope]}</div>`;last=x.scope}list+=`<div class="it ${x===k?'on':''}" data-sel="${i}">${ic('key-round',14)}<span>${x.name}</span></div>`});
+  return `<div class="kp kB"><div class="ls"><div class="find">${ic('search',14)}<input placeholder="Найти"></div><div class="scroll">${list}</div>
+    <div class="ft">${ic('lock-open',12)}<span style="white-space:nowrap" title="Автоблокировка через 14 минут">14 мин</span><span class="grow"></span><button class="btn xs" style="width:auto;padding:0 7px" title="Закрыть хранилище">Закрыть</button></div></div>
+  <div class="dt"><h4>${k.name}</h4><p class="sub">${SCOPE[k.scope]}</p>
+    <dl class="f"><dt>Логин</dt><dd>${k.login}</dd>${copy(k.id,'l')}</dl>
+    <dl class="f"><dt>Пароль</dt><dd class="pw">${st.eye[k.id]?k.pw:'••••••••••'}</dd><span style="display:flex"><button class="ib" data-eye="${k.id}" title="Показать пароль">${ic(st.eye[k.id]?'eye-off':'eye',14)}</button>${copy(k.id,'p')}</span></dl>
+    ${k.note?`<dl class="f"><dt>Заметка</dt><dd style="font-family:var(--sans);color:var(--text2)">${k.note}</dd><span></span></dl>`:''}
+    ${st.form==='no'?`<p class="hint note">На странице нет формы входа: логин и пароль можно скопировать и вставить самому.</p>`:''}
+    <div class="acts ${fillDis()}"><button class="btn" title="Логин и Tab">Только логин</button><button class="btn" title="Пароль и Enter">Только пароль</button><button class="btn primary" title="Логин, Tab, пароль, Enter">Войти</button></div></div></div>`;
+}
+/* the unlocking window as the application has it: the file is remembered (a field for the phrase) or not chosen (a button) */
+function lockedPanel(){
+  const has=st.vault==='locked';
+  return `<div class="kp kc-pop"><form class="kc"><div class="kc-box">${has
+    ?`<span class="kc-ic">${ic('lock',15)}</span><input class="kc-in" type="password" placeholder="Фраза для linager-keys.lvault"><button class="kc-dots" type="button" title="Другой файл или забыть файл">${ic('ellipsis',15)}</button>`
+    :`<span class="kc-ic dim">${ic('folder',15)}</span><button class="kc-pick" type="button">Выбрать файл ключей</button>`}<button class="kc-go" type="button" title="Разблокировать">${ic('arrow-right',16)}</button></div></form></div>`;
+}
+function draw(){
+  const frame=st.form==='yes'?`<div class="card"><h5>Вход в Grafana</h5><i class="fill">${st.vault==='open'&&st.keys?'admin':'Логин'}</i><i>${st.vault==='open'&&st.keys?'••••••••':'Пароль'}</i><u>Войти</u></div>`:`<div class="nolf">Страница ресурса без формы входа<br>(вход через заголовок или внешний сервис)</div>`;
+  const panel=st.vault==='open'?openPanel():lockedPanel();
+  document.getElementById('var').innerHTML=`<div class="pane"><div class="route"><div class="rt"><span class="rt-end">${ic('monitor',14)}</span><span class="ln"></span><span class="sb"><span class="dot"></span>mon-01</span><span class="ln"></span><span class="rt-end">${ic('globe',14)}</span><span class="sb">${ic('key-round',12)}<span class="dot"></span></span></div><span class="grow"></span>
+    <span class="kw"><button class="btn sm icon kbtn on" data-state="${st.vault==='open'?'open':'locked'}" title="Ключи" aria-label="Ключи">${ic('key-round',14)}</button>${panel}</span>
+    <button class="btn sm icon">${ic('external-link',14)}</button><button class="btn sm icon">${ic('refresh-cw',14)}</button></div>
+    <div class="page">${frame}</div>${Object.keys(st.copied).length?`<div class="toast"><b>Скопировано.</b> Буфер очистится через 30 с</div>`:''}</div>
+    <p>Панель открывается под кнопкой и выровнена по её правому краю (при другой ширине окна сдвигается, чтобы не выйти за край). Клик мимо или Esc закрывают её.</p>`;
+  bind();
+}
+let timer=null;
+function bind(){
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{
+    st.copied={};st.copied[b.dataset.copy]=30;draw();clearInterval(timer);
+    timer=setInterval(()=>{const id=Object.keys(st.copied)[0];if(!id){clearInterval(timer);return}
+      st.copied[id]--;if(st.copied[id]<=0){st.copied={};clearInterval(timer)}draw()},1000)});
+  document.querySelectorAll('[data-eye]').forEach(b=>b.onclick=()=>{st.eye[b.dataset.eye]=!st.eye[b.dataset.eye];draw()});
+  document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{st.sel=+b.dataset.sel;draw()});
+}
+const seg=(id,key,conv)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.onclick=()=>{st[key]=conv?conv(b.dataset.v):b.dataset.v;document.querySelectorAll(`#${id} button`).forEach(x=>x.classList.toggle('on',x===b));draw()});
+seg('vault','vault');seg('form','form');seg('keys','keys',Number);seg('sel','sel',Number);
+draw();
+</script>
+</body>
+</html>

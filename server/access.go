@@ -14,13 +14,14 @@ import (
 //	admin       administrators only
 //	srv         any role, on a server the user may see (the overview and the metrics)
 //	srv:<mod>   administrators, and operators who were given the module, on a server they may see
+//	            (srv:a|b: operators who were given any of the modules)
 //	srv:admin   administrators only, on a server of the path (delete, reboot, move to a group)
 //	mod:<mod>   administrators and operators who were given the module (not tied to a server)
 //
 // The auditor only reaches "any" and "srv" routes, which are reads or the own data of the user.
 
 // OperatorModules are the agent modules that can be given to an operator, in display order.
-var OperatorModules = []string{"terminal", "desktop", "assistant", "files", "services", "apt", "processes", "programs", "logs", "disk", "network", "firewall", "security", "users", "docker"}
+var OperatorModules = []string{"terminal", "desktop", "assistant", "assistant_view", "files", "services", "apt", "processes", "programs", "logs", "disk", "network", "firewall", "security", "users", "docker"}
 
 // RootModules give the access of root on the host, whatever the panel forbids elsewhere.
 var RootModules = []string{"terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker"}
@@ -62,7 +63,7 @@ func (a *Admin) guard(spec string, next func(http.ResponseWriter, *http.Request,
 				jsonErr(w, http.StatusNotFound, "server not found") // a server the user may not see does not exist for them
 				return
 			}
-			if mod != "" && !a.moduleOpen(r, u, mod) {
+			if mod != "" && !a.anyModuleOpen(r, u, mod) {
 				jsonErr(w, http.StatusForbidden, "forbidden")
 				return
 			}
@@ -97,6 +98,16 @@ func (a *Admin) moduleOpen(r *http.Request, u *store.User, module string) bool {
 	case store.RoleOperator:
 		ok, err := a.DB.ModuleAllowed(r.Context(), u.ID, module)
 		return err == nil && ok
+	}
+	return false
+}
+
+// anyModuleOpen is moduleOpen for a rule that names several modules separated by "|": one of them is enough.
+func (a *Admin) anyModuleOpen(r *http.Request, u *store.User, modules string) bool {
+	for _, m := range strings.Split(modules, "|") {
+		if a.moduleOpen(r, u, m) {
+			return true
+		}
 	}
 	return false
 }

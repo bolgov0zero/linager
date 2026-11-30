@@ -54,5 +54,6 @@ test('the dialog of a binding says what it shows, in both languages', () => {
   const edit = readFileSync(new URL('./KeyEditModal.svelte', import.meta.url), 'utf8');
   assert.match(edit, /<KeyBindModal \{dir\} \{type\}/);
   assert.match(edit, /onclick=\{\(\) => setType\(ty\)\}/);
-  assert.match(readFileSync(new URL('../web/WebPane.svelte', import.meta.url), 'utf8'), /resourceId=\{resId\} use="web"/);
+  assert.match(readFileSync(new URL('../web/WebPane.svelte', import.meta.url), 'utf8'), /<WebKeyPanel serverId=\{r\?\.server_id \?\? ''\} resourceId=\{resId\}/);
+  assert.match(readFileSync(new URL('./WebKeyPanel.svelte', import.meta.url), 'utf8'), /sectionsFor\(\$vault\.entries, target, known, 'web'\)/);
 });

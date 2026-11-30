@@ -3,7 +3,7 @@
   import { api, ApiError, type Group, type TlsMode, type UserRow, type WebProbe, type WebResource } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
   import { errorText } from '../errors';
-  import { flatten } from '../folders';
+  import { flatten, folderOptions } from '../folders';
   import { t } from '../i18n.svelte';
   import Icon from '../Icon.svelte';
   import Modal from '../Modal.svelte';
@@ -22,6 +22,9 @@
   let serverId = $state(resource?.server_id ?? '');
   // svelte-ignore state_referenced_locally
   let address = $state(resource?.address ?? '');
+  // the folder: '' is the folder of the server (the default), else the id of a folder
+  // svelte-ignore state_referenced_locally
+  let folder = $state(resource?.own_group_id != null ? String(resource.own_group_id) : '');
   // svelte-ignore state_referenced_locally
   let access = $state<number[]>(resource ? [...resource.access] : []);
   let servers = $state<{ id: string; name: string; os: string; group_id: number | null; online: boolean; proxy_enabled: boolean }[]>([]);
@@ -75,6 +78,8 @@
       .sort((a, b) => a.b.localeCompare(b.b));
   });
   // the list shows its first item when nothing is chosen, so an empty choice has an item of its own; a single server is chosen at once
+  /** The folders to choose from; the first entry is the folder of the server the resource is opened through. */
+  const folderChoices = $derived(folderOptions(groups, t('web.form.folderServer'), ''));
   const choices = $derived(serverId ? options : [{ v: '', t: t('web.form.pickServer'), i: 'server' }, ...options]);
   $effect(() => {
     if (!serverId && options.length === 1) serverId = options[0].v;
@@ -108,7 +113,7 @@
     if (!valid || busy) return;
     busy = true;
     error = '';
-    const body = { name: name.trim(), icon, server_id: serverId, address: address.trim(), access, ...(isHttps ? { tls_mode: tls, ...(pin ? { tls_pin: pin } : {}) } : {}) };
+    const body = { name: name.trim(), icon, server_id: serverId, folder: folder === '' ? null : Number(folder), address: address.trim(), access, ...(isHttps ? { tls_mode: tls, ...(pin ? { tls_pin: pin } : {}) } : {}) };
     try {
       onsaved(resource ? await api.webUpdate(resource.id, body) : await api.webCreate(body));
     } catch (e) {
@@ -133,6 +138,10 @@
       {#if loaded && options.length === 0}<small>{t('web.form.noServers')}</small>
       {:else}<CustomSelect value={serverId} options={choices} onchange={(v) => { serverId = v; probe = null; }} />{/if}
       <small>{t('web.form.serverHint')}</small>
+    </div>
+    <div class="fl"><span>{t('web.form.folder')}</span>
+      <CustomSelect value={folder} options={folderChoices} onchange={(v) => (folder = v)} />
+      <small>{t('web.form.folderHint')}</small>
     </div>
     <div class="fl"><label for="web-addr">{t('web.form.address')}</label>
       <span class="row">

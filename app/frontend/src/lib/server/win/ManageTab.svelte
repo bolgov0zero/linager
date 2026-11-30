@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { assistantApi, ApiError, desktopApi, type AssistSas, type AssistSession, type AssistSettings, type DesktopState, type ServerDetail } from '../../api';
-  import AssistantQuality from '../../assistant/AssistantQuality.svelte';
+  import { assistantApi, ApiError, desktopApi, type AssistSas, type AssistSession, type DesktopState, type ServerDetail } from '../../api';
   import { t } from '../../i18n.svelte';
   import Modal from '../../Modal.svelte';
   import { native } from '../../native';
   import { showToast } from '../../toast';
 
-  // Windows: the picture settings of the Assistant, the service of the remote desktop (turn it on or off), the sessions of the
-  // computer and the policy that lets the agent send Ctrl+Alt+Del.
+  // Windows: the service of the remote desktop (turn it on or off), the sessions of the computer and the policy that lets the
+  // agent send Ctrl+Alt+Del. The picture of the Assistant is set in the window of the Assistant, the number of operators per
+  // session in Settings.
   let { s, canDesktop = true, nativeWindows = false, onchanged }: { s: ServerDetail; canDesktop?: boolean; nativeWindows?: boolean; /** The state of the remote desktop changed: the page reads the server again. */ onchanged?: () => void } = $props();
 
   const serverId = $derived(s.id);
@@ -19,7 +19,6 @@
   let rdpError = $state('');
   let rdpBusy = $state(false);
   let confirmOff = $state(false);
-  let qualityOpen = $state(false);
 
   async function loadRdp(): Promise<void> {
     try {
@@ -60,28 +59,6 @@
       showToast(err(e));
     } finally {
       rdpBusy = false;
-    }
-  }
-
-  // ---- operators in one session ----
-  let picked = $state<AssistSettings | null>(null);
-  let pickedError = $state('');
-  let pickedBusy = $state(false);
-  $effect(() => {
-    void serverId;
-    picked = null;
-    assistantApi.settings(serverId).then((x) => ((picked = x), (pickedError = '')), (e) => (pickedError = err(e)));
-  });
-  async function setOperators(n: number): Promise<void> {
-    if (!picked || pickedBusy || (picked.sessions ?? 1) === n) return;
-    pickedBusy = true;
-    try {
-      picked = (await assistantApi.saveSettings(serverId, { ...picked, sessions: n })).settings;
-      showToast(t('manage.operatorsSaved', { n }));
-    } catch (e) {
-      showToast(err(e));
-    } finally {
-      pickedBusy = false;
     }
   }
 
@@ -138,81 +115,71 @@
 <div class="manage">
   <p class="dim">{t('manage.lead')}</p>
   <div class="mg-grid">
-    <section class="panel"><h4 class="ph">{t('manage.picture')}</h4><p class="dim">{t('manage.presetsHint')}</p><div class="row" style="margin-top:10px"><button class="btn" type="button" disabled={!online} onclick={() => (qualityOpen = true)}>{t('assist.quality')}</button></div></section>
+    {#if canDesktop}
+    <div class="mg-col">
+      <section class="panel">
+        <h4 class="ph">{t('manage.rdp')}</h4>
+        {#if !online}<p class="dim">{t('manage.offline')}</p>
+        {:else if rdpError}<div class="err" role="alert">{rdpError}</div>
+        {:else if !rdp}<p class="dim">{t('dash.loading')}</p>
+        {:else if !rdp.supported}
+          <span class="badge b-warn">{t('manage.rdpUnavailable')}</span>
+          <p class="dim">{t('manage.rdpHome', { edition: rdp.edition })}</p>
+        {:else}
+          <div class="row"><span class="badge {rdpOn ? 'b-ok' : 'b-warn'}">{rdp.enabled ? t('manage.rdpOn') : t('manage.rdpOff')}</span></div>
+          <dl class="facts one">
+            <div><dt>{t('manage.rdpPort')}</dt><dd>{rdp.port}</dd></div>
+            <div><dt>{t('manage.rdpService')}</dt><dd>{rdp.service || '—'}</dd></div>
+            <div><dt>{t('manage.rdpListening')}</dt><dd>{rdp.listening ? t('win.yes') : t('win.no')}</dd></div>
+            <div><dt>{t('manage.rdpSessions')}</dt><dd>{sessions ? t('manage.rdpSessionsValue', { n: rdpSessions.length, active: rdpActive }) : '—'}</dd></div>
+          </dl>
+          <div class="row">
+            {#if rdp.enabled}<button class="btn danger" type="button" disabled={rdpBusy} onclick={() => (confirmOff = true)}>{t('manage.rdpDisable')}</button>
+            {:else}<button class="btn primary" type="button" disabled={rdpBusy} onclick={() => void rdpEnable()}>{t('manage.rdpEnable')}</button>{/if}
+          </div>
+          <p class="dim">{rdp.enabled ? t('manage.rdpOnNote') : t('manage.rdpOffNote')}</p>
+        {/if}
+      </section>
+    </div>
+    {/if}
 
     <div class="mg-col">
-      {#if canDesktop}
-        <section class="panel">
-          <h4 class="ph">{t('manage.rdp')}</h4>
-          {#if !online}<p class="dim">{t('manage.offline')}</p>
-          {:else if rdpError}<div class="err" role="alert">{rdpError}</div>
-          {:else if !rdp}<p class="dim">{t('dash.loading')}</p>
-          {:else if !rdp.supported}
-            <span class="badge b-warn">{t('manage.rdpUnavailable')}</span>
-            <p class="dim">{t('manage.rdpHome', { edition: rdp.edition })}</p>
-          {:else}
-            <div class="row"><span class="badge {rdpOn ? 'b-ok' : 'b-warn'}">{rdp.enabled ? t('manage.rdpOn') : t('manage.rdpOff')}</span></div>
-            <dl class="facts one">
-              <div><dt>{t('manage.rdpPort')}</dt><dd>{rdp.port}</dd></div>
-              <div><dt>{t('manage.rdpService')}</dt><dd>{rdp.service || '—'}</dd></div>
-              <div><dt>{t('manage.rdpListening')}</dt><dd>{rdp.listening ? t('win.yes') : t('win.no')}</dd></div>
-              <div><dt>{t('manage.rdpSessions')}</dt><dd>{sessions ? t('manage.rdpSessionsValue', { n: rdpSessions.length, active: rdpActive }) : '—'}</dd></div>
-            </dl>
-            <div class="row">
-              {#if rdp.enabled}<button class="btn danger" type="button" disabled={rdpBusy} onclick={() => (confirmOff = true)}>{t('manage.rdpDisable')}</button>
-              {:else}<button class="btn primary" type="button" disabled={rdpBusy} onclick={() => void rdpEnable()}>{t('manage.rdpEnable')}</button>{/if}
-            </div>
-            <p class="dim">{rdp.enabled ? t('manage.rdpOnNote') : t('manage.rdpOffNote')}</p>
-          {/if}
-        </section>
+    <section class="panel">
+      <h4 class="ph">{t('manage.sessions')}</h4>
+      {#if !online}<p class="dim">{t('manage.offline')}</p>
+      {:else if sessionsError}<div class="err" role="alert">{sessionsError}</div>
+      {:else if !sessions}<p class="dim">{t('dash.loading')}</p>
+      {:else if sessions.length === 0}<p class="dim">{t('manage.noSessions')}</p>
+      {:else}
+        <div class="panel flush" style="margin:0"><table class="tbl compact">
+          <thead><tr><th>{t('manage.col.id')}</th><th>{t('manage.col.user')}</th><th>{t('manage.col.type')}</th><th>{t('manage.col.state')}</th><th></th></tr></thead>
+          <tbody>
+            {#each sessions as x (x.id)}
+              <tr>
+                <td>{x.id}</td>
+                <td>{x.user || t('assist.noUser')}</td>
+                <td>{t(`assist.type.${x.type}`)}{#if x.client}<div class="dim">{x.client}</div>{/if}</td>
+                <td class={x.state === 'active' ? 'okt' : 'warnt'}>{stateText(x)}</td>
+                <td class="r">{#if x.screen}<button class="btn sm" type="button" onclick={openSession}>{t('assist.name')}</button>{:else}<span class="dim">{t('assist.noScreen')}</span>{/if}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table></div>
       {/if}
+    </section>
 
+    {#if online && sas}
       <section class="panel">
-        <h4 class="ph">{t('manage.operators')}</h4>
-        {#if pickedError}<div class="err" role="alert">{pickedError}</div>
-        {:else if !picked}<p class="dim">{t('dash.loading')}</p>
-        {:else}
-          <div class="seg" role="radiogroup" style="margin:4px 0 8px" aria-label={t('manage.operators')}>{#each [1, 2, 3, 4] as n (n)}<button type="button" role="radio" aria-checked={(picked.sessions ?? 1) === n} class:on={(picked.sessions ?? 1) === n} disabled={pickedBusy} onclick={() => void setOperators(n)}>{n}</button>{/each}</div>
-          <p class="dim">{t('manage.operatorsNote')}</p>
-        {/if}
+        <h4 class="ph">{t('manage.sas')}</h4>
+        <div class="row"><span class="badge {sas.enabled ? 'b-ok' : 'b-warn'}">{sas.enabled ? t('manage.sasOn') : t('manage.sasOff')}</span></div>
+        <p class="dim">{t('manage.sasNote')}</p>
+        <p class="dim">{t('manage.sasPolicy', { n: sas.policy })}</p>
+        <div class="row">
+          {#if sas.enabled}<button class="btn danger" type="button" disabled={sasBusy} onclick={() => (confirmSas = false)}>{t('manage.sasDeny')}</button>
+          {:else}<button class="btn primary" type="button" disabled={sasBusy} onclick={() => (confirmSas = true)}>{t('manage.sasAllow')}</button>{/if}
+        </div>
       </section>
-
-      <section class="panel">
-        <h4 class="ph">{t('manage.sessions')}</h4>
-        {#if !online}<p class="dim">{t('manage.offline')}</p>
-        {:else if sessionsError}<div class="err" role="alert">{sessionsError}</div>
-        {:else if !sessions}<p class="dim">{t('dash.loading')}</p>
-        {:else if sessions.length === 0}<p class="dim">{t('manage.noSessions')}</p>
-        {:else}
-          <div class="panel flush" style="margin:0"><table class="tbl compact">
-            <thead><tr><th>{t('manage.col.id')}</th><th>{t('manage.col.user')}</th><th>{t('manage.col.type')}</th><th>{t('manage.col.state')}</th><th></th></tr></thead>
-            <tbody>
-              {#each sessions as x (x.id)}
-                <tr>
-                  <td>{x.id}</td>
-                  <td>{x.user || t('assist.noUser')}</td>
-                  <td>{t(`assist.type.${x.type}`)}{#if x.client}<div class="dim">{x.client}</div>{/if}</td>
-                  <td class={x.state === 'active' ? 'okt' : 'warnt'}>{stateText(x)}</td>
-                  <td class="r">{#if x.screen}<button class="btn sm" type="button" onclick={openSession}>{t('assist.name')}</button>{:else}<span class="dim">{t('assist.noScreen')}</span>{/if}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table></div>
-        {/if}
-      </section>
-
-      {#if online && sas}
-        <section class="panel">
-          <h4 class="ph">{t('manage.sas')}</h4>
-          <div class="row"><span class="badge {sas.enabled ? 'b-ok' : 'b-warn'}">{sas.enabled ? t('manage.sasOn') : t('manage.sasOff')}</span></div>
-          <p class="dim">{t('manage.sasNote')}</p>
-          <p class="dim">{t('manage.sasPolicy', { n: sas.policy })}</p>
-          <div class="row">
-            {#if sas.enabled}<button class="btn danger" type="button" disabled={sasBusy} onclick={() => (confirmSas = false)}>{t('manage.sasDeny')}</button>
-            {:else}<button class="btn primary" type="button" disabled={sasBusy} onclick={() => (confirmSas = true)}>{t('manage.sasAllow')}</button>{/if}
-          </div>
-        </section>
-      {/if}
+    {/if}
     </div>
   </div>
 </div>
@@ -241,4 +208,3 @@
   </Modal>
 {/if}
 
-{#if qualityOpen}<AssistantQuality {serverId} onclose={() => (qualityOpen = false)} />{/if}

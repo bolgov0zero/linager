@@ -67,8 +67,8 @@ func (s *Store) GroupsFor(ctx context.Context, userID int64, role string) ([]Gro
 		UNION SELECT s.group_id FROM servers s WHERE s.group_id IS NOT NULL AND (
 			s.id IN (SELECT server_id FROM user_servers WHERE user_id=$1)
 			OR s.id IN (SELECT st.server_id FROM server_tags st JOIN user_tags ut ON ut.tag_id=st.tag_id WHERE ut.user_id=$1))
-		UNION SELECT s.group_id FROM web_resources r JOIN web_resource_access a ON a.resource_id=r.id JOIN servers s ON s.id=r.server_id
-			WHERE a.user_id=$1 AND s.group_id IS NOT NULL`, userID)
+		UNION SELECT COALESCE(r.group_id, s.group_id) FROM web_resources r JOIN web_resource_access a ON a.resource_id=r.id JOIN servers s ON s.id=r.server_id
+			WHERE a.user_id=$1 AND COALESCE(r.group_id, s.group_id) IS NOT NULL`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -513,6 +513,9 @@ func (s *Store) GroupDelete(ctx context.Context, id int64, dry bool) (GroupDelet
 			return groupErr(err)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE servers SET group_id=$2 WHERE group_id=$1`, id, parent); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE web_resources SET group_id=$2 WHERE group_id=$1`, id, parent); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE join_tokens SET group_id=$2 WHERE group_id=$1`, id, parent); err != nil {

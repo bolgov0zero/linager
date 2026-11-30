@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { api, ApiError, type AccessChange, type Group, type UserRow } from '../api';
+  import { api, ApiError, type AccessChange, type Group, type UserRow, type WebResource } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
@@ -22,14 +22,17 @@
   type Row =
     | { key: string; t: 'f'; f: FolderNode }
     | { key: string; t: 's'; s: Srv; depth: number }
+    | { key: string; t: 'w'; w: WebResource; depth: number }
     | { key: string; t: 'n'; depth: number; parent: number | null }
     | { key: string; t: 'u' };
-  type Drag = { k: 'f' | 's'; id: number | string };
+  type Drag = { k: 'f' | 's' | 'w'; id: number | string };
   type Drop = { row: string; pos: 'before' | 'after' | 'first' | 'into' | 'end' | 'bucket'; target: number | null; parent: number | null; before: number | null; ok: boolean; why: string; sig: string };
 
   const KEY = 'linager.folders.closed';
   let folders = $state<Group[]>([]);
   let servers = $state<Srv[]>([]);
+  // the web resources stand in the tree as the servers do: in the folder of their server, or in one of their own
+  let webs = $state<WebResource[]>([]);
   let users = $state<UserRow[]>([]);
   let loaded = $state(false);
   let filter = $state('');
@@ -41,7 +44,7 @@
   let renaming = $state<{ id: number; value: string; error: string } | null>(null);
   let draft = $state<{ parent: number | null; value: string; error: string } | null>(null);
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
-  let pick = $state<{ kind: 'f' | 's'; id: number | string } | null>(null);
+  let pick = $state<{ kind: 'f' | 's' | 'w'; id: number | string } | null>(null);
   let undo = $state<{ text: string; run: () => Promise<void> } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   let treeEl = $state<HTMLDivElement | null>(null);
@@ -51,7 +54,7 @@
   let drop = $state<Drop | null>(null);
   let ghost = $state<{ x: number; y: number; label: string; n: number; icon: string } | null>(null);
   let line = $state<{ top: number; left: number } | null>(null);
-  let start: { x: number; y: number; k: 'f' | 's'; id: number | string } | null = null;
+  let start: { x: number; y: number; k: 'f' | 's' | 'w'; id: number | string } | null = null;
   let lastPt = { x: 0, y: 0 };
   let expandTimer: ReturnType<typeof setTimeout> | undefined;
   let scrollRaf = 0;
@@ -69,10 +72,11 @@
   // ---- data ----
   async function load(): Promise<void> {
     try {
-      const [g, s, u] = await Promise.all([api.groups(), api.serversAll(), api.users()]);
+      const [g, s, u, w] = await Promise.all([api.groups(), api.serversAll(), api.users(), api.webList()]);
       folders = g;
       servers = s;
       users = u.users;
+      webs = w;
     } catch (e) {
       if (isUnauthorized(e)) onauthlost();
       else showToast(t('fld.err.load'));
@@ -101,7 +105,8 @@
     return m;
   });
   const free = $derived(servers.filter((s) => s.group_id === null));
-  const matches = (f: FolderNode): boolean => hit(f.name) || f.children.some(matches) || (showServers && servers.some((s) => s.group_id === f.id && hit(s.name)));
+  const freeWeb = $derived(webs.filter((w) => w.group_id === null));
+  const matches = (f: FolderNode): boolean => hit(f.name) || f.children.some(matches) || (showServers && (servers.some((s) => s.group_id === f.id && hit(s.name)) || webs.some((w) => w.group_id === f.id && hit(w.name))));
   const isOpen = (key: string): boolean => (q ? true : !closed[key]);
 
   const rows = $derived.by(() => {
@@ -113,6 +118,7 @@
         if (isOpen(`f${f.id}`)) {
           walk(f.children, f.id);
           if (showServers) for (const s of servers) if (s.group_id === f.id && hit(s.name)) out.push({ key: `s${s.id}`, t: 's', s, depth: f.depth + 1 });
+          if (showServers) for (const w of webs) if (w.group_id === f.id && hit(w.name)) out.push({ key: `w${w.id}`, t: 'w', w, depth: f.depth + 1 });
         }
       }
       if (draft && draft.parent === parent) out.push({ key: 'n', t: 'n', depth: parent === null ? 0 : (byId.get(parent) ? depthOf(parent) + 1 : 0), parent });
@@ -120,9 +126,13 @@
     walk(tree, null);
     if (showServers) {
       const list = free.filter((s) => hit(s.name));
-      if (!q || list.length) {
+      const listW = freeWeb.filter((w) => hit(w.name));
+      if (!q || list.length || listW.length) {
         out.push({ key: 'u', t: 'u' });
-        if (q || !closed.u) for (const s of list) out.push({ key: `s${s.id}`, t: 's', s, depth: 1 });
+        if (q || !closed.u) {
+          for (const s of list) out.push({ key: `s${s.id}`, t: 's', s, depth: 1 });
+          for (const w of listW) out.push({ key: `w${w.id}`, t: 'w', w, depth: 1 });
+        }
       }
     }
     return out;
@@ -220,6 +230,27 @@
       const was = s.group_id;
       await load();
       offerUndo(t('fld.moved', { name: s.name }), async () => void (await api.serverSetGroup(id, was)));
+    } catch (e) {
+      fail(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** A web resource goes into a folder (null: back to the folder of its server). A folder only orders the list, so nothing is asked. */
+  async function moveWeb(id: number, folder: number | null): Promise<void> {
+    const w = webs.find((x) => x.id === id);
+    if (!w || busy || w.own_group_id === folder) return;
+    busy = true;
+    try {
+      const was = w.own_group_id;
+      await api.webMove(id, folder);
+      if (folder !== null) closed[`f${folder}`] = false;
+      else closed.u = false;
+      saveClosed();
+      flash = `w${id}`;
+      await load();
+      offerUndo(t('fld.moved', { name: w.name }), async () => void (await api.webMove(id, was)));
     } catch (e) {
       fail(e);
     } finally {
@@ -325,6 +356,12 @@
     } else if (r.t === 's') {
       const s = r.s;
       menu = { x, y, items: [{ key: 'mv', label: t('fld.menu.move'), icon: 'folder-input', onselect: () => (pick = { kind: 's', id: s.id }) }] };
+    } else if (r.t === 'w') {
+      const w = r.w;
+      menu = { x, y, items: [
+        { key: 'mv', label: t('fld.menu.move'), icon: 'folder-input', onselect: () => (pick = { kind: 'w', id: w.id }) },
+        ...(w.own_group_id !== null ? [{ key: 'asrv', label: t('fld.menu.asServer'), icon: 'server', onselect: () => void moveWeb(w.id, null) }] : []),
+      ] };
     }
   }
   const rowOf = (key: string): Row | undefined => rows.find((r) => r.key === key);
@@ -384,7 +421,7 @@
     if (t0.closest('button,input,.ft-ra')) return;
     const el = t0.closest<HTMLElement>('.ft-r');
     if (!el || el.dataset.k === 'u' || el.dataset.k === 'n') return;
-    start = { x: e.clientX, y: e.clientY, k: el.dataset.k as 'f' | 's', id: el.dataset.k === 'f' ? Number(el.dataset.id) : (el.dataset.id as string) };
+    start = { x: e.clientX, y: e.clientY, k: el.dataset.k as 'f' | 's' | 'w', id: el.dataset.k === 'f' || el.dataset.k === 'w' ? Number(el.dataset.id) : (el.dataset.id as string) };
     addEventListener('pointermove', onMove);
     addEventListener('pointerup', onUp);
     addEventListener('pointercancel', onCancel);
@@ -393,9 +430,9 @@
     if (!start) return;
     drag = { k: start.k, id: start.id };
     document.body.classList.add('ft-dnd');
-    const label = start.k === 'f' ? (byId.get(start.id as number)?.name ?? '') : (servers.find((s) => s.id === start!.id)?.name ?? '');
+    const label = start.k === 'f' ? (byId.get(start.id as number)?.name ?? '') : start.k === 'w' ? (webs.find((w) => w.id === start!.id)?.name ?? '') : (servers.find((s) => s.id === start!.id)?.name ?? '');
     const n = start.k === 'f' ? (counts.get(start.id as number) ?? 0) + subtreeIds(folders, start.id as number).size - 1 : 0;
-    ghost = { x: lastPt.x, y: lastPt.y, label, n, icon: start.k === 'f' ? 'folder' : 'server' };
+    ghost = { x: lastPt.x, y: lastPt.y, label, n, icon: start.k === 'f' ? 'folder' : start.k === 'w' ? 'globe' : 'server' };
     scrollLoop();
   }
   function onMove(e: PointerEvent): void {
@@ -433,6 +470,10 @@
         const s = servers.find((x) => x.id === el.dataset.id);
         if (!s) return null;
         if (s.group_id === null) { pos = 'end'; row = 'u'; } else { pos = 'into'; parent = s.group_id; target = s.group_id; row = `f${s.group_id}`; }
+      } else if (k === 'w') {
+        const w = webs.find((x) => String(x.id) === el.dataset.id);
+        if (!w) return null;
+        if (w.group_id === null) { pos = 'end'; row = 'u'; } else { pos = 'into'; parent = w.group_id; target = w.group_id; row = `f${w.group_id}`; }
       } else { pos = 'end'; }
       let why = '';
       const p = moveProblem(folders, d.id as number, parent);
@@ -446,8 +487,13 @@
     else if (k === 's') {
       const s = servers.find((x) => x.id === el.dataset.id);
       if (!s) return null;
-      if (s.id === d.id) return null;
+      if (d.k === 's' && s.id === d.id) return null;
       if (s.group_id === null) { pos = 'bucket'; row = 'u'; } else { pos = 'into'; target = s.group_id; row = `f${s.group_id}`; }
+    } else if (k === 'w') {
+      const w = webs.find((x) => String(x.id) === el.dataset.id);
+      if (!w) return null;
+      if (d.k === 'w' && w.id === d.id) return null;
+      if (w.group_id === null) { pos = 'bucket'; row = 'u'; } else { pos = 'into'; target = w.group_id; row = `f${w.group_id}`; }
     } else pos = 'bucket';
     return { row, pos, target, parent: target, before: null, ok: true, why: '', sig: [row, pos, target, true].join('|') };
   }
@@ -530,6 +576,7 @@
     if (!d || !dr) return;
     if (!dr.ok) return showToast(dr.why);
     if (d.k === 'f') void moveFolder(d.id as number, dr.parent, dr.before);
+    else if (d.k === 'w') void moveWeb(d.id as number, dr.pos === 'bucket' ? null : dr.target);
     else void moveServer(d.id as string, dr.pos === 'bucket' ? null : dr.target);
   }
   function onCancel(): void {
@@ -542,8 +589,9 @@
     if (!drag) return false;
     if (drag.k === 'f') {
       const ids = subtreeIds(folders, drag.id as number);
-      return (r.t === 'f' && ids.has(r.f.id)) || (r.t === 's' && r.s.group_id !== null && ids.has(r.s.group_id));
+      return (r.t === 'f' && ids.has(r.f.id)) || (r.t === 's' && r.s.group_id !== null && ids.has(r.s.group_id)) || (r.t === 'w' && r.w.group_id !== null && ids.has(r.w.group_id));
     }
+    if (drag.k === 'w') return r.t === 'w' && r.w.id === drag.id;
     return r.t === 's' && r.s.id === drag.id;
   };
   $effect(() => {
@@ -567,10 +615,11 @@
     pick = null;
     if (!p) return;
     if (p.kind === 'f') void moveFolder(p.id as number, id, null);
+    else if (p.kind === 'w') void moveWeb(p.id as number, id);
     else void moveServer(p.id as string, id);
   }
-  const pickCurrent = $derived(pick ? (pick.kind === 'f' ? (byId.get(pick.id as number)?.parent_id ?? null) : (servers.find((s) => s.id === pick!.id)?.group_id ?? null)) : null);
-  const pickTitle = $derived(pick ? t('fld.pick.title', { name: pick.kind === 'f' ? (byId.get(pick.id as number)?.name ?? '') : (servers.find((s) => s.id === pick!.id)?.name ?? '') }) : '');
+  const pickCurrent = $derived(pick ? (pick.kind === 'f' ? (byId.get(pick.id as number)?.parent_id ?? null) : pick.kind === 'w' ? (webs.find((w) => w.id === pick!.id)?.own_group_id ?? null) : (servers.find((s) => s.id === pick!.id)?.group_id ?? null)) : null);
+  const pickTitle = $derived(pick ? t('fld.pick.title', { name: pick.kind === 'f' ? (byId.get(pick.id as number)?.name ?? '') : pick.kind === 'w' ? (webs.find((w) => w.id === pick!.id)?.name ?? '') : (servers.find((s) => s.id === pick!.id)?.name ?? '') }) : '');
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && drag && onCancel()} />
@@ -600,7 +649,7 @@
         {#if r.t === 'f'}
           {@const f = r.f}
           {@const open = isOpen(r.key)}
-          {@const has = f.children.length > 0 || (showServers && servers.some((s) => s.group_id === f.id))}
+          {@const has = f.children.length > 0 || (showServers && (servers.some((s) => s.group_id === f.id) || webs.some((w) => w.group_id === f.id)))}
           {@const gs = grants.get(f.id) ?? []}
           {@const dim = drop && drop.row === r.key}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -637,6 +686,21 @@
             <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
             <span class="ft-os" class:win={osTag(s) === 'W'} title={osTag(s) === 'W' ? 'Windows' : 'Linux'}>{osTag(s)}</span>
             <span class="ft-addr">{s.address}</span>
+            <span class="ft-sp"></span>
+            <span class="ft-ra"><button class="btn xs" type="button" data-a="menu" title={t('fld.more')} aria-label={t('fld.more')}><Icon name="ellipsis" size={15} /></button></span>
+          </div>
+        {:else if r.t === 'w'}
+          {@const w = r.w}
+          {@const [a, m, b] = parts(w.name)}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <div class="ft-r s" class:src={isSrc(r)} class:flash={flash === r.key} class:kb={focus === r.key} data-k="w" data-id={w.id} data-key={r.key} tabindex={focus === r.key ? 0 : -1} role="treeitem" aria-selected={focus === r.key} aria-level={r.depth + 1}>
+            <span class="ft-gr" title={t('fld.drag')}><Icon name="grip-vertical" size={14} /></span>
+            {#each Array(r.depth) as _, i (i)}<span class="ft-g"></span>{/each}
+            <span class="ft-cv nil"></span>
+            <span class="ft-ico"><Icon name={w.icon} size={15} /></span>
+            <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
+            {#if w.own_group_id === null}<span class="ft-os" title={t('fld.web.byServer')}>{t('fld.web.badge')}</span>{/if}
+            <span class="ft-addr">{w.address}</span>
             <span class="ft-sp"></span>
             <span class="ft-ra"><button class="btn xs" type="button" data-a="menu" title={t('fld.more')} aria-label={t('fld.more')}><Icon name="ellipsis" size={15} /></button></span>
           </div>
@@ -684,5 +748,5 @@
 {/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
 {#if pick}
-  <FolderPickModal title={pickTitle} {folders} current={pickCurrent} noneLabel={pick.kind === 'f' ? t('fld.top') : t('fld.noFolder')} why={pickWhy} onpick={onPicked} onclose={() => (pick = null)} />
+  <FolderPickModal title={pickTitle} {folders} current={pickCurrent} noneLabel={pick.kind === 'f' ? t('fld.top') : pick.kind === 'w' ? t('fld.asServer') : t('fld.noFolder')} why={pickWhy} onpick={onPicked} onclose={() => (pick = null)} />
 {/if}

@@ -67,9 +67,12 @@
     phase = $bindable('connecting'),
     info = $bindable(null),
     peers = $bindable([]),
+    watch = false,
   }: {
     serverId: string;
     session: string;
+    /** Only the picture: nothing of what the person does (the mouse, the keys, the clipboard) goes to the computer. */
+    watch?: boolean;
     phase?: AssistPhase;
     info?: AssistInfo | null;
     /** The logins of the other operators that have this session open now. */
@@ -126,7 +129,7 @@
       size = { w: 0, h: 0 };
     }
     phase = 'connecting';
-    const ws = new WebSocket(assistantSocketUrl(serverId, session));
+    const ws = new WebSocket(assistantSocketUrl(serverId, session, watch));
     ws.binaryType = 'arraybuffer';
     socket = ws;
     ws.onopen = () => {
@@ -334,6 +337,7 @@
   // ---- input ----
 
   function send(event: Record<string, unknown>): void {
+    if (watch) return;
     if (socket?.readyState === WebSocket.OPEN && phase === 'open') socket.send(encodeInput(event));
   }
 
@@ -521,7 +525,7 @@
   // The listeners that must not be passive (the wheel scrolls the page otherwise) and the keys while the screen has the focus.
   $effect(() => {
     const c = canvas;
-    if (!c) return;
+    if (!c || watch) return;
     const noMenu = (e: Event) => e.preventDefault();
     const blur = () => releaseAll();
     c.addEventListener('wheel', onwheel, { passive: false });
@@ -578,7 +582,7 @@
 
   /** The local clipboard (text) to the computer; the browser asks for permission. */
   export async function sendClipboard(): Promise<void> {
-    if (socket?.readyState !== WebSocket.OPEN || phase !== 'open') return;
+    if (watch || socket?.readyState !== WebSocket.OPEN || phase !== 'open') return;
     try {
       const msg = encodeClipSet(await navigator.clipboard.readText());
       if (!msg) {
@@ -594,7 +598,7 @@
 
   /** Asks for the clipboard (text) of the computer; it goes into the local one when the answer comes. */
   export function getClipboard(quiet = false): void {
-    if (socket?.readyState !== WebSocket.OPEN || phase !== 'open') return;
+    if (watch || socket?.readyState !== WebSocket.OPEN || phase !== 'open') return;
     clipWanted = Date.now() + 15000;
     clipQuiet = quiet;
     socket.send(encodeClipGet());
@@ -610,7 +614,7 @@
 
   /** Types a text on the sign-in or UAC screen (a login or a password of a key), then Tab, Enter or nothing. False when it was not sent. */
   export function typeText(text: string, after: '' | 'tab' | 'enter', label: string): boolean {
-    if (socket?.readyState !== WebSocket.OPEN || phase !== 'open') return false;
+    if (watch || socket?.readyState !== WebSocket.OPEN || phase !== 'open') return false;
     const msg = encodeTyping(text, after, label);
     if (!msg) return false;
     socket.send(msg);
@@ -658,15 +662,15 @@
   <div class="asst-view" class:real={mode === 'real'} bind:this={view} bind:clientWidth={box.w} bind:clientHeight={box.h}>
     <canvas
       bind:this={canvas}
-      tabindex="0"
+      tabindex={watch ? -1 : 0}
       aria-label={t('assist.screenLabel', { name: label })}
       style:width="{cssW}px"
       style:height="{cssH}px"
-      style:cursor={showCursor ? 'none' : 'default'}
-      {onpointermove}
-      {onpointerdown}
-      {onpointerup}
-      onpointercancel={onpointerup}
+      style:cursor={showCursor && !watch ? 'none' : 'default'}
+      onpointermove={watch ? undefined : onpointermove}
+      onpointerdown={watch ? undefined : onpointerdown}
+      onpointerup={watch ? undefined : onpointerup}
+      onpointercancel={watch ? undefined : onpointerup}
     ></canvas>
   </div>
 

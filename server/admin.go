@@ -61,8 +61,8 @@ type Admin struct {
 	desks   map[string]int // open remote desktops per server (guarded by termMu)
 	tunnels map[int64]int  // open tunnels of the web resources (guarded by termMu)
 
-	assists    map[string][]*assistPeer              // open Assistants per server and session (guarded by termMu)
-	assistLive map[string]map[*StreamHandle]struct{} // the streams of the open Assistants per server (guarded by termMu)
+	assists    map[string][]*assistPeer          // open Assistants per server and session (guarded by termMu)
+	assistLive map[string]map[*StreamHandle]bool // the streams of the open Assistants per server; true: opened to watch only (guarded by termMu)
 
 	editJobs dockerEditJobs // settings of a container waiting for their stream (api_docker_edit.go)
 }
@@ -91,6 +91,9 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/users", "admin", a.usersList)
 	a.route(mux, "POST /api/users", "admin", a.userCreate)
 	a.route(mux, "DELETE /api/users/{id}", "admin", a.userDelete)
+	a.route(mux, "PUT /api/users/{id}/name", "admin", a.userRename)
+	a.route(mux, "PUT /api/users/{id}/notify", "admin", a.userNotify)
+	a.route(mux, "PUT /api/users/{id}/disabled", "admin", a.userDisable)
 	a.route(mux, "PUT /api/users/{id}/access", "admin", a.userAccess)
 	a.route(mux, "POST /api/users/{id}/password", "admin", a.userSetPassword)
 	a.route(mux, "POST /api/users/{id}/2fa/reset", "admin", a.userReset2FA)
@@ -142,6 +145,7 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/web/resources/{id}/open", "any", a.webOpen)
 	a.route(mux, "POST /api/web/resources/{id}/check", "any", a.webCheckOne)
 	a.route(mux, "GET /api/web/resources/{id}/tunnel", "any", a.webTunnel)
+	a.route(mux, "PUT /api/web/resources/{id}/folder", "admin", a.webMove)
 	a.route(mux, "PUT /api/web/resources/{id}/favorite", "any", a.webFavorite(true))
 	a.route(mux, "DELETE /api/web/resources/{id}/favorite", "any", a.webFavorite(false))
 	a.route(mux, "POST /api/web/check", "any", a.webCheckNow)
@@ -206,11 +210,13 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/servers/{id}/desktop/state", "srv:desktop", a.desktopState)
 	a.route(mux, "POST /api/servers/{id}/desktop/enable", "srv:desktop", a.desktopEnable)
 	a.route(mux, "POST /api/servers/{id}/desktop/disable", "srv:desktop", a.desktopDisable)
-	a.route(mux, "GET /api/servers/{id}/assistant", "srv:assistant", a.assistantWS)
-	a.route(mux, "GET /api/servers/{id}/assistant/sessions", "srv:assistant", a.assistantSessions)
+	a.route(mux, "GET /api/servers/{id}/assistant", "srv:assistant|assistant_view", a.assistantWS)
+	a.route(mux, "GET /api/servers/{id}/assistant/sessions", "srv:assistant|assistant_view", a.assistantSessions)
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
-	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant", a.assistantSettingsGet)
+	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant|assistant_view", a.assistantSettingsGet)
 	a.route(mux, "PUT /api/servers/{id}/assistant/settings", "srv:assistant", a.assistantSettingsSet)
+	a.route(mux, "GET /api/assistant/operators", "admin", a.assistantOperatorsGet)
+	a.route(mux, "PUT /api/assistant/operators", "admin", a.assistantOperatorsSet)
 	a.route(mux, "GET /api/servers/{id}/files", "srv:files", a.filesList)
 	a.route(mux, "GET /api/servers/{id}/files/content", "srv:files", a.filesContent)
 	a.route(mux, "PUT /api/servers/{id}/files/content", "srv:files", a.simpleFileOp("write", "files.write", false))
@@ -337,6 +343,10 @@ func (a *Admin) auth(next func(http.ResponseWriter, *http.Request, *store.User))
 			jsonErr(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
+		if u.Disabled {
+			jsonErr(w, http.StatusUnauthorized, "unauthorized") // a session that outlived the turning off (it is deleted with it)
+			return
+		}
 		if u.Role, err = a.DB.RoleOf(r.Context(), u.ID); err != nil {
 			jsonErr(w, http.StatusInternalServerError, "internal error")
 			return
@@ -393,6 +403,12 @@ func (a *Admin) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok := VerifyPassword(req.Password, u.PasswordHash)
+	if ok && u.Disabled {
+		// the password is right, so it is no secret that the account exists: the person is told it is turned off
+		a.audit(r, u, "auth.login", "user", "", login, "disabled", nil)
+		jsonErr(w, http.StatusForbidden, "account is disabled")
+		return
+	}
 	method := "password"
 	if ok && u.TOTPEnabled && strings.TrimSpace(req.TOTP) == "" {
 		// first stage of a two-step sign-in: the password is right, the browser must ask for the 2FA
@@ -466,7 +482,7 @@ func (a *Admin) sessionBody(r *http.Request, u *store.User, csrf string) map[str
 			modules = acc.Modules
 		}
 	}
-	return map[string]any{"csrf": csrf, "login": u.Login, "id": u.ID, "totp_enabled": u.TOTPEnabled, "recovery_left": left,
+	return map[string]any{"csrf": csrf, "login": u.Login, "id": u.ID, "name": a.DB.UserName(r.Context(), u.ID), "notify": u.NotifyConnect, "totp_enabled": u.TOTPEnabled, "recovery_left": left,
 		"totp_required": a.Cfg.Admin.RequireTOTP && !u.TOTPEnabled, "role": u.Role, "modules": modules}
 }
 

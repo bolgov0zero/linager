@@ -319,3 +319,154 @@ func TestResetPasswordCLI(t *testing.T) {
 		t.Fatal("an unknown user must be refused")
 	}
 }
+
+// The name of a person: given when the user is made, shown in the list, changed by an administrator only, and bounded.
+func TestUserDisplayName(t *testing.T) {
+	base, _ := startAccountsServer(t)
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "anna", "name": "  Anna Petrova  ", "password": "operator-long-password", "role": "operator"}, nil); c != 200 {
+		t.Fatalf("create: %d", c)
+	}
+	list := func() map[string]string {
+		var got struct {
+			Users []struct {
+				ID    int64  `json:"id"`
+				Login string `json:"login"`
+				Name  string `json:"name"`
+			} `json:"users"`
+		}
+		if c := admin.do("GET", "/api/users", nil, &got); c != 200 {
+			t.Fatalf("list: %d", c)
+		}
+		out := map[string]string{}
+		for _, u := range got.Users {
+			out[u.Login] = fmt.Sprintf("%d|%s", u.ID, u.Name)
+		}
+		return out
+	}
+	row := list()["anna"]
+	id, name, _ := strings.Cut(row, "|")
+	if name != "Anna Petrova" {
+		t.Fatalf("the name is kept without the spaces around it: %q", name)
+	}
+	if list()["admin"] == "" {
+		t.Fatal("the administrator is in the list")
+	}
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "tooLong", "name": strings.Repeat("я", 65), "password": "operator-long-password", "role": "operator"}, nil); c != 422 {
+		t.Errorf("a name of 65 characters: %d", c)
+	}
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "boris", "name": "Bo\x07ris", "password": "operator-long-password", "role": "operator"}, nil); c != 422 {
+		t.Errorf("a control character in the name: %d, want 422", c)
+	}
+	if c := admin.do("PUT", "/api/users/"+id+"/name", map[string]any{"name": "Anna P."}, nil); c != 200 {
+		t.Fatalf("rename: %d", c)
+	}
+	if got := list()["anna"]; !strings.HasSuffix(got, "|Anna P.") {
+		t.Fatalf("renamed: %q", got)
+	}
+	op := mustLogin(t, base, "anna", "operator-long-password")
+	if c := op.do("PUT", "/api/users/"+id+"/name", map[string]any{"name": "Me"}, nil); c != 403 {
+		t.Errorf("an operator renames: %d, want 403", c)
+	}
+	if c := admin.do("PUT", "/api/users/999999/name", map[string]any{"name": "x"}, nil); c != 404 {
+		t.Errorf("an unknown user: %d, want 404", c)
+	}
+}
+
+// An account that is turned off is kept but cannot sign in, and the sessions it has end at once; the own account and the last
+// administrator that can sign in cannot be turned off; it needs a confirmation. The option of the notice is kept and listed.
+func TestUserDisableAndNotify(t *testing.T) {
+	base, _ := startAccountsServer(t)
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "olga", "name": "Olga", "password": "operator-long-password", "role": "operator", "notify": true}, nil); c != 200 {
+		t.Fatalf("create: %d", c)
+	}
+	type row struct {
+		ID       int64  `json:"id"`
+		Login    string `json:"login"`
+		Disabled bool   `json:"disabled"`
+		Notify   bool   `json:"notify"`
+	}
+	find := func(login string) row {
+		var got struct {
+			Users []row `json:"users"`
+		}
+		if c := admin.do("GET", "/api/users", nil, &got); c != 200 {
+			t.Fatalf("list: %d", c)
+		}
+		for _, u := range got.Users {
+			if u.Login == login {
+				return u
+			}
+		}
+		t.Fatalf("no user %s", login)
+		return row{}
+	}
+	olga, adm := find("olga"), find("admin")
+	if !olga.Notify || olga.Disabled {
+		t.Fatalf("the option is kept at creation: %+v", olga)
+	}
+	op := mustLogin(t, base, "olga", "operator-long-password")
+	if c := op.do("GET", "/api/me", nil, nil); c != 200 {
+		t.Fatalf("a session of the operator: %d", c)
+	}
+	path := "/api/users/" + itoa(olga.ID) + "/disabled"
+	if c := admin.do("PUT", path, map[string]any{"disabled": true}, nil); c != http.StatusConflict {
+		t.Errorf("turning off needs the confirmation: %d", c)
+	}
+	if c := admin.do("PUT", "/api/users/"+itoa(adm.ID)+"/disabled", map[string]any{"disabled": true, "confirm": true}, nil); c != http.StatusConflict {
+		t.Errorf("the own account: %d, want 409", c)
+	}
+	if c := op.do("PUT", path, map[string]any{"disabled": true, "confirm": true}, nil); c != 403 {
+		t.Errorf("an operator turns an account off: %d, want 403", c)
+	}
+	if c := admin.do("PUT", path, map[string]any{"disabled": true, "confirm": true}, nil); c != 200 {
+		t.Fatalf("turn off: %d", c)
+	}
+	if !find("olga").Disabled {
+		t.Fatal("it is listed as off")
+	}
+	if c := op.do("GET", "/api/me", nil, nil); c != http.StatusUnauthorized {
+		t.Errorf("the session ended with it: %d, want 401", c)
+	}
+	fresh := newClient(t, base)
+	if c, _ := fresh.login("olga", "operator-long-password", nil); c != 403 {
+		t.Errorf("sign-in with an account that is off: %d, want 403", c)
+	}
+	if c, _ := fresh.login("olga", "a-wrong-password", nil); c != http.StatusUnauthorized {
+		t.Errorf("a wrong password says nothing about it: %d, want 401", c)
+	}
+	// a second administrator: the first may then be turned off, the last one never
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "boss", "password": "boss-long-password"}, nil); c != 200 {
+		t.Fatalf("second admin: %d", c)
+	}
+	boss := find("boss")
+	if c := admin.do("PUT", "/api/users/"+itoa(boss.ID)+"/disabled", map[string]any{"disabled": true, "confirm": true}, nil); c != 200 {
+		t.Fatalf("turn off the other administrator: %d", c)
+	}
+	if c := admin.do("PUT", "/api/users/"+itoa(boss.ID)+"/disabled", map[string]any{"disabled": false}, nil); c != 200 {
+		t.Fatalf("turn on needs no confirmation: %d", c)
+	}
+	// the option of the notice
+	if c := admin.do("PUT", "/api/users/"+itoa(olga.ID)+"/notify", map[string]any{"enabled": false}, nil); c != 200 {
+		t.Fatalf("notify: %d", c)
+	}
+	if find("olga").Notify {
+		t.Fatal("the option is off")
+	}
+	if c := admin.do("PUT", "/api/users/"+itoa(adm.ID)+"/notify", map[string]any{"enabled": true}, nil); c != 200 {
+		t.Fatalf("the own option: %d", c)
+	}
+	var me struct {
+		Notify bool `json:"notify"`
+	}
+	if c := admin.do("GET", "/api/me", nil, &me); c != 200 || !me.Notify {
+		t.Fatalf("the profile shows the own option: %d %+v", c, me)
+	}
+	if c := admin.do("PUT", path, map[string]any{"disabled": false}, nil); c != 200 {
+		t.Fatalf("turn on: %d", c)
+	}
+	if c, _ := fresh.login("olga", "operator-long-password", nil); c != 200 {
+		t.Errorf("sign-in after turning on: %d", c)
+	}
+}

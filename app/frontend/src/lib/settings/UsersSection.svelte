@@ -17,13 +17,15 @@
 
   let adding = $state(false);
   let newLogin = $state('');
+  let newName = $state('');
+  let newNotify = $state(false);
   let newPassword = $state('');
   let newRole = $state<Role>('admin');
   let newAccess = $state<UserAccess>(empty());
   let addError = $state('');
 
   /** Changing the role and the access of an existing user. */
-  let editing = $state<{ user: UserRow; role: Role; access: UserAccess } | null>(null);
+  let editing = $state<{ user: UserRow; name: string; notify: boolean; role: Role; access: UserAccess } | null>(null);
   let pwFor = $state<UserRow | null>(null);
   let resetPw = $state('');
   let actionError = $state('');
@@ -57,8 +59,9 @@
     busy = true;
     addError = '';
     try {
-      await api.userCreate(newLogin.trim(), newPassword, newRole, newAccess);
-      newLogin = newPassword = '';
+      await api.userCreate(newLogin.trim(), newName.trim(), newPassword, newRole, newAccess, newNotify && newRole !== 'auditor');
+      newLogin = newName = newPassword = '';
+      newNotify = false;
       newRole = 'admin';
       newAccess = empty();
       adding = false;
@@ -74,7 +77,7 @@
 
   function startEdit(user: UserRow): void {
     pwFor = null;
-    editing = { user, role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules], web: [...(user.access.web ?? [])] } : empty() };
+    editing = { user, name: user.name ?? '', notify: user.notify ?? false, role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules], web: [...(user.access.web ?? [])] } : empty() };
     actionError = '';
   }
   async function saveEdit(): Promise<void> {
@@ -83,6 +86,9 @@
     busy = true;
     actionError = '';
     try {
+      if (e.name.trim() !== (e.user.name ?? '')) await api.userRename(e.user.id, e.name.trim());
+      const notify = e.notify && e.role !== 'auditor';
+      if (notify !== (e.user.notify ?? false)) await api.userNotify(e.user.id, notify);
       await api.userAccess(e.user.id, e.role, e.access);
       showToast(t('st.users.accessSaved'));
       editing = null;
@@ -119,6 +125,12 @@
     if (!(await confirmAsk({ title: t('st.users.delete'), text: t('st.users.confirmDelete', { login: u.login }), ok: t('st.users.delete'), danger: true }))) return;
     await run(() => api.userDelete(u.id), t('st.users.deleted', { login: u.login }));
   }
+  /** Turns an account off or on. Turning off ends its sessions and connections at once, so it is confirmed; the account itself stays. */
+  async function toggleDisabled(u: UserRow): Promise<void> {
+    if (u.disabled) return void (await run(() => api.userDisable(u.id, false), t('st.users.enabledDone', { login: u.login })));
+    if (!(await confirmAsk({ title: t('st.users.disable'), text: t('st.users.confirmDisable', { login: u.login }), ok: t('st.users.disable'), danger: true }))) return;
+    await run(() => api.userDisable(u.id, true), t('st.users.disabledDone', { login: u.login }));
+  }
   async function reset2fa(u: UserRow): Promise<void> {
     if (!(await confirmAsk({ title: t('st.users.reset2fa'), text: t('st.users.confirmReset2fa', { login: u.login }), ok: t('st.users.reset2fa'), danger: true }))) return;
     await run(() => api.userReset2fa(u.id), t('st.users.reset2faDone'));
@@ -148,9 +160,11 @@
 
   {#if adding}
     <form class="panel mdl-stack" onsubmit={(e) => { e.preventDefault(); void create(); }}>
+      <label class="fl"><span>{t('st.users.name')}</span><span class="field"><input autocomplete="off" maxlength="64" required bind:value={newName} /></span></label>
       <label class="fl"><span>{t('st.users.login')}</span><span class="field"><input autocomplete="off" autocapitalize="none" spellcheck="false" required bind:value={newLogin} /></span></label>
       <label class="fl"><span>{t('st.users.password')}</span><span class="field"><input type="password" autocomplete="new-password" required bind:value={newPassword} /></span></label>
       <AccessEditor bind:role={newRole} bind:access={newAccess} />
+      {#if newRole !== 'auditor'}<label class="ck"><input type="checkbox" bind:checked={newNotify} /><span>{t('st.users.notify')}<br /><span class="dim">{t('st.users.notifyHint')}</span></span></label>{/if}
       {#if addError}<div class="err" role="alert">{addError}</div>{/if}
       <div class="row end"><button class="btn" type="button" onclick={() => (adding = false)}>{t('common.cancel')}</button><button class="btn primary" type="submit" disabled={busy}>{t('st.users.create')}</button></div>
     </form>
@@ -164,8 +178,10 @@
         <li>
           <div class="urow">
             <div class="info">
-              <b>{u.login}</b>
+              <b>{u.name || u.login}</b>{#if u.name}<span class="dim mono">{u.login}</span>{/if}
               {#if u.current}<span class="badge b-info">{t('st.users.you')}</span>{/if}
+              {#if u.disabled}<span class="badge b-warn">{t('st.users.disabled')}</span>{/if}
+              {#if u.notify}<span class="badge b-mute" title={t('st.users.notifyHint')}>{t('st.users.notifyBadge')}</span>{/if}
               <span class="badge {u.role === 'admin' ? 'b-mute' : 'b-info'}">{t(`st.users.role.${u.role}`)}</span>
               {#if u.access}<span class="dim">{summary(u)}</span>{/if}
               <span class="badge {u.totp_enabled ? 'b-ok' : 'b-mute'}">{u.totp_enabled ? t('st.users.2fa.on') : t('st.users.2fa.off')}</span>
@@ -176,13 +192,16 @@
                 <button class="btn sm" type="button" onclick={() => startEdit(u)}>{t('st.users.access')}</button>
                 <button class="btn sm" type="button" onclick={() => { editing = null; pwFor = u; resetPw = ''; actionError = ''; }}>{t('st.users.reset')}</button>
                 <button class="btn sm" type="button" disabled={busy || !u.totp_enabled} onclick={() => void reset2fa(u)}>{t('st.users.reset2fa')}</button>
+                <button class="btn sm" class:danger={!u.disabled} type="button" disabled={busy} onclick={() => void toggleDisabled(u)}>{u.disabled ? t('st.users.enable') : t('st.users.disable')}</button>
                 <button class="btn sm danger" type="button" disabled={busy} onclick={() => void remove(u)}>{t('st.users.delete')}</button>
               </div>
             {/if}
           </div>
           {#if editing && editing.user.id === u.id}
             <div class="mdl-stack sub">
+              <label class="fl"><span>{t('st.users.name')}</span><span class="field"><input autocomplete="off" maxlength="64" bind:value={editing.name} /></span></label>
               <AccessEditor bind:role={editing.role} bind:access={editing.access} />
+              {#if editing.role !== 'auditor'}<label class="ck"><input type="checkbox" bind:checked={editing.notify} /><span>{t('st.users.notify')}<br /><span class="dim">{t('st.users.notifyHint')}</span></span></label>{/if}
               {#if actionError}<div class="err" role="alert">{actionError}</div>{/if}
               <div class="row end"><button class="btn" type="button" onclick={() => (editing = null)}>{t('common.cancel')}</button><button class="btn primary" type="button" disabled={busy} onclick={() => void saveEdit()}>{t('st.acc.apply')}</button></div>
             </div>

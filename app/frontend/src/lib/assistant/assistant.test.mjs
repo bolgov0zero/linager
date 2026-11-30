@@ -190,9 +190,11 @@ test('the operators of the same session: the message of the panel is cleaned and
   assert.equal(peersLabel(['a', 'b', 'c', 'd']), 'a, b +2');
 });
 
-test('the limit of operators per session is set on the tab Management and shown in every window', () => {
+test('the limit of operators per session is one setting of the system (Settings, Connection) and shown in every window', () => {
   const manage = readFileSync(new URL('../server/win/ManageTab.svelte', import.meta.url), 'utf8');
-  assert.match(manage, /saveSettings\(serverId, \{ \.\.\.picked, sessions: n \}\)/);
+  assert.doesNotMatch(manage, /manage\.operators|manage\.picture|AssistantQuality/, 'the tab Management has neither the limit nor the picture');
+  const conn = readFileSync(new URL('../settings/ConnectionSection.svelte', import.meta.url), 'utf8');
+  assert.match(conn, /assistantApi\.setOperators\(n\)/);
   const pane = readFileSync(new URL('./AssistantPane.svelte', import.meta.url), 'utf8');
   assert.match(pane, /bind:peers/);
   assert.match(pane, /assist\.peers/);
@@ -200,6 +202,28 @@ test('the limit of operators per session is set on the tab Management and shown 
   assert.match(session, /case MSG_PEERS:/);
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
-    for (const k of ['assist.peers', 'assist.peersTitle', 'manage.operators', 'manage.operatorsNote', 'manage.operatorsSaved']) assert.ok(j[k], `${l} ${k}`);
+    for (const k of ['assist.peers', 'assist.peersTitle', 'st.conn.ops', 'st.conn.opsNote', 'st.conn.opsSaved', 'st.audit.action.assistant.operators']) assert.ok(j[k], `${l} ${k}`);
+  }
+});
+
+test('the Assistant that only watches sends nothing to the computer, and the menus offer it to who may control and watch', () => {
+  const session = readFileSync(new URL('./AssistantSession.svelte', import.meta.url), 'utf8');
+  assert.match(session, /watch = false/);
+  assert.match(session, /function send\(event[^)]*\): void \{\s*if \(watch\) return;/, 'the mouse and the keys');
+  for (const fn of ['sendClipboard(): Promise<void>', 'getClipboard(quiet = false): void', 'typeText(text: string, after: \'\' | \'tab\' | \'enter\', label: string): boolean']) {
+    assert.ok(session.includes(`export ${fn.startsWith('send') ? 'async ' : ''}function ${fn} {\n    if (watch ||`), fn);
+  }
+  assert.match(session, /onpointerdown=\{watch \? undefined : onpointerdown\}/);
+  const api = readFileSync(new URL('../api.ts', import.meta.url), 'utf8');
+  assert.match(api, /searchParams\.set\('mode', 'watch'\)/);
+  const pane = readFileSync(new URL('./AssistantPane.svelte', import.meta.url), 'utf8');
+  assert.match(pane, /watching = \$derived\(watch \|\| !canControlAssistant\(\)\)/);
+  const dash = readFileSync(new URL('../Dashboard.svelte', import.meta.url), 'utf8');
+  assert.match(dash, /canControlAssistant\(\) && canWatchAssistant\(\)[^\n]*openIn\(card, 'asst', 'watch'\)/);
+  const mods = readFileSync(new URL('../settings/AccessModulesModal.svelte', import.meta.url), 'utf8');
+  assert.match(mods, /'assistant', 'assistant_view'/);
+  for (const l of ['ru', 'en']) {
+    const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
+    for (const k of ['dash.menu.asstWatch', 'win.asstWatch', 'assist.watch', 'assist.watchHint', 'st.acc.modname.assistant_view', 'st.acc.mod.assistant_view']) assert.ok(j[k], `${l} ${k}`);
   }
 });

@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** The agent modules an operator can get, and the ones that give the access of root on the host. */
-  export const MODULES = ['terminal', 'desktop', 'assistant', 'files', 'services', 'apt', 'processes', 'logs', 'disk', 'network', 'firewall', 'security', 'users', 'docker'] as const;
+  export const MODULES = ['terminal', 'desktop', 'assistant', 'assistant_view', 'files', 'services', 'apt', 'processes', 'logs', 'disk', 'network', 'firewall', 'security', 'users', 'docker'] as const;
   export const ROOT_MODULES: readonly string[] = ['terminal', 'desktop', 'assistant', 'files', 'network', 'firewall', 'security', 'users', 'docker'];
 </script>
 
@@ -15,14 +15,14 @@
 
   // the groups of the navigation of the server page
   const GROUPS: { key: string; modules: string[] }[] = [
-    { key: 'general', modules: ['terminal', 'desktop', 'assistant'] },
+    { key: 'general', modules: ['terminal', 'desktop', 'assistant', 'assistant_view'] },
     { key: 'system', modules: ['services', 'processes', 'logs', 'apt'] },
     { key: 'fs', modules: ['files', 'disk'] },
     { key: 'net', modules: ['network', 'firewall', 'security', 'users'] },
     { key: 'apps', modules: ['docker'] },
   ];
   const LABEL: Record<string, string> = { terminal: 'sp.terminal', assistant: 'sp.assistant', services: 'sp.services', processes: 'sp.processes', logs: 'sp.logs', apt: 'sp.updates', files: 'sp.files', disk: 'sp.disk', network: 'sp.network', firewall: 'sp.firewall', security: 'sp.security', users: 'sp.users', docker: 'Docker' };
-  const label = (m: string): string => (m === 'desktop' ? 'RDP' : LABEL[m]?.startsWith('sp.') ? t(LABEL[m]) : (LABEL[m] ?? m));
+  const label = (m: string): string => (m === 'desktop' ? 'RDP' : m === 'assistant_view' ? t('st.acc.modname.assistant_view') : LABEL[m]?.startsWith('sp.') ? t(LABEL[m]) : (LABEL[m] ?? m));
   const rootPicked = $derived(picked.filter((m) => ROOT_MODULES.includes(m)));
   const toggle = (m: string): void => {
     picked = picked.includes(m) ? picked.filter((x) => x !== m) : [...picked, m];

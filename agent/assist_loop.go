@@ -54,6 +54,9 @@ const idleAfter = 20
 func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info assist.Hello, log *slog.Logger) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if nh, ok := host.(assistNoticer); ok {
+		defer nh.ShowNotice(assist.Notice{}) // the notice goes with the session of this helper
+	}
 	setCh := make(chan assist.Settings, 1)
 	wake := make(chan struct{}, 1)
 	var wmu sync.Mutex // the frames of the main loop and of the answers do not interleave
@@ -102,6 +105,13 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				default:
 				}
 				setCh <- s
+			case assist.TypeNotice:
+				// who is connected: the person at the computer is told (a host that cannot tell ignores it)
+				if nh, ok := host.(assistNoticer); ok {
+					if n, err := assist.ParseNotice(f.Data); err == nil {
+						nh.ShowNotice(n)
+					}
+				}
 			case assist.TypeClipGet:
 				text, err := host.ClipboardGet()
 				if err != nil {

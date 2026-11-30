@@ -24,25 +24,19 @@ type Settings struct {
 	// ShowCursor draws the pointer of the computer into the picture. It is off by default: the browser then shows its
 	// own pointer, which moves without delay.
 	ShowCursor bool `json:"show_cursor,omitempty"`
-	// Sessions is how many operators may have the same session of a Windows computer open at once (0 and 1: one). All of them see
-	// the screen and all of them may control it; every one has a picture of its own.
-	Sessions int `json:"sessions,omitempty"`
-}
-
-// Limit is how many Assistants may be open on one session.
-func (s Settings) Limit() int {
-	if s.Sessions < 1 {
-		return 1
-	}
-	return s.Sessions
 }
 
 // Limits of the settings.
 const (
 	MinFPS, MaxFPS   = 1, 30
 	MinMbit, MaxMbit = 0.5, 20.0
-	MaxSessions      = 4
+	// MaxOperators is the most operators that may have the same session of a Windows computer open at once. The number
+	// is one setting of the whole system (Settings, Connection), not a setting of a computer.
+	MaxOperators = 4
 )
+
+// ValidOperators says whether n is a number of operators per session that the system takes.
+func ValidOperators(n int) bool { return n >= 1 && n <= MaxOperators }
 
 // DefaultSettings is the "Normal" preset of the panel.
 func DefaultSettings() Settings {
@@ -61,9 +55,6 @@ func (s Settings) Validate() error {
 	}
 	if math.IsNaN(s.Mbit) || s.Mbit < MinMbit || s.Mbit > MaxMbit {
 		return errors.New("traffic limit must be 0.5..20 Mbit/s")
-	}
-	if s.Sessions < 0 || s.Sessions > MaxSessions {
-		return fmt.Errorf("operators per session must be 1..%d", MaxSessions)
 	}
 	return nil
 }

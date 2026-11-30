@@ -51,6 +51,8 @@
         if (second) code = '';
       } else if (e instanceof ApiError && e.status === 429) {
         error = t('login.err.locked');
+      } else if (e instanceof ApiError && e.status === 403 && e.code === 'account is disabled') {
+        error = t('login.err.disabled');
       } else if (e instanceof ApiError && e.status === 403 && e.code === 'device_denied') {
         error = t('login.err.deviceDenied');
       } else if (e instanceof ApiError && e.status === 403 && e.code === 'device_required') {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"sync/atomic"
@@ -30,11 +31,16 @@ var assistSessionRe = regexp.MustCompile(`^(console|[0-9]{1,6})$`)
 type assistPeer struct {
 	login string
 	nudge chan struct{}
+	// name, notify and watch are for the notice on the computer: the name of the person, whether the account asks for it, and whether the
+	// person only watches.
+	name   string
+	notify bool
+	watch  bool
 }
 
 // assistJoin reserves a place in a session of a computer: nil when `limit` Assistants are open on it already. Everyone in the
 // session (the new one too) is told that the people in it changed.
-func (a *Admin) assistJoin(serverID, session, login string, limit int) *assistPeer {
+func (a *Admin) assistJoin(serverID, session, login string, limit int, opts ...assistPeerOpt) *assistPeer {
 	key := serverID + "/" + session
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
@@ -44,10 +50,38 @@ func (a *Admin) assistJoin(serverID, session, login string, limit int) *assistPe
 	if len(a.assists[key]) >= limit {
 		return nil
 	}
-	p := &assistPeer{login: login, nudge: make(chan struct{}, 1)}
+	p := &assistPeer{login: login, name: login, nudge: make(chan struct{}, 1)}
+	for _, o := range opts {
+		o(p)
+	}
 	a.assists[key] = append(a.assists[key], p)
 	a.assistNudge(key)
 	return p
+}
+
+// assistPeerOpt sets what the notice on the computer says about a person.
+type assistPeerOpt func(*assistPeer)
+
+func withNotice(name string, notify, watch bool) assistPeerOpt {
+	return func(p *assistPeer) {
+		if name != "" {
+			p.name = name
+		}
+		p.notify, p.watch = notify, watch
+	}
+}
+
+// assistNotice is the notice of a session: the people in it whose account asks for one, in the order they came. Empty: no notice.
+func (a *Admin) assistNotice(serverID, session string) assist.Notice {
+	a.termMu.Lock()
+	defer a.termMu.Unlock()
+	out := assist.Notice{Operators: []assist.NoticeOp{}}
+	for _, x := range a.assists[serverID+"/"+session] {
+		if x.notify {
+			out.Operators = append(out.Operators, assist.NoticeOp{Name: x.name, Watch: x.watch})
+		}
+	}
+	return out
 }
 
 // assistLeave gives the place back.
@@ -94,17 +128,17 @@ func (a *Admin) assistOthers(serverID, session string, p *assistPeer) []string {
 }
 
 // assistLiveSet adds or removes (add false) a stream of an open Assistant, so a change of the settings reaches it.
-func (a *Admin) assistLiveSet(serverID string, sh *StreamHandle, add bool) {
+func (a *Admin) assistLiveSet(serverID string, sh *StreamHandle, add, watch bool) {
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
 	if a.assistLive == nil {
-		a.assistLive = map[string]map[*StreamHandle]struct{}{}
+		a.assistLive = map[string]map[*StreamHandle]bool{}
 	}
 	if add {
 		if a.assistLive[serverID] == nil {
-			a.assistLive[serverID] = map[*StreamHandle]struct{}{}
+			a.assistLive[serverID] = map[*StreamHandle]bool{}
 		}
-		a.assistLive[serverID][sh] = struct{}{}
+		a.assistLive[serverID][sh] = watch
 		return
 	}
 	delete(a.assistLive[serverID], sh)
@@ -116,15 +150,52 @@ func (a *Admin) assistLiveSet(serverID string, sh *StreamHandle, add bool) {
 // assistPush sends a frame to every open Assistant of a computer and says how many there were.
 func (a *Admin) assistPush(ctx context.Context, serverID string, typ byte, v any) int {
 	a.termMu.Lock()
-	var list []*StreamHandle
-	for sh := range a.assistLive[serverID] {
-		list = append(list, sh)
+	type target struct {
+		sh    *StreamHandle
+		watch bool
+	}
+	var list []target
+	for sh, watch := range a.assistLive[serverID] {
+		list = append(list, target{sh, watch})
 	}
 	a.termMu.Unlock()
-	for _, sh := range list {
-		_ = sendAssistJSON(ctx, sh, typ, v)
+	for _, t := range list {
+		msg := v
+		if set, ok := v.(assist.Settings); ok && t.watch {
+			msg = watchSettings(set)
+		}
+		_ = sendAssistJSON(ctx, t.sh, typ, msg)
 	}
 	return len(list)
+}
+
+// watchSettings are the settings of an Assistant that only watches: the pointer of the computer is always in the picture (the
+// browser has no pointer of its own to show there, because nothing it does reaches the computer).
+func watchSettings(s assist.Settings) assist.Settings {
+	s.ShowCursor = true
+	return s
+}
+
+// watchRefuses says whether a frame of the browser would act on the computer (the mouse, the keys, a text typed, the clipboard in
+// either direction). What a watcher may still send is the choice of a display and the pause of the picture.
+func watchRefuses(typ byte) bool {
+	switch typ {
+	case assist.TypeMonitor, assist.TypePause:
+		return false
+	}
+	return true
+}
+
+// assistMode is how an Assistant is opened: to control the computer or only to watch it. The query "mode=watch" asks for the second;
+// an administrator has both, an operator the one that was given (the modules "assistant" and "assistant_view"), and an operator who has
+// only the second is not given the first.
+func (a *Admin) assistMode(r *http.Request, u *store.User) (watch, ok bool) {
+	watch = r.URL.Query().Get("mode") == "watch"
+	module := "assistant"
+	if watch {
+		module = "assistant_view"
+	}
+	return watch, a.moduleOpen(r, u, module)
 }
 
 func sendAssistJSON(ctx context.Context, sh *StreamHandle, typ byte, v any) error {
@@ -156,6 +227,11 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		jsonErr(w, http.StatusBadRequest, "invalid session")
 		return
 	}
+	watch, allowed := a.assistMode(r, u)
+	if !allowed {
+		jsonErr(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	if !a.Hub.Online(s.ID) {
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
@@ -165,13 +241,16 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	if watch {
+		set = watchSettings(set)
+	}
 	// one person at a time on Linux and where the limit is not raised; on Windows the administrator may let up to
-	// assist.MaxSessions operators into one session (the setting "Sessions" of the tab Management)
+	// assist.MaxOperators operators into one session (Settings, Connection: one number for the whole system)
 	limit := 1
 	if isWindowsOS(s.OS) {
-		limit = set.Limit()
+		limit = a.DB.AssistantOperators(r.Context())
 	}
-	me := a.assistJoin(s.ID, session, u.Login, limit)
+	me := a.assistJoin(s.ID, session, u.Login, limit, withNotice(a.DB.UserName(r.Context(), u.ID), u.NotifyConnect, watch))
 	if me == nil {
 		if ws, err := websocket.Accept(w, r, nil); err == nil {
 			_ = ws.Close(assistLimitCode, "this session is already open in the Assistant")
@@ -187,22 +266,26 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	ws.SetReadLimit(assist.MaxClipFrame + 16) // a clipboard text is the largest thing that comes up
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
-	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "assistant"))()
+	mode := "assistant"
+	if watch {
+		mode = "assistant_view"
+	}
+	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, mode))()
 	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant", map[string]any{"session": session})
 	if err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the Assistant")
 		return
 	}
 	defer sh.Close()
-	a.assistLiveSet(s.ID, sh, true)
-	defer a.assistLiveSet(s.ID, sh, false)
+	a.assistLiveSet(s.ID, sh, true, watch)
+	defer a.assistLiveSet(s.ID, sh, false, watch)
 	if err := sendAssistJSON(ctx, sh, assist.TypeSettings, set); err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the Assistant")
 		return
 	}
 	start := time.Now()
 	a.audit(r, u, "assistant.open", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
-		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, session, me))})
+		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, session, me)), "watch": watch})
 	var bytesOut int64
 	var clipSet, clipGet, typed atomic.Int32
 
@@ -217,6 +300,9 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 				continue
 			}
 			var ok bool
+			if watch && watchRefuses(b[0]) {
+				continue // a watcher sends nothing that reaches the computer, whatever the browser says
+			}
 			switch b[0] {
 			case assist.TypeInput:
 				_, err := assist.ParseInput(b[1:])
@@ -293,6 +379,9 @@ loop:
 			if loopErr = ws.Write(ctx, websocket.MessageBinary, append([]byte{assist.TypePeers}, b...)); loopErr != nil {
 				break loop
 			}
+			if isWindowsOS(s.OS) { // the person at the computer is told who is connected (an empty list takes the notice away)
+				_ = sendAssistJSON(ctx, sh, assist.TypeNotice, a.assistNotice(s.ID, session))
+			}
 		case <-ctx.Done():
 			break loop
 		}
@@ -358,6 +447,32 @@ func (a *Admin) assistantSettingsSet(w http.ResponseWriter, r *http.Request, u *
 	a.audit(r, u, "assistant.settings", "server", s.ID, s.Name, "ok", map[string]any{"colors": set.Colors, "fps": set.FPS,
 		"mbit": set.Mbit, "nolimit": set.NoLimit, "auto": set.Auto, "applied": n})
 	writeJSON(w, http.StatusOK, map[string]any{"settings": set, "applied": n})
+}
+
+// assistantOperatorsGet returns how many operators may have one session of a Windows computer open at once.
+func (a *Admin) assistantOperatorsGet(w http.ResponseWriter, r *http.Request, _ *store.User) {
+	writeJSON(w, http.StatusOK, map[string]any{"operators": a.DB.AssistantOperators(r.Context()), "max": assist.MaxOperators})
+}
+
+// assistantOperatorsSet stores that number. It applies to the Assistants opened from now on; the windows that are open stay.
+func (a *Admin) assistantOperatorsSet(w http.ResponseWriter, r *http.Request, u *store.User) {
+	var req struct {
+		Operators int `json:"operators"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if !assist.ValidOperators(req.Operators) {
+		jsonErr(w, http.StatusUnprocessableEntity, fmt.Sprintf("operators per session must be 1..%d", assist.MaxOperators))
+		return
+	}
+	was := a.DB.AssistantOperators(r.Context())
+	if err := a.DB.SetAssistantOperators(r.Context(), req.Operators); err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	a.audit(r, u, "assistant.operators", "system", "", "", "ok", map[string]any{"from": was, "to": req.Operators})
+	writeJSON(w, http.StatusOK, map[string]any{"operators": req.Operators, "max": assist.MaxOperators})
 }
 
 // desktopDisable turns the remote desktop (RDP) of a Windows computer off. Sessions that are open stay; new ones

@@ -38,3 +38,21 @@ func (s *Store) SetAssistantSettings(ctx context.Context, serverID string, set a
 	}
 	return nil
 }
+
+// AssistantOperatorsSetting is the key of the number of operators that may have one session open in the Assistant.
+const AssistantOperatorsSetting = "assistant_operators"
+
+// AssistantOperators returns how many operators may have the same session of a computer open at once (one until it is changed).
+func (s *Store) AssistantOperators(ctx context.Context) int {
+	var n int
+	if json.Unmarshal(s.SettingRaw(ctx, AssistantOperatorsSetting), &n) != nil || !assist.ValidOperators(n) {
+		return 1
+	}
+	return n
+}
+
+// SetAssistantOperators stores the number of operators per session.
+func (s *Store) SetAssistantOperators(ctx context.Context, n int) error {
+	raw, _ := json.Marshal(n)
+	return s.SetSettingRaw(ctx, AssistantOperatorsSetting, raw)
+}

@@ -664,6 +664,15 @@ func sendSAS() error {
 	return nil
 }
 
+// setDPIAware makes the process work in the pixels of the screen, not in scaled ones.
+func setDPIAware() {
+	if procSetDpiAwarenessCtx.Find() == nil {
+		_, _, _ = procSetDpiAwarenessCtx.Call(dpiPerMonitorV2)
+	} else {
+		_, _, _ = procSetDPIAware.Call()
+	}
+}
+
 // RunAssistHelper is the process the service starts in a session of Windows (`linager agent assistant-helper`). It
 // calls the agent back with the one-time token, then serves the screen of its session until the connection ends. The
 // returned code is the exit code of the process.
@@ -682,12 +691,7 @@ func RunAssistHelper(ctx context.Context, addr string, session int) (int, error)
 	if _, err := conn.Write([]byte(token)); err != nil {
 		return helperExitConnect, err
 	}
-	// the pixels of the picture are the pixels of the screen, whatever the scaling of the display is
-	if procSetDpiAwarenessCtx.Find() == nil {
-		_, _, _ = procSetDpiAwarenessCtx.Call(dpiPerMonitorV2)
-	} else {
-		_, _, _ = procSetDPIAware.Call()
-	}
+	setDPIAware() // the pixels of the picture are the pixels of the screen, whatever the scaling of the display is
 	wh, err := newWinHost()
 	if err != nil {
 		_ = assist.WriteJSON(conn, assist.TypeEnd, assist.End{Reason: "cannot open the screen: " + err.Error()})

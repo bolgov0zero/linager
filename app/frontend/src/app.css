@@ -222,6 +222,10 @@ input,textarea,.fp{-webkit-user-select:text;user-select:text}
 .term-host,.term-host *{-webkit-user-select:none;user-select:none}.term-host textarea{-webkit-user-select:text;user-select:text}
 input{cursor:text}
 .tbl .btn .ic{margin:0;vertical-align:baseline}
+/* a badge in a table looks as it does on a card: its icon takes the colour of the badge and sits in its flow */
+.tbl .mchip .ic,.tbl .badge .ic,.tbl .tb .ic{display:block;margin:0;vertical-align:baseline;color:inherit}
+.tbl .rtile .ic{display:block;margin:0;vertical-align:baseline}
+.tbl.rows .os{display:inline-block;height:18px;line-height:16px;vertical-align:middle;margin-left:2px}
 .btn.logout:hover{background:var(--crit-s);border-color:color-mix(in srgb,var(--crit) 45%,transparent);color:var(--crit-t)}
 /* an icon button is 26 px with a 1 px border: an icon of an even size sits exactly in the middle (15 px was half a pixel off) */
 .btn.icon .ic{margin:0}
@@ -1050,6 +1054,44 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 @keyframes web-flow{to{background-position-x:10px}}
 @media (prefers-reduced-motion:reduce){.ln.go::before{animation:none}}
 .rt .sb.sch{margin-left:7px;gap:7px;color:var(--text2)}
+/* the key panel of a web resource: the keys on the left, the card of the chosen key on the right */
+.pop.wkp{flex-direction:row;gap:0;padding:0;width:min(560px,calc(100vw - 16px));height:360px;max-height:none;overflow:hidden;z-index:310;font-size:12.5px;line-height:1.4}
+.wkp-ls{width:204px;flex:none;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.wkp-find{display:flex;align-items:center;gap:7px;height:32px;margin:8px;padding:0 9px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text3)}
+.wkp-find input{flex:1;min-width:0;height:auto;padding:0;border:0;outline:0;background:none;color:var(--text);font:inherit}
+.wkp-find:focus-within{border-color:var(--accent)}
+.wkp-scroll{flex:1;min-height:0;overflow:auto;padding:2px 0 12px}
+.wkp-scroll .gh{padding:8px 16px 3px;color:var(--text3);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.wkp-scroll .it{display:flex;align-items:center;gap:8px;width:calc(100% - 16px);height:34px;padding:0 10px;margin:1px 8px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text);text-align:left;cursor:default}
+.wkp-scroll .it:hover{background:var(--hover)}.wkp-scroll .it.on{background:var(--accent-soft)}
+.wkp-scroll .it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.wkp-scroll .it.more span{font-weight:400}
+.wkp-ft{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 14px;border-top:1px solid var(--border);color:var(--text3);font-size:11.5px}.wkp-ft .grow{flex:1}.wkp-ft .btn.xs{width:auto;padding:0 7px}
+.wkp-dt{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto}
+.wkp-dt h4{margin:14px 14px 2px;font-size:14px}.wkp-dt .sub{margin:0 14px 10px;color:var(--text3);font-size:11.5px}
+.wkp-dt .f{display:grid;grid-template-columns:78px 1fr auto;align-items:center;gap:6px;margin:0 14px;padding:6px 0;border-top:1px solid var(--border)}
+.wkp-dt .f dt{color:var(--text3)}.wkp-dt .f dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.wkp-dt .f dd.txt{font-family:var(--sans);color:var(--text2);white-space:normal}.wkp-dt .f dd.pw{letter-spacing:.14em;color:var(--text2)}
+.wkp-b{display:flex}
+.wkp-dt .ib{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:none;color:var(--text2);position:relative}
+.wkp-dt .ib:hover:not(:disabled){background:var(--hover);color:var(--text)}.wkp-dt .ib.ok{color:var(--ok-t)}.wkp-dt .ib:disabled{opacity:.4}
+.wkp-dt .ib .cd{position:absolute;right:-2px;bottom:-3px;padding:0 2px;border-radius:4px;background:var(--pop-bg);color:var(--ok-t);font:600 8.5px var(--mono)}
+.wkp-dt .acts{margin:auto 14px 14px;padding-top:10px;display:flex;gap:6px}.wkp-dt .acts .btn{flex:1;justify-content:center}
+.pop .wkp-dt .acts .btn{height:var(--btn-h);padding:0 11px;border:1px solid var(--border-h);background:var(--surface);color:var(--text)}.pop .wkp-dt .acts .btn:hover:not(:disabled){background:var(--hover);border-color:var(--border-hh)}
+.pop .wkp-dt .acts .btn.primary{background:linear-gradient(180deg,#4c97ff,#2563eb);border-color:#2563eb;color:#fff}.pop .wkp-dt .acts .btn:disabled{opacity:.45}
+.pop .wkp-ft .btn.xs{border:0;background:none;color:var(--text2)}.pop .wkp-ft .btn.xs:hover{background:var(--hover);color:var(--text)}
+.wkp-dt .note{margin:6px 14px 0;color:var(--text3);font-size:11.5px}
+.wkp-dt .none{margin:auto;padding:18px 14px;text-align:center;color:var(--text3);line-height:1.5}
+.pop.wkp-lock{overflow:visible;z-index:310}
+/* the card of the certificate under the key of the route */
+.wcert-w{position:relative;display:inline-flex}
+button.sb.sch{cursor:default;font:inherit}button.sb.sch:hover,button.sb.sch[aria-expanded=true]{border-color:var(--border-hh);color:var(--text)}
+.wcert{position:absolute;top:calc(100% + 8px);left:0;z-index:50;width:340px;padding:12px 14px;border:1px solid var(--border-h);border-radius:var(--radius);background:var(--pop-bg);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.45}
+.wcert h4{margin:0;font-size:13px}.wcert p{margin:0}.wcert .bad{color:var(--crit-t)}
+.wcert dl{margin:0;display:flex;flex-direction:column;gap:6px}.wcert dl>div{display:grid;grid-template-columns:92px 1fr;gap:8px}
+.wcert dt{color:var(--text3)}.wcert dd{margin:0;min-width:0;overflow-wrap:anywhere;display:flex;align-items:flex-start;gap:4px}
+.wcert .verdict{padding:6px 8px;border-radius:var(--radius-sm);font-weight:500}
+.wcert .verdict.ok{color:var(--ok-t);background:var(--ok-s)}.wcert .verdict.bad{color:var(--crit-t);background:var(--crit-s)}.wcert .verdict.warn{color:var(--warn-t);background:var(--warn-s)}
 .rt .sb{height:26px;padding:0 11px 0 9px;font-size:12.5px;box-shadow:var(--shadow-s)}.rt .sb .dot{width:7px;height:7px}
 .pbar{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--accent);transform-origin:left;animation:web-pb 1s cubic-bezier(.3,.7,.4,1) forwards}
 @keyframes web-pb{from{transform:scaleX(0);opacity:1}85%{transform:scaleX(1);opacity:1}to{transform:scaleX(1);opacity:0}}

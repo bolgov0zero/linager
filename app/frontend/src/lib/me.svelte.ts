@@ -13,6 +13,11 @@ export const isAdmin = (): boolean => me.role === 'admin';
 /** An administrator has every module, an operator the ones given, an auditor none. */
 export const hasModule = (m: string): boolean => me.role === 'admin' || (me.role === 'operator' && me.modules.includes(m));
 
+/** The Assistant has two ways to open: to control the computer (the module "assistant") and only to watch it ("assistant_view"). */
+export const canControlAssistant = (): boolean => hasModule('assistant');
+export const canWatchAssistant = (): boolean => hasModule('assistant_view');
+export const canAssistant = (): boolean => canControlAssistant() || canWatchAssistant();
+
 /** The agent module that backs a tab of the server page; the tabs that are not listed (overview, metrics) are always shown. */
 const TAB_MODULE: Record<string, string> = {
   terminal: 'terminal', desktop: 'desktop', assistant: 'assistant', manage: 'assistant', files: 'files', disk: 'disk',
@@ -29,7 +34,8 @@ export function tabVisible(key: string, agentModules: readonly string[]): boolea
   if (!module) return true;
   // Windows Update has its own agent module behind the same tab
   if (key === 'updates' && agentModules.includes('winupdate') && hasModule('apt')) return true;
-  if (!hasModule(module)) return false;
+  // the Assistant is offered to the one who controls and to the one who only watches; the tab "Management" is for the first
+  if (key === 'assistant' ? !canAssistant() : !hasModule(module)) return false;
   if (agentModules.length === 0) return !['docker', 'security', 'disk', 'users', 'assistant', 'programs', 'manage'].includes(key);
   return agentModules.includes(module);
 }

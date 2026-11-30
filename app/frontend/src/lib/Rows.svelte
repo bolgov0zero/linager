@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { hasModule } from './me.svelte';
+  import { canAssistant, hasModule } from './me.svelte';
   import { t } from './i18n.svelte';
   import { getPref, setPref } from './prefs';
   import TagBadges from './TagBadges.svelte';
@@ -108,7 +108,7 @@
         <td class="r"><span class="r-btns">
           {#if hasModule('terminal')}      <button class="btn icon sm" type="button" title={t('card.terminal')} disabled={!c.online} onclick={() => onopen(c, 'terminal')}><Icon name="square-terminal" size={14} /></button>{/if}
           {#if hasModule('desktop') && rdpOffered(c)}<button class="btn icon sm" type="button" title={t('card.rdp')} disabled={!c.online} onclick={() => onopen(c, 'rdp')}><Icon name="monitor" size={14} /></button>{/if}
-          {#if hasModule('assistant') && assistantOffered(c.os, c.sample)}<button class="btn icon sm" type="button" title={t('card.asst')} disabled={!c.online} onclick={() => onopen(c, 'asst')}><Icon name="app-window" size={14} /></button>{/if}
+          {#if canAssistant() && assistantOffered(c.os, c.sample)}<button class="btn icon sm" type="button" title={t('card.asst')} disabled={!c.online} onclick={() => onopen(c, 'asst')}><Icon name="app-window" size={14} /></button>{/if}
         </span></td>
         {#if edit}<td class="editcell"><EditBar card={c} index={i} count={sorted.length} groups={edit.groups} onmove={(d) => edit.move(c.id, d)} ongroup={(v) => edit.group(c.id, v)} onremove={() => edit.remove(c.id)} ondelete={() => edit.del(c.id)} /></td>{/if}
       </tr>

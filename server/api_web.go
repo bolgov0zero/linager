@@ -62,7 +62,8 @@ type webView struct {
 	TLSMode    string     `json:"tls_mode"` // off, pin or verify: how the certificate of an https address is judged
 	TLSPin     string     `json:"tls_pin"`
 	ServerName string     `json:"server_name"`
-	GroupID    *int64     `json:"group_id"`
+	GroupID    *int64     `json:"group_id"`     // the folder it stands in
+	OwnGroupID *int64     `json:"own_group_id"` // the folder that was chosen for it; null: it follows its server
 	Online     bool       `json:"online"`
 	ProxyOn    bool       `json:"proxy_on"`
 	Favorite   bool       `json:"favorite"`
@@ -80,7 +81,7 @@ func (a *Admin) webViewOf(w *store.WebResource, u *store.User) webView {
 	if !w.ProxyOn || !online {
 		state = "off"
 	}
-	v := webView{ID: w.ID, Name: w.Name, Icon: w.Icon, Address: w.Address, TLSMode: w.TLSMode, TLSPin: w.TLSPin, ServerID: w.ServerID, ServerName: w.ServerName, GroupID: w.GroupID,
+	v := webView{ID: w.ID, Name: w.Name, Icon: w.Icon, Address: w.Address, TLSMode: w.TLSMode, TLSPin: w.TLSPin, ServerID: w.ServerID, ServerName: w.ServerName, GroupID: w.GroupID, OwnGroupID: w.OwnGroup,
 		Online: online, ProxyOn: w.ProxyOn, Favorite: w.Favorite, State: state, Code: w.Check.Code, Text: w.Check.Text, MS: w.Check.MS, CheckedAt: w.Check.At, Access: []int64{}}
 	if u.Role == store.RoleAdmin && w.Access != nil {
 		v.Access = w.Access
@@ -130,10 +131,60 @@ type webInput struct {
 	ServerID string  `json:"server_id"`
 	Address  string  `json:"address"`
 	Access   []int64 `json:"access"`
+	// Folder is the folder of the resource: a number, or null for the folder of its server; left out, a new resource follows its server and
+	// a resource that is saved again keeps its folder.
+	Folder json.RawMessage `json:"folder"`
 	// TLSMode and TLSPin say how the certificate of an https address is judged (see store.WebResource). Left out, a new resource pins the
 	// certificate that its address shows now, and a resource that is saved again keeps what it had.
 	TLSMode string `json:"tls_mode"`
 	TLSPin  string `json:"tls_pin"`
+}
+
+// parseFolder reads the folder of a resource: null is the folder of its server, a positive number a folder.
+func parseFolder(raw json.RawMessage) (*int64, bool) {
+	var v *int64
+	if err := json.Unmarshal(raw, &v); err != nil || (v != nil && *v < 1) {
+		return nil, false
+	}
+	return v, true
+}
+
+// webMove puts a resource into a folder, or back to the folder of its server (an administrator; the folders only order the list).
+func (a *Admin) webMove(w http.ResponseWriter, r *http.Request, u *store.User) {
+	id, ok := webID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Folder json.RawMessage `json:"folder"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	folder, ok := parseFolder(in.Folder)
+	if !ok {
+		jsonErr(w, http.StatusUnprocessableEntity, "invalid folder")
+		return
+	}
+	old, err := a.DB.WebResourceFor(r.Context(), id, u.ID, u.Role)
+	if err != nil {
+		jsonErr(w, http.StatusNotFound, "resource not found")
+		return
+	}
+	if err := a.DB.SetWebFolder(r.Context(), id, folder); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			jsonErr(w, http.StatusNotFound, "folder not found")
+		} else {
+			jsonErr(w, http.StatusInternalServerError, "internal error")
+		}
+		return
+	}
+	var to any
+	if folder != nil {
+		to = *folder
+	}
+	a.audit(r, u, "web.move", "web", strconv.FormatInt(id, 10), old.Name, "ok", map[string]any{"to": to})
+	a.webReply(w, r, u, id, http.StatusOK)
 }
 
 // certPinRe is the fingerprint of a certificate as the application shows it: SHA256: and the base64 of 32 bytes without the padding.
@@ -174,6 +225,23 @@ func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput,
 		return nil, false
 	}
 	res := &store.WebResource{ServerID: s.ID, ServerName: s.Name, Name: name, Icon: icon, Address: clean, Access: ops}
+	if old != nil {
+		res.OwnGroup = old.OwnGroup
+	}
+	if len(in.Folder) > 0 {
+		folder, ok := parseFolder(in.Folder)
+		if !ok {
+			jsonErr(w, http.StatusUnprocessableEntity, "invalid folder")
+			return nil, false
+		}
+		if folder != nil {
+			if _, err := a.DB.GroupName(r.Context(), *folder); err != nil {
+				jsonErr(w, http.StatusUnprocessableEntity, "folder not found")
+				return nil, false
+			}
+		}
+		res.OwnGroup = folder
+	}
 	if !a.webTLS(w, r, in, old, res) {
 		return nil, false
 	}

@@ -36,6 +36,37 @@
 
   const recoveryLeft = $derived(session.recovery_left ?? 0);
 
+  // ---- the name and the notice on the computers (an administrator: the own account cannot be changed in the list of users) ----
+  // svelte-ignore state_referenced_locally
+  let myName = $state(session.name ?? '');
+  let nameBusy = $state(false);
+  let noticeBusy = $state(false);
+  async function saveName(): Promise<void> {
+    if (!session.id || nameBusy || myName.trim() === (session.name ?? '')) return;
+    nameBusy = true;
+    try {
+      await api.userRename(session.id, myName.trim());
+      showToast(t('st.profile.nameSaved'));
+      await onrefresh();
+    } catch (e) {
+      if (!handle(e)) showToast(failText(e, 'common.genericError'));
+    } finally {
+      nameBusy = false;
+    }
+  }
+  async function setNotice(on: boolean): Promise<void> {
+    if (!session.id || noticeBusy) return;
+    noticeBusy = true;
+    try {
+      await api.userNotify(session.id, on);
+      await onrefresh();
+    } catch (e) {
+      if (!handle(e)) showToast(failText(e, 'common.genericError'));
+    } finally {
+      noticeBusy = false;
+    }
+  }
+
   function failText(e: unknown, key: string): string {
     if (e instanceof ApiError) {
       if (e.status === 0) return t('st.common.networkError');
@@ -166,6 +197,20 @@
   <div class="pf-who"><span class="pf-av" aria-hidden="true">{[...session.login][0]?.toUpperCase() ?? '?'}</span><b>{session.login}</b>{#if session.role}<span class="badge b-mute">{t(`st.users.role.${session.role}`)}</span>{/if}</div>
 
   <div class="pf-list">
+    {#if session.role === 'admin'}
+      <form class="pfr" onsubmit={(e) => { e.preventDefault(); void saveName(); }}>
+        <b>{t('st.profile.name')}</b>
+        <span class="field" style="max-width:260px"><input autocomplete="off" maxlength="64" aria-label={t('st.profile.name')} bind:value={myName} /></span>
+        <span class="grow"></span>
+        <button class="btn sm" type="submit" disabled={nameBusy || myName.trim() === (session.name ?? '')}>{t('st.profile.nameSave')}</button>
+      </form>
+      <div class="pfr">
+        <b>{t('st.profile.notice')}</b>
+        <span class="dim">{t('st.profile.noticeHint')}</span>
+        <span class="grow"></span>
+        <label class="ck" style="margin:0"><input type="checkbox" checked={session.notify ?? false} disabled={noticeBusy} onchange={(e) => void setNotice(e.currentTarget.checked)} /><span>{session.notify ? t('st.profile.on') : t('st.profile.off')}</span></label>
+      </div>
+    {/if}
     <div class="pfr">
       <b>{t('st.security.password')}</b><span class="grow"></span>
       <button class="btn sm" type="button" aria-expanded={pwOpen} onclick={() => { pwOpen = !pwOpen; pwError = ''; }}>{pwOpen ? t('common.cancel') : t('st.profile.change')}</button>

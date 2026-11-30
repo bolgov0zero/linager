@@ -246,9 +246,9 @@ func (s *Store) ModuleAllowed(ctx context.Context, userID int64, module string) 
 	return ok, err
 }
 
-// AdminCount returns the number of administrators.
+// AdminCount returns the number of administrators that can sign in (a disabled one does not count: it cannot do what an administrator is kept for).
 func (s *Store) AdminCount(ctx context.Context) (n int, err error) {
-	err = s.Pool.QueryRow(ctx, `SELECT count(*) FROM users u WHERE NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name<>'admin')`).Scan(&n)
+	err = s.Pool.QueryRow(ctx, `SELECT count(*) FROM users u WHERE NOT u.disabled AND NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name<>'admin')`).Scan(&n)
 	return
 }
 

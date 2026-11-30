@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/bolgov0zero/linager/server/store"
 )
@@ -16,6 +18,9 @@ var loginRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{2,31}$`)
 type userView struct {
 	ID           int64     `json:"id"`
 	Login        string    `json:"login"`
+	Name         string    `json:"name"`
+	Disabled     bool      `json:"disabled"`
+	Notify       bool      `json:"notify"`
 	Role         string    `json:"role"`
 	TOTPEnabled  bool      `json:"totp_enabled"`
 	RecoveryLeft int       `json:"recovery_left"`
@@ -33,7 +38,7 @@ func (a *Admin) usersList(w http.ResponseWriter, r *http.Request, u *store.User)
 	}
 	out := make([]userView, 0, len(rows))
 	for _, x := range rows {
-		v := userView{ID: x.ID, Login: x.Login, Role: x.Role, TOTPEnabled: x.TOTPEnabled,
+		v := userView{ID: x.ID, Login: x.Login, Name: x.Name, Disabled: x.Disabled, Notify: x.Notify, Role: x.Role, TOTPEnabled: x.TOTPEnabled,
 			RecoveryLeft: x.RecoveryLeft, CreatedAt: x.CreatedAt, Current: x.ID == u.ID}
 		if x.Role != store.RoleAdmin {
 			if acc, err := a.DB.UserAccess(r.Context(), x.ID); err == nil {
@@ -47,6 +52,8 @@ func (a *Admin) usersList(w http.ResponseWriter, r *http.Request, u *store.User)
 
 type userReq struct {
 	Login    string `json:"login"`
+	Name     string `json:"name"`
+	Notify   bool   `json:"notify"`
 	Password string `json:"password"`
 	Current  string `json:"current"`
 	Confirm  bool   `json:"confirm"`
@@ -111,6 +118,11 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusUnprocessableEntity, "login: 3-32 characters, a-z 0-9 . _ -")
 		return
 	}
+	name, nameErr := cleanUserName(req.Name)
+	if nameErr != "" {
+		jsonErr(w, http.StatusUnprocessableEntity, nameErr)
+		return
+	}
 	hash, err := HashPassword(req.Password)
 	if err != nil {
 		jsonErr(w, http.StatusUnprocessableEntity, err.Error())
@@ -131,6 +143,12 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusConflict, "this login is taken")
 		return
 	}
+	if name != "" {
+		_ = a.DB.SetUserName(r.Context(), nu.ID, name)
+	}
+	if req.Notify {
+		_ = a.DB.SetUserNotify(r.Context(), nu.ID, true)
+	}
 	if role != store.RoleAdmin {
 		if err := a.DB.SetUserAccess(r.Context(), nu.ID, role, acc); err != nil {
 			_ = a.DB.DeleteUser(r.Context(), nu.ID)
@@ -141,6 +159,116 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 	}
 	a.audit(r, u, "user.create", "user", strconv.FormatInt(nu.ID, 10), login, "ok", accessDetails(role, acc))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": nu.ID})
+}
+
+// cleanUserName checks the name of a person: spaces at the ends are cut, at most store.MaxUserName characters, no control characters.
+func cleanUserName(s string) (string, string) {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) > store.MaxUserName {
+		return "", "name: at most 64 characters"
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			return "", "name: no control characters"
+		}
+	}
+	return s, ""
+}
+
+// userRename changes the name of a person (an administrator, any user, the own one too).
+func (a *Admin) userRename(w http.ResponseWriter, r *http.Request, u *store.User) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		jsonErr(w, http.StatusBadRequest, "bad id")
+		return
+	}
+	var req struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	name, msg := cleanUserName(req.Name)
+	if msg != "" {
+		jsonErr(w, http.StatusUnprocessableEntity, msg)
+		return
+	}
+	if err := a.DB.SetUserName(r.Context(), id, name); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			jsonErr(w, http.StatusNotFound, "user not found")
+			return
+		}
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	a.audit(r, u, "user.rename", "user", strconv.FormatInt(id, 10), name, "ok", nil)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// userNotify turns the notice on a Windows computer on or off for a user (an administrator; for the own account too).
+func (a *Admin) userNotify(w http.ResponseWriter, r *http.Request, u *store.User) {
+	t := a.targetUser(w, r)
+	if t == nil {
+		return
+	}
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if err := a.DB.SetUserNotify(r.Context(), t.ID, req.Enabled); err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	a.audit(r, u, "user.notify", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", map[string]any{"enabled": req.Enabled})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// userDisable turns an account off (it keeps its role, its access and its history, but nobody can sign in with it, and its sessions and
+// open connections end now) or on again. An administrator cannot turn off their own account, nor the last administrator that can sign in.
+func (a *Admin) userDisable(w http.ResponseWriter, r *http.Request, u *store.User) {
+	t := a.targetUser(w, r)
+	if t == nil {
+		return
+	}
+	var req struct {
+		Disabled bool `json:"disabled"`
+		Confirm  bool `json:"confirm"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Disabled {
+		if !req.Confirm {
+			needConfirm(w)
+			return
+		}
+		if t.ID == u.ID {
+			jsonErr(w, http.StatusConflict, "you cannot turn off your own account")
+			return
+		}
+		if role, err := a.DB.RoleOf(r.Context(), t.ID); err == nil && role == store.RoleAdmin && !t.Disabled {
+			if n, err := a.DB.AdminCount(r.Context()); err != nil || n <= 1 {
+				jsonErr(w, http.StatusConflict, "this is the last administrator")
+				return
+			}
+		}
+	}
+	if err := a.DB.SetUserDisabled(r.Context(), t.ID, req.Disabled); err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if req.Disabled {
+		a.kickUser(t.ID, nil)
+	}
+	action := "user.enable"
+	if req.Disabled {
+		action = "user.disable"
+	}
+	a.audit(r, u, action, "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", nil)
+	a.Live.Publish("dashboard", map[string]any{})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func accessDetails(role string, acc store.Access) map[string]any {

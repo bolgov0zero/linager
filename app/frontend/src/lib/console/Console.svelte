@@ -10,7 +10,7 @@
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import { native } from '../native';
-  import { hasModule, isAdmin } from '../me.svelte';
+  import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from '../me.svelte';
   import { openServer } from '../route.svelte';
   import SearchField from '../SearchField.svelte';
   import AssistantPane from '../assistant/AssistantPane.svelte';
@@ -60,7 +60,7 @@
   /** The server has the mode: a terminal everywhere, the remote desktop on Windows, the Assistant on Windows. */
   function has(c: ServerCard, mode: ConMode): boolean {
     if (mode === 'term') return hasModule('terminal');
-    if (mode === 'asst') return hasModule('assistant') && assistantOffered(c.os, c.sample);
+    if (mode === 'asst') return canAssistant() && assistantOffered(c.os, c.sample);
     return hasModule('desktop') && isWindows(c.os) && c.sample?.desktop_off !== true;
   }
   const shownCards = $derived(cards.filter((c) => passes(con.filter, isWindows(c.os), c.online) && (!q.trim() || `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase()))));
@@ -196,6 +196,7 @@
     ev.preventDefault();
     menu = { x: ev.clientX, y: ev.clientY, items: [
       { key: 'fav', label: t('pult.favorite'), icon: 'star', selected: favs.has(favKey(c.id, mode)), onselect: () => void toggleFav(c.id, mode) },
+      ...(mode === 'asst' && canControlAssistant() && canWatchAssistant() ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => void native.openWindow('asst', c.id, c.name, nativeWindows, 'watch') }] : []),
       { key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) },
       { key: 'mgr', label: t('term.manager'), icon: 'activity', disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) },
       { key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) },

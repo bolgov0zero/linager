@@ -393,3 +393,68 @@ func TestAssistLoopTypesOnlyOnTheSecureDesktop(t *testing.T) {
 		t.Fatalf("only the good frames are typed, got %d", n)
 	}
 }
+
+// The panel tells the helper who is connected; the host shows it, and takes it away when the session of the helper ends.
+func TestAssistLoopShowsTheNotice(t *testing.T) {
+	a, host, done := startLoop(t)
+	readUntil(t, a, assist.TypeHello)
+	want := assist.Notice{Operators: []assist.NoticeOp{{Name: "Anna Petrova"}, {Name: "Boris", Watch: true}}}
+	if err := assist.WriteJSON(a, assist.TypeNotice, want); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the notice reached the host", func() bool {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+		return len(host.notices) == 1
+	})
+	host.mu.Lock()
+	got := host.notices[0]
+	host.mu.Unlock()
+	if len(got.Operators) != 2 || got.Operators[0].Name != "Anna Petrova" || !got.Operators[1].Watch {
+		t.Fatalf("the notice: %+v", got)
+	}
+	if err := assist.WriteJSON(a, assist.TypeNotice, assist.Notice{}); err != nil { // nobody is left to name
+		t.Fatal(err)
+	}
+	waitFor(t, "an empty notice", func() bool {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+		return len(host.notices) == 2 && len(host.notices[1].Operators) == 0
+	})
+	// a payload that does not parse is ignored, and the end of the session takes the notice away once more
+	_ = a.Close()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the loop did not end")
+	}
+	host.mu.Lock()
+	n := len(host.notices)
+	last := host.notices[n-1]
+	host.mu.Unlock()
+	if n != 3 || len(last.Operators) != 0 {
+		t.Fatalf("the end of the loop clears the notice: %d %+v", n, last)
+	}
+}
+
+func TestNoticeWords(t *testing.T) {
+	if noticeStrings("ru").Title != "К вам подключены" || noticeStrings("en").Title != "Connected to you" || noticeStrings("de").Title != "Connected to you" {
+		t.Fatal("the words follow the language, English for the rest")
+	}
+	if noticeLang(0x0419) != "ru" || noticeLang(0x0409) != "en" || noticeLang(0x0819) != "ru" {
+		t.Fatal("0x19 is Russian, whatever the region")
+	}
+	start := time.Date(2026, 11, 30, 14, 32, 0, 0, time.Local)
+	for _, tc := range []struct {
+		lang string
+		min  int
+		want string
+	}{{"ru", 0, "с 14:32 · только что"}, {"ru", 12, "с 14:32 · 12 мин"}, {"en", 0, "since 14:32 · just now"}, {"en", 75, "since 14:32 · 75 min"}} {
+		if got := noticeSince(tc.lang, start, start.Add(time.Duration(tc.min)*time.Minute+10*time.Second)); got != tc.want {
+			t.Errorf("%s %d: %q, want %q", tc.lang, tc.min, got, tc.want)
+		}
+	}
+	if got := noticeNames([]assist.NoticeOp{{Name: "A"}, {Name: "B"}}); got != "A, B" {
+		t.Fatalf("names: %q", got)
+	}
+}

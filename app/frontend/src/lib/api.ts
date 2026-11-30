@@ -4,6 +4,10 @@
 export interface Session {
   csrf: string;
   login: string;
+  /** The id and the name of the person, and whether the computers they connect to show the notice (from the server). */
+  id?: number;
+  name?: string;
+  notify?: boolean;
   role?: 'admin' | 'operator' | 'auditor';
   /** For an operator: the modules that were given (an administrator has all, an auditor none). */
   modules?: string[];
@@ -110,7 +114,10 @@ export interface WebResource {
   tls_pin: string;
   server_id: string;
   server_name: string;
+  /** The folder it stands in: its own, or else the one of its server. */
   group_id: number | null;
+  /** The folder that was chosen for it; null: it follows the folder of its server. */
+  own_group_id: number | null;
   /** The agent of the server is connected, and the intermediary of the server is on. */
   online: boolean;
   proxy_on: boolean;
@@ -127,13 +134,13 @@ export interface WebResource {
 }
 export type TlsMode = 'off' | 'pin' | 'verify';
 /** Left out, a new https resource pins the certificate the agent reads from its address, and a saved one keeps what it had. */
-export interface WebInput { name: string; icon: string; server_id: string; address: string; access: number[]; tls_mode?: TlsMode; tls_pin?: string }
+export interface WebInput { /** A folder id; null: the folder of the server; left out: kept (a resource that is saved again). */ folder?: number | null; name: string; icon: string; server_id: string; address: string; access: number[]; tls_mode?: TlsMode; tls_pin?: string }
 /** The certificate an https resource showed to the agent. */
 export interface WebCert { pin: string; subject: string; issuer: string; not_after: string; valid: boolean }
 export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null; cert: WebCert | null }
 export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[] }
 export interface UserRow {
-  id: number; login: string; role: string; totp_enabled: boolean; recovery_left: number;
+  id: number; login: string; /** The name of the person; empty for a user made before names existed. */ name?: string; /** The account cannot sign in. */ disabled?: boolean; /** A Windows computer shows a notice while the user is connected through the Assistant. */ notify?: boolean; role: string; totp_enabled: boolean; recovery_left: number;
   created_at: string; current: boolean;
   /** Only for an operator or an auditor. */
   access?: UserAccess;
@@ -397,6 +404,8 @@ export const api = {
   webList: () => request<WebResource[]>('GET', 'api/web/resources'),
   webCreate: (b: WebInput) => request<WebResource>('POST', 'api/web/resources', b),
   webUpdate: (id: number, b: WebInput) => request<WebResource>('PUT', `api/web/resources/${id}`, b),
+  /** Puts a resource into a folder; null: back to the folder of its server. */
+  webMove: (id: number, folder: number | null) => request<WebResource>('PUT', `api/web/resources/${id}/folder`, { folder }),
   webDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/web/resources/${id}`),
   /** Said when a resource is opened: the server writes it to the journal and answers with the resource as it is now. */
   webOpen: (id: number) => request<WebResource>('POST', `api/web/resources/${id}/open`, {}),
@@ -438,7 +447,11 @@ export const api = {
   recoveryRegenerate: (password: string) => request<{ ok: boolean; recovery_codes: string[] }>('POST', 'api/me/recovery-codes', { password }),
 
   users: () => request<{ users: UserRow[] }>('GET', 'api/users'),
-  userCreate: (login: string, password: string, role: Role = 'admin', access?: UserAccess) => request<{ ok: boolean; id: number }>('POST', 'api/users', { login, password, role, ...(access ?? {}) }),
+  userCreate: (login: string, name: string, password: string, role: Role = 'admin', access?: UserAccess, notify = false) => request<{ ok: boolean; id: number }>('POST', 'api/users', { login, name, password, role, notify, ...(access ?? {}) }),
+  userNotify: (id: number, enabled: boolean) => request<{ ok: boolean }>('PUT', `api/users/${id}/notify`, { enabled }),
+  /** Turns an account off (its sessions and connections end now) or on; turning off is confirmed. */
+  userDisable: (id: number, disabled: boolean) => request<{ ok: boolean }>('PUT', `api/users/${id}/disabled`, { disabled, confirm: true }),
+  userRename: (id: number, name: string) => request<{ ok: boolean }>('PUT', `api/users/${id}/name`, { name }),
   userAccess: (id: number, role: Role, access: UserAccess) => request<{ ok: boolean }>('PUT', `api/users/${id}/access`, { role, ...access }),
   userDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/users/${id}`, { confirm: true }),
   userSetPassword: (id: number, password: string) => request<{ ok: boolean }>('POST', `api/users/${id}/password`, { password, confirm: true }),
@@ -845,15 +858,16 @@ export const desktopApi = {
 /** A Windows session the Assistant can show; `screen` is false for a disconnected one (nothing to look at). */
 export interface AssistSession { id: number; type: 'console' | 'rdp' | 'other'; user: string; state: string; client?: string; console: boolean; screen: boolean }
 /** `show_cursor`: the pointer of the computer is drawn into the picture; off by default (the page then shows its own, without lag). */
-export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean; /** How many operators may have one session open at once (Windows; missing is one). */ sessions?: number }
+export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean }
 /** Whether Windows lets the agent service send Ctrl+Alt+Del (the secure attention sequence). */
 export interface AssistSas { policy: number; enabled: boolean }
 
 /** The WebSocket of the Assistant: `session` is 'console' or the number of a Windows session. Binary frames both ways. */
-export function assistantSocketUrl(id: string, session: string): string {
+export function assistantSocketUrl(id: string, session: string, watch = false): string {
   const url = new URL(`api/servers/${enc(id)}/assistant`, location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('session', session);
+  if (watch) url.searchParams.set('mode', 'watch');
   return url.toString();
 }
 
@@ -864,7 +878,11 @@ export const assistantApi = {
   settings: (id: string) => request<AssistSettings>('GET', `api/servers/${enc(id)}/assistant/settings`),
   /** 422 (ApiError with the text) for a value out of range; `applied` is the number of open sessions that took it. */
   saveSettings: (id: string, settings: AssistSettings) => request<{ settings: AssistSettings; applied: number }>('PUT', `api/servers/${enc(id)}/assistant/settings`, settings),
+  /** An administrator: how many operators may have one session of a Windows computer open at once; one number for the whole system. */
+  operators: () => request<AssistOperators>('GET', 'api/assistant/operators'),
+  setOperators: (operators: number) => request<AssistOperators>('PUT', 'api/assistant/operators', { operators }),
 };
+export interface AssistOperators { operators: number; max: number }
 
 // ---- Windows modules: users, Windows Update, applications, network adapters ----
 export interface WinUser {

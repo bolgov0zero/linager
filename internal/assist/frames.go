@@ -33,6 +33,7 @@ const (
 	TypeMonitor  byte = 20 // JSON MonitorSel: show this monitor
 	TypePause    byte = 21 // JSON Pause: stop sending pictures (the tab is hidden) or go on
 	TypeType     byte = 22 // JSON Typing: type this text on the sign-in or the UAC screen (Windows only)
+	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.
@@ -147,6 +148,44 @@ type Stats struct {
 // Peers names the other operators that have the same session open now.
 type Peers struct {
 	Others []string `json:"others"`
+}
+
+// NoticeOp is one operator in the notice that the computer shows to the person at it.
+type NoticeOp struct {
+	Name  string `json:"name"`
+	Watch bool   `json:"watch,omitempty"` // only watches
+}
+
+// Notice is who is connected to the session now, among the people whose account asks for a notice; the computer shows it to the
+// person at it. An empty list takes the notice away. The panel sends it to every helper of the session whenever the list changes.
+type Notice struct {
+	Operators []NoticeOp `json:"operators"`
+}
+
+// Limits of a notice: it is drawn in a small window.
+const (
+	MaxNoticeOps  = 8
+	MaxNoticeName = 64
+)
+
+// ParseNotice reads and checks the payload of a notice; names are cut to their limit and a list longer than the limit is cut.
+func ParseNotice(b []byte) (Notice, error) {
+	var n Notice
+	if len(b) > 4096 {
+		return n, errors.New("notice is too long")
+	}
+	if err := json.Unmarshal(b, &n); err != nil {
+		return n, err
+	}
+	if len(n.Operators) > MaxNoticeOps {
+		n.Operators = n.Operators[:MaxNoticeOps]
+	}
+	for i := range n.Operators {
+		if r := []rune(n.Operators[i].Name); len(r) > MaxNoticeName {
+			n.Operators[i].Name = string(r[:MaxNoticeName])
+		}
+	}
+	return n, nil
 }
 
 // End is the reason the helper stops.

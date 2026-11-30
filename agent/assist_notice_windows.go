@@ -1,0 +1,530 @@
+//go:build windows
+
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"runtime"
+	"strconv"
+	"sync"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"github.com/bolgov0zero/linager/internal/assist"
+)
+
+// The notice on the computer: a small window in the bottom right corner of the screen of the person at the computer that says who is
+// connected through the Assistant (variant A of docs/design/redesign/assistant-notice.html: a card with the names and what each may do).
+// It cannot be closed while somebody is connected, but it folds into a square with an icon, and a click on the square unfolds it.
+//
+// Every Assistant that is open on the session has a helper process of its own, and each of them is told the same list. One notice is
+// enough, so the helpers share a named mutex of the session ("Local\" is the namespace of the session): the one that holds it draws the
+// window. When the owner goes, the panel sends the list again to the helpers that are left (the list changed), and one of them takes over.
+// The window lives on a thread of its own with its own message loop; it never touches the thread that grabs the screen.
+
+var (
+	procRegisterClassEx   = modUser32.NewProc("RegisterClassExW")
+	procCreateWindowEx    = modUser32.NewProc("CreateWindowExW")
+	procDefWindowProc     = modUser32.NewProc("DefWindowProcW")
+	procShowWindow        = modUser32.NewProc("ShowWindow")
+	procGetMessage        = modUser32.NewProc("GetMessageW")
+	procTranslateMessage  = modUser32.NewProc("TranslateMessage")
+	procDispatchMessage   = modUser32.NewProc("DispatchMessageW")
+	procPostMessage       = modUser32.NewProc("PostMessageW")
+	procPostQuitMessage   = modUser32.NewProc("PostQuitMessage")
+	procDestroyWindow     = modUser32.NewProc("DestroyWindow")
+	procBeginPaint        = modUser32.NewProc("BeginPaint")
+	procEndPaint          = modUser32.NewProc("EndPaint")
+	procInvalidateRect    = modUser32.NewProc("InvalidateRect")
+	procSetWindowPos      = modUser32.NewProc("SetWindowPos")
+	procSetWindowRgn      = modUser32.NewProc("SetWindowRgn")
+	procSystemParamsInfo  = modUser32.NewProc("SystemParametersInfoW")
+	procSetTimer          = modUser32.NewProc("SetTimer")
+	procKillTimer         = modUser32.NewProc("KillTimer")
+	procDrawText          = modUser32.NewProc("DrawTextW")
+	procLoadCursor        = modUser32.NewProc("LoadCursorW")
+	procGetDpiForSystem   = modUser32.NewProc("GetDpiForSystem")
+	procCreateSolidBrush  = modGdi32.NewProc("CreateSolidBrush")
+	procGetStockObject    = modGdi32.NewProc("GetStockObject")
+	procCreatePen         = modGdi32.NewProc("CreatePen")
+	procRoundRect         = modGdi32.NewProc("RoundRect")
+	procMoveToEx          = modGdi32.NewProc("MoveToEx")
+	procLineTo            = modGdi32.NewProc("LineTo")
+	procSetBkMode         = modGdi32.NewProc("SetBkMode")
+	procSetTextColor      = modGdi32.NewProc("SetTextColor")
+	procCreateFont        = modGdi32.NewProc("CreateFontW")
+	procCreateRoundRgn    = modGdi32.NewProc("CreateRoundRectRgn")
+	procCreateMutex       = modKernel32.NewProc("CreateMutexW")
+	procGetModuleHandle   = modKernel32.NewProc("GetModuleHandleW")
+	procGetUserDefaultUIL = modKernel32.NewProc("GetUserDefaultUILanguage")
+)
+
+const (
+	wsPopup         = 0x80000000
+	wsExTopmost     = 0x00000008
+	wsExToolWindow  = 0x00000080
+	wsExNoActivate  = 0x08000000
+	wmDestroy       = 0x0002
+	wmPaint         = 0x000F
+	wmTimer         = 0x0113
+	wmLButtonUp     = 0x0202
+	wmMouseActivate = 0x0021
+	wmApp           = 0x8000
+	wmNoticeUpdate  = wmApp + 1
+	wmNoticeClose   = wmApp + 2
+	maNoActivate    = 3
+	swShowNoActiv   = 4
+	swpNoActivate   = 0x0010
+	swpShowWindow   = 0x0040
+	hwndTopmost     = ^uintptr(0) // -1
+	spiGetWorkArea  = 0x0030
+	idcArrow        = 32512
+	dtLeft          = 0x0000
+	dtRight         = 0x0002
+	dtVCenter       = 0x0004
+	dtSingleLine    = 0x0020
+	dtNoPrefix      = 0x0800
+	dtEndEllipsis   = 0x8000
+	bkTransparent   = 1
+	psSolid         = 0
+	fwNormal        = 400
+	fwSemiBold      = 600
+	errAlreadyExist = 183
+	noticeTimerID   = 1
+	noticeMutexName = `Local\LinagerAssistantNotice`
+	noticeClass     = "LinagerAssistantNotice"
+)
+
+type winRect struct{ Left, Top, Right, Bottom int32 }
+
+type wndClassEx struct {
+	Size       uint32
+	Style      uint32
+	WndProc    uintptr
+	ClsExtra   int32
+	WndExtra   int32
+	Instance   uintptr
+	Icon       uintptr
+	Cursor     uintptr
+	Background uintptr
+	MenuName   *uint16
+	ClassName  *uint16
+	IconSm     uintptr
+}
+
+type paintStruct struct {
+	DC        uintptr
+	Erase     int32
+	Paint     winRect
+	Restore   int32
+	IncUpdate int32
+	Reserved  [32]byte
+}
+
+type winMsg struct {
+	Hwnd    uintptr
+	Message uint32
+	WParam  uintptr
+	LParam  uintptr
+	Time    uint32
+	PtX     int32
+	PtY     int32
+}
+
+// noticeState is the one notice of this process: what it says, the window and the mutex that makes it the only one in the session.
+var noticeState struct {
+	mu      sync.Mutex
+	ops     []assist.NoticeOp
+	hwnd    uintptr
+	mutex   windows.Handle // held while this process owns the notice
+	started time.Time
+	folded  bool
+	lang    string
+}
+
+var (
+	noticeProcOnce sync.Once
+	noticeProcCb   uintptr
+)
+
+// ShowNotice shows the notice to the person at the computer, changes it, or takes it away (an empty list).
+func (h *winHost) ShowNotice(n assist.Notice) { noticeShow(n) }
+
+func noticeShow(n assist.Notice) {
+	noticeState.mu.Lock()
+	noticeState.ops = n.Operators
+	if len(n.Operators) == 0 {
+		if noticeState.hwnd != 0 {
+			_, _, _ = procPostMessage.Call(noticeState.hwnd, wmNoticeClose, 0, 0)
+		} else {
+			noticeReleaseLocked()
+		}
+		noticeState.mu.Unlock()
+		return
+	}
+	if noticeState.hwnd != 0 {
+		_, _, _ = procPostMessage.Call(noticeState.hwnd, wmNoticeUpdate, 0, 0)
+		noticeState.mu.Unlock()
+		return
+	}
+	if noticeState.mutex == 0 {
+		name, err := windows.UTF16PtrFromString(noticeMutexName)
+		if err != nil {
+			noticeState.mu.Unlock()
+			return
+		}
+		r, _, e := procCreateMutex.Call(0, 0, uintptr(unsafe.Pointer(name)))
+		if r == 0 {
+			noticeState.mu.Unlock()
+			return
+		}
+		var errno windows.Errno
+		if errors.As(e, &errno) && errno == errAlreadyExist {
+			_ = windows.CloseHandle(windows.Handle(r)) // another helper of this session shows it
+			noticeState.mu.Unlock()
+			return
+		}
+		noticeState.mutex = windows.Handle(r)
+	}
+	noticeState.started = time.Now()
+	noticeState.folded = false
+	noticeState.lang = noticeLang(noticeUILanguage())
+	ready := make(chan struct{})
+	noticeState.mu.Unlock() // the thread of the window takes the lock itself
+	go noticeThread(ready)
+	<-ready
+}
+
+func noticeUILanguage() uint16 {
+	r, _, _ := procGetUserDefaultUIL.Call()
+	return uint16(r) //nolint:gosec // a small number of pixels or a message parameter
+}
+
+// noticeReleaseLocked lets the session have a notice of another helper (noticeState.mu is held).
+func noticeReleaseLocked() {
+	if noticeState.mutex != 0 {
+		_ = windows.CloseHandle(noticeState.mutex)
+		noticeState.mutex = 0
+	}
+}
+
+func noticeScale() float64 {
+	r, _, _ := procGetDpiForSystem.Call()
+	if r < 96 {
+		return 1
+	}
+	return float64(r) / 96
+}
+
+// wp is a coordinate as an argument of a call: the call reads its low 32 bits.
+func wp(v int32) uintptr { return uintptr(v) } //nolint:gosec // a coordinate
+
+func rgb(r, g, b uint8) uintptr { return uintptr(r) | uintptr(g)<<8 | uintptr(b)<<16 }
+
+// the palette of the application (the graphite of variant A)
+var (
+	colBG      = rgb(18, 20, 24)
+	colBorder  = rgb(58, 63, 73)
+	colLine    = rgb(30, 33, 39)
+	colText    = rgb(230, 232, 236)
+	colDim     = rgb(102, 109, 121)
+	colAccent  = rgb(111, 168, 255)
+	colAccentS = rgb(22, 38, 66)
+	colWarn    = rgb(244, 188, 99)
+	colWarnS   = rgb(52, 42, 24)
+	colOK      = rgb(52, 201, 139)
+	colBlue    = rgb(59, 130, 246)
+)
+
+// noticeLayout is the size of the window for the list that is shown.
+func noticeSize(s float64, rows int, folded bool) (w, h int32) {
+	if folded {
+		return int32(44 * s), int32(44 * s)
+	}
+	return int32(292 * s), int32((12 + 34 + 10 + 9 + float64(rows)*25 + 10 + 18 + 10) * s)
+}
+
+func noticeThread(ready chan struct{}) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	noticeProcOnce.Do(func() { noticeProcCb = windows.NewCallback(noticeWndProc) })
+	inst, _, _ := procGetModuleHandle.Call(0)
+	cur, _, _ := procLoadCursor.Call(0, idcArrow)
+	class, _ := windows.UTF16PtrFromString(noticeClass)
+	wc := wndClassEx{Size: uint32(unsafe.Sizeof(wndClassEx{})), WndProc: noticeProcCb, Instance: inst, Cursor: cur, ClassName: class}
+	_, _, _ = procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))) // already registered by an earlier window: fine
+	noticeState.mu.Lock()
+	s := noticeScale()
+	w, h := noticeSize(s, len(noticeState.ops), false)
+	noticeState.mu.Unlock()
+	title, _ := windows.UTF16PtrFromString("Linager")
+	hwnd, _, _ := procCreateWindowEx.Call(wsExTopmost|wsExToolWindow|wsExNoActivate, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)),
+		wsPopup, 0, 0, uintptr(w), uintptr(h), 0, 0, inst, 0) //nolint:gosec // a small number of pixels or a message parameter
+	if hwnd == 0 {
+		noticeState.mu.Lock()
+		noticeReleaseLocked()
+		noticeState.mu.Unlock()
+		close(ready)
+		return
+	}
+	noticeState.mu.Lock()
+	noticeState.hwnd = hwnd
+	noticeState.mu.Unlock()
+	noticeLayout(hwnd)
+	_, _, _ = procShowWindow.Call(hwnd, swShowNoActiv)
+	_, _, _ = procSetTimer.Call(hwnd, noticeTimerID, 30_000, 0) // the minutes since the connection
+	close(ready)
+	var m winMsg
+	for {
+		r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if int32(r) <= 0 { //nolint:gosec // a small number of pixels or a message parameter
+			break
+		}
+		_, _, _ = procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
+		_, _, _ = procDispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
+	}
+	noticeState.mu.Lock()
+	noticeState.hwnd = 0
+	noticeReleaseLocked()
+	noticeState.mu.Unlock()
+}
+
+// noticeLayout sizes and places the window (the corner of the work area, above the taskbar) and rounds its corners.
+func noticeLayout(hwnd uintptr) {
+	noticeState.mu.Lock()
+	s := noticeScale()
+	w, h := noticeSize(s, len(noticeState.ops), noticeState.folded)
+	noticeState.mu.Unlock()
+	var wa winRect
+	_, _, _ = procSystemParamsInfo.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0)
+	margin := int32(12 * s)
+	x, y := wa.Right-w-margin, wa.Bottom-h-margin
+	_, _, _ = procSetWindowPos.Call(hwnd, hwndTopmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), swpNoActivate|swpShowWindow) //nolint:gosec // a small number of pixels or a message parameter
+	radius := int32(12 * s)
+	if rgn, _, _ := procCreateRoundRgn.Call(0, 0, uintptr(w+1), uintptr(h+1), uintptr(radius*2), uintptr(radius*2)); rgn != 0 { //nolint:gosec // a small number of pixels or a message parameter
+		_, _, _ = procSetWindowRgn.Call(hwnd, rgn, 1) // the window owns the region now
+	}
+	_, _, _ = procInvalidateRect.Call(hwnd, 0, 1)
+}
+
+func noticeWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
+	switch msg {
+	case wmMouseActivate:
+		return maNoActivate
+	case wmPaint:
+		noticePaint(hwnd)
+		return 0
+	case wmTimer:
+		_, _, _ = procInvalidateRect.Call(hwnd, 0, 0)
+		return 0
+	case wmNoticeUpdate:
+		noticeLayout(hwnd)
+		return 0
+	case wmNoticeClose:
+		noticeState.mu.Lock()
+		again := len(noticeState.ops) > 0 // the list came back before the window was taken away: it stays
+		noticeState.mu.Unlock()
+		if again {
+			noticeLayout(hwnd)
+			return 0
+		}
+		_, _, _ = procKillTimer.Call(hwnd, noticeTimerID)
+		_, _, _ = procDestroyWindow.Call(hwnd)
+		return 0
+	case wmLButtonUp:
+		x, y := int32(int16(lparam&0xffff)), int32(int16((lparam>>16)&0xffff)) //nolint:gosec // a small number of pixels or a message parameter
+		noticeState.mu.Lock()
+		s := noticeScale()
+		fold := noticeState.folded
+		hit := false
+		if fold {
+			hit = true // anywhere on the square unfolds it
+		} else {
+			bx, by, bs := int32(292*s)-int32(12*s)-int32(22*s), int32(12*s), int32(22*s)
+			hit = x >= bx && x <= bx+bs && y >= by && y <= by+bs
+		}
+		if hit {
+			noticeState.folded = !fold
+		}
+		noticeState.mu.Unlock()
+		if hit {
+			noticeLayout(hwnd)
+		}
+		return 0
+	case wmDestroy:
+		_, _, _ = procPostQuitMessage.Call(0)
+		return 0
+	}
+	r, _, _ := procDefWindowProc.Call(hwnd, msg, wparam, lparam)
+	return r
+}
+
+func noticeFont(s float64, px int, weight int) uintptr {
+	face, _ := windows.UTF16PtrFromString("Segoe UI")
+	f, _, _ := procCreateFont.Call(uintptr(int32(-int(float64(px)*s))), 0, 0, 0, uintptr(weight), 0, 0, 0, 1 /* DEFAULT_CHARSET */, 0, 0, 5 /* CLEARTYPE_QUALITY */, 0, uintptr(unsafe.Pointer(face)))
+	return f
+}
+
+func drawText(dc uintptr, text string, r winRect, flags uintptr, color uintptr) {
+	if text == "" {
+		return
+	}
+	u, err := windows.UTF16FromString(text)
+	if err != nil {
+		return
+	}
+	_, _, _ = procSetTextColor.Call(dc, color)
+	_, _, _ = procDrawText.Call(dc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1), uintptr(unsafe.Pointer(&r)), flags|dtSingleLine|dtNoPrefix)
+}
+
+func fillRound(dc, fill, pen uintptr, x, y, w, h, radius int32) {
+	b, _, _ := procCreateSolidBrush.Call(fill)
+	p, _, _ := procCreatePen.Call(psSolid, 1, pen)
+	ob, _, _ := procSelectObject.Call(dc, b)
+	op, _, _ := procSelectObject.Call(dc, p)
+	_, _, _ = procRoundRect.Call(dc, wp(x), wp(y), wp(x+w), wp(y+h), wp(radius*2), wp(radius*2))
+	_, _, _ = procSelectObject.Call(dc, ob)
+	_, _, _ = procSelectObject.Call(dc, op)
+	_, _, _ = procDeleteObject.Call(b)
+	_, _, _ = procDeleteObject.Call(p)
+}
+
+func noticePaint(hwnd uintptr) {
+	var ps paintStruct
+	dc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	if dc == 0 {
+		return
+	}
+	defer func() { _, _, _ = procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps))) }()
+	noticeState.mu.Lock()
+	ops := append([]assist.NoticeOp(nil), noticeState.ops...)
+	folded, started, lang := noticeState.folded, noticeState.started, noticeState.lang
+	noticeState.mu.Unlock()
+	s := noticeScale()
+	words := noticeStrings(lang)
+	w, h := noticeSize(s, len(ops), folded)
+	px := func(v float64) int32 { return int32(v * s) }
+	_, _, _ = procSetBkMode.Call(dc, bkTransparent)
+	// the card: the graphite surface with the border of the application
+	fillRound(dc, colBG, colBorder, 0, 0, w-1, h-1, px(12))
+	if folded {
+		drawMonitor(dc, s, w, h, colAccent)
+		if len(ops) > 1 { // the number of the operators on a badge at the corner
+			fillRound(dc, colBlue, colBlue, w-px(20), px(2), px(18), px(16), px(8))
+			drawText(dc, strconv.Itoa(len(ops)), winRect{w - px(20), px(2), w - px(2), px(18)}, dtVCenter|dtLeft|0x0001 /* DT_CENTER */, rgb(255, 255, 255))
+		}
+		fillRound(dc, colOK, colOK, px(6), h-px(13), px(7), px(7), px(4)) // a session is on
+		return
+	}
+	// the head: the tile of the logo, the title, the line under it, and the button that folds
+	fillRound(dc, colAccentS, colAccentS, px(12), px(12), px(30), px(30), px(7))
+	bold := noticeFont(s, 13, fwSemiBold)
+	small := noticeFont(s, 11, fwNormal)
+	body := noticeFont(s, 12, fwNormal)
+	of, _, _ := procSelectObject.Call(dc, bold)
+	drawText(dc, "L", winRect{px(12), px(12), px(42), px(42)}, dtVCenter|0x0001, colAccent)
+	drawText(dc, words.Title, winRect{px(52), px(11), w - px(44), px(28)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
+	_, _, _ = procSelectObject.Call(dc, small)
+	drawText(dc, words.Via, winRect{px(52), px(27), w - px(44), px(42)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
+	bx, by, bs := w-px(12)-px(22), px(12), px(22)
+	_, _, _ = procSelectObject.Call(dc, body)
+	drawText(dc, "–", winRect{bx, by, bx + bs, by + bs}, dtVCenter|0x0001, colDim) // the fold button: a dash
+	// the line under the head, then a row for every operator: the name, and the mode as a small chip
+	ly := px(12 + 34 + 10)
+	pen, _, _ := procCreatePen.Call(psSolid, 1, colLine)
+	op, _, _ := procSelectObject.Call(dc, pen)
+	_, _, _ = procMoveToEx.Call(dc, wp(px(12)), wp(ly), 0)
+	_, _, _ = procLineTo.Call(dc, wp(w-px(12)), wp(ly))
+	_, _, _ = procSelectObject.Call(dc, op)
+	_, _, _ = procDeleteObject.Call(pen)
+	y := ly + px(9)
+	for _, o := range ops {
+		chip, chipFg, chipBg := words.Control, colWarn, colWarnS
+		if o.Watch {
+			chip, chipFg, chipBg = words.Watch, colAccent, colAccentS
+		}
+		_, _, _ = procSelectObject.Call(dc, small)
+		cw := px(float64(len([]rune(chip)))*6.4 + 16)
+		cx := w - px(12) - cw
+		fillRound(dc, chipBg, chipBg, cx, y+px(2), cw, px(18), px(5))
+		drawText(dc, chip, winRect{cx, y + px(2), cx + cw, y + px(20)}, dtVCenter|0x0001, chipFg)
+		_, _, _ = procSelectObject.Call(dc, bold)
+		drawText(dc, o.Name, winRect{px(12), y, cx - px(8), y + px(22)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
+		y += px(25)
+	}
+	// the foot: since when, and that it is in the journal
+	_, _, _ = procSelectObject.Call(dc, small)
+	y += px(10)
+	drawText(dc, noticeSince(lang, started, time.Now()), winRect{px(12), y, w / 2, y + px(18)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
+	drawText(dc, words.Journal, winRect{w / 2, y, w - px(12), y + px(18)}, dtVCenter|dtRight, colDim)
+	_, _, _ = procSelectObject.Call(dc, of)
+	for _, f := range []uintptr{bold, small, body} {
+		_, _, _ = procDeleteObject.Call(f)
+	}
+}
+
+// drawMonitor draws the icon of the folded square: a screen on a stand.
+func drawMonitor(dc uintptr, s float64, w, h int32, color uintptr) {
+	px := func(v float64) int32 { return int32(v * s) }
+	pen, _, _ := procCreatePen.Call(psSolid, wp(px(2)), color)
+	hollow, _, _ := procGetStockObject.Call(5 /* NULL_BRUSH */)
+	ob, _, _ := procSelectObject.Call(dc, hollow)
+	op, _, _ := procSelectObject.Call(dc, pen)
+	x0, y0 := (w-px(22))/2, (h-px(20))/2
+	_, _, _ = procRoundRect.Call(dc, wp(x0), wp(y0), wp(x0+px(22)), wp(y0+px(14)), wp(px(4)), wp(px(4)))
+	_, _, _ = procMoveToEx.Call(dc, wp(x0+px(7)), wp(y0+px(19)), 0)
+	_, _, _ = procLineTo.Call(dc, wp(x0+px(15)), wp(y0+px(19)))
+	_, _, _ = procSelectObject.Call(dc, op)
+	_, _, _ = procSelectObject.Call(dc, ob)
+	_, _, _ = procDeleteObject.Call(pen)
+}
+
+// RunNoticeDemo is `linager agent notice-demo`: it shows the notice the way the Assistant does, with no server and no service, so that
+// the window can be looked at on a Windows computer. It walks through the cases (one operator, two, four, one, nobody, again) and then
+// keeps the window for `hold`. Run it twice at once to see that there is one window for the session.
+func RunNoticeDemo(ctx context.Context, hold time.Duration, out io.Writer) {
+	setDPIAware()
+	ru, en := "Анна Петрова", "Boris Orlov"
+	if noticeLang(noticeUILanguage()) != "ru" {
+		ru = "Anna Petrova"
+	}
+	anna := assist.NoticeOp{Name: ru}
+	boris := assist.NoticeOp{Name: en, Watch: true}
+	clara := assist.NoticeOp{Name: "Клара Новикова-Смирнова-Долгорукая (длинное имя)"}
+	dmitry := assist.NoticeOp{Name: "dmitry.kim", Watch: true}
+	steps := []struct {
+		after time.Duration
+		say   string
+		ops   []assist.NoticeOp
+	}{
+		{0, "one operator controls", []assist.NoticeOp{anna}},
+		{8 * time.Second, "a second one only watches", []assist.NoticeOp{anna, boris}},
+		{8 * time.Second, "four operators, one with a long name", []assist.NoticeOp{anna, boris, clara, dmitry}},
+		{8 * time.Second, "back to one", []assist.NoticeOp{anna}},
+		{8 * time.Second, "nobody: the window goes", nil},
+		{4 * time.Second, "somebody comes again", []assist.NoticeOp{boris, anna}},
+	}
+	_, _ = fmt.Fprintln(out, "The notice is in the bottom right corner. Click the dash to fold it into a square and the square to unfold it.")
+	_, _ = fmt.Fprintln(out, "Ctrl+C ends the demo.")
+	for _, st := range steps {
+		select {
+		case <-ctx.Done():
+			noticeShow(assist.Notice{})
+			return
+		case <-time.After(st.after):
+		}
+		_, _ = fmt.Fprintln(out, "-", st.say)
+		noticeShow(assist.Notice{Operators: append([]assist.NoticeOp{}, st.ops...)})
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(hold):
+	}
+	noticeShow(assist.Notice{})
+	time.Sleep(300 * time.Millisecond) // the window thread ends its loop
+}

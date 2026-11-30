@@ -2,9 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // WebCheck is the last check of a resource: a GET made by the agent of its server.
@@ -21,7 +23,8 @@ type WebResource struct {
 	ID         int64
 	ServerID   string
 	ServerName string
-	GroupID    *int64
+	GroupID    *int64 // the folder it stands in: its own, or else the one of its server
+	OwnGroup   *int64 // the folder that was chosen for it; nil: it follows its server
 	Name       string
 	Icon       string
 	Address    string
@@ -35,15 +38,15 @@ type WebResource struct {
 	TLSPin  string
 }
 
-const webCols = `r.id, r.server_id::text, s.name, s.group_id, r.name, r.icon, r.address, r.created_at,
+const webCols = `r.id, r.server_id::text, s.name, COALESCE(r.group_id, s.group_id), r.name, r.icon, r.address, r.created_at,
 	COALESCE((SELECT array_agg(a.user_id ORDER BY a.user_id) FROM web_resource_access a WHERE a.resource_id=r.id), '{}'),
 	EXISTS(SELECT 1 FROM web_favorites f WHERE f.resource_id=r.id AND f.user_id=$1),
-	r.check_state, r.check_code, r.check_text, r.check_ms, r.checked_at, s.proxy_enabled, r.tls_mode, r.tls_pin`
+	r.check_state, r.check_code, r.check_text, r.check_ms, r.checked_at, s.proxy_enabled, r.tls_mode, r.tls_pin, r.group_id`
 
 func scanWeb(r pgx.Row) (*WebResource, error) {
 	var w WebResource
 	if err := r.Scan(&w.ID, &w.ServerID, &w.ServerName, &w.GroupID, &w.Name, &w.Icon, &w.Address, &w.CreatedAt, &w.Access, &w.Favorite,
-		&w.Check.State, &w.Check.Code, &w.Check.Text, &w.Check.MS, &w.Check.At, &w.ProxyOn, &w.TLSMode, &w.TLSPin); err != nil {
+		&w.Check.State, &w.Check.Code, &w.Check.Text, &w.Check.MS, &w.Check.At, &w.ProxyOn, &w.TLSMode, &w.TLSPin, &w.OwnGroup); err != nil {
 		return nil, notFound(err)
 	}
 	return &w, nil
@@ -131,7 +134,7 @@ func (s *Store) CreateWebResource(ctx context.Context, w *WebResource) (int64, e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO web_resources (server_id, name, icon, address, tls_mode, tls_pin) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, w.ServerID, w.Name, w.Icon, w.Address, w.TLSMode, w.TLSPin).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO web_resources (server_id, name, icon, address, tls_mode, tls_pin, group_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, w.ServerID, w.Name, w.Icon, w.Address, w.TLSMode, w.TLSPin, w.OwnGroup).Scan(&id); err != nil {
 		return 0, err
 	}
 	if err := setWebAccess(ctx, tx, id, w.Access); err != nil {
@@ -149,7 +152,7 @@ func (s *Store) UpdateWebResource(ctx context.Context, w *WebResource) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 	tag, err := tx.Exec(ctx, `UPDATE web_resources SET name=$2, icon=$3, updated_at=now(),
 		check_state=CASE WHEN server_id=$4::uuid AND address=$5 AND tls_mode=$6 AND tls_pin=$7 THEN check_state ELSE 'unknown' END,
-		server_id=$4::uuid, address=$5, tls_mode=$6, tls_pin=$7 WHERE id=$1`, w.ID, w.Name, w.Icon, w.ServerID, w.Address, w.TLSMode, w.TLSPin)
+		server_id=$4::uuid, address=$5, tls_mode=$6, tls_pin=$7, group_id=$8 WHERE id=$1`, w.ID, w.Name, w.Icon, w.ServerID, w.Address, w.TLSMode, w.TLSPin, w.OwnGroup)
 	if err != nil {
 		return err
 	}
@@ -259,4 +262,20 @@ func (s *Store) ProxyServers(ctx context.Context) (map[string]bool, error) {
 		out[id] = true
 	}
 	return out, rows.Err()
+}
+
+// SetWebFolder moves a resource to a folder (nil: back to the folder of its server). A folder that does not exist is ErrNotFound.
+func (s *Store) SetWebFolder(ctx context.Context, id int64, folder *int64) error {
+	tag, err := s.Pool.Exec(ctx, `UPDATE web_resources SET group_id=$2 WHERE id=$1`, id, folder)
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23503" {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

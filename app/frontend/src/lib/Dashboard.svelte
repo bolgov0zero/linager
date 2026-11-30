@@ -19,7 +19,7 @@
   import type { RowEdit } from './dash-edit';
   import { isUnauthorized } from './errors';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
-  import { hasModule, isAdmin } from './me.svelte';
+  import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
   import { showToast } from './toast';
   import { openServer } from './route.svelte';
   import { assistantOffered, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
@@ -107,7 +107,11 @@
     const items: CtxItem[] = [];
     if (hasModule('terminal')) items.push({ key: 'term', label: t('dash.menu.terminal'), icon: 'square-terminal', disabled: !card.online, onselect: () => openIn(card, 'terminal') });
     if (hasModule('desktop') && rdpOffered(card)) items.push({ key: 'rdp', label: t('dash.menu.rdp'), icon: 'monitor', disabled: !card.online, onselect: () => openIn(card, 'rdp') });
-    if (hasModule('assistant') && assistantOffered(card.os, card.sample)) items.push({ key: 'asst', label: t('dash.menu.asst'), icon: 'app-window', disabled: !card.online, onselect: () => openIn(card, 'asst') });
+    if (canAssistant() && assistantOffered(card.os, card.sample)) {
+      items.push({ key: 'asst', label: t('dash.menu.asst'), icon: 'app-window', disabled: !card.online, onselect: () => openIn(card, 'asst') });
+      // whoever may both control and watch gets the second as an item of its own: the window that only shows the picture
+      if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => openIn(card, 'asst', 'watch') });
+    }
     items.push({ key: 'open', label: t('dash.menu.open'), icon: 'external-link', separated: items.length > 0, onselect: () => openServer(card.id) });
     if (isAdmin() && editing && groups.length > 0) {
       items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', separated: true, onselect: () => (pickFolderFor = card) });
@@ -281,8 +285,8 @@
   }
   const rowEdit = $derived<RowEdit | null>(editing ? { groups, move, group: (id, v) => { const c = cards.find((x) => x.id === id); if (c) void setCardGroup(c, v); }, remove: (id) => { const c = cards.find((x) => x.id === id); if (c) void removeCard(c); }, del: (id) => { const c = cards.find((x) => x.id === id); if (c) deleteCard(c); }, dragStart, dragOver, drop, dragEnd, overId: () => overId, dragId: () => dragId } : null);
 
-  function openIn(c: ServerCard, kind: 'terminal' | 'rdp' | 'asst'): void {
-    void native.openWindow(kind, c.id, c.name, nativeWindows);
+  function openIn(c: ServerCard, kind: 'terminal' | 'rdp' | 'asst', arg = ''): void {
+    void native.openWindow(kind, c.id, c.name, nativeWindows, arg);
   }
 
   const totals = $derived(summarize(cards));

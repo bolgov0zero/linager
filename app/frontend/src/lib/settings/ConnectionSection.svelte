@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type ConnectionState } from '../api';
+  import { api, ApiError, assistantApi, type AssistOperators, type ConnectionState } from '../api';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
@@ -84,8 +84,35 @@
       confirmClose = false;
     }
   }
+  // ---- operators in one session of the Assistant: one number for the whole system ----
+  let ops = $state<AssistOperators | null>(null);
+  let opsError = $state('');
+  let opsBusy = $state(false);
+  async function loadOps(): Promise<void> {
+    try {
+      ops = await assistantApi.operators();
+      opsError = '';
+    } catch (e) {
+      if (isUnauthorized(e)) return onauthlost();
+      opsError = e instanceof ApiError && e.code ? e.code : t('common.genericError');
+    }
+  }
+  async function setOps(n: number): Promise<void> {
+    if (!ops || opsBusy || ops.operators === n) return;
+    opsBusy = true;
+    try {
+      ops = await assistantApi.setOperators(n);
+      showToast(t('st.conn.opsSaved', { n }));
+    } catch (e) {
+      if (isUnauthorized(e)) return onauthlost();
+      showToast(e instanceof ApiError && e.code ? e.code : t('common.genericError'));
+    } finally {
+      opsBusy = false;
+    }
+  }
   onMount(() => {
     void load(true);
+    void loadOps();
     // while agents move, the progress is refreshed
     const timer = setInterval(() => {
       if (st?.move) void load(false);
@@ -162,4 +189,13 @@
       </section>
     {/if}
   {/if}
+  <section class="panel blk">
+    <h4 class="ph" style="margin:0">{t('st.conn.ops')}</h4>
+    {#if opsError}<div class="err" role="alert">{opsError}</div>
+    {:else if !ops}<p class="dim">{t('dash.loading')}</p>
+    {:else}
+      <div class="seg" role="radiogroup" aria-label={t('st.conn.ops')}>{#each Array.from({ length: ops.max }, (_, i) => i + 1) as n (n)}<button type="button" role="radio" aria-checked={ops.operators === n} class:on={ops.operators === n} disabled={opsBusy} onclick={() => void setOps(n)}>{n}</button>{/each}</div>
+      <small class="dim">{t('st.conn.opsNote')}</small>
+    {/if}
+  </section>
 </div>

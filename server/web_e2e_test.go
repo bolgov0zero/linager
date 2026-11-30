@@ -330,3 +330,99 @@ func TestOperatorWebAccess(t *testing.T) {
 		t.Fatalf("an auditor has none: %v", w)
 	}
 }
+
+// TestWebResourceFolders: a resource stands in the folder of its server until it is given one of its own; the folder only orders the list,
+// so a folder given to an operator does not open the resource; a folder that goes takes its resources to its parent.
+func TestWebResourceFolders(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	var srv string
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('web-01','web-01','10.0.0.1',decode(md5('web-01'),'hex'),'Debian','0.1.0',1) RETURNING id::text`).Scan(&srv); err != nil {
+		t.Fatal(err)
+	}
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	mkFolder := func(name string, parent *int64) int64 {
+		var g struct {
+			ID int64 `json:"id"`
+		}
+		if code := admin.do("POST", "/api/groups", map[string]any{"name": name, "parent_id": parent}, &g); code != 200 {
+			t.Fatalf("folder %s: %d", name, code)
+		}
+		return g.ID
+	}
+	parent := mkFolder("Offices", nil)
+	child := mkFolder("Moscow", &parent)
+	other := mkFolder("Labs", nil)
+	if code := admin.do("PUT", "/api/servers/"+srv+"/group", map[string]any{"group_id": parent}, nil); code != 200 {
+		t.Fatalf("the server goes to a folder: %d", code)
+	}
+	if code := admin.do("PUT", "/api/servers/"+srv+"/proxy", map[string]any{"enabled": true}, nil); code != 200 {
+		t.Fatalf("proxy: %d", code)
+	}
+	type view struct {
+		ID       int64  `json:"id"`
+		GroupID  *int64 `json:"group_id"`
+		OwnGroup *int64 `json:"own_group_id"`
+	}
+	in := func(extra map[string]any) map[string]any {
+		m := map[string]any{"name": "Grafana", "icon": "activity", "server_id": srv, "address": "http://127.0.0.1:3000/", "access": []int64{}}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	var r view
+	if code := admin.do("POST", "/api/web/resources", in(nil), &r); code != 200 || r.GroupID == nil || *r.GroupID != parent || r.OwnGroup != nil {
+		t.Fatalf("a new resource stands in the folder of its server: %d %+v", code, r)
+	}
+	if code := admin.do("POST", "/api/web/resources", in(map[string]any{"folder": 999999}), nil); code != http.StatusUnprocessableEntity {
+		t.Fatalf("a folder that is not there: %d", code)
+	}
+	if code := admin.do("POST", "/api/web/resources", in(map[string]any{"folder": "x"}), nil); code != http.StatusUnprocessableEntity {
+		t.Fatalf("a folder that is not a number: %d", code)
+	}
+	var v2 view
+	if code := admin.do("POST", "/api/web/resources", in(map[string]any{"name": "NAS", "folder": other}), &v2); code != 200 || v2.GroupID == nil || *v2.GroupID != other || v2.OwnGroup == nil {
+		t.Fatalf("a resource with a folder of its own: %d %+v", code, v2)
+	}
+	// saved again without the word "folder": it keeps its folder; with null: back to the folder of its server
+	if code := admin.do("PUT", "/api/web/resources/"+itoa(v2.ID), in(map[string]any{"name": "NAS 2"}), &v2); code != 200 || v2.OwnGroup == nil || *v2.OwnGroup != other {
+		t.Fatalf("it keeps its folder: %d %+v", code, v2)
+	}
+	if code := admin.do("PUT", "/api/web/resources/"+itoa(v2.ID), in(map[string]any{"folder": nil}), &v2); code != 200 || v2.OwnGroup != nil || *v2.GroupID != parent {
+		t.Fatalf("back to the folder of the server: %d %+v", code, v2)
+	}
+	// a move from the settings of the folders
+	if code := admin.do("PUT", "/api/web/resources/"+itoa(r.ID)+"/folder", map[string]any{"folder": child}, &r); code != 200 || *r.GroupID != child || r.OwnGroup == nil {
+		t.Fatalf("move: %d %+v", code, r)
+	}
+	if code := admin.do("PUT", "/api/web/resources/"+itoa(r.ID)+"/folder", map[string]any{"folder": 999999}, nil); code != http.StatusNotFound {
+		t.Fatalf("move to a folder that is not there: %d", code)
+	}
+	// the folder goes: its resources go to the parent
+	if code := admin.do("DELETE", "/api/groups/"+itoa(child), map[string]any{"confirm": true}, nil); code != 200 {
+		t.Fatalf("delete the folder: %d", code)
+	}
+	var list []view
+	if code := admin.do("GET", "/api/web/resources", nil, &list); code != 200 {
+		t.Fatalf("list: %d", code)
+	}
+	for _, x := range list {
+		if x.ID == r.ID && (x.GroupID == nil || *x.GroupID != parent) {
+			t.Fatalf("the resource went with its folder to the parent: %+v", x)
+		}
+	}
+	// a folder given to an operator does not open the resource
+	if code := admin.do("POST", "/api/users", map[string]any{"login": "olga", "password": "op-long-password", "role": "operator", "groups": []int64{parent}, "modules": []string{"terminal"}}, nil); code != 200 {
+		t.Fatalf("operator: %d", code)
+	}
+	olga := mustLogin(t, base, "olga", "op-long-password")
+	var seen []view
+	if code := olga.do("GET", "/api/web/resources", nil, &seen); code != 200 || len(seen) != 0 {
+		t.Fatalf("a folder does not open a resource: %d %d", code, len(seen))
+	}
+	if code := olga.do("PUT", "/api/web/resources/"+itoa(r.ID)+"/folder", map[string]any{"folder": other}, nil); code != http.StatusForbidden {
+		t.Fatalf("an operator moves it: %d", code)
+	}
+}

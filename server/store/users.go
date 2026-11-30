@@ -9,6 +9,9 @@ import (
 type UserRow struct {
 	ID           int64
 	Login        string
+	Name         string // the name of the person; empty: the login stands in its place
+	Disabled     bool
+	Notify       bool // a Windows computer shows a notice while the user is connected through the Assistant
 	TOTPEnabled  bool
 	RecoveryLeft int
 	CreatedAt    time.Time
@@ -17,7 +20,7 @@ type UserRow struct {
 
 // ListUsers returns all users with the state of their second factors.
 func (s *Store) ListUsers(ctx context.Context) ([]UserRow, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT u.id, u.login, u.totp_enabled, u.created_at,
+	rows, err := s.Pool.Query(ctx, `SELECT u.id, u.login, u.display_name, u.disabled, u.notify_connect, u.totp_enabled, u.created_at,
 		(SELECT count(*) FROM recovery_codes c WHERE c.user_id=u.id AND c.used_at IS NULL),
 		coalesce((SELECT r.name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id ORDER BY r.id LIMIT 1), 'admin')
 		FROM users u ORDER BY u.login`)
@@ -28,7 +31,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]UserRow, error) {
 	out := []UserRow{}
 	for rows.Next() {
 		var r UserRow
-		if err := rows.Scan(&r.ID, &r.Login, &r.TOTPEnabled, &r.CreatedAt, &r.RecoveryLeft, &r.Role); err != nil {
+		if err := rows.Scan(&r.ID, &r.Login, &r.Name, &r.Disabled, &r.Notify, &r.TOTPEnabled, &r.CreatedAt, &r.RecoveryLeft, &r.Role); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -192,4 +195,55 @@ func (s *Store) ReorderSnippets(ctx context.Context, ids []int64) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// MaxUserName is the longest name of a person (characters).
+const MaxUserName = 64
+
+// SetUserName stores the name of a person.
+func (s *Store) SetUserName(ctx context.Context, id int64, name string) error {
+	ct, err := s.Pool.Exec(ctx, `UPDATE users SET display_name=$2 WHERE id=$1`, id, name)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// UserName returns the name of a person, and the login where none was given.
+func (s *Store) UserName(ctx context.Context, id int64) string {
+	var name string
+	if err := s.Pool.QueryRow(ctx, `SELECT coalesce(nullif(display_name,''), login) FROM users WHERE id=$1`, id).Scan(&name); err != nil {
+		return ""
+	}
+	return name
+}
+
+// SetUserDisabled turns an account off or on. Turning it off also ends its sessions (the caller closes its open connections).
+func (s *Store) SetUserDisabled(ctx context.Context, id int64, disabled bool) error {
+	ct, err := s.Pool.Exec(ctx, `UPDATE users SET disabled=$2 WHERE id=$1`, id, disabled)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	if disabled {
+		return s.DeleteSessionsOf(ctx, id, nil)
+	}
+	return nil
+}
+
+// SetUserNotify says whether the computers a user connects to through the Assistant show the notice.
+func (s *Store) SetUserNotify(ctx context.Context, id int64, on bool) error {
+	ct, err := s.Pool.Exec(ctx, `UPDATE users SET notify_connect=$2 WHERE id=$1`, id, on)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

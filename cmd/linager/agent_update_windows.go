@@ -88,5 +88,17 @@ func newAgentUpdateCmds(dataDir *string) []*cobra.Command {
 	}
 	helper.Flags().StringVar(&helperAddr, "addr", "", "address of the agent on the loopback")
 	helper.Flags().IntVar(&helperSession, "session", 0, "number of the session")
-	return []*cobra.Command{upd, status, rollback, restart, rollbackChange, helper}
+	var demoHold time.Duration
+	demo := &cobra.Command{
+		Use:    "notice-demo",
+		Short:  "Show the notice that the Assistant puts on the screen, to look at it (no server needed)",
+		Hidden: true,
+		Run: func(c *cobra.Command, _ []string) {
+			ctx, stop := signal.NotifyContext(c.Context(), os.Interrupt)
+			defer stop()
+			agent.RunNoticeDemo(ctx, demoHold, c.OutOrStdout())
+		},
+	}
+	demo.Flags().DurationVar(&demoHold, "hold", 60*time.Second, "how long the last state stays")
+	return []*cobra.Command{upd, status, rollback, restart, rollbackChange, helper, demo}
 }

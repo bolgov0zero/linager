@@ -11,9 +11,9 @@ const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 const SV = [
   { id: 'web-01', ip: '10.0.1.21', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Продакшен', cpu: 41, ram: 53, disk: 41, rx: '924 KB/s', tx: '408 KB/s', up: '40д 4ч', st: 'ok', b: [['mute', 'обновлений: 3']] },
   { id: 'web-02', ip: '10.0.1.22', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Продакшен', cpu: 32, ram: 50, disk: 44, rx: '597 KB/s', tx: '393 KB/s', up: '112д 2ч', st: 'warn', b: [['warn', 'нужна перезагрузка'], ['mute', 'обновлений: 12']] },
-  { id: 'proxy-01', ip: '10.0.1.20', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Продакшен', cpu: 14, ram: 25, disk: 29, rx: '312 KB/s', tx: '290 KB/s', up: '40д 4ч', st: 'ok', b: [['ok', 'без замечаний']] },
+  { id: 'proxy-01', ip: '10.0.1.20', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Продакшен', cpu: 14, ram: 25, disk: 29, rx: '312 KB/s', tx: '290 KB/s', up: '40д 4ч', st: 'ok', b: [['ok', 'ОК']] },
   { id: 'cache-01', ip: '10.0.1.13', os: 'linux', osn: 'Ubuntu 24.04', ag: '0.9.1', g: 'Продакшен', cpu: 15, ram: 66, disk: 18, rx: '316 KB/s', tx: '324 KB/s', up: '203д 11ч', st: 'ok', b: [['mute', 'обновлений: 2']] },
-  { id: 'db-primary', ip: '10.0.1.14', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Базы данных', cpu: 51, ram: 79, disk: 63, rx: '624 KB/s', tx: '2.4 MB/s', up: '67д 19ч', st: 'ok', b: [['ok', 'без замечаний']] },
+  { id: 'db-primary', ip: '10.0.1.14', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Базы данных', cpu: 51, ram: 79, disk: 63, rx: '624 KB/s', tx: '2.4 MB/s', up: '67д 19ч', st: 'ok', b: [['ok', 'ОК']] },
   { id: 'db-replica', ip: '10.0.1.15', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Базы данных', cpu: 25, ram: 72, disk: 63, rx: '1.8 MB/s', tx: '116 KB/s', up: '67д 19ч', st: 'warn', b: [['crit', 'служб упало: 1'], ['mute', 'обновлений: 5']] },
   { id: 'mail-01', ip: '10.0.4.2', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Инфраструктура', cpu: 0, ram: 0, disk: 0, rx: '', tx: '', up: 'офлайн 12 мин', st: 'off', b: [['mute', 'нет связи']] },
   { id: 'build-runner', ip: '10.0.1.12', os: 'linux', osn: 'Debian 12', ag: '0.9.1', g: 'Инфраструктура', cpu: 93, ram: 86, disk: 72, rx: '4.4 MB/s', tx: '713 KB/s', up: '9д 1ч', st: 'crit', b: [['mute', 'обновлений: 8']] },

@@ -18,15 +18,19 @@ type User struct {
 	TOTPLastStep   int64
 	FailedAttempts int
 	LockedUntil    *time.Time
+	// Disabled: the account cannot sign in (it is kept, an administrator turns it on again).
+	Disabled bool
+	// NotifyConnect: a Windows computer shows a notice while this user is connected to it through the Assistant.
+	NotifyConnect bool
 	// Role is filled by the session check (admin, operator or auditor); other queries leave it empty.
 	Role string
 }
 
-const userCols = `id, login, password_hash, coalesce(totp_secret,''), totp_enabled, totp_last_step, failed_attempts, locked_until`
+const userCols = `id, login, password_hash, coalesce(totp_secret,''), totp_enabled, totp_last_step, failed_attempts, locked_until, disabled, notify_connect`
 
 func scanUser(r pgx.Row) (*User, error) {
 	var u User
-	err := r.Scan(&u.ID, &u.Login, &u.PasswordHash, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPLastStep, &u.FailedAttempts, &u.LockedUntil)
+	err := r.Scan(&u.ID, &u.Login, &u.PasswordHash, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPLastStep, &u.FailedAttempts, &u.LockedUntil, &u.Disabled, &u.NotifyConnect)
 	if err != nil {
 		return nil, notFound(err)
 	}
