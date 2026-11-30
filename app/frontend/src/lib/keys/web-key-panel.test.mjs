@@ -61,3 +61,9 @@ test('the two panels of Files: the other computer on the left, the server of the
   const s = read('../server/FilesDual.svelte');
   assert.ok(s.indexOf('class="fm-side"') < s.indexOf('class="fm-main"'));
 });
+
+test('the small buttons of the key panel are centred (the rule of the popup buttons spreads a grid), and a segmented choice in a settings block is not stretched', () => {
+  const css = read('../../app.css');
+  assert.match(css, /\.wkp-dt \.ib\{[^}]*justify-content:center;align-content:center/);
+  assert.match(css, /\.blk>\.seg\{align-self:flex-start\}/);
+});

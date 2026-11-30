@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0-beta.6
+
+- Fix (desktop application): the small buttons (copy, show) of the key panel were pressed to the left of their boxes; the choice of the number of operators in Settings was stretched over the whole width with four buttons and is as wide as its buttons now.
+
 ## 1.6.0-beta.5
 
 - Fix (desktop application): **the key file is open in all windows**: unlocked in the main window, it was locked in a terminal, RDP or Assistant opened in a window of its own. The application now keeps the open vault in its memory (`GET/PUT/DELETE /app/vault/live`, never on the disk), the windows follow it, and a lock in one window locks all; the auto-lock counts from the last use anywhere.
