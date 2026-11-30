@@ -83,6 +83,13 @@ export const native = {
     if (!res.ok) throw new NativeError(res.status, 'clipfiles');
   },
   clipFilesCommit: (token: string) => call<{ names: number }>('POST', `clipfiles/${token}/commit`),
+  /** The files that the clipboard of this computer holds as copied files (a paste into a remote desktop): the list with sizes, and an id to fetch them by; no items when it holds none. */
+  clipFilesRead: () => call<{ id: string; items: { path: string; size: number; dir?: boolean; mtime: number }[]; total: number; truncated?: boolean }>('POST', 'clipfiles/read'),
+  clipFilesFetch: async (id: string, index: number): Promise<Blob> => {
+    const res = await fetch(`app/clipfiles/out/${id}/${index}`);
+    if (!res.ok) throw new NativeError(res.status, 'clipfiles');
+    return res.blob();
+  },
   /** The transfers between the two panels: the application moves the files, the page starts a job, watches it and answers its question. */
   xferStart: (req: XferRequest) => call<XferJob>('POST', 'xfer', req),
   xferList: () => call<{ jobs: XferJob[] }>('GET', 'xfer'),

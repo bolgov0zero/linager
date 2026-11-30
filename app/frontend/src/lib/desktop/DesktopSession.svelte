@@ -11,13 +11,14 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { attachEdgeScroll } from '../edge-scroll';
-  import KeyPicker from '../keys/KeyPicker.svelte';
+  import type { Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
   import { desktopApi, desktopSocketUrl, type DesktopState } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { hasModule } from '../me.svelte';
   import { native } from '../native';
-  import { collectPasted, limitOf, relOf, remotePlan, summarize, type RemoteFile } from './rdp-files';
+  import { clipboardFilesOfThisComputer } from './rdp-clip';
+  import { collectPasted, limitOf, relOf, remotePlan, summarize, type PastedFile, type RemoteFile } from './rdp-files';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import { planKey } from './keys';
@@ -78,13 +79,45 @@
   // ---- files through the clipboard (the module "files"): pasted here they go to the computer, copied there they come to this clipboard ----
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let files: any = null; // the file transfer of the RDP client; null when the person has no module "files"
-  /** A paste in the window waits for the paste event of the browser: it says whether the clipboard holds files. */
-  let pasteWait: { e: KeyboardEvent; viaMeta: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  /** A paste in the window: the application looks at the clipboard of the system for files, and the paste event of the browser may bring some too; whoever finds them first sends them. */
+  let pasteWait: { e: KeyboardEvent; viaMeta: boolean; done: boolean } | null = null;
   let remoteBatch = 0;
+
+  async function pasteMaybeFiles(e: KeyboardEvent, viaMeta: boolean): Promise<void> {
+    const w = { e, viaMeta, done: false };
+    pasteWait = w;
+    let list: PastedFile[] = [];
+    try {
+      list = await clipboardFilesOfThisComputer();
+    } catch (err) {
+      if (w.done) return;
+      w.done = true;
+      if (pasteWait === w) pasteWait = null;
+      const code = err instanceof Error ? err.message : '';
+      showToast(code === 'count' ? t('desk.files.tooMany') : code === 'size' ? t('desk.files.tooBig') : t('desk.files.failed', { why: code }));
+      return;
+    }
+    if (w.done) return; // the paste event brought files already
+    if (list.length > 0) {
+      w.done = true;
+      if (pasteWait === w) pasteWait = null;
+      void sendPasted(list);
+      return;
+    }
+    // no files: the usual paste of text (a moment is left for the paste event of the browser, which may know better)
+    await wait(80);
+    if (w.done) return;
+    w.done = true;
+    if (pasteWait === w) pasteWait = null;
+    void paste(e, viaMeta);
+  }
 
   /** Files from the clipboard of this computer are offered to the remote one, which reads them when the paste comes. */
   async function sendFiles(dt: DataTransfer): Promise<void> {
-    const list = await collectPasted(dt);
+    return sendPasted(await collectPasted(dt));
+  }
+
+  async function sendPasted(list: PastedFile[]): Promise<void> {
     if (list.length === 0 || !files) return;
     const bad = limitOf(list);
     if (bad) return void showToast(t(bad === 'count' ? 'desk.files.tooMany' : 'desk.files.tooBig'));
@@ -129,18 +162,15 @@
     }
   }
 
-  /** The paste event of the browser: files of the clipboard go to the computer, anything else is the usual paste of text. */
+  /** The paste event of the browser: when it carries files itself, they go to the computer (the application's own reading may not have found them). */
   function onPasteEvent(ev: ClipboardEvent): void {
     const w = pasteWait;
-    if (!w || !ui || document.activeElement !== element) return;
+    if (!w || w.done || !files || !ui || document.activeElement !== element) return;
+    if (!ev.clipboardData || ev.clipboardData.files.length === 0) return;
+    w.done = true;
     pasteWait = null;
-    clearTimeout(w.timer);
-    if (files && ev.clipboardData && ev.clipboardData.files.length > 0) {
-      ev.preventDefault();
-      void sendFiles(ev.clipboardData);
-      return;
-    }
-    void paste(w.e, w.viaMeta);
+    ev.preventDefault();
+    void sendFiles(ev.clipboardData);
   }
 
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -211,9 +241,7 @@
       // the key is kept from the client, but not from the browser: its paste event says whether the clipboard holds files
       e.stopImmediatePropagation();
       if (viaMeta) metaUsed = true;
-      if (pasteWait) clearTimeout(pasteWait.timer);
-      const w = { e, viaMeta, timer: setTimeout(() => { if (pasteWait === w) { pasteWait = null; void paste(e, viaMeta); } }, 250) };
-      pasteWait = w;
+      void pasteMaybeFiles(e, viaMeta);
       return;
     }
     stop();
@@ -296,6 +324,17 @@
     void connect();
   }
 
+  /** The key panel of the bar: before the connection it fills the form (and signs in); in the session there is nothing to fill. */
+  export function keyAct(entry: Entry, action: 'login' | 'password' | 'signin'): void {
+    if (phase === 'open' || phase === 'connecting') return;
+    if (action === 'signin') return useKey({ login: entry.login, domain: entry.domain, password: entry.password, name: entry.name });
+    if (action === 'login') {
+      login = entry.login;
+      domain = entry.domain;
+    } else password = entry.password;
+    fromKey = entry.name;
+  }
+
   export async function connect(): Promise<void> {
     if (!login.trim() || !password) return;
     message = '';
@@ -376,7 +415,7 @@
     keys(false);
     files = null;
     remoteBatch++;
-    if (pasteWait) clearTimeout(pasteWait.timer);
+    if (pasteWait) pasteWait.done = true;
     pasteWait = null;
     observer?.disconnect();
     clearTimeout(resizeTimer);
@@ -535,7 +574,7 @@
           <div class="banner">{hostState && !hostState.enabled ? t('desk.off') : t('desk.notListening')}</div>
           <button class="btn" type="button" disabled={enabling} onclick={() => void enable()}>{t('desk.enable')}</button>
         {/if}
-        <KeyPicker {serverId} use="rdp" picked={fromKey} onpick={useKey} />
+        {#if fromKey}<p class="dim">{t('desk.fromKey', { name: fromKey })}</p>{/if}
         <label class="fl"><span>{t('desk.login')}</span><span class="field"><input bind:value={login} autocomplete="username" spellcheck="false" autocapitalize="off" /></span></label>
         <label class="fl"><span>{t('desk.password')}</span><span class="field"><input type="password" bind:value={password} autocomplete="current-password" /></span></label>
         <label class="fl"><span>{t('desk.domain')} <i class="dim">{t('desk.optional')}</i></span><span class="field"><input bind:value={domain} spellcheck="false" autocapitalize="off" /></span></label>

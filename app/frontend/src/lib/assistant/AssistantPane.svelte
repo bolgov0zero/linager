@@ -13,7 +13,7 @@
   import { peersLabel } from './protocol';
   import AssistantQuality from './AssistantQuality.svelte';
   import AssistantSessionView, { type AssistInfo, type AssistPhase } from './AssistantSession.svelte';
-  import KeyPicker from '../keys/KeyPicker.svelte';
+  import KeyPanel from '../keys/KeyPanel.svelte';
   import { accountOf, type Entry } from '../keys/vault';
   import { showToast } from '../toast';
   import AssistantStats from './AssistantStats.svelte';
@@ -159,7 +159,7 @@
       <button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>
       <button class="btn sm icon" type="button" title={t('assist.display')} aria-label={t('assist.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
       {#if live}
-        {#if canType}<KeyPicker {serverId} use="uac" variant="icon" title={t('keys.act.title')} onact={typeKey} />{/if}
+        {#if !watching && !linux}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
         {#if !linux && !watching}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
         <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
       {/if}

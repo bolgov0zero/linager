@@ -8,16 +8,20 @@
   import KeyOpenForm from './KeyOpenForm.svelte';
   import { copySecret, secretClip, SECRET_CLIP_SECONDS } from './secret-clip';
   import { checkVaultKnown, closeVault, flush, keyState, loadDirectory, lockMinutes, touch, vault } from './store';
-  import { accountOf, sectionsFor, type Entry, type Known, type Sections, type Target } from './vault';
+  import { accountOf, sectionsFor, type Entry, type KeyUse, type Known, type Sections, type Target } from './vault';
 
-  // The key panel of a web resource, under the button of the route: the keys of the open vault that fit the resource on the left, the
-  // card of the chosen one on the right (the login and the password, to copy and paste by hand, and the buttons that fill the form of
-  // the page). The button is always active: the panel is for copying as much as for signing in. A locked vault shows the window of
-  // unlocking that the other lists of keys have.
-  let { serverId, resourceId, canFill, onact }: {
-    serverId: string; resourceId: number; /** The page has a login form: the buttons that fill it work. */ canFill: boolean;
+  // The key panel, under its button: the keys of the open vault that fit on the left, the card of the chosen one on the right (the
+  // login and the password, to copy and paste by hand, and the buttons that fill the form or type the text). The same panel is in a
+  // web resource, in the remote desktop (RDP) and in the Assistant. The button is always active: the panel is for copying as much as
+  // for signing in. A locked vault shows the window of unlocking that the other lists of keys have.
+  let { serverId, resourceId, use = 'web', canFill, hint = '', label = '', onact }: {
+    serverId: string; /** The web resource, when it is one (a key can be bound to it). */ resourceId?: number; use?: KeyUse;
+    /** Where the buttons that fill or type work (a page with a login form, a sign-in screen, the form of the RDP). */ canFill: boolean;
+    /** What to say when they do not work (the key of the text); the text of the page without a form by default. */ hint?: string;
+    /** The name of the button (a hint of it). */ label?: string;
     onact: (entry: Entry, action: 'login' | 'password' | 'signin') => void;
   } = $props();
+  const name = $derived(label || t('web.key'));
 
   onMount(() => void checkVaultKnown());
 
@@ -58,7 +62,7 @@
   }
   const hide = (): void => void (open = false);
 
-  const sections = $derived<Sections>($vault ? sectionsFor($vault.entries, target, known, 'web') : { here: [], group: [], all: [], other: [] });
+  const sections = $derived<Sections>($vault ? sectionsFor($vault.entries, target, known, use) : { here: [], group: [], all: [], other: [] });
   const q = $derived(query.trim().toLowerCase());
   const match = (e: Entry): boolean => !q || e.name.toLowerCase().includes(q) || accountOf(e).toLowerCase().includes(q);
   const groups = $derived([
@@ -93,25 +97,25 @@
   function outside(ev: PointerEvent): void {
     if (open && !button?.contains(ev.target as Node) && !box?.contains(ev.target as Node)) hide();
   }
-  const title = $derived(`${t('web.key')} (${t('keys.state.' + $keyState)})`);
+  const title = $derived(`${name} (${t('keys.state.' + $keyState)})`);
 </script>
 
 <svelte:window onpointerdown={outside} onresize={hide} onkeydown={(e) => open && e.key === 'Escape' && (e.stopPropagation(), hide())} />
 
 <button bind:this={button} class="btn sm icon" type="button" data-keys={$keyState} aria-haspopup="dialog" aria-expanded={open}
-  title={$keyState === 'none' ? t('web.key') : title} aria-label={$keyState === 'none' ? t('web.key') : title} onclick={() => (open ? hide() : void show())}><Icon name="key-round" size={14} /></button>
+  title={$keyState === 'none' ? name : title} aria-label={$keyState === 'none' ? name : title} onclick={() => (open ? hide() : void show())}><Icon name="key-round" size={14} /></button>
 
 {#if open}
   {#if !$vault}
     <!-- the vault is locked: its unlocking is here, under the button, as in the other lists of keys -->
-    <div bind:this={box} class="pop keylist kc-pop wkp-lock" use:portal={{ near: button }} role="dialog" aria-label={t('web.key')} style="right:{pos.right}px;top:{pos.top}px;left:auto;width:320px">
+    <div bind:this={box} class="pop keylist kc-pop wkp-lock" use:portal={{ near: button }} role="dialog" aria-label={name} style="right:{pos.right}px;top:{pos.top}px;left:auto;width:320px">
       <div class="keyunlock"><KeyOpenForm compact onopened={() => { touch(); void show(); }} /></div>
     </div>
   {:else}
-    <div bind:this={box} class="pop wkp" use:portal={{ near: button }} role="dialog" aria-label={t('web.key')} style="right:{pos.right}px;top:{pos.top}px;left:auto;max-height:{pos.max}px">
+    <div bind:this={box} class="pop wkp" use:portal={{ near: button }} role="dialog" aria-label={name} style="right:{pos.right}px;top:{pos.top}px;left:auto;max-height:{pos.max}px">
       <div class="wkp-ls">
         <label class="wkp-find"><Icon name="search" size={14} /><input type="text" bind:value={query} placeholder={t('keys.web.find')} aria-label={t('keys.web.find')} autocomplete="off" spellcheck="false" /></label>
-        <div class="wkp-scroll" role="listbox" aria-label={t('web.key')}>
+        <div class="wkp-scroll" role="listbox" aria-label={name}>
           {#each groups as g (g.key)}
             <div class="gh">{g.title}</div>
             {#each g.list as e (e.id)}
@@ -126,14 +130,14 @@
         {#if current}
           {@const e = current}
           <h4>{e.name}</h4>
-          <p class="sub">{e.servers.some((s) => s.id === serverId || s.id === `web:${resourceId}`) ? (serverName ? t('keys.pick.here', { name: serverName }) : t('keys.pick.thisServer')) : (sections.group.includes(e) ? t('keys.pick.group', { name: groupName }) : sections.all.includes(e) ? t('keys.pick.all') : t('keys.pick.other'))}</p>
+          <p class="sub">{e.servers.some((s) => s.id === serverId || (resourceId !== undefined && s.id === `web:${resourceId}`)) ? (serverName ? t('keys.pick.here', { name: serverName }) : t('keys.pick.thisServer')) : (sections.group.includes(e) ? t('keys.pick.group', { name: groupName }) : sections.all.includes(e) ? t('keys.pick.all') : t('keys.pick.other'))}</p>
           <dl class="f"><dt>{t('keys.web.login')}</dt><dd class="mono" title={accountOf(e)}>{accountOf(e)}</dd>
             <span class="wkp-b"><button class="ib" class:ok={left(e, 'l') !== null} type="button" title={t('keys.web.copyLogin')} aria-label={t('keys.web.copyLogin')} onclick={() => void copy(e, 'l')}><Icon name={left(e, 'l') !== null ? 'check' : 'copy'} size={14} /></button></span></dl>
           <dl class="f"><dt>{t('keys.web.password')}</dt><dd class="mono pw">{shown[e.id] ? e.password : '••••••••••'}</dd>
             <span class="wkp-b"><button class="ib" type="button" title={shown[e.id] ? t('keys.web.hide') : t('keys.web.show')} aria-label={shown[e.id] ? t('keys.web.hide') : t('keys.web.show')} disabled={!e.password} onclick={() => { touch(); shown = { ...shown, [e.id]: !shown[e.id] }; }}><Icon name={shown[e.id] ? 'eye-off' : 'eye'} size={14} /></button>
               <button class="ib" class:ok={left(e, 'p') !== null} type="button" title={t('keys.web.copyPassword')} aria-label={t('keys.web.copyPassword')} disabled={!e.password} onclick={() => void copy(e, 'p')}><Icon name={left(e, 'p') !== null ? 'check' : 'copy'} size={14} />{#if left(e, 'p') !== null}<span class="cd">{left(e, 'p')}</span>{/if}</button></span></dl>
           {#if e.note}<dl class="f"><dt>{t('keys.web.note')}</dt><dd class="txt">{e.note}</dd><span></span></dl>{/if}
-          {#if !canFill}<p class="hint note">{t('keys.web.noForm')}</p>{/if}
+          {#if !canFill}<p class="hint note">{t(hint || 'keys.web.noForm')}</p>{/if}
           <div class="acts">
             <button class="btn" type="button" disabled={!canFill} title={t('keys.act.loginHint', { account: accountOf(e) })} onclick={() => act(e, 'login')}>{t('keys.web.onlyLogin')}</button>
             <button class="btn" type="button" disabled={!canFill || !e.password} title={t('keys.act.passwordHint')} onclick={() => act(e, 'password')}>{t('keys.web.onlyPassword')}</button>

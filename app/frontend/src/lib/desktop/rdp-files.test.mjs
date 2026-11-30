@@ -53,8 +53,8 @@ test('the remote desktop moves files: the client of the session, the paste event
   const s = read('./DesktopSession.svelte');
   assert.match(s, /hasModule\('files'\) && rdp\.RdpFileTransferProvider/, 'only for who has the module files');
   assert.match(s, /ui\.enableFileTransfer\(files\);[\s\S]*\.configBuilder\(\)/, 'the transfer is enabled before the connection is made');
-  assert.match(s, /e\.stopImmediatePropagation\(\);\s*if \(viaMeta\) metaUsed = true;[\s\S]*setTimeout\(\(\) => \{ if \(pasteWait === w\)/, 'the key is kept from the client but not from the browser, and falls back to the text paste');
-  assert.match(s, /ev\.clipboardData\.files\.length > 0[\s\S]*void sendFiles\(ev\.clipboardData\)/);
+  assert.match(s, /e\.stopImmediatePropagation\(\);\s*if \(viaMeta\) metaUsed = true;\s*void pasteMaybeFiles\(e, viaMeta\)/, 'the key is kept from the client but not from the browser, and falls back to the text paste');
+  assert.match(s, /ev\.clipboardData\.files\.length === 0[\s\S]*void sendFiles\(ev\.clipboardData\)/);
   assert.match(s, /files\.on\('files-available'/);
   assert.match(s, /native\.clipFilesStart\(\)[\s\S]*native\.clipFilesCommit\(token\)/);
   assert.match(s, /desktopApi\.filesReport\(serverId, 'up'/);
@@ -69,4 +69,21 @@ test('the remote desktop moves files: the client of the session, the paste event
     const j = JSON.parse(read(`../locales/${l}.json`));
     for (const k of ['desk.files.sending', 'desk.files.sent', 'desk.files.copied', 'desk.files.failed', 'desk.files.tooMany', 'desk.files.tooBig', 'desk.files.tooBigRemote', 'desk.files.askTitle', 'desk.files.ask', 'desk.files.askOk']) assert.ok(j[k], `${l} ${k}`);
   }
+});
+
+test('a paste looks at the clipboard of the system through the application, in the RDP window and in the Assistant', () => {
+  const clip = read('./rdp-clip.ts');
+  assert.match(clip, /native\.clipFilesRead\(\)/);
+  assert.match(clip, /native\.clipFilesFetch\(r\.id, i\)/);
+  assert.match(clip, /new Error\(bad\)/);
+  const desk = read('./DesktopSession.svelte');
+  assert.match(desk, /clipboardFilesOfThisComputer\(\)/);
+  assert.match(desk, /void pasteMaybeFiles\(e, viaMeta\)/);
+  assert.ok(!desk.includes('.timer'), 'no timer of the old paste wait');
+  const asst = read('../assistant/AssistantSession.svelte');
+  assert.match(asst, /void pasteWithFiles\(\)/);
+  assert.match(asst, /clipboardFilesOfThisComputer\(\)/);
+  assert.ok(asst.includes('function sendPastedFiles'));
+  // the paste event may still bring files itself: whoever finds them first sends them, once
+  assert.match(asst, /if \(w && !w\.done\)/);
 });

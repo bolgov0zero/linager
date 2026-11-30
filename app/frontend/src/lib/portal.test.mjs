@@ -7,9 +7,9 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the list of the keys is moved out of the bar by the portal action, near its button', () => {
-  const s = read('./keys/KeyPicker.svelte');
+  const s = read('./keys/KeyPanel.svelte');
   assert.match(s, /import \{ portal \} from '\.\.\/portal'/);
-  assert.match(s, /<div bind:this=\{list\} class="pop keylist"[^>]*use:portal=\{\{ near: button \}\}/);
+  assert.match(s, /<div bind:this=\{box\} class="pop wkp"[^>]*use:portal=\{\{ near: button \}\}/);
 });
 
 test('the row of the buttons of the unlock form does not wrap', () => {
@@ -23,9 +23,9 @@ test('the floating bar is the reason: it has a transform or a backdrop filter', 
 });
 
 test('the unlock popup of the keys is the compact field (variant C): one row, the menu "other file / forget", the arrow', () => {
-  const picker = read('./keys/KeyPicker.svelte');
-  assert.match(picker, /<KeyOpenForm compact /);
-  assert.match(picker, /class:kc-pop=\{!\$vault\}/);
+  const picker = read('./keys/KeyPanel.svelte');
+  assert.match(picker, /<KeyOpenForm compact/);
+  assert.match(picker, /class="pop keylist kc-pop wkp-lock"/);
   const form = read('./keys/KeyOpenForm.svelte');
   assert.match(form, /\{#if compact\}/);
   assert.match(form, /placeholder=\{t\('keys\.compact\.ph', \{ name: picked\.name \}\)\}/);

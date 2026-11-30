@@ -52,6 +52,8 @@ type Options struct {
 	PickFile func(ext string) (path string, ok bool, err error)
 	// SetClipboardFiles puts files on the clipboard of the system (nil: the way of the platform, clipfiles.SetFiles); tests set their own.
 	SetClipboardFiles func(paths []string) error
+	// ReadClipboardFiles reads the files that the clipboard of the system holds (nil: clipfiles.ReadFiles); tests set their own.
+	ReadClipboardFiles func() ([]string, error)
 	// OpenWindow opens (or raises) a native window of a kind ("terminal") for a server; nil in the headless run.
 	OpenWindow func(kind, id, title, arg string) error
 	// OpenBrowser opens an address in the browser of the system (a web resource that does not work in a frame); nil in the headless run.
@@ -187,6 +189,8 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("GET /app/update/token", s.tokenGet)
 	inner.HandleFunc("PUT /app/update/token", s.tokenPut)
 	inner.HandleFunc("DELETE /app/update/token", s.tokenDelete)
+	inner.HandleFunc("POST /app/clipfiles/read", s.clipRead)
+	inner.HandleFunc("GET /app/clipfiles/out/{id}/{index}", s.clipOut)
 	inner.HandleFunc("POST /app/clipfiles", s.clipStart)
 	inner.HandleFunc("PUT /app/clipfiles/{token}", s.clipPut)
 	inner.HandleFunc("POST /app/clipfiles/{token}/commit", s.clipCommit)

@@ -7,7 +7,7 @@
   import { i18n, t } from '../i18n.svelte';
   import { native } from '../native';
   import { showToast } from '../toast';
-  import WebKeyPanel from '../keys/WebKeyPanel.svelte';
+  import KeyPanel from '../keys/KeyPanel.svelte';
   import { accountOf, type Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
   import { putWeb, resource } from './store.svelte';
@@ -235,7 +235,7 @@
     </div>
     <span class="grow"></span>
     {#if url && !fail}
-      <WebKeyPanel serverId={r?.server_id ?? ''} resourceId={resId} canFill={form.found} onact={fillKey} />
+      <KeyPanel serverId={r?.server_id ?? ''} resourceId={resId} use="web" canFill={form.found} onact={fillKey} />
     {/if}
     {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
     <div class="wzoom" role="group" aria-label={t('web.zoom')}>

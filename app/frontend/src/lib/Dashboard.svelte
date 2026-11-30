@@ -21,7 +21,8 @@
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
   import { showToast } from './toast';
-  import { openServer } from './route.svelte';
+  import { openServer, setSection } from './route.svelte';
+  import { openTab } from './console/store.svelte';
   import { assistantOffered, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
 
   let { nativeWindows, host = '' }: { nativeWindows: boolean; /** The address of the Linager server (without the port): the agents connect to it. */ host?: string } = $props();
@@ -110,7 +111,7 @@
     if (canAssistant() && assistantOffered(card.os, card.sample)) {
       items.push({ key: 'asst', label: t('dash.menu.asst'), icon: 'app-window', disabled: !card.online, onselect: () => openIn(card, 'asst') });
       // whoever may both control and watch gets the second as an item of its own: the window that only shows the picture
-      if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => openIn(card, 'asst', 'watch') });
+      if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => { openTab(card.id, card.name, 'asst', true); setSection('console'); } });
     }
     items.push({ key: 'open', label: t('dash.menu.open'), icon: 'external-link', separated: items.length > 0, onselect: () => openServer(card.id) });
     if (isAdmin() && editing && groups.length > 0) {

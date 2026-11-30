@@ -28,6 +28,7 @@
   import { confirmAsk } from '../dialogs.svelte';
   import { hasModule } from '../me.svelte';
   import { native } from '../native';
+  import { clipboardFilesOfThisComputer } from '../desktop/rdp-clip';
   import { collectPasted, limitOf, remotePlan, type PastedFile } from '../desktop/rdp-files';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
@@ -194,6 +195,8 @@
     pressedButtons.clear();
     ctrlFromMeta = false;
     swallowUp.clear();
+    if (filePaste) filePaste.done = true;
+    filePaste = null;
   }
 
   // The computer may ask for a new connection (the person signed out, the desktop opened after the sign-in): it is made after a
@@ -472,6 +475,11 @@
       e.stopPropagation();
       swallowUp.add(e.code);
       pasteMeta = viaMeta;
+      if (filesOn && !e.repeat) {
+        // the application looks at the clipboard of the system for copied files; the paste event may bring text (or files) meanwhile
+        void pasteWithFiles();
+        return;
+      }
       if (pasteTimer) clearTimeout(pasteTimer);
       pasteTimer = setTimeout(() => {
         pasteTimer = null;
@@ -502,9 +510,46 @@
   const relPath = (f: PastedFile): string => [f.path, f.name].filter(Boolean).join('\\').replace(/\\/g, '/');
 
   /** Files of the clipboard of this computer go to the computer: announced, sent in pieces, then put on its clipboard; the paste follows. */
+  /** A paste: files of the clipboard of the system go first; with none, the text that the paste event brought, then the V. */
+  let filePaste: { done: boolean; text: string | null } | null = null;
+  async function pasteWithFiles(): Promise<void> {
+    const w = { done: false, text: null as string | null };
+    filePaste = w;
+    const finish = (): boolean => {
+      if (w.done) return false;
+      w.done = true;
+      if (filePaste === w) filePaste = null;
+      return true;
+    };
+    let list: PastedFile[] = [];
+    try {
+      list = await clipboardFilesOfThisComputer();
+    } catch (err) {
+      if (!finish()) return;
+      const code = err instanceof Error ? err.message : '';
+      showToast(code === 'count' ? t('desk.files.tooMany') : code === 'size' ? t('desk.files.tooBig') : t('desk.files.failed', { why: code }));
+      return;
+    }
+    if (list.length > 0) {
+      if (finish()) await sendPastedFiles(list);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 80)); // a moment for the paste event, which may know better
+    if (!finish()) return;
+    if (w.text) {
+      const msg = encodeClipSet(w.text);
+      if (msg) socket?.send(msg);
+      else showToast(t('assist.clipTooBig'));
+    }
+    typePaste();
+  }
+
   async function pasteFiles(dt: DataTransfer): Promise<void> {
+    return sendPastedFiles(await collectPasted(dt));
+  }
+
+  async function sendPastedFiles(list: PastedFile[]): Promise<void> {
     const ws = socket;
-    const list = await collectPasted(dt);
     if (list.length === 0 || !ws || ws.readyState !== WebSocket.OPEN) return;
     const bad = limitOf(list);
     if (bad) return void showToast(t(bad === 'count' ? 'desk.files.tooMany' : 'desk.files.tooBig'));
@@ -596,7 +641,18 @@
   }
 
   function onpaste(e: ClipboardEvent): void {
-    if (document.activeElement !== canvas || !pasteTimer) return;
+    if (document.activeElement !== canvas) return;
+    const w = filePaste;
+    if (w && !w.done) {
+      e.preventDefault();
+      if (e.clipboardData && e.clipboardData.files.length > 0) {
+        w.done = true;
+        filePaste = null;
+        void pasteFiles(e.clipboardData);
+      } else w.text = e.clipboardData?.getData('text/plain') ?? '';
+      return;
+    }
+    if (!pasteTimer) return;
     e.preventDefault();
     clearTimeout(pasteTimer);
     pasteTimer = null;

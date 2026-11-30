@@ -45,15 +45,18 @@
   onMount(() => onXferEnd(() => void Promise.all([main?.reload(), peer?.reload()])));
 </script>
 
+<div class="fm-wrap">
 <div class="fm-dual" class:two>
-  <div class="fm-main">
-    <FilesView bind:this={main} {id} {title} {nativeWindows} {start} {win} dual={{ on: two, toggle, peerReady: two && !!peerAt.path }}
-      onpath={(p) => (mainPath = p)} ontransfer={(names) => void move('main', names)} ondropped={(p) => dropped('main', p)} />
-  </div>
   {#if two}
+    <!-- this computer (or another server) on the left, the server of the window on the right -->
     <div class="fm-side">
       <FilesPane2 bind:this={peer} thisServer={id} onstate={(s) => (peerAt = s)} ontransfer={(names) => void move('peer', names)} ondropped={(p) => dropped('peer', p)} />
     </div>
   {/if}
+  <div class="fm-main">
+    <FilesView bind:this={main} {id} {title} {nativeWindows} {start} {win} dual={{ on: two, toggle, peerReady: two && !!peerAt.path }}
+      onpath={(p) => (mainPath = p)} ontransfer={(names) => void move('main', names)} ondropped={(p) => dropped('main', p)} />
+  </div>
 </div>
 <TransferBar />
+</div>

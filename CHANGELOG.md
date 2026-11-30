@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0-beta.3
+
+- Change (desktop application): **one key panel** in the web resource, in the remote desktop (RDP) and in the Assistant (`keys/KeyPanel.svelte`; the list `KeyPicker` is removed): the button is active at any moment, the panel has the keys that fit and the card with the login and the password to copy, and the buttons that fill the form or type the text (RDP: the sign-in form before the connection; Assistant: the sign-in and UAC screens). In "Files" with two panels the other computer is on the left, the server of the window on the right.
+- Fix (desktop application): drop-down lists no longer open past the edge of the window (they choose down or up by the room, and scroll when it is short); with two panels in "Files" each list scrolls; "Assistant: watch" from the context menu of the dashboard and of the Console opens as a tab of the Console (with an eye icon), not as a separate window.
+- Fix (desktop application): **files through the clipboard did not work on a Mac**: the files from the computer were put on the clipboard as an AppleScript list, which Finder does not paste (now file addresses of `NSPasteboard`), and the files copied in Finder were not always seen by the page in the paste event. Now the application reads the clipboard of the system itself (macOS, Windows, Linux; `POST /app/clipfiles/read`, `GET /app/clipfiles/out/{id}/{index}`) at Cmd+V in the RDP and Assistant windows, and the paste event is the second way.
+
 ## 1.6.0-beta.2
 
 - New (desktop application, server, agent): **files through the clipboard of the Assistant** (Windows computers, the modules "Assistant" and "Files"), with no menu: Cmd+V of files copied in Finder or Explorer puts them on the clipboard of the computer and pastes them there; Cmd+C of files copied on the computer offers them to the application, which puts them on the clipboard of this computer. New frame types 9, 10, 11 and 24 to 28 (`internal/assist/files.go`), the helper writes the pasted files under `ProgramData\Linager\paste` and uses the clipboard format of Explorer (`agent/assist_files_windows.go`). The panel passes these frames only for who has the module "Files" and counts the bytes against what was announced; every finished batch is in the audit log (`assistant.files`). 512 MB and 2000 files at most; 32 MB are taken at once, more after a question.

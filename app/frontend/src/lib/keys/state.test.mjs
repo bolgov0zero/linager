@@ -15,7 +15,7 @@ test('open is green, waiting for a save is amber, closed is red only when a vaul
 
 test('the topbar button and the button of the panel show the dot and say the state in words', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  for (const file of ['../Shell.svelte', './KeyPicker.svelte']) {
+  for (const file of ['../Shell.svelte', './KeyPanel.svelte']) {
     const s = read(file);
     assert.match(s, /data-keys=\{\$keyState\}/, `${file} has the state on the button`);
     assert.match(s, /keys\.state\./, `${file} says it in the title`);

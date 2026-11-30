@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the key panel of a web resource: always active, copy buttons, fill buttons off without a form, unlock window of the other lists', () => {
-  const p = read('./WebKeyPanel.svelte');
+  const p = read('./KeyPanel.svelte');
   assert.doesNotMatch(p, /disabled=\{!canFill\}[^>]*aria-haspopup/, 'the button of the route is not turned off by the page');
   assert.match(p, /<KeyOpenForm compact/);
   for (const a of ["act(e, 'login')", "act(e, 'password')", "act(e, 'signin')"]) assert.ok(p.includes(`disabled={!canFill`) && p.includes(a), a);
   assert.match(p, /copySecret\(`\$\{e\.id\}\$\{what\}`/);
-  assert.match(p, /sectionsFor\(\$vault\.entries, target, known, 'web'\)/);
+  assert.match(p, /sectionsFor\(\$vault\.entries, target, known, use\)/);
   assert.match(p, /if \(\$vault\?\.dirty\) await flush\(\);\s*if \(\$vault\?\.dirty\) return showToast/, 'a vault with unsaved changes is not closed');
 });
 
@@ -39,4 +39,25 @@ test('the texts of the key panel are in both languages', () => {
     const j = JSON.parse(read(`../locales/${l}.json`));
     for (const k of ['keys.web.find', 'keys.web.login', 'keys.web.password', 'keys.web.note', 'keys.web.copyLogin', 'keys.web.copyPassword', 'keys.web.show', 'keys.web.hide', 'keys.web.copied', 'keys.web.onlyLogin', 'keys.web.onlyPassword', 'keys.web.noForm', 'keys.web.noneHint', 'keys.web.nothingFound', 'keys.web.autolock', 'keys.web.lock', 'keys.web.lockShort', 'keys.web.closeDirty']) assert.ok(j[k], `${l} ${k}`);
   }
+});
+
+test('one key panel in a web resource, in the remote desktop and in the Assistant, open at any moment', () => {
+  const web = read('../web/WebPane.svelte');
+  const rdp = read('../desktop/DesktopPane.svelte');
+  const asst = read('../assistant/AssistantPane.svelte');
+  assert.match(web, /<KeyPanel [^>]*use="web"/);
+  assert.match(rdp, /\{#if online\}<KeyPanel [^>]*use="rdp"/, 'in the RDP bar before and during the session');
+  assert.match(asst, /<KeyPanel [^>]*use="uac"[^>]*canFill=\{canType\}/, 'in the Assistant bar; typing only on the sign-in screen');
+  assert.ok(!read('../desktop/DesktopSession.svelte').includes('KeyPicker'), 'the old list is gone');
+  const sess = read('../desktop/DesktopSession.svelte');
+  assert.match(sess, /export function keyAct\(/);
+  for (const l of ['ru', 'en']) {
+    const j = JSON.parse(read(`../locales/${l}.json`));
+    for (const k of ['keys.web.noFormRdp', 'keys.web.noFormAsst', 'keys.act.titleRdp', 'desk.fromKey']) assert.ok(j[k], `${l} ${k}`);
+  }
+});
+
+test('the two panels of Files: the other computer on the left, the server of the window on the right', () => {
+  const s = read('../server/FilesDual.svelte');
+  assert.ok(s.indexOf('class="fm-side"') < s.indexOf('class="fm-main"'));
 });

@@ -18,6 +18,8 @@ export interface ConTab {
   /** The id of the web resource (a tab of the mode "web" only) and its icon. */
   resId?: number;
   icon?: string;
+  /** An Assistant tab that only watches (no mouse, keys or clipboard reach the computer). */
+  watch?: boolean;
   /** The page the tab opens first (a tab that a link of another page asked for); the first page of the resource when missing. */
   path?: string;
 }
@@ -75,11 +77,11 @@ export function setMode(m: RailMode): void {
 }
 
 /** Opens the session of a server in a mode, or brings the open one forward (one tab per server and mode). */
-export function openTab(serverId: string, name: string, mode: ConMode): void {
-  const have = con.tabs.find((x) => x.serverId === serverId && x.mode === mode);
+export function openTab(serverId: string, name: string, mode: ConMode, watch = false): void {
+  const have = con.tabs.find((x) => x.serverId === serverId && x.mode === mode && !!x.watch === watch);
   if (have) con.active = have.id;
   else {
-    const tab = { id: ++seq, serverId, name, mode };
+    const tab: ConTab = { id: ++seq, serverId, name, mode, ...(watch ? { watch: true } : {}) };
     con.tabs.push(tab);
     con.active = tab.id;
   }

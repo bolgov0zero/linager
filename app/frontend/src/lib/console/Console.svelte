@@ -196,7 +196,7 @@
     ev.preventDefault();
     menu = { x: ev.clientX, y: ev.clientY, items: [
       { key: 'fav', label: t('pult.favorite'), icon: 'star', selected: favs.has(favKey(c.id, mode)), onselect: () => void toggleFav(c.id, mode) },
-      ...(mode === 'asst' && canControlAssistant() && canWatchAssistant() ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => void native.openWindow('asst', c.id, c.name, nativeWindows, 'watch') }] : []),
+      ...(mode === 'asst' && canControlAssistant() && canWatchAssistant() ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => openTab(c.id, c.name, 'asst', true) }] : []),
       { key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) },
       { key: 'mgr', label: t('term.manager'), icon: 'activity', disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) },
       { key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) },
@@ -211,7 +211,7 @@
   // the remote desktop is closed when it leaves the page).
   const panels = $derived([...con.tabs].sort((a, b) => a.id - b.id));
   const tabIcon = (m: ConMode): string => MODES.find((x) => x.id === m)!.icon;
-  const iconOfTab = (tab: { mode: TabMode; icon?: string }): string => (tab.mode === 'web' ? (tab.icon ?? 'globe') : tabIcon(tab.mode));
+  const iconOfTab = (tab: { mode: TabMode; icon?: string; watch?: boolean }): string => (tab.mode === 'web' ? (tab.icon ?? 'globe') : tab.watch ? 'eye' : tabIcon(tab.mode));
 
   // ---- the web resources ----
   let webForm = $state<WebResource | null>(null);
@@ -318,7 +318,7 @@
           {#if visited[tab.id]}
             {#if tab.mode === 'term'}<Terminal id={tab.serverId} title={tab.name} embedded {nativeWindows} onwindow={() => inWindow(tab, 'terminal')} />
             {:else if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
-            {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} onwindow={() => inWindow(tab, 'asst')} />
+            {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="square-terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}

@@ -14,7 +14,7 @@
   let open = $state(false);
   let btn = $state<HTMLButtonElement | null>(null);
   let pop = $state<HTMLDivElement | null>(null);
-  let pos = $state({ left: 0, top: 0, minWidth: 0 });
+  let pos = $state({ left: 0, top: 0, minWidth: 0, maxH: 0 });
 
   const current = $derived(options.find((o) => o.v === value) ?? options[0]);
 
@@ -24,13 +24,19 @@
       return;
     }
     const r = btn!.getBoundingClientRect();
-    pos = { left: r.left, top: r.bottom + 4, minWidth: r.width };
+    pos = { left: r.left, top: r.bottom + 4, minWidth: r.width, maxH: 0 };
     open = true;
     // measured after the list is in the page: it opens upwards when there is no room below
     queueMicrotask(() => {
       if (!pop) return;
       const h = pop.offsetHeight;
-      pos = { left: Math.min(r.left, innerWidth - pop.offsetWidth - 8), top: r.bottom + h + 12 > innerHeight ? r.top - h - 4 : r.bottom + 4, minWidth: r.width };
+      const below = innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      // below when it fits, else above when it fits, else on the side with more room, and the list scrolls there
+      const down = h <= below || (h > above && below >= above);
+      const room = down ? below : above;
+      const shown = Math.min(h, Math.max(80, room));
+      pos = { left: Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)), top: down ? r.bottom + 4 : Math.max(8, r.top - shown - 4), minWidth: r.width, maxH: h > room ? Math.max(80, room) : 0 };
     });
   }
 
@@ -53,7 +59,7 @@
 </button>
 
 {#if open}
-  <div bind:this={pop} class="pop" role="listbox" style="left:{pos.left}px;top:{pos.top}px;min-width:{pos.minWidth}px">
+  <div bind:this={pop} class="pop" role="listbox" style="left:{pos.left}px;top:{pos.top}px;min-width:{pos.minWidth}px{pos.maxH ? `;max-height:${pos.maxH}px;overflow-y:auto` : ''}">
     {#each options as o (o.v)}
       <button type="button" role="option" aria-selected={o.v === value} style={o.d ? `padding-left:${9 + o.d * 14}px` : undefined} onclick={() => pick(o.v)}>
         <span class="opt">{#if o.i}<Icon name={o.i} size={14} />{/if}{o.t}</span>

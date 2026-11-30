@@ -25,6 +25,8 @@ const (
 type Store struct {
 	// Set puts the paths on the clipboard of the system (the first level of the batch: the files and folders that were copied).
 	Set func(paths []string) error
+	// Read returns the paths that the clipboard of the system holds as copied files (nil: ReadFiles of the platform).
+	Read func() ([]string, error)
 
 	mu    sync.Mutex
 	root  string // the folder of the batches
@@ -33,6 +35,7 @@ type Store struct {
 	bytes int64
 	files int
 	tops  map[string]bool
+	out   *Outgoing
 }
 
 // New makes a store under a folder of the user (it is emptied: what an earlier run left is not wanted).
@@ -176,4 +179,116 @@ func (s *Store) Close() {
 		_ = os.RemoveAll(s.root)
 	}
 	s.cur = ""
+}
+
+// Item is one file or folder of what the clipboard holds; Path is relative, with slashes.
+type Item struct {
+	Path  string `json:"path"`
+	Size  int64  `json:"size"`
+	Dir   bool   `json:"dir,omitempty"`
+	MTime int64  `json:"mtime"`
+}
+
+// Outgoing is the files that were copied on this computer and are about to go to a remote one.
+type Outgoing struct {
+	ID        string `json:"id"`
+	Items     []Item `json:"items"`
+	Total     int64  `json:"total"`
+	Truncated bool   `json:"truncated,omitempty"`
+	paths     []string
+}
+
+// ReadOut reads what the clipboard of the system holds as copied files (folders opened into their contents) and keeps it, so that the files
+// can be fetched by their index; the answer is empty when the clipboard holds none. Only these files can be fetched, never another path.
+func (s *Store) ReadOut() (*Outgoing, error) {
+	read := s.Read
+	if read == nil {
+		read = ReadFiles
+	}
+	tops, err := read()
+	if err != nil {
+		return nil, err
+	}
+	o := &Outgoing{Items: []Item{}}
+	add := func(rel, abs string, info os.FileInfo) {
+		if len(o.Items) >= MaxFiles || !SafeItem(rel) {
+			o.Truncated = true
+			return
+		}
+		it := Item{Path: rel, Dir: info.IsDir(), MTime: info.ModTime().Unix()}
+		if !info.IsDir() {
+			it.Size = info.Size()
+			o.Total += it.Size
+			o.paths = append(o.paths, abs)
+		} else {
+			o.paths = append(o.paths, "")
+		}
+		o.Items = append(o.Items, it)
+	}
+	for _, top := range tops {
+		info, err := os.Stat(top)
+		if err != nil {
+			continue
+		}
+		add(filepath.Base(top), top, info)
+		if !info.IsDir() {
+			continue
+		}
+		_ = filepath.WalkDir(top, func(q string, d os.DirEntry, err error) error {
+			if err != nil || q == top {
+				return nil
+			}
+			i, err := d.Info()
+			if err != nil || (!i.IsDir() && !i.Mode().IsRegular()) {
+				return nil
+			}
+			rel, rerr := filepath.Rel(filepath.Dir(top), q)
+			if rerr != nil {
+				return nil
+			}
+			add(filepath.ToSlash(rel), q, i)
+			if len(o.Items) >= MaxFiles {
+				return filepath.SkipAll
+			}
+			return nil
+		})
+	}
+	if len(o.Items) == 0 {
+		return o, nil
+	}
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	o.ID = hex.EncodeToString(b)
+	s.mu.Lock()
+	s.out = o
+	s.mu.Unlock()
+	return o, nil
+}
+
+// SafeItem says whether a relative path of an item is a plain path: no empty part, no "..", nothing absolute.
+func SafeItem(rel string) bool {
+	_, ok := Rel(rel)
+	return ok
+}
+
+// OpenOut opens a file of the last reading by its index.
+func (s *Store) OpenOut(id string, index int) (*os.File, int64, error) {
+	s.mu.Lock()
+	o := s.out
+	s.mu.Unlock()
+	if o == nil || o.ID != id || index < 0 || index >= len(o.paths) || o.paths[index] == "" {
+		return nil, 0, errors.New("no such file")
+	}
+	f, err := os.Open(o.paths[index]) //nolint:gosec // a file the person copied, named by the reading and not by the page
+	if err != nil {
+		return nil, 0, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, 0, err
+	}
+	return f, info.Size(), nil
 }

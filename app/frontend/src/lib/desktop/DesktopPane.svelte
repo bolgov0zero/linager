@@ -7,6 +7,7 @@
   import { flagValue, parseFlag, parseRdpScale, rdpAutoKey, rdpScaleKey, type RdpScale } from '../display-pref';
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
+  import KeyPanel from '../keys/KeyPanel.svelte';
   import DesktopSessionView, { type DeskPhase } from './DesktopSession.svelte';
 
   // The remote desktop (RDP) of a Windows computer: the bar, then the client. Used in a Console tab and on the server page.
@@ -73,6 +74,7 @@
     <span class="dot" class:ok={online && phase === 'open'}></span>
     <b>{t('desk.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
     <span class="grow"></span>
+    {#if online}<KeyPanel {serverId} use="rdp" label={t('keys.act.titleRdp')} canFill={!live} hint="keys.web.noFormRdp" onact={(e, a) => session?.keyAct(e, a)} />{/if}
     {#if online && live}
       <button class="btn sm icon" type="button" title={t('desk.display')} aria-label={t('desk.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
       <button class="btn sm icon" type="button" title={t('desk.cadHint')} aria-label="Ctrl+Alt+Del" onclick={() => session?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>

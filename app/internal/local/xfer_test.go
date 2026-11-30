@@ -1,6 +1,7 @@
 package local
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -169,5 +170,59 @@ func TestClipboardFilesOfARemoteComputer(t *testing.T) {
 	}
 	if c := call(t, "POST", s.URL()+"app/clipfiles/wrong/commit", nil, nil); c != 409 {
 		t.Errorf("a wrong token: %d, want 409", c)
+	}
+}
+
+// The files that the person copied on this computer are described to the page and fetched by their index; no other path can be fetched.
+func TestClipboardFilesOfThisComputer(t *testing.T) {
+	s, _, _ := start(t)
+	root := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(root, "folder", "inner"), 0o700)
+	_ = os.WriteFile(filepath.Join(root, "folder", "inner", "b.txt"), []byte("bbb"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "a.txt"), []byte("hello"), 0o600)
+	held := []string{filepath.Join(root, "a.txt"), filepath.Join(root, "folder")}
+	s.o.ReadClipboardFiles = func() ([]string, error) { return held, nil }
+	var got struct {
+		ID    string `json:"id"`
+		Total int64  `json:"total"`
+		Items []struct {
+			Path string `json:"path"`
+			Size int64  `json:"size"`
+			Dir  bool   `json:"dir"`
+		} `json:"items"`
+	}
+	if c := call(t, "POST", s.URL()+"app/clipfiles/read", nil, &got); c != 200 || got.ID == "" || len(got.Items) != 4 || got.Total != 8 {
+		t.Fatalf("read: %d %+v", c, got)
+	}
+	idx := map[string]int{}
+	for i, it := range got.Items {
+		idx[it.Path] = i
+	}
+	fetch := func(i int) (int, string) {
+		resp, err := http.Get(s.URL() + "app/clipfiles/out/" + got.ID + "/" + itoa(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	if c, b := fetch(idx["folder/inner/b.txt"]); c != 200 || b != "bbb" {
+		t.Fatalf("a file in a folder: %d %q", c, b)
+	}
+	if c, _ := fetch(idx["folder"]); c != 404 {
+		t.Errorf("a folder has no bytes: %d", c)
+	}
+	if c, _ := fetch(99); c != 404 {
+		t.Errorf("an index that is not there: %d", c)
+	}
+	resp, _ := http.Get(s.URL() + "app/clipfiles/out/wrong/0")
+	_ = resp.Body.Close()
+	if resp.StatusCode != 404 {
+		t.Errorf("a wrong id: %d", resp.StatusCode)
+	}
+	held = nil
+	if c := call(t, "POST", s.URL()+"app/clipfiles/read", nil, &got); c != 200 || len(got.Items) != 0 {
+		t.Fatalf("an empty clipboard: %d %+v", c, got)
 	}
 }
