@@ -124,8 +124,21 @@
     const sum = summarize(list);
     try {
       const rich = list.some((f) => f.path || f.isDirectory); // folders go with their structure, plain files as they are
-      const up = files.uploadFiles(rich ? list : list.map((f) => f.file));
-      setTimeout(() => ui?.ctrlV(), 200); // the remote computer knows about the files now: the paste follows
+      const provider = files;
+      // The paste is sent when the remote computer has accepted the list of the files (its answer), not on a guess of the time: sent too
+      // early, it would paste what the clipboard held before.
+      const accepted = new Promise<boolean>((resolve) => {
+        const onAnswer = (ok: boolean): void => {
+          provider.off('format-list-response', onAnswer);
+          resolve(ok);
+        };
+        provider.on('format-list-response', onAnswer);
+        setTimeout(() => onAnswer(true), 4000);
+      });
+      const up = provider.uploadFiles(rich ? list : list.map((f) => f.file));
+      void accepted.then((ok) => {
+        if (ok) setTimeout(() => ui?.ctrlV(), 120);
+      });
       showToast(t('desk.files.sending', { n: sum.files }));
       await up.completion;
       showToast(t('desk.files.sent', { n: sum.files }));

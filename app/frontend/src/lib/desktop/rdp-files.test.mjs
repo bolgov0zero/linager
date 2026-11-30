@@ -71,7 +71,7 @@ test('the remote desktop moves files: the client of the session, the paste event
   }
 });
 
-test('a paste looks at the clipboard of the system through the application, in the RDP window and in the Assistant', () => {
+test('a paste looks at the clipboard of the system through the application, in the RDP window', () => {
   const clip = read('./rdp-clip.ts');
   assert.match(clip, /native\.clipFilesRead\(\)/);
   assert.match(clip, /native\.clipFilesFetch\(r\.id, i\)/);
@@ -80,10 +80,7 @@ test('a paste looks at the clipboard of the system through the application, in t
   assert.match(desk, /clipboardFilesOfThisComputer\(\)/);
   assert.match(desk, /void pasteMaybeFiles\(e, viaMeta\)/);
   assert.ok(!desk.includes('.timer'), 'no timer of the old paste wait');
-  const asst = read('../assistant/AssistantSession.svelte');
-  assert.match(asst, /void pasteWithFiles\(\)/);
-  assert.match(asst, /clipboardFilesOfThisComputer\(\)/);
-  assert.ok(asst.includes('function sendPastedFiles'));
-  // the paste event may still bring files itself: whoever finds them first sends them, once
-  assert.match(asst, /if \(w && !w\.done\)/);
+  // the paste key goes to the remote computer when it has the file list (its answer), not on a guess of the time
+  assert.match(desk, /\.on\('format-list-response'/);
+  assert.ok(!read('../assistant/AssistantSession.svelte').includes('clipFiles'), 'the Assistant has no files through the clipboard');
 });

@@ -227,35 +227,3 @@ test('the Assistant that only watches sends nothing to the computer, and the men
     for (const k of ['dash.menu.asstWatch', 'win.asstWatch', 'assist.watch', 'assist.watchHint', 'st.acc.modname.assistant_view', 'st.acc.mod.assistant_view']) assert.ok(j[k], `${l} ${k}`);
   }
 });
-
-test('files through the clipboard of the Assistant: the frames, the names, and the session that moves them', async () => {
-  const p = await import('./protocol.ts');
-  assert.equal(p.MSG_FILES_OFFER, 9);
-  assert.equal(p.MSG_FILE_DATA, 10);
-  assert.equal(p.MSG_FILES_DONE, 11);
-  assert.equal(p.MSG_FILES_BEGIN, 24);
-  assert.equal(p.MSG_FILE_CHUNK, 25);
-  assert.equal(p.MSG_FILES_END, 26);
-  assert.equal(p.MSG_FILES_GET, 27);
-  assert.equal(p.MSG_FILES_ABORT, 28);
-  const c = p.encodeFileChunk(7, new Uint8Array([1, 2, 3]));
-  assert.deepEqual([...c], [25, 0, 0, 0, 7, 1, 2, 3]);
-  assert.deepEqual(p.parseFileData(new Uint8Array([0, 0, 0, 2, 9, 9])), { index: 2, data: new Uint8Array([9, 9]) });
-  assert.equal(p.parseFileData(new Uint8Array([0, 0])), null);
-  assert.equal(p.parseFileData(new Uint8Array(4 + p.FILE_CHUNK + 1)), null);
-  for (const ok of ['a.txt', 'dir/sub/b.md', 'имя файла.txt']) assert.ok(p.safeRel(ok), ok);
-  for (const bad of ['', '../x', 'a/../b', '/abs', 'C:/x', 'a\\b', 'a//b', 'end.', 'end ', 'q?.txt']) assert.ok(!p.safeRel(bad), bad);
-  const body = p.encodeFilesJson(p.MSG_FILES_BEGIN, { id: 'x', items: [] });
-  assert.equal(body[0], 24);
-  const s = readFileSync(new URL('./AssistantSession.svelte', import.meta.url), 'utf8');
-  assert.match(s, /const filesOn = \$derived\(!watch && hasModule\('files'\) && info\?\.platform !== 'linux'\)/);
-  assert.match(s, /if \(filesOn && e\.clipboardData && e\.clipboardData\.files\.length > 0\) \{\s*void pasteFiles\(e\.clipboardData\);/);
-  assert.match(s, /ws\.send\(encodeFilesJson\(MSG_FILES_END, \{ id \}\)\);[\s\S]*typePaste\(\);/, 'the paste follows the answer of the computer');
-  assert.match(s, /native\.clipFilesStart\(\)[\s\S]*MSG_FILES_GET/);
-  assert.match(s, /native\.clipFilesCommit\(d\.token\)/);
-  assert.match(s, /case MSG_FILES_OFFER:/);
-  for (const l of ['ru', 'en']) {
-    const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
-    assert.ok(j['assist.files.badName'], l);
-  }
-});

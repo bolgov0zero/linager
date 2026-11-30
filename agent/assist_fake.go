@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"os"
 	"sync"
 	"time"
 
@@ -26,8 +25,6 @@ type fakeHost struct {
 	showCursor bool
 	typed      []string        // what TypeText was asked to type, "text|after"
 	notices    []assist.Notice // what ShowNotice was told, in order
-	clipFiles  []string        // the files on the clipboard
-	pasteDir   string
 }
 
 const (
@@ -211,33 +208,4 @@ func (f *fakeHost) ShowNotice(n assist.Notice) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.notices = append(f.notices, n)
-}
-
-// ClipboardFiles is the files that were put on the clipboard of the drawn computer.
-func (f *fakeHost) ClipboardFiles() ([]string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]string(nil), f.clipFiles...), nil
-}
-
-// SetClipboardFiles puts files on the clipboard of the drawn computer.
-func (f *fakeHost) SetClipboardFiles(p []string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.clipFiles = append([]string(nil), p...)
-	return nil
-}
-
-// PasteDir is a folder of the drawn computer for the files that are pasted.
-func (f *fakeHost) PasteDir() string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.pasteDir == "" {
-		d, err := os.MkdirTemp("", "linager-fake-paste")
-		if err != nil {
-			return ""
-		}
-		f.pasteDir = d
-	}
-	return f.pasteDir
 }

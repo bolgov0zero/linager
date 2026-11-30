@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"reflect"
@@ -58,12 +57,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	if nh, ok := host.(assistNoticer); ok {
 		defer nh.ShowNotice(assist.Notice{}) // the notice goes with the session of this helper
 	}
-	var files *filesSession // files through the clipboard, for a host that has them
-	defer func() {
-		if files != nil {
-			files.close()
-		}
-	}()
 	setCh := make(chan assist.Settings, 1)
 	wake := make(chan struct{}, 1)
 	var wmu sync.Mutex // the frames of the main loop and of the answers do not interleave
@@ -78,9 +71,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			return err
 		}
 		return send(typ, b)
-	}
-	if fh, ok := host.(assistFiler); ok {
-		files = newFilesSession(fh, send, nil)
 	}
 	reHello := make(chan struct{}, 1)
 	var paused atomic.Bool // the tab is hidden: no pictures are taken or sent
@@ -115,8 +105,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				default:
 				}
 				setCh <- s
-			case assist.TypeFilesBegin, assist.TypeFileChunk, assist.TypeFilesEnd, assist.TypeFilesGet, assist.TypeFilesAbort:
-				handleFilesFrame(ctx, files, send, f)
 			case assist.TypeNotice:
 				// who is connected: the person at the computer is told (a host that cannot tell ignores it)
 				if nh, ok := host.(assistNoticer); ok {
@@ -134,9 +122,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				}
 				if err := sendJSON(assist.TypeClip, assist.Clip{Text: text}); err != nil {
 					return
-				}
-				if files != nil {
-					files.offer(newOfferID()) // the operator copied: if the clipboard holds files, they are offered
 				}
 			case assist.TypeClipSet:
 				c, err := assist.ParseClip(f.Data)
@@ -343,41 +328,4 @@ func (c *sioConn) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	return len(p), nil
-}
-
-// newOfferID names an offer of files.
-func newOfferID() string { return fmt.Sprintf("o%d", time.Now().UnixNano()) }
-
-// handleFilesFrame carries out a frame about files; a host that has none answers that it cannot.
-func handleFilesFrame(ctx context.Context, files *filesSession, send func(byte, []byte) error, f assist.Frame) {
-	if files == nil {
-		if f.Type == assist.TypeFilesBegin {
-			if b, err := assist.ParseFilesBegin(f.Data); err == nil {
-				_ = sendJSONFrame(send, assist.TypeFilesDone, assist.FilesDone{ID: b.ID, Up: true, Reason: "unsupported"})
-			}
-		}
-		return
-	}
-	switch f.Type {
-	case assist.TypeFilesBegin:
-		if b, err := assist.ParseFilesBegin(f.Data); err == nil {
-			files.begin(b)
-		}
-	case assist.TypeFileChunk:
-		if i, data, err := assist.ParseChunk(f.Data); err == nil {
-			files.chunk(i, data)
-		}
-	case assist.TypeFilesEnd:
-		if r, err := assist.ParseFilesRef(f.Data); err == nil {
-			files.end(r.ID)
-		}
-	case assist.TypeFilesGet:
-		if r, err := assist.ParseFilesRef(f.Data); err == nil {
-			files.get(ctx, r.ID)
-		}
-	case assist.TypeFilesAbort:
-		if r, err := assist.ParseFilesRef(f.Data); err == nil {
-			files.abort(r.ID)
-		}
-	}
 }

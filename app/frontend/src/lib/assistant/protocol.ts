@@ -12,17 +12,6 @@ export const MSG_WAKING = 6;
 export const MSG_TYPED = 7;
 /** Who else has this session open: `{others: [login, ...]}`. Made by the panel, sent on every arrival and departure. */
 export const MSG_PEERS = 8;
-/** Files through the clipboard (Windows): the computer offers what was copied on it, sends the pieces, and ends a batch (either way). */
-export const MSG_FILES_OFFER = 9;
-export const MSG_FILE_DATA = 10;
-export const MSG_FILES_DONE = 11;
-export const MSG_FILES_BEGIN = 24;
-export const MSG_FILE_CHUNK = 25;
-export const MSG_FILES_END = 26;
-export const MSG_FILES_GET = 27;
-export const MSG_FILES_ABORT = 28;
-/** The most of a file in one frame. */
-export const FILE_CHUNK = 64 * 1024;
 /** Browser to server. */
 export const MSG_INPUT = 16;
 export const MSG_CLIP_SET = 18;
@@ -159,36 +148,4 @@ export function cleanPeers(v: unknown): string[] {
 export function peersLabel(list: readonly string[], shown = 2): string {
   const head = list.slice(0, shown).join(', ');
   return list.length > shown ? `${head} +${list.length - shown}` : head;
-}
-
-// ---- files through the clipboard ----
-
-export interface FileItem { path: string; size: number; dir?: boolean }
-export interface FilesOffer { id: string; items: FileItem[]; total: number; truncated?: boolean }
-export interface FilesDone { id: string; up?: boolean; ok: boolean; reason?: string; names?: number }
-
-/** Whether a path of a batch stays inside it (the same rules as the panel and the computer have): slashes, no empty part, no "..", no drive, no characters Windows does not allow in a name. */
-export function safeRel(p: string): boolean {
-  if (p === '' || p.length > 1024) return false;
-  return p.split('/').every((x) => x !== '' && x !== '.' && x !== '..' && !/[:\\\x00<>"|?*]/.test(x) && !x.endsWith(' ') && !x.endsWith('.'));
-}
-
-/** The frame of a message with a JSON body (the files messages). */
-export function encodeFilesJson(type: number, v: unknown): Uint8Array<ArrayBuffer> {
-  return withJson(type, v);
-}
-
-/** A piece of a file: the type, the index of the file in the batch (4 bytes), the bytes. */
-export function encodeFileChunk(index: number, data: Uint8Array): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(5 + data.length);
-  out[0] = MSG_FILE_CHUNK;
-  new DataView(out.buffer).setUint32(1, index);
-  out.set(data, 5);
-  return out;
-}
-
-/** The index and the bytes of a piece that came from the computer (the body after the type byte). */
-export function parseFileData(body: Uint8Array): { index: number; data: Uint8Array } | null {
-  if (body.length < 4 || body.length > 4 + FILE_CHUNK) return null;
-  return { index: new DataView(body.buffer, body.byteOffset, body.byteLength).getUint32(0), data: body.subarray(4) };
 }

@@ -25,11 +25,6 @@
   import { attachEdgeScroll } from '../edge-scroll';
   import { untrack } from 'svelte';
   import { assistantSocketUrl } from '../api';
-  import { confirmAsk } from '../dialogs.svelte';
-  import { hasModule } from '../me.svelte';
-  import { native } from '../native';
-  import { clipboardFilesOfThisComputer } from '../desktop/rdp-clip';
-  import { collectPasted, limitOf, remotePlan, type PastedFile } from '../desktop/rdp-files';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import {
@@ -38,19 +33,6 @@
     MSG_TYPED,
     MSG_WAKING,
     MSG_PEERS,
-    MSG_FILES_OFFER,
-    MSG_FILE_DATA,
-    MSG_FILES_DONE,
-    MSG_FILES_BEGIN,
-    MSG_FILES_END,
-    MSG_FILES_GET,
-    FILE_CHUNK,
-    encodeFileChunk,
-    encodeFilesJson,
-    parseFileData,
-    safeRel,
-    type FilesDone,
-    type FilesOffer,
     cleanPeers,
     MSG_END,
     MSG_HELLO,
@@ -195,8 +177,6 @@
     pressedButtons.clear();
     ctrlFromMeta = false;
     swallowUp.clear();
-    if (filePaste) filePaste.done = true;
-    filePaste = null;
   }
 
   // The computer may ask for a new connection (the person signed out, the desktop opened after the sign-in): it is made after a
@@ -272,19 +252,6 @@
       case MSG_WAKING:
         waking = json<{ on?: boolean }>(body)?.on === true;
         return;
-      case MSG_FILES_OFFER: {
-        const o = json<FilesOffer>(body);
-        if (o && typeof o.id === 'string' && Array.isArray(o.items)) void onOffer(o);
-        return;
-      }
-      case MSG_FILE_DATA:
-        onFileData(body);
-        return;
-      case MSG_FILES_DONE: {
-        const r = json<FilesDone>(body);
-        if (r && typeof r.id === 'string') void onFilesDone(r);
-        return;
-      }
       case MSG_TILES:
         waking = false;
         await draw(mine, body);
@@ -475,11 +442,6 @@
       e.stopPropagation();
       swallowUp.add(e.code);
       pasteMeta = viaMeta;
-      if (filesOn && !e.repeat) {
-        // the application looks at the clipboard of the system for copied files; the paste event may bring text (or files) meanwhile
-        void pasteWithFiles();
-        return;
-      }
       if (pasteTimer) clearTimeout(pasteTimer);
       pasteTimer = setTimeout(() => {
         pasteTimer = null;
@@ -501,165 +463,11 @@
     if ((e.code === 'KeyC' || e.code === 'KeyX') && isClipKey(e)) setTimeout(() => getClipboard(true), 300);
   }
 
-  // ---- files through the clipboard (a Windows computer, the module "files", control not watching) ----
-  const filesOn = $derived(!watch && hasModule('files') && info?.platform !== 'linux');
-  /** The answers of the computer to the batches that were sent to it. */
-  const waiting = new Map<string, (d: FilesDone) => void>();
-  let down: { id: string; token: string; items: { path: string; size: number; dir?: boolean }[]; parts: Map<number, Uint8Array[]>; got: Map<number, number>; chain: Promise<unknown> } | null = null;
-  const newId = (): string => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const relPath = (f: PastedFile): string => [f.path, f.name].filter(Boolean).join('\\').replace(/\\/g, '/');
-
-  /** Files of the clipboard of this computer go to the computer: announced, sent in pieces, then put on its clipboard; the paste follows. */
-  /** A paste: files of the clipboard of the system go first; with none, the text that the paste event brought, then the V. */
-  let filePaste: { done: boolean; text: string | null } | null = null;
-  async function pasteWithFiles(): Promise<void> {
-    const w = { done: false, text: null as string | null };
-    filePaste = w;
-    const finish = (): boolean => {
-      if (w.done) return false;
-      w.done = true;
-      if (filePaste === w) filePaste = null;
-      return true;
-    };
-    let list: PastedFile[] = [];
-    try {
-      list = await clipboardFilesOfThisComputer();
-    } catch (err) {
-      if (!finish()) return;
-      const code = err instanceof Error ? err.message : '';
-      showToast(code === 'count' ? t('desk.files.tooMany') : code === 'size' ? t('desk.files.tooBig') : t('desk.files.failed', { why: code }));
-      return;
-    }
-    if (list.length > 0) {
-      if (finish()) await sendPastedFiles(list);
-      return;
-    }
-    await new Promise((r) => setTimeout(r, 80)); // a moment for the paste event, which may know better
-    if (!finish()) return;
-    if (w.text) {
-      const msg = encodeClipSet(w.text);
-      if (msg) socket?.send(msg);
-      else showToast(t('assist.clipTooBig'));
-    }
-    typePaste();
-  }
-
-  async function pasteFiles(dt: DataTransfer): Promise<void> {
-    return sendPastedFiles(await collectPasted(dt));
-  }
-
-  async function sendPastedFiles(list: PastedFile[]): Promise<void> {
-    const ws = socket;
-    if (list.length === 0 || !ws || ws.readyState !== WebSocket.OPEN) return;
-    const bad = limitOf(list);
-    if (bad) return void showToast(t(bad === 'count' ? 'desk.files.tooMany' : 'desk.files.tooBig'));
-    const items = list.map((f) => ({ path: relPath(f), size: f.isDirectory ? 0 : f.size, ...(f.isDirectory ? { dir: true } : {}) }));
-    const wrong = items.find((i) => !safeRel(i.path));
-    if (wrong) return void showToast(t('assist.files.badName', { name: wrong.path }));
-    const id = newId();
-    const answer = new Promise<FilesDone>((resolve) => waiting.set(id, resolve));
-    ws.send(encodeFilesJson(MSG_FILES_BEGIN, { id, items }));
-    const n = items.filter((i) => !i.dir).length;
-    showToast(t('desk.files.sending', { n }));
-    try {
-      for (let i = 0; i < list.length; i++) {
-        const f = list[i].file;
-        if (!f || list[i].isDirectory) continue;
-        for (let off = 0; off < f.size; off += FILE_CHUNK) {
-          if (socket !== ws || ws.readyState !== WebSocket.OPEN) throw new Error(t('assist.lost'));
-          while (ws.bufferedAmount > 1 << 20) await new Promise((r) => setTimeout(r, 20)); // the connection is slower than the disk
-          ws.send(encodeFileChunk(i, new Uint8Array(await f.slice(off, off + FILE_CHUNK).arrayBuffer())));
-        }
-      }
-      ws.send(encodeFilesJson(MSG_FILES_END, { id }));
-      const done = await Promise.race([answer, new Promise<null>((r) => setTimeout(() => r(null), 120_000))]);
-      waiting.delete(id);
-      if (!done || !done.ok) return void showToast(t('desk.files.failed', { why: done?.reason ?? 'timeout' }));
-      showToast(t('desk.files.sent', { n }));
-      typePaste();
-    } catch (err) {
-      waiting.delete(id);
-      showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
-    }
-  }
-
-  /** The computer offers the files that were copied on it: they are asked for (a big offer is asked about first) and put on this clipboard. */
-  async function onOffer(o: FilesOffer): Promise<void> {
-    if (!filesOn || !socket) return;
-    const files = o.items.filter((i) => !i.dir);
-    const plan = remotePlan(o.total);
-    if (o.truncated || plan === 'skip') return void showToast(t('desk.files.tooBigRemote'));
-    if (plan === 'ask' && !(await confirmAsk({ title: t('desk.files.askTitle'), text: t('desk.files.ask', { n: files.length, size: Math.round(o.total / (1 << 20)) }), ok: t('desk.files.askOk') }))) return;
-    try {
-      const { token } = await native.clipFilesStart();
-      const d = { id: o.id, token, items: o.items, parts: new Map<number, Uint8Array[]>(), got: new Map<number, number>(), chain: Promise.resolve<unknown>(undefined) };
-      for (const it of o.items) if (it.dir) d.chain = d.chain.then(() => native.clipFilesPut(token, it.path, null));
-      down = d;
-      socket.send(encodeFilesJson(MSG_FILES_GET, { id: o.id }));
-    } catch (err) {
-      showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
-    }
-  }
-
-  /** A piece of a file of the offer; a file that is whole goes to the application at once. */
-  function onFileData(body: Uint8Array): void {
-    const d = down;
-    const piece = parseFileData(body);
-    if (!d || !piece || piece.index >= d.items.length) return;
-    const item = d.items[piece.index];
-    const parts = d.parts.get(piece.index) ?? [];
-    parts.push(new Uint8Array(piece.data));
-    d.parts.set(piece.index, parts);
-    const got = (d.got.get(piece.index) ?? 0) + piece.data.length;
-    d.got.set(piece.index, got);
-    if (got >= item.size) {
-      d.parts.delete(piece.index);
-      d.chain = d.chain.then(() => native.clipFilesPut(d.token, item.path, new Blob(parts as BlobPart[])));
-    }
-  }
-
-  async function onFilesDone(r: FilesDone): Promise<void> {
-    if (r.up) {
-      waiting.get(r.id)?.(r);
-      return;
-    }
-    const d = down;
-    if (!d || d.id !== r.id) return;
-    down = null;
-    if (!r.ok) return void showToast(t('desk.files.failed', { why: r.reason ?? '' }));
-    try {
-      // the files with nothing in them have no pieces: they are made empty here
-      d.items.forEach((it, i) => {
-        if (!it.dir && it.size === 0 && !d.got.has(i)) d.chain = d.chain.then(() => native.clipFilesPut(d.token, it.path, new Blob([])));
-      });
-      await d.chain;
-      await native.clipFilesCommit(d.token);
-      showToast(t('desk.files.copied', { n: d.items.filter((i) => !i.dir).length }));
-    } catch (err) {
-      showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
-    }
-  }
-
   function onpaste(e: ClipboardEvent): void {
-    if (document.activeElement !== canvas) return;
-    const w = filePaste;
-    if (w && !w.done) {
-      e.preventDefault();
-      if (e.clipboardData && e.clipboardData.files.length > 0) {
-        w.done = true;
-        filePaste = null;
-        void pasteFiles(e.clipboardData);
-      } else w.text = e.clipboardData?.getData('text/plain') ?? '';
-      return;
-    }
-    if (!pasteTimer) return;
+    if (document.activeElement !== canvas || !pasteTimer) return;
     e.preventDefault();
     clearTimeout(pasteTimer);
     pasteTimer = null;
-    if (filesOn && e.clipboardData && e.clipboardData.files.length > 0) {
-      void pasteFiles(e.clipboardData);
-      return;
-    }
     const text = e.clipboardData?.getData('text/plain') ?? '';
     if (text !== '') {
       const msg = encodeClipSet(text);

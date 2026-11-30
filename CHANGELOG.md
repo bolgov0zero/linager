@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0-beta.4
+
+- Change (desktop application, server, agent): **the files through the clipboard of the Assistant are removed** (the frames 9 to 11 and 24 to 28, the helper code, the audit entry `assistant.files`); they stay in the remote desktop (RDP) and in the file manager. The text clipboard of the Assistant is as it was.
+- Fix (desktop application): pasting files into RDP sent the paste key after a fixed 200 ms, which could be before the remote computer had the list of the files; now it is sent when the remote computer has accepted the list (the answer of RDP).
+
 ## 1.6.0-beta.3
 
 - Change (desktop application): **one key panel** in the web resource, in the remote desktop (RDP) and in the Assistant (`keys/KeyPanel.svelte`; the list `KeyPicker` is removed): the button is active at any moment, the panel has the keys that fit and the card with the login and the password to copy, and the buttons that fill the form or type the text (RDP: the sign-in form before the connection; Assistant: the sign-in and UAC screens). In "Files" with two panels the other computer is on the left, the server of the window on the right.

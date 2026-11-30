@@ -653,11 +653,6 @@ func TestEndToEnd(t *testing.T) {
 	if code := api.do("GET", "/api/servers/"+id+"/assistant/sessions", nil, nil); code != wantSessions {
 		t.Fatalf("the sessions of the Assistant: want %d, got %d", wantSessions, code)
 	}
-	// the files of the Assistant are for Windows computers: the server record says so while the window is open (the agent is the same)
-	var wasOS string
-	if err := db.Pool.QueryRow(ctx, `UPDATE servers s SET os='Windows 11' FROM servers o WHERE s.id=o.id AND s.id=$1 RETURNING o.os`, id).Scan(&wasOS); err != nil {
-		t.Fatal(err)
-	}
 	actx, acancel := context.WithTimeout(ctx, 20*time.Second)
 	aurl := "ws" + strings.TrimPrefix(api.base, "http") + "/api/servers/" + id + "/assistant?session=console"
 	ac, _, err := websocket.Dial(actx, aurl, &websocket.DialOptions{HTTPClient: api.hc})
@@ -743,64 +738,6 @@ func TestEndToEnd(t *testing.T) {
 	if gotTyped.OK || gotTyped.Reason != "desktop" {
 		t.Fatalf("typing on the usual desktop: %+v", gotTyped)
 	}
-	// files through the clipboard (the administrator has the module "files"): a batch goes up and is put on the clipboard of the computer,
-	// then the clipboard is read after a copy and the files come down; both are audited
-	readFilesDone := func(want bool) (assist.FilesDone, map[uint32][]byte) {
-		pieces := map[uint32][]byte{}
-		for {
-			_, b, err := ac.Read(actx)
-			if err != nil {
-				t.Fatalf("assistant frames (files): %v", err)
-			}
-			switch b[0] {
-			case assist.TypeFileData:
-				i, d, perr := assist.ParseChunk(b[1:])
-				if perr != nil {
-					t.Fatal(perr)
-				}
-				pieces[i] = append(pieces[i], d...)
-			case assist.TypeFilesDone:
-				var d assist.FilesDone
-				_ = json.Unmarshal(b[1:], &d)
-				if d.OK != want {
-					t.Fatalf("a batch of files: %+v", d)
-				}
-				return d, pieces
-			}
-		}
-	}
-	wsend := func(typ byte, payload []byte) {
-		if err := ac.Write(actx, websocket.MessageBinary, append([]byte{typ}, payload...)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	jsonOf := func(v any) []byte { b, _ := json.Marshal(v); return b }
-	wsend(assist.TypeFilesBegin, jsonOf(assist.FilesBegin{ID: "e2e-up", Items: []assist.FileItem{{Path: "note.txt", Size: 11}}}))
-	wsend(assist.TypeFileChunk, assist.AppendChunk(nil, 0, []byte("hello files")))
-	wsend(assist.TypeFilesEnd, jsonOf(assist.FilesRef{ID: "e2e-up"}))
-	if d, _ := readFilesDone(true); !d.Up || d.Names != 1 {
-		t.Fatalf("files up: %+v", d)
-	}
-	wsend(assist.TypeClipGet, nil) // the copy: what the clipboard holds is offered
-	var offer assist.FilesOffer
-	for offer.ID == "" {
-		_, b, err := ac.Read(actx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if b[0] == assist.TypeFilesOffer {
-			_ = json.Unmarshal(b[1:], &offer)
-		}
-	}
-	if len(offer.Items) != 1 || offer.Items[0].Path != "note.txt" || offer.Total != 11 {
-		t.Fatalf("the offer: %+v", offer)
-	}
-	wsend(assist.TypeFilesGet, jsonOf(assist.FilesRef{ID: offer.ID}))
-	if d, pieces := readFilesDone(true); d.Up || string(pieces[0]) != "hello files" {
-		t.Fatalf("files down: %+v %q", d, pieces[0])
-	}
-	// a piece of a file that was not announced is not carried to the computer
-	wsend(assist.TypeFileChunk, assist.AppendChunk(nil, 0, []byte("sneaky")))
 	if err := ac.Write(actx, websocket.MessageBinary, append([]byte{assist.TypeMonitor}, `{"i":1}`...)); err != nil {
 		t.Fatal(err)
 	}
@@ -815,18 +752,10 @@ func TestEndToEnd(t *testing.T) {
 	readAssist(func() bool { return fullPictures > before })
 	_ = ac.Close(websocket.StatusNormalClosure, "")
 	acancel()
-	if _, err := db.Pool.Exec(ctx, `UPDATE servers SET os=$2 WHERE id=$1`, id, wasOS); err != nil {
-		t.Fatal(err)
-	}
 	waitFor(t, "assistant audit entries", func() bool {
 		var n int
 		_ = db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action IN ('assistant.open','assistant.close','assistant.settings')`).Scan(&n)
 		return n >= 4
-	})
-	waitFor(t, "audit entries of the files", func() bool {
-		var n int
-		_ = db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'assistant.files' AND (details->>'bytes')::int = 11`).Scan(&n)
-		return n >= 2
 	})
 	var typedRows, leaks int
 	_ = db.Pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE details::text LIKE '%s3cret%') FROM audit_log WHERE action = 'assistant.type' AND details->>'label' = 'Home Pass' AND (details->>'chars')::int = 14`).Scan(&typedRows, &leaks)
