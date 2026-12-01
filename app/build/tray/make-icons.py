@@ -30,10 +30,10 @@ def lucide(name: str, color: str, px: int) -> bytes:
 (root / "tray-template.png").write_bytes(logo("#000000"))
 (root / "tray-white.png").write_bytes(logo("#ffffff"))
 (root / "tray-black.png").write_bytes(logo("#1a1c20"))
-# menu icons: macOS reads the size of a picture from its resolution, so 32 pixels at 144 dpi are 16 points (sharp on a
+# menu icons (the ones of the lists of the Console and of the iPhone application: terminal, monitor, life-buoy): macOS reads the size of a picture from its resolution, so 32 pixels at 144 dpi are 16 points (sharp on a
 # Retina screen); the menus of Windows and Linux take the pixels as they are, so those are 16 pixels
 import io
-for name, icon in (("terminal", "square-terminal"), ("rdp", "monitor"), ("asst", "app-window")):
+for name, icon in (("terminal", "terminal"), ("rdp", "monitor"), ("asst", "life-buoy")):
     im = Image.open(io.BytesIO(lucide(icon, "#8e8e93", 32)))
     im.save(root / f"item-{name}.png", dpi=(144, 144))
     Image.open(io.BytesIO(lucide(icon, "#8e8e93", 16))).save(root / f"item16-{name}.png")

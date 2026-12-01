@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.2
+
+- Fix (desktop application): **the icons in the menu of the tray** (the menu at the icon of the application in the menu bar of macOS and in the notification area of Windows and Linux) are the ones of the rest of the application and of the iPhone application: the terminal is `terminal` (it was `square-terminal`) and the Assistant is `life-buoy` (it was `app-window`); the remote desktop is `monitor` as before. The pictures are made by `app/build/tray/make-icons.py`.
+
 ## 1.9.1
 
 - Fix (iPhone application, build): the release of 1.9.0 had no IPA, because a test of the model of the keyboard failed on the build server: the tests shared the copy of the keyboard that the model keeps in the defaults of the phone. The copy is kept in defaults that a test replaces now (`AppModel(keyboardCache:)`); the application itself is as in 1.9.0.
