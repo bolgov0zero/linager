@@ -6,6 +6,25 @@ import WebKit
 /// field, the field of the login before it, and the button that signs in. It only offers two calls, `probe` and `fill`; it runs when the application asks
 /// after a person chose a key, and keeps nothing. The value goes in as a person's typing would, so that the forms of Vue, React and Angular see it.
 enum WebLogin {
+    /// The scripts of a page: the one that finds the login form, and the one that scales the page before it is drawn.
+    @MainActor
+    static func install(on ucc: WKUserContentController, zoom: Double) {
+        ucc.removeAllUserScripts()
+        ucc.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: zoomScript(zoom), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
+    /// Sets the scale of the document that is open now.
+    static func zoomNow(_ z: Double) -> String { "if (document.documentElement) document.documentElement.style.zoom = '\(zoomText(z))'" }
+
+    /// Sets the scale of every document that opens next: at its start, and again when its markup has been read (a page may replace the style of its root).
+    static func zoomScript(_ z: Double) -> String {
+        "(function(){function a(){if(document.documentElement)document.documentElement.style.zoom='\(zoomText(z))'}a();document.addEventListener('DOMContentLoaded',a)})()"
+    }
+
+    /// A number for a script: a point, never a comma, whatever the language of the phone.
+    static func zoomText(_ z: Double) -> String { String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), z) }
+
     static let source = #"""
     (function () {
       'use strict';
@@ -106,12 +125,14 @@ final class WebPageState {
     weak var view: WKWebView?
     private var zoomKey: String?
 
-    /// Scales what is inside the view, as a pinch does: the view keeps its place and size. A page that came up resets the scale, so this runs again then.
+    /// Scales the page by the CSS property `zoom` of its root, not by the zoom of the scroll view. The zoom of the scroll view is forgotten by WebKit
+    /// whenever the view changes its size (a menu, a bar, the keyboard, a turn), and it scales nothing of a page that sizes itself by the width of
+    /// the window; the property stays in the page, reflows it to the width of the screen (no sideways scroll) and scales what is in `vw` too.
+    /// A page that comes up is scaled before it is drawn, by the script that is kept for the next documents (`WebLogin.install`).
     func apply(animated: Bool = false) {
-        guard let sv = view?.scrollView else { return }
-        sv.minimumZoomScale = min(sv.minimumZoomScale, CGFloat(WebZoom.steps.first!))
-        sv.maximumZoomScale = max(sv.maximumZoomScale, CGFloat(WebZoom.steps.last!))
-        if abs(sv.zoomScale - CGFloat(zoom)) > 0.001 { sv.setZoomScale(CGFloat(zoom), animated: animated) }
+        guard let v = view else { return }
+        WebLogin.install(on: v.configuration.userContentController, zoom: zoom)
+        v.evaluateJavaScript(WebLogin.zoomNow(zoom), completionHandler: nil)
     }
 
     func bind(resourceID: Int64) {

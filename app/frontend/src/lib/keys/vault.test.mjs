@@ -1,7 +1,7 @@
 // Run with: node --test src/lib/keys/vault.test.mjs (Node 22.18 or newer strips the types by itself).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ENTRIES, VaultError, accountOf, blankEntry, cleanEntry, toFile, isForAll, isLost, newSession, openVault, sealVault, sectionsFor } from './vault.ts';
+import { MAX_ENTRIES, VaultError, accountOf, blankEntry, cleanEntry, toFile, isForAll, isLost, newSession, openVault, sealVault, sectionsFor, usesOf, withUses, fitsUse } from './vault.ts';
 
 // A cheap cost keeps the tests fast; the real default is checked once below.
 const FAST = { m: 8192, t: 1, p: 1 };
@@ -170,4 +170,50 @@ test('the keys of a web form: web, any and rdp; a web key is not offered for the
   assert.deepEqual(names('web'), ['r', 'w', 'x']);
   assert.deepEqual(names('rdp'), ['r', 'x']);
   assert.deepEqual(names('uac'), ['u', 'x']);
+});
+
+test('where a key is used: one, two or all three, and all three is "any"', () => {
+  assert.deepEqual(withUses(['rdp']), { type: 'rdp' });
+  assert.deepEqual(withUses(['web']), { type: 'web' });
+  assert.deepEqual(withUses(['web', 'rdp']), { type: 'any', uses: ['rdp', 'web'] }); // the order of the three, whatever the order of the clicks
+  assert.deepEqual(withUses(['uac', 'web', 'rdp']), { type: 'any' });
+  assert.deepEqual(usesOf({ type: 'any' }), ['rdp', 'uac', 'web']);
+  assert.deepEqual(usesOf({ type: 'uac' }), ['uac']);
+  assert.deepEqual(usesOf({ type: 'any', uses: ['rdp', 'uac'] }), ['rdp', 'uac']);
+  // a key that names its uses is for exactly those; a plain RDP key is still offered to a web login, any is offered everywhere
+  assert.equal(fitsUse({ type: 'any', uses: ['rdp', 'uac'] }, 'web'), false);
+  assert.equal(fitsUse({ type: 'any', uses: ['rdp', 'uac'] }, 'uac'), true);
+  assert.equal(fitsUse({ type: 'rdp' }, 'web'), true);
+  assert.equal(fitsUse({ type: 'uac' }, 'web'), false);
+  assert.equal(fitsUse({ type: 'web' }, 'rdp'), false);
+  assert.equal(fitsUse({ type: 'any' }, 'uac'), true);
+});
+
+test('a key for two of the three goes into the file as "any" with the list and comes back', () => {
+  const e = entry({ ...withUses(['rdp', 'web']) });
+  const f = toFile(e);
+  assert.equal(f.type, 'any'); // an older application sees an ordinary key
+  assert.equal(f.web, undefined);
+  assert.deepEqual(f.uses, ['rdp', 'web']);
+  assert.deepEqual(cleanEntry(JSON.parse(JSON.stringify(f))), e);
+  // the list is taken only from an "any" key that is not the web mark, and only when it names exactly two known uses
+  assert.deepEqual(cleanEntry({ ...f, uses: ['rdp'] })?.uses, undefined);
+  assert.deepEqual(cleanEntry({ ...f, uses: ['rdp', 'uac', 'web'] })?.uses, undefined);
+  assert.deepEqual(cleanEntry({ ...f, uses: ['rdp', 'foo'] })?.uses, undefined);
+  assert.deepEqual(cleanEntry({ ...f, web: true })?.type, 'web');
+  assert.deepEqual(cleanEntry({ ...f, type: 'rdp' })?.uses, undefined);
+  // a file of today (no list) is read as before
+  assert.deepEqual(usesOf(cleanEntry(toFile(entry({ type: 'any' })))), ['rdp', 'uac', 'web']);
+});
+
+test('the keys of a form follow the uses', () => {
+  const rdpUac = entry({ id: 'a', ...withUses(['rdp', 'uac']) });
+  const rdpWeb = entry({ id: 'b', ...withUses(['rdp', 'web']) });
+  const any = entry({ id: 'c', type: 'any' });
+  const target = { serverId: 'srv', groupId: null };
+  const known = { servers: new Set(['srv']), groups: new Set() };
+  const names = (use) => sectionsFor([rdpUac, rdpWeb, any], target, known, use).all.map((e) => e.id).sort();
+  assert.deepEqual(names('rdp'), ['a', 'b', 'c']);
+  assert.deepEqual(names('uac'), ['a', 'c']);
+  assert.deepEqual(names('web'), ['b', 'c']);
 });

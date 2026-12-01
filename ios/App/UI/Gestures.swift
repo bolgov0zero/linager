@@ -8,6 +8,8 @@ struct HPan: UIGestureRecognizerRepresentable {
 
     var direction: Direction
     var enabled = true
+    /// Once the swipe has begun, the lists under the finger scroll no more (the drawer: a swipe that opens the menu must not move the main block up or down).
+    var exclusive = false
     /// The distance from the start (points).
     var onChange: (CGFloat) -> Void
     /// The distance and the velocity at the end (points, points per second).
@@ -25,11 +27,15 @@ struct HPan: UIGestureRecognizerRepresentable {
     func updateUIGestureRecognizer(_ r: UIPanGestureRecognizer, context: Context) {
         context.coordinator.direction = direction
         context.coordinator.enabled = enabled
+        context.coordinator.exclusive = exclusive
     }
 
     func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) {
         let t = r.translation(in: r.view).x
         switch r.state {
+        case .began:
+            Haptics.prepare()
+            if exclusive { context.coordinator.stopScrolls(under: r) }
         case .changed: onChange(t)
         case .ended: onEnd(t, r.velocity(in: r.view).x)
         case .cancelled, .failed: onEnd(t, 0)
@@ -40,6 +46,21 @@ struct HPan: UIGestureRecognizerRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var direction: Direction = .both
         var enabled = true
+        var exclusive = false
+
+        /// Ends the scroll of every list under the finger (and of the ones the swipe sits in): a recognizer that is turned off and on again is
+        /// cancelled, and it does not take the touch that is down now back, so the list stays where it is until the finger is lifted.
+        func stopScrolls(under p: UIPanGestureRecognizer) {
+            guard let root = p.view, let hit = root.hitTest(p.location(in: root), with: nil) else { return }
+            var v: UIView? = hit
+            while let cur = v {
+                if let s = cur as? UIScrollView {
+                    s.panGestureRecognizer.isEnabled = false
+                    s.panGestureRecognizer.isEnabled = true
+                }
+                v = cur.superview
+            }
+        }
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard enabled, let p = g as? UIPanGestureRecognizer else { return false }

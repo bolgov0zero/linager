@@ -35,8 +35,10 @@ public struct VaultEntry: Hashable, Sendable, Identifiable {
     public let note: String
     /// The key is for the login form of a web resource (in the file it is the type "any" with the mark `web`).
     public let web: Bool
+    /// Only for a key that is for two of the three uses: which two ("rdp", "uac", "web", in that order). Without it the type says where the key is used.
+    public let uses: [String]?
 
-    public init(id: String, name: String, type: VaultType, groups: [VaultRef] = [], servers: [VaultRef] = [], login: String, domain: String = "", password: String = "", note: String = "", web: Bool = false) {
+    public init(id: String, name: String, type: VaultType, groups: [VaultRef] = [], servers: [VaultRef] = [], login: String, domain: String = "", password: String = "", note: String = "", web: Bool = false, uses: [String]? = nil) {
         self.id = id
         self.name = name
         self.type = type
@@ -47,10 +49,36 @@ public struct VaultEntry: Hashable, Sendable, Identifiable {
         self.password = password
         self.note = note
         self.web = web
+        self.uses = uses
     }
 
     /// "CORP\user", or just the login when there is no domain.
     public var account: String { domain.isEmpty ? login : domain + "\\" + login }
+
+    /// The key fits a form: "rdp" (the remote desktop), "uac" (a prompt of the Assistant) or "web" (the login form of a web resource). A key that names
+    /// its uses is for exactly those. Otherwise "any" fits the remote desktop and the prompt (a key of the web mark only the web), the types fit
+    /// themselves, and the login of a web resource takes every key but the one of UAC (a plain RDP key has a login and a password too).
+    /// Where the key is used, in the order "rdp", "uac", "web": its list of uses, the web mark alone, or what the type says ("any" is all three).
+    public var usesList: [String] {
+        if let uses { return uses }
+        if web { return ["web"] }
+        switch type {
+        case .rdp: return ["rdp"]
+        case .uac: return ["uac"]
+        case .any: return ["rdp", "uac", "web"]
+        }
+    }
+
+    /// The key is shown under a chip of the filter of the list: a use it is for, or "any" for the key that is for all three.
+    public func matches(_ chip: String) -> Bool {
+        chip == "any" ? usesList.count == 3 : usesList.contains(chip)
+    }
+
+    public func fits(_ use: String) -> Bool {
+        if let uses { return uses.contains(use) }
+        if use == "web" { return type != .uac }
+        return (type == .any && !web) || type.rawValue == use
+    }
 }
 
 /// `format`: not a vault file (or damaged); `version`: a newer format; `auth`: a wrong passphrase or a changed file; `limit`: too big.
@@ -147,7 +175,14 @@ public enum VaultFile {
               let note = text(o["note"], noteMax, optional: true),
               let groups = refs(o["groups"]), let servers = refs(o["servers"]),
               let typeName = o["type"] as? String, let type = VaultType(rawValue: typeName) else { return nil }
-        return VaultEntry(id: id, name: name, type: type, groups: groups, servers: servers, login: login, domain: domain, password: password, note: note, web: o["web"] as? Bool == true)
+        let web = o["web"] as? Bool == true
+        // two of the three: only a plain "any" key may say so, and exactly two known words
+        var uses: [String]?
+        if type == .any, !web, let named = o["uses"] as? [String] {
+            let two = ["rdp", "uac", "web"].filter(named.contains)
+            if two.count == 2 { uses = two }
+        }
+        return VaultEntry(id: id, name: name, type: type, groups: groups, servers: servers, login: login, domain: domain, password: password, note: note, web: web, uses: uses)
     }
 }
 
@@ -195,7 +230,7 @@ public enum VaultKeys {
         var out = VaultSections()
         let chain = Set(groupChain.map(String.init))
         // a key of the web (in the file: "any" with the mark) is for the login form of a web resource only
-        for e in entries where (e.type == .any && !e.web) || e.type == use {
+        for e in entries where e.fits(use.rawValue) {
             if isForAll(e) || isLost(e, known: known) { out.all.append(e) }
             else if e.servers.contains(where: { $0.id == serverId }) { out.here.append(e) }
             else if e.groups.contains(where: { chain.contains($0.id) }) { out.group.append(e) }
@@ -212,7 +247,7 @@ public enum VaultKeys {
         var out = VaultSections()
         let chain = Set(groupChain.map(String.init))
         let mine = "web:\(resourceId)"
-        for e in entries where e.type != .uac {
+        for e in entries where e.fits("web") {
             if isForAll(e) || isLost(e, known: known) { out.all.append(e) }
             else if e.servers.contains(where: { $0.id == serverId || $0.id == mine }) { out.here.append(e) }
             else if e.groups.contains(where: { chain.contains($0.id) }) { out.group.append(e) }

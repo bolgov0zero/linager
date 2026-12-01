@@ -22,6 +22,14 @@ enum ShellSection: String, CaseIterable, Hashable {
     }
 }
 
+/// The pages the list of the Settings leads to.
+enum SettingsPage: Hashable {
+    case about, keys, users, snippets, access, devices, updates
+
+    /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
+    static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .updates]
+}
+
 /// What the console lists: the records that were marked, a way to connect, or the web resources.
 enum ConsoleMode: String, CaseIterable, Hashable {
     case favorites, terminal, rdp, assistant, web
@@ -136,6 +144,15 @@ final class ShellModel {
         didSet { defaults.set(Console.encode(collapsed), forKey: "shell.collapsed") }
     }
 
+    /// The page of the Settings that is open (nil: the list). The menu of the Settings leads to these as well.
+    var settingsPage: SettingsPage?
+    /// The updates of the server and of the agents (administrators): kept here because the row of the Settings and the menu show what waits.
+    let updates = UpdatesModel()
+    let users = UsersModel()
+    let snippets = SnippetsModel()
+    let access = AccessModel()
+    let devices = DevicesModel()
+
     var menuOpen = false
     var query = ""
     var searching = false
@@ -169,6 +186,34 @@ final class ShellModel {
         filter = DashboardFilter(rawValue: defaults.string(forKey: "shell.filter") ?? "") ?? .all
         collapsed = Console.decode(defaults.string(forKey: "shell.collapsed") ?? "")
         expanded = Console.decode(defaults.string(forKey: "shell.expanded") ?? "")
+        #if DEBUG
+        // to look at a page of the Settings without a finger: LINAGER_PAGE=updates in the environment of the launch (the demo build)
+        if let name = ProcessInfo.processInfo.environment["LINAGER_PAGE"] {
+            settingsPage = ["about": .about, "keys": .keys, "users": .users, "snippets": .snippets, "access": .access, "devices": .devices, "updates": .updates][name]
+            if settingsPage != nil { section = .settings }
+        }
+        // and a sheet of it: LINAGER_SHEET=users.new, users.user3, users.access3, snippets.edit1, snippets.order, access.apply, access.test, access.tab, devices.device5, devices.enable
+        if let what = ProcessInfo.processInfo.environment["LINAGER_SHEET"] {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(3))
+                switch what {
+                case "users.new": users.sheet = .new
+                case "users.user3": users.sheet = .user(3)
+                case "users.access3": users.sheet = .access(3)
+                case "snippets.edit1": snippets.sheet = .edit(snippets.items.first)
+                case "snippets.order": snippets.ordering = true
+                case "access.apply": access.sheet = .apply
+                case "access.test": access.sheet = .test
+                case "access.add": access.sheet = .add
+                case "access.tab": access.tab = .log
+                case "access.entry": access.sheet = .entry("home.example.duckdns.org")
+                case "devices.device5": devices.sheet = .device(5)
+                case "devices.enable": devices.sheet = .enable
+                default: break
+                }
+            }
+        }
+        #endif
     }
 
     func toggleFolded(_ id: Int64) {
@@ -209,6 +254,7 @@ final class ShellModel {
         change {
             pageID = nil
             page = nil
+            if s != section { settingsPage = nil }
             section = s
         }
     }

@@ -86,6 +86,49 @@ public protocol LinagerAPI: Sendable {
     func webOpened(resourceID: Int64) async
     /// One TCP connection to the address of a resource, through the server and its agent.
     func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel
+    /// The updates of the server and of the agents (administrators only).
+    func updates() async throws -> UpdatesInfo
+    /// Asks the server to look for a newer release now.
+    func updatesCheck() async throws -> UpdatesInfo
+    /// `channel`: "stable" or "beta".
+    func updatesChannel(_ channel: String) async throws -> UpdatesInfo
+    /// Downloads a release into the cache of the server ahead of time (the signature is checked then).
+    func updatesPrefetch(version: String) async throws -> UpdatesInfo
+    /// Takes the old releases out of the cache of the server.
+    func updatesPrune() async throws -> UpdatesInfo
+    /// Starts the update of the server itself (confirmed by the person); the server is out of reach for a short time while it restarts.
+    func updatesServer(version: String) async throws
+    /// Gives the agents the version of the server. `serverIDs` nil: all the agents that can take it.
+    func updatesAgents(serverIDs: [String]?, mode: UpdateRolloutMode, stopOnError: Bool) async throws -> UpdatesInfo
+
+    // MARK: administration (administrators only)
+    func users() async throws -> [UserRow]
+    func userCreate(login: String, name: String, password: String, role: UserRole, access: UserAccess, notify: Bool) async throws
+    func userNotify(id: Int64, enabled: Bool) async throws
+    func userDisable(id: Int64, disabled: Bool) async throws
+    func userRename(id: Int64, name: String) async throws
+    func userAccess(id: Int64, role: UserRole, access: UserAccess) async throws
+    func userDelete(id: Int64) async throws
+    func userSetPassword(id: Int64, password: String) async throws
+    func userReset2fa(id: Int64) async throws
+    /// The registry of tags (for the access of a user).
+    func tags() async throws -> [TagItem]
+    func snippetCreate(name: String, command: String) async throws -> Snippet
+    func snippetUpdate(id: Int64, name: String, command: String) async throws
+    func snippetDelete(id: Int64) async throws
+    func snippetsOrder(ids: [Int64]) async throws
+    func appAccess() async throws -> AppAccessState
+    func appAccessSave(_ config: AppAccessConfig) async throws -> AppAccessState
+    /// What the server would say to this list: the problems that stop it, the verdict on the address of the person, on a tested one.
+    func appAccessCheck(_ config: AppAccessConfig, testIP: String) async throws -> AppAccessCheck
+    func accessResolve(host: String) async throws -> AccessHost
+    func appAccessLog(filter: AccessLogFilter, before: Int64) async throws -> [AccessLogRow]
+    func devices() async throws -> DevicesState
+    func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState
+    func deviceApprove(id: Int64) async throws
+    func deviceDeny(id: Int64) async throws
+    func deviceRemove(id: Int64) async throws
+    func deviceLabel(id: Int64, label: String) async throws
 }
 
 public extension LinagerAPI {
@@ -95,6 +138,38 @@ public extension LinagerAPI {
     func setWebFavorite(resourceID: Int64, on: Bool) async throws { throw LinagerError.notFound }
     func webOpened(resourceID: Int64) async {}
     func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel { throw LinagerError.notFound }
+    func updates() async throws -> UpdatesInfo { throw LinagerError.notFound }
+    func updatesCheck() async throws -> UpdatesInfo { throw LinagerError.notFound }
+    func updatesChannel(_ channel: String) async throws -> UpdatesInfo { throw LinagerError.notFound }
+    func updatesPrefetch(version: String) async throws -> UpdatesInfo { throw LinagerError.notFound }
+    func updatesPrune() async throws -> UpdatesInfo { throw LinagerError.notFound }
+    func updatesServer(version: String) async throws { throw LinagerError.notFound }
+    func updatesAgents(serverIDs: [String]?, mode: UpdateRolloutMode, stopOnError: Bool) async throws -> UpdatesInfo { throw LinagerError.notFound }
+    func users() async throws -> [UserRow] { throw LinagerError.notFound }
+    func userCreate(login: String, name: String, password: String, role: UserRole, access: UserAccess, notify: Bool) async throws { throw LinagerError.notFound }
+    func userNotify(id: Int64, enabled: Bool) async throws { throw LinagerError.notFound }
+    func userDisable(id: Int64, disabled: Bool) async throws { throw LinagerError.notFound }
+    func userRename(id: Int64, name: String) async throws { throw LinagerError.notFound }
+    func userAccess(id: Int64, role: UserRole, access: UserAccess) async throws { throw LinagerError.notFound }
+    func userDelete(id: Int64) async throws { throw LinagerError.notFound }
+    func userSetPassword(id: Int64, password: String) async throws { throw LinagerError.notFound }
+    func userReset2fa(id: Int64) async throws { throw LinagerError.notFound }
+    func tags() async throws -> [TagItem] { throw LinagerError.notFound }
+    func snippetCreate(name: String, command: String) async throws -> Snippet { throw LinagerError.notFound }
+    func snippetUpdate(id: Int64, name: String, command: String) async throws { throw LinagerError.notFound }
+    func snippetDelete(id: Int64) async throws { throw LinagerError.notFound }
+    func snippetsOrder(ids: [Int64]) async throws { throw LinagerError.notFound }
+    func appAccess() async throws -> AppAccessState { throw LinagerError.notFound }
+    func appAccessSave(_ config: AppAccessConfig) async throws -> AppAccessState { throw LinagerError.notFound }
+    func appAccessCheck(_ config: AppAccessConfig, testIP: String) async throws -> AppAccessCheck { throw LinagerError.notFound }
+    func accessResolve(host: String) async throws -> AccessHost { throw LinagerError.notFound }
+    func appAccessLog(filter: AccessLogFilter, before: Int64) async throws -> [AccessLogRow] { throw LinagerError.notFound }
+    func devices() async throws -> DevicesState { throw LinagerError.notFound }
+    func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState { throw LinagerError.notFound }
+    func deviceApprove(id: Int64) async throws { throw LinagerError.notFound }
+    func deviceDeny(id: Int64) async throws { throw LinagerError.notFound }
+    func deviceRemove(id: Int64) async throws { throw LinagerError.notFound }
+    func deviceLabel(id: Int64, label: String) async throws { throw LinagerError.notFound }
 }
 
 public struct Credentials: Sendable, Equatable {
@@ -512,6 +587,198 @@ public actor LinagerClient: LinagerAPI {
     public func setWebFavorite(resourceID: Int64, on: Bool) async throws {
         struct Empty: Decodable {}
         _ = try await send(on ? "PUT" : "DELETE", "api/web/resources/\(resourceID)/favorite", body: on ? [String: String]() : nil) as Empty
+    }
+
+    public func updates() async throws -> UpdatesInfo { try await send("GET", "api/updates") }
+
+    public func updatesCheck() async throws -> UpdatesInfo {
+        // the server asks the release source: it may be slow
+        try await send("POST", "api/updates/check", body: [String: String](), timeout: 40)
+    }
+
+    public func updatesChannel(_ channel: String) async throws -> UpdatesInfo {
+        try await send("PUT", "api/updates/channel", body: ["channel": channel])
+    }
+
+    public func updatesPrefetch(version: String) async throws -> UpdatesInfo {
+        // a release is some tens of megabytes
+        try await send("POST", "api/updates/cache", body: ["version": version], timeout: 120)
+    }
+
+    public func updatesPrune() async throws -> UpdatesInfo {
+        struct Body: Encodable { let confirm = true }
+        return try await send("POST", "api/updates/cache/prune", body: Body())
+    }
+
+    public func updatesServer(version: String) async throws {
+        struct Body: Encodable { let version: String; let confirm = true }
+        _ = try await send("POST", "api/updates/server", body: Body(version: version)) as Done
+    }
+
+    public func updatesAgents(serverIDs: [String]?, mode: UpdateRolloutMode, stopOnError: Bool) async throws -> UpdatesInfo {
+        struct Body: Encodable {
+            let all: Bool?
+            let serverIDs: [String]?
+            let mode: String
+            let stopOnError: Bool
+            enum CodingKeys: String, CodingKey { case all, mode; case serverIDs = "server_ids"; case stopOnError = "stop_on_error" }
+        }
+        return try await send("POST", "api/updates/agents", body: Body(all: serverIDs == nil ? true : nil, serverIDs: serverIDs, mode: mode.rawValue, stopOnError: stopOnError))
+    }
+
+    // MARK: administration
+
+    public func users() async throws -> [UserRow] {
+        struct Reply: Decodable { let users: [UserRow]? }
+        let r: Reply = try await send("GET", "api/users")
+        return r.users ?? []
+    }
+
+    public func userCreate(login: String, name: String, password: String, role: UserRole, access: UserAccess, notify: Bool) async throws {
+        struct Body: Encodable {
+            let login: String, name: String, password: String, role: String, notify: Bool
+            let access: UserAccess
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: Keys.self)
+                try c.encode(login, forKey: .login)
+                try c.encode(name, forKey: .name)
+                try c.encode(password, forKey: .password)
+                try c.encode(role, forKey: .role)
+                try c.encode(notify, forKey: .notify)
+                try c.encode(access.servers, forKey: .servers)
+                try c.encode(access.groups, forKey: .groups)
+                try c.encode(access.tags, forKey: .tags)
+                try c.encode(access.modules, forKey: .modules)
+                try c.encode(access.web, forKey: .web)
+            }
+            enum Keys: String, CodingKey { case login, name, password, role, notify, servers, groups, tags, modules, web }
+        }
+        _ = try await send("POST", "api/users", body: Body(login: login, name: name, password: password, role: role.rawValue, notify: notify, access: access)) as Done
+    }
+
+    public func userNotify(id: Int64, enabled: Bool) async throws {
+        _ = try await send("PUT", "api/users/\(id)/notify", body: ["enabled": enabled]) as Done
+    }
+
+    public func userDisable(id: Int64, disabled: Bool) async throws {
+        struct Body: Encodable { let disabled: Bool; let confirm = true }
+        _ = try await send("PUT", "api/users/\(id)/disabled", body: Body(disabled: disabled)) as Done
+    }
+
+    public func userRename(id: Int64, name: String) async throws {
+        _ = try await send("PUT", "api/users/\(id)/name", body: ["name": name]) as Done
+    }
+
+    public func userAccess(id: Int64, role: UserRole, access: UserAccess) async throws {
+        struct Body: Encodable {
+            let role: String
+            let access: UserAccess
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: Keys.self)
+                try c.encode(role, forKey: .role)
+                try c.encode(access.servers, forKey: .servers)
+                try c.encode(access.groups, forKey: .groups)
+                try c.encode(access.tags, forKey: .tags)
+                try c.encode(access.modules, forKey: .modules)
+                try c.encode(access.web, forKey: .web)
+            }
+            enum Keys: String, CodingKey { case role, servers, groups, tags, modules, web }
+        }
+        _ = try await send("PUT", "api/users/\(id)/access", body: Body(role: role.rawValue, access: access)) as Done
+    }
+
+    public func userDelete(id: Int64) async throws {
+        struct Body: Encodable { let confirm = true }
+        _ = try await send("DELETE", "api/users/\(id)", body: Body()) as Done
+    }
+
+    public func userSetPassword(id: Int64, password: String) async throws {
+        struct Body: Encodable { let password: String; let confirm = true }
+        _ = try await send("POST", "api/users/\(id)/password", body: Body(password: password)) as Done
+    }
+
+    public func userReset2fa(id: Int64) async throws {
+        struct Body: Encodable { let confirm = true }
+        _ = try await send("POST", "api/users/\(id)/2fa/reset", body: Body()) as Done
+    }
+
+    public func tags() async throws -> [TagItem] {
+        struct Reply: Decodable { let tags: [TagItem]? }
+        let r: Reply = try await send("GET", "api/tags")
+        return r.tags ?? []
+    }
+
+    public func snippetCreate(name: String, command: String) async throws -> Snippet {
+        try await send("POST", "api/snippets", body: ["name": name, "command": command])
+    }
+
+    public func snippetUpdate(id: Int64, name: String, command: String) async throws {
+        _ = try await send("PUT", "api/snippets/\(id)", body: ["name": name, "command": command]) as Done
+    }
+
+    public func snippetDelete(id: Int64) async throws {
+        _ = try await send("DELETE", "api/snippets/\(id)") as Done
+    }
+
+    public func snippetsOrder(ids: [Int64]) async throws {
+        _ = try await send("PUT", "api/snippets/order", body: ["ids": ids]) as Done
+    }
+
+    public func appAccess() async throws -> AppAccessState { try await send("GET", "api/app-access") }
+
+    public func appAccessSave(_ config: AppAccessConfig) async throws -> AppAccessState {
+        try await send("PUT", "api/app-access", body: config)
+    }
+
+    public func appAccessCheck(_ config: AppAccessConfig, testIP: String) async throws -> AppAccessCheck {
+        struct Body: Encodable {
+            let config: AppAccessConfig
+            let testIP: String
+            enum CodingKeys: String, CodingKey { case config; case testIP = "test_ip" }
+        }
+        // the names of the list are looked up in DNS: it may take a few seconds
+        return try await send("POST", "api/app-access/check", body: Body(config: config, testIP: testIP), timeout: 30)
+    }
+
+    public func accessResolve(host: String) async throws -> AccessHost {
+        struct Reply: Decodable { let status: AccessHost }
+        let r: Reply = try await send("POST", "api/app-access/resolve", body: ["host": host], timeout: 30)
+        return r.status
+    }
+
+    public func appAccessLog(filter: AccessLogFilter, before: Int64) async throws -> [AccessLogRow] {
+        struct Reply: Decodable { let rows: [AccessLogRow]? }
+        let r: Reply = try await send("GET", "api/app-access/log?filter=\(filter.rawValue)&limit=50" + (before > 0 ? "&before=\(before)" : ""))
+        return r.rows ?? []
+    }
+
+    public func devices() async throws -> DevicesState { try await send("GET", "api/devices") }
+
+    public func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState {
+        struct Body: Encodable {
+            let enabled: Bool
+            let keepSessions: Bool
+            let confirm = true
+            enum CodingKeys: String, CodingKey { case enabled, confirm; case keepSessions = "keep_sessions" }
+        }
+        return try await send("PUT", "api/devices/gate", body: Body(enabled: enabled, keepSessions: keepSessions))
+    }
+
+    public func deviceApprove(id: Int64) async throws {
+        _ = try await send("POST", "api/devices/\(id)/approve", body: [String: String]()) as Done
+    }
+
+    public func deviceDeny(id: Int64) async throws {
+        _ = try await send("POST", "api/devices/\(id)/deny", body: [String: String]()) as Done
+    }
+
+    public func deviceRemove(id: Int64) async throws {
+        struct Body: Encodable { let confirm = true }
+        _ = try await send("DELETE", "api/devices/\(id)", body: Body()) as Done
+    }
+
+    public func deviceLabel(id: Int64, label: String) async throws {
+        _ = try await send("PUT", "api/devices/\(id)", body: ["label": label]) as Done
     }
 
     public func webOpened(resourceID: Int64) async {

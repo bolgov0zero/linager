@@ -4,9 +4,9 @@ export type SettingsSection = 'app' | 'profile' | 'users' | 'access' | 'connecti
 
 export const SETTINGS_SECTIONS: { id: SettingsSection; admin: boolean; icon: string }[] = [
   { id: 'app', icon: 'sliders-horizontal', admin: false },
-  { id: 'profile', icon: 'user', admin: false },
+  { id: 'profile', icon: 'circle-user-round', admin: false },
   { id: 'users', icon: 'users', admin: true },
-  { id: 'snippets', icon: 'file-code', admin: true },
+  { id: 'snippets', icon: 'code', admin: true },
   { id: 'folders', icon: 'folders', admin: true },
   { id: 'tags', icon: 'tag', admin: true },
   { id: 'access', icon: 'shield-check', admin: true },

@@ -165,6 +165,28 @@ struct VaultKeysTests {
         #expect(VaultKeys.sections(entries, serverId: "x", groupChain: [], known: known, use: .uac).all.map(\.id) == ["a", "u"])
     }
 
+    @Test func aKeyForTwoOfTheThreeUsesFitsExactlyThose() throws {
+        func open(_ json: String) throws -> Vault { try VaultFile.open(makeVault(json: json), passphrase: "a test passphrase") }
+        let entries = try open(#"{"v":1,"entries":[{"id":"a","name":"A","type":"any","uses":["rdp","uac"],"login":"l"},{"id":"b","name":"B","type":"any","uses":["web","rdp"],"login":"l"},{"id":"c","name":"C","type":"any","login":"l"},{"id":"d","name":"D","type":"any","web":true,"uses":["rdp","uac"],"login":"l"},{"id":"e","name":"E","type":"rdp","uses":["rdp","uac"],"login":"l"},{"id":"f","name":"F","type":"any","uses":["rdp"],"login":"l"}]}"#).entries
+        #expect(entries.map(\.uses) == [["rdp", "uac"], ["rdp", "web"], nil, nil, nil, nil]) // two known words of an "any" key, nothing else
+        let known = VaultKnown(servers: [], groups: [])
+        #expect(VaultKeys.sections(entries, serverId: "x", groupChain: [], known: known, use: .rdp).all.map(\.id) == ["a", "b", "c", "e", "f"])
+        #expect(VaultKeys.sections(entries, serverId: "x", groupChain: [], known: known, use: .uac).all.map(\.id) == ["a", "c", "f"]) // "f" names one use only: not a list of two, so it is a plain "any"
+        // the login form of a web resource: the keys that name the web, "any", and a plain RDP key, not a key of RDP and UAC
+        let web = VaultKeys.sections(forResource: 1, serverId: "x", entries: entries, groupChain: [], known: known).all.map(\.id)
+        #expect(web == ["b", "c", "d", "e", "f"].filter { web.contains($0) })
+        #expect(!web.contains("a"))
+        #expect(entries[0].fits("web") == false && entries[1].fits("web") == true)
+    }
+
+    @Test func whereAKeyIsUsedIsReadFromTheMarkTheTypeAndTheList() throws {
+        func open(_ json: String) throws -> Vault { try VaultFile.open(makeVault(json: json), passphrase: "a test passphrase") }
+        let e = try open(#"{"v":1,"entries":[{"id":"1","name":"a","type":"rdp","login":"l"},{"id":"2","name":"b","type":"uac","login":"l"},{"id":"3","name":"c","type":"any","login":"l"},{"id":"4","name":"d","type":"any","web":true,"login":"l"},{"id":"5","name":"e","type":"any","uses":["web","uac"],"login":"l"}]}"#).entries
+        #expect(e.map(\.usesList) == [["rdp"], ["uac"], ["rdp", "uac", "web"], ["web"], ["uac", "web"]]) // a key of the web mark is "Web", not "Any"
+        #expect(e.map { $0.matches("web") } == [false, false, true, true, true])
+        #expect(e.map { $0.matches("any") } == [false, false, true, false, false]) // "any" is all three
+    }
+
     @Test func aKeyBoundToOneLivingThingIsNotLost() {
         let entry = e("k", .uac, groups: ["gone-group"], servers: ["srv-b"])
         #expect(!VaultKeys.isLost(entry, known: known))

@@ -394,7 +394,7 @@ struct WebPage: UIViewRepresentable {
         cfg.websiteDataStore = .nonPersistent()
         // a page that forbids zooming (user-scalable=no) may still be pinched, as in Safari
         cfg.ignoresViewportScaleLimits = true
-        cfg.userContentController.addUserScript(WKUserScript(source: WebLogin.source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        WebLogin.install(on: cfg.userContentController, zoom: state.zoom)
         let v = WKWebView(frame: .zero, configuration: cfg)
         v.navigationDelegate = context.coordinator
         v.isOpaque = false

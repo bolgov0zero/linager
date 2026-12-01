@@ -21,6 +21,10 @@ import { gcm } from '@noble/ciphers/aes.js';
  *  program that does not know "web" (an older application, the iPhone application) still opens the file and sees an ordinary key. */
 export type EntryType = 'rdp' | 'uac' | 'web' | 'any';
 
+/** What a key is picked for: the remote desktop, a prompt of the Assistant, or the login form of a web resource. */
+export type KeyUse = 'rdp' | 'uac' | 'web';
+export const USES: readonly KeyUse[] = ['rdp', 'uac', 'web'];
+
 /** A group or a server the key is bound to: its id in the panel and its name when it was saved (for the list, if it is gone). */
 export interface Ref {
   id: string;
@@ -31,7 +35,11 @@ export interface Ref {
 export interface Entry {
   id: string;
   name: string;
+  /** Where the key is used, as one word: one of the three, or "any" (all three). A key for two of the three is "any" with `uses` (below). */
   type: EntryType;
+  /** Only for a key that is for two of the three (RDP and UAC, RDP and Web, UAC and Web): which two, in the order of `USES`. An older application
+   *  does not know it and sees the key as "any", which still opens the file. */
+  uses?: KeyUse[];
   groups: Ref[];
   servers: Ref[];
   login: string;
@@ -124,8 +132,30 @@ function refs(v: unknown): Ref[] | null {
   return out;
 }
 
+/** The uses of a key as a list: what `type` and `uses` say together. */
+export function usesOf(e: Pick<Entry, 'type' | 'uses'>): KeyUse[] {
+  if (e.uses) return [...e.uses];
+  return e.type === 'any' ? [...USES] : [e.type];
+}
+
+/** `type` and `uses` of a key that is for these uses (at least one): all three is "any", one is itself, two is "any" with the list. */
+export function withUses(uses: readonly KeyUse[]): Pick<Entry, 'type' | 'uses'> {
+  const set = USES.filter((u) => uses.includes(u));
+  if (set.length === 1) return { type: set[0] };
+  if (set.length === 2) return { type: 'any', uses: set };
+  return { type: 'any' };
+}
+
+/** The key fits a form. A key that names its uses is for exactly those; a plain RDP key is still offered to the login form of a web resource
+ *  (it has a login and a password), and "any" is offered everywhere. */
+export function fitsUse(e: Pick<Entry, 'type' | 'uses'>, use: KeyUse): boolean {
+  if (e.uses) return e.uses.includes(use);
+  return e.type === 'any' || e.type === use || (use === 'web' && e.type === 'rdp');
+}
+
 /** An entry as the file keeps it: a key of the type "web" goes as "any" with the mark `web`. */
 export function toFile(e: Entry): Record<string, unknown> {
+  if (e.uses) return { ...e, type: 'any', uses: [...e.uses] };
   return e.type === 'web' ? { ...e, type: 'any', web: true } : { ...e };
 }
 
@@ -144,6 +174,9 @@ export function cleanEntry(x: unknown): Entry | null {
   if (!id || name === null || login === null || domain === null || password === null || note === null || groups === null || servers === null) return null;
   if (!TYPES.includes(o.type as EntryType)) return null;
   const type: EntryType = o.type === 'any' && o.web === true ? 'web' : (o.type as EntryType);
+  // two of the three: only an "any" key (that is not the web mark) may say so, and exactly two known words
+  const named = o.type === 'any' && o.web !== true && Array.isArray(o.uses) ? USES.filter((u) => (o.uses as unknown[]).includes(u)) : [];
+  if (named.length === 2) return { id, name, type: 'any', uses: named, groups, servers, login, domain, password, note };
   return { id, name, type, groups, servers, login, domain, password, note };
 }
 
@@ -285,13 +318,11 @@ export interface Sections {
 
 /** The keys for a form, in the order shown: this server, its group, all, then the rest. `use` keeps the type that fits ("any" fits both). */
 /** What a key is picked for: the remote desktop, a prompt of the Assistant, or the login form of a web resource (it takes the types "web", "any" and "rdp": a login and a password). */
-export type KeyUse = 'rdp' | 'uac' | 'web';
-
 export function sectionsFor(entries: readonly Entry[], target: Target, known: Known, use: KeyUse): Sections {
   const out: Sections = { here: [], group: [], all: [], other: [] };
   const chain = target.groupChain ?? (target.groupId !== null ? [target.groupId] : []);
   for (const e of entries) {
-    if (e.type !== 'any' && e.type !== use && !(use === 'web' && e.type === 'rdp')) continue; // a web key is not offered for the desktop or a prompt
+    if (!fitsUse(e, use)) continue; // a web key is not offered for the desktop or a prompt
     if (isForAll(e) || isLost(e, known)) out.all.push(e);
     else if (e.servers.some((s) => s.id === target.serverId || (target.resourceId !== undefined && s.id === `web:${target.resourceId}`))) out.here.push(e);
     else if (chain.some((id) => e.groups.some((g) => g.id === String(id)))) out.group.push(e);

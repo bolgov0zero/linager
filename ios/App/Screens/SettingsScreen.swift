@@ -8,19 +8,21 @@ struct SettingsScreen: View {
     @Environment(VaultModel.self) private var vault
     @Environment(PopCenter.self) private var pop
     @Environment(Toaster.self) private var toaster
+    @Environment(ShellModel.self) private var shell
+    @Environment(Selection.self) private var selection
     @AppStorage("app.theme") private var theme: AppTheme = .system
     @AppStorage("app.language") private var language: AppLanguage = .system
 
-    private enum Page { case about, keys }
-    @State private var page: Page?
+    private var page: SettingsPage? { shell.settingsPage }
+    private var isAdmin: Bool { model.session?.role == "admin" }
     @State private var fingerprintOpen = false
 
     var body: some View {
         VStack(spacing: 0) {
             ScreenHeader(icon: page == nil ? "sliders" : nil, title: {
-                ScreenTitle(text: L(page == .about ? "about.title" : page == .keys ? "keys.title" : "sec.settings"), note: page == nil ? "Linager" : "")
+                ScreenTitle(text: L(title), note: page == nil ? "Linager" : "")
             }, trailing: {
-                if page != nil { IconButton(icon: "back", label: "common.back") { withAnimation(Theme.snap) { page = nil } } }
+                if page != nil { IconButton(icon: "back", label: "common.back") { withAnimation(Theme.snap) { shell.settingsPage = nil } } }
             })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -28,6 +30,11 @@ struct SettingsScreen: View {
                     case nil: list
                     case .about: AboutPage()
                     case .keys: KeysPage()
+                    case .users: UsersPage(model: shell.users)
+                    case .snippets: SnippetsPage(model: shell.snippets)
+                    case .access: AccessPage(model: shell.access)
+                    case .devices: DevicesPage(model: shell.devices)
+                    case .updates: UpdatesPage(updates: shell.updates)
                     }
                 }
                 .padding(.bottom, 40)
@@ -36,6 +43,43 @@ struct SettingsScreen: View {
             .scrollIndicators(.hidden)
         }
         .animation(Theme.quick, value: page)
+        .overlay(alignment: .bottom) {
+            if selection.on {
+                switch page {
+                case .users: UsersPanel(model: shell.users)
+                case .snippets: SnippetsPanel(model: shell.snippets)
+                case .access: AccessPanel(model: shell.access)
+                case .devices: DevicesPanel(model: shell.devices)
+                case .updates: UpdatesPanel(updates: shell.updates)
+                default: EmptyView()
+                }
+            } else if page == .access && shell.access.dirty {
+                AccessDirtyBar(model: shell.access)
+            }
+        }
+        .task(id: isAdmin) {
+            // the row of the updates and the dot of the menu need to know what waits
+            guard isAdmin else { return }
+            shell.updates.attach(model)
+            shell.devices.attach(model)
+            shell.access.attach(model)
+            async let u: Void = shell.updates.load(quiet: true)
+            async let d: Void = shell.devices.load(quiet: true)
+            _ = await (u, d)
+        }
+    }
+
+    private var title: String {
+        switch page {
+        case .about: "about.title"
+        case .keys: "keys.title"
+        case .users: "users.title"
+        case .snippets: "snip.title"
+        case .access: "acc.title"
+        case .devices: "dev.title"
+        case .updates: "upd.title"
+        case nil: "sec.settings"
+        }
     }
 
     // MARK: the list
@@ -71,7 +115,7 @@ struct SettingsScreen: View {
         block("settings.security") {
             ToggleRow(title: "acc.lock", isOn: Binding(get: { lock.enabled }, set: { on in Task { _ = await lock.setEnabled(on) } }))
             LinkRow(title: "keys.title", value: vault.state == .unlocked ? L("keys.state.unlocked") : (vault.fileName == nil ? L("keys.subtitle.none") : L("keys.state.locked"))) {
-                withAnimation(Theme.snap) { page = .keys }
+                withAnimation(Theme.snap) { shell.settingsPage = .keys }
             }
         }
         block("settings.look") {
@@ -79,7 +123,7 @@ struct SettingsScreen: View {
             ChoiceRow(title: "settings.language", value: $language, options: [(.system, L("acc.theme.system")), (.ru, "Русский"), (.en, "English")])
         }
         block("settings.app") {
-            LinkRow(title: "about.title", value: version) { withAnimation(Theme.snap) { page = .about } }
+            LinkRow(title: "about.title", value: version) { withAnimation(Theme.snap) { shell.settingsPage = .about } }
         }
         VStack(alignment: .leading, spacing: 0) {
             DangerRow(title: "acc.signout") {
@@ -201,6 +245,7 @@ struct ChoiceRow<V: Hashable>: View {
                 ForEach(options, id: \.0) { o in
                     let on = o.0 == value
                     Button {
+                        if !on { Haptics.choose() }
                         withAnimation(Theme.quick) { value = o.0 }
                     } label: {
                         Text(o.1).font(.ub(13.5)).foregroundStyle(on ? Theme.accentT : Theme.chipFg).lineLimit(1)

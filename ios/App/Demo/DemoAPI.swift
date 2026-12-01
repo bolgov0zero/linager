@@ -18,12 +18,12 @@ actor DemoAPI: LinagerAPI {
         Favorite(serverId: "pi-gate", mode: "term"), Favorite(serverId: "alfa-rdp", mode: "rdp"), Favorite(serverId: "alfa-rdp", mode: "asst"),
     ]
     private var webs: [WebResource] = [
-        WebResource(id: 1, name: "Grafana", address: "grafana.prod.local", serverId: "web-01", serverName: "web-01", folderId: 2, favorite: true, state: "ok", ms: 84),
-        WebResource(id: 2, name: "Gitea", address: "git.stage.local:3000", serverId: "stage-app", serverName: "stage-app", folderId: 4, state: "ok", ms: 112),
-        WebResource(id: 3, name: "Jenkins", address: "ci.stage.local:8080", serverId: "stage-ci", serverName: "stage-ci", folderId: 4, state: "warn", ms: 1840),
-        WebResource(id: 4, name: "Роутер", address: "192.168.1.1", serverId: "pi-gate", serverName: "pi-gate", folderId: 5, favorite: true, state: "ok", ms: 12),
-        WebResource(id: 5, name: "NAS", address: "nas.home:5000", serverId: "nas", serverName: "nas", folderId: 5, online: false, state: "off"),
-        WebResource(id: 6, name: "ERP Альфа", address: "erp.alfa.example", serverId: "alfa-erp", serverName: "alfa-erp", folderId: 7, state: "ok", ms: 230),
+        WebResource(id: 1, name: "Grafana", icon: "chart-line", address: "grafana.prod.local", serverId: "web-01", serverName: "web-01", folderId: 2, favorite: true, state: "ok", ms: 84),
+        WebResource(id: 2, name: "Gitea", icon: "git-branch", address: "git.stage.local:3000", serverId: "stage-app", serverName: "stage-app", folderId: 4, state: "ok", ms: 112),
+        WebResource(id: 3, name: "Jenkins", icon: "workflow", address: "ci.stage.local:8080", serverId: "stage-ci", serverName: "stage-ci", folderId: 4, state: "warn", ms: 1840),
+        WebResource(id: 4, name: "Роутер", icon: "router", address: "192.168.1.1", serverId: "pi-gate", serverName: "pi-gate", folderId: 5, favorite: true, state: "ok", ms: 12),
+        WebResource(id: 5, name: "NAS", icon: "hard-drive", address: "nas.home:5000", serverId: "nas", serverName: "nas", folderId: 5, online: false, state: "off"),
+        WebResource(id: 6, name: "ERP Альфа", icon: "building-2", address: "erp.alfa.example", serverId: "alfa-erp", serverName: "alfa-erp", folderId: 7, state: "ok", ms: 230),
     ]
 
     private func card(_ id: String, _ name: String, _ os: String, _ folder: Int64, cpu: Double, mem: Double, disk: Double = 48, rx: Double = 1_200_000, tx: Double = 400_000,
@@ -187,12 +187,144 @@ actor DemoAPI: LinagerAPI {
     func openDesktop(serverID: String, params: RdpParams, engine: RdpEngine) async throws -> RdpConnection { throw LinagerError.agentOffline }
     func assistantSettings(serverID: String) async throws -> AssistSettings { throw LinagerError.agentOffline }
     func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws {}
-    func snippets() async throws -> [Snippet] {
-        [Snippet(id: 1, name: "Перезапуск nginx", command: "sudo systemctl restart nginx"), Snippet(id: 2, name: "Свободное место", command: "df -h"),
-         Snippet(id: 3, name: "Ошибки за час", command: "journalctl -p err --since \"1 hour ago\" --no-pager"), Snippet(id: 4, name: "Обновить пакеты", command: "sudo apt update && sudo apt upgrade -y")]
+    private var snips: [Snippet] = [
+        Snippet(id: 1, name: "Перезапуск nginx", command: "sudo systemctl restart nginx"), Snippet(id: 2, name: "Свободное место", command: "df -h"),
+        Snippet(id: 3, name: "Ошибки за час", command: "journalctl -p err --since \"1 hour ago\" --no-pager"), Snippet(id: 4, name: "Обновить пакеты", command: "sudo apt update && sudo apt upgrade -y"),
+    ]
+    func snippets() async throws -> [Snippet] { snips }
+    func snippetCreate(name: String, command: String) async throws -> Snippet {
+        let s = Snippet(id: (snips.map(\.id).max() ?? 0) + 1, name: name, command: command)
+        snips.append(s)
+        return s
     }
+    func snippetUpdate(id: Int64, name: String, command: String) async throws {
+        if let i = snips.firstIndex(where: { $0.id == id }) { snips[i] = Snippet(id: id, name: name, command: command) }
+    }
+    func snippetDelete(id: Int64) async throws { snips.removeAll { $0.id == id } }
+    func snippetsOrder(ids: [Int64]) async throws { snips = ids.compactMap { id in snips.first { $0.id == id } } }
     func snippetRan(id: Int64, serverID: String) async {}
     func terminalUsers(serverID: String) async -> [String] { ["root", "deploy", "www-data"] }
+
+    // the administration: users, access to the server, devices
+    private var people: [UserRow] = [
+        UserRow(id: 1, login: "admin", name: "Игорь Админов", role: "admin", totpEnabled: true, createdAt: "2025-10-12T09:00:00Z", current: true),
+        UserRow(id: 2, login: "o.smirnova", name: "Ольга Смирнова", role: "admin", totpEnabled: true, createdAt: "2025-11-03T09:00:00Z"),
+        UserRow(id: 3, login: "p.orlov", name: "Павел Орлов", notify: true, role: "operator", totpEnabled: true, createdAt: "2025-11-18T09:00:00Z",
+                access: UserAccess(servers: ["web-01", "web-02"], groups: [4], tags: [], modules: ["terminal", "services", "processes", "logs", "files"], web: [1, 2])),
+        UserRow(id: 4, login: "a.lebedeva", name: "Анна Лебедева", role: "operator", createdAt: "2025-11-21T09:00:00Z", access: UserAccess(groups: [7], modules: ["desktop", "assistant", "files"], web: [6])),
+        UserRow(id: 5, login: "m.weber", name: "Мария Вебер", role: "auditor", totpEnabled: true, createdAt: "2025-11-24T09:00:00Z", access: UserAccess(groups: [2, 5])),
+        UserRow(id: 6, login: "i.petrov", name: "Иван Петров", disabled: true, role: "operator", totpEnabled: true, createdAt: "2025-10-02T09:00:00Z", access: UserAccess(servers: ["db-01"], modules: ["logs"])),
+    ]
+    func users() async throws -> [UserRow] { people }
+    func userCreate(login: String, name: String, password: String, role: UserRole, access: UserAccess, notify: Bool) async throws {
+        people.append(UserRow(id: (people.map(\.id).max() ?? 0) + 1, login: login, name: name, notify: notify, role: role.rawValue, createdAt: ISO8601DateFormatter().string(from: Date()), access: role == .admin ? nil : access))
+    }
+    private func change(_ id: Int64, _ f: (inout UserRow) -> Void) { if let i = people.firstIndex(where: { $0.id == id }) { f(&people[i]) } }
+    func userNotify(id: Int64, enabled: Bool) async throws { change(id) { $0.notify = enabled } }
+    func userDisable(id: Int64, disabled: Bool) async throws { change(id) { $0.disabled = disabled } }
+    func userRename(id: Int64, name: String) async throws { change(id) { $0.name = name } }
+    func userAccess(id: Int64, role: UserRole, access: UserAccess) async throws { change(id) { $0.role = role.rawValue; $0.access = role == .admin ? nil : access } }
+    func userDelete(id: Int64) async throws { people.removeAll { $0.id == id } }
+    func userSetPassword(id: Int64, password: String) async throws {}
+    func userReset2fa(id: Int64) async throws { change(id) { $0.totpEnabled = false } }
+    func tags() async throws -> [TagItem] { [TagItem(id: 1, name: "prod", color: "red"), TagItem(id: 2, name: "stage", color: "amber"), TagItem(id: 3, name: "backup", color: "blue")] }
+
+    private var access = AppAccessState(
+        config: AppAccessConfig(mode: .white, white: [AccessRule(cidr: "203.0.113.7", note: "Домашний адрес"), AccessRule(cidr: "198.51.100.0/24", note: "Офис"), AccessRule(cidr: "home.example.duckdns.org", note: "Дом, DDNS"), AccessRule(cidr: "10.0.0.0/8", note: "Частная сеть")],
+                                black: [AccessRule(cidr: "192.0.2.44", note: "Сканер портов")]),
+        you: AccessVerdict(ip: "203.0.113.7", allowed: true, reason: "in_white"), denied24h: 3,
+        hosts: ["home.example.duckdns.org": AccessHost(ips: ["203.0.113.7"], checkedAt: Int64(Date().timeIntervalSince1970) - 180)])
+    func appAccess() async throws -> AppAccessState { access }
+    func appAccessSave(_ config: AppAccessConfig) async throws -> AppAccessState {
+        access.config = config
+        return access
+    }
+    func appAccessCheck(_ config: AppAccessConfig, testIP: String) async throws -> AppAccessCheck {
+        let mine = "203.0.113.7"
+        func verdict(_ ip: String) -> AccessVerdict {
+            let hit = config.rules.contains { $0.cidr == ip || ($0.cidr == "203.0.113.7" && ip == mine) || ($0.cidr.hasSuffix("/24") && ip.hasPrefix(String($0.cidr.dropLast(4)).split(separator: ".").prefix(3).joined(separator: ".") + ".")) || $0.cidr == "home.example.duckdns.org" && ip == mine }
+            switch config.mode {
+            case .off: return AccessVerdict(ip: ip, allowed: true, reason: "off")
+            case .white: return AccessVerdict(ip: ip, allowed: hit, reason: hit ? "in_white" : "not_in_white")
+            case .black: return AccessVerdict(ip: ip, allowed: !hit, reason: hit ? "in_black" : "not_in_black")
+            }
+        }
+        var problems: [AccessProblem] = []
+        let you = verdict(mine)
+        if config.mode == .white && config.white.isEmpty { problems.append(AccessProblem(code: "white_empty")) }
+        if !you.allowed && !(config.mode == .white && config.white.isEmpty) { problems.append(AccessProblem(code: "lockout", ip: mine, reason: you.reason)) }
+        return AppAccessCheck(problems: problems, you: you, test: testIP.isEmpty ? nil : verdict(testIP), hosts: access.hosts)
+    }
+    func accessResolve(host: String) async throws -> AccessHost {
+        if host.hasSuffix(".invalid") { return AccessHost() }
+        return AccessHost(ips: ["198.51.100.20"], checkedAt: Int64(Date().timeIntervalSince1970))
+    }
+    func appAccessLog(filter: AccessLogFilter, before: Int64) async throws -> [AccessLogRow] {
+        let t = now
+        let all = [AccessLogRow(id: 9, ts: t - 300, clientIP: "203.0.113.7", event: "login.ok", login: "admin"), AccessLogRow(id: 8, ts: t - 2100, clientIP: "198.51.100.23", event: "login.ok", login: "p.orlov"),
+                   AccessLogRow(id: 7, ts: t - 3000, clientIP: "192.0.2.44", event: "denied", reason: "not_in_white"), AccessLogRow(id: 6, ts: t - 3010, clientIP: "192.0.2.44", event: "denied", reason: "not_in_white"),
+                   AccessLogRow(id: 5, ts: t - 7000, clientIP: "198.51.100.77", event: "login.fail", login: "admin"), AccessLogRow(id: 4, ts: t - 9000, clientIP: "203.0.113.7", event: "login.ok", login: "admin"),
+                   AccessLogRow(id: 3, ts: t - 20000, clientIP: "192.0.2.91", event: "denied", reason: "not_in_white"), AccessLogRow(id: 2, ts: t - 86000, clientIP: "203.0.113.200", event: "login.fail", login: "root")]
+        switch filter {
+        case .all: return all
+        case .denied: return all.filter { $0.event == "denied" }
+        case .login: return all.filter { $0.event == "login.ok" }
+        case .fail: return all.filter { $0.event == "login.fail" }
+        }
+    }
+
+    private var deviceState = DevicesState(enabled: true, pending: 1, canEnable: true, devices: [
+        DeviceRow(id: 1, userID: 1, user: "admin", platform: "ios", appVersion: "1.7.0", osVersion: "iOS 27.1", model: "iPhone 17 Pro", label: "iPhone Игоря", status: "approved", lastIP: "203.0.113.7", lastSeen: ISO8601DateFormatter().string(from: Date()), current: true),
+        DeviceRow(id: 2, userID: 1, user: "admin", platform: "macos", appVersion: "1.7.0", osVersion: "macOS 27", model: "MacBook Pro", status: "approved", lastIP: "203.0.113.7", lastSeen: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-700))),
+        DeviceRow(id: 3, userID: 3, user: "p.orlov", platform: "ios", appVersion: "1.7.0", osVersion: "iOS 26.4", model: "iPhone 16", status: "approved", lastIP: "198.51.100.23", lastSeen: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86400))),
+        DeviceRow(id: 4, userID: 2, user: "o.smirnova", platform: "windows", appVersion: "1.6.0", osVersion: "Windows 11", model: "Офис", status: "approved", lastIP: "198.51.100.77", lastSeen: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-259200))),
+        DeviceRow(id: 5, userID: 4, user: "a.lebedeva", platform: "ios", appVersion: "1.7.0", osVersion: "iOS 26.2", model: "iPhone 15", status: "pending", lastIP: "192.0.2.58", lastSeen: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-120))),
+        DeviceRow(id: 6, userID: 6, user: "i.petrov", platform: "ios", appVersion: "1.6.0", osVersion: "iPadOS 26.0", model: "iPad Air", status: "denied", lastIP: "192.0.2.91", lastSeen: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-2_000_000))),
+    ])
+    private func devs(_ f: (inout [DeviceRow]) -> Void) -> DevicesState {
+        f(&deviceState.devices)
+        deviceState.pending = deviceState.waiting.count
+        return deviceState
+    }
+    func devices() async throws -> DevicesState { devs { _ in } }
+    func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState {
+        deviceState.enabled = enabled
+        return devs { list in if enabled && !keepSessions { for i in list.indices where !list[i].current && list[i].status == "approved" { list[i].status = "pending" } } }
+    }
+    private func setStatus(_ id: Int64, _ s: String) { _ = devs { list in if let i = list.firstIndex(where: { $0.id == id }) { list[i].status = s } } }
+    func deviceApprove(id: Int64) async throws { setStatus(id, "approved") }
+    func deviceDeny(id: Int64) async throws { setStatus(id, "denied") }
+    func deviceRemove(id: Int64) async throws { _ = devs { $0.removeAll { $0.id == id } } }
+    func deviceLabel(id: Int64, label: String) async throws { _ = devs { list in if let i = list.firstIndex(where: { $0.id == id }) { list[i].label = label } } }
+
+    // the updates of the server and of the agents: a server that waits for 1.8.0, agents behind it, one that failed
+    private var channel = "stable"
+    func updates() async throws -> UpdatesInfo { demoUpdates() }
+    func updatesCheck() async throws -> UpdatesInfo { demoUpdates() }
+    func updatesChannel(_ channel: String) async throws -> UpdatesInfo { self.channel = channel; return demoUpdates() }
+    func updatesPrefetch(version: String) async throws -> UpdatesInfo { demoUpdates() }
+    func updatesPrune() async throws -> UpdatesInfo { demoUpdates() }
+    func updatesServer(version: String) async throws {}
+    func updatesAgents(serverIDs: [String]?, mode: UpdateRolloutMode, stopOnError: Bool) async throws -> UpdatesInfo { demoUpdates() }
+
+    private func demoUpdates() -> UpdatesInfo {
+        func agent(_ id: String, _ name: String, _ os: String, _ ver: String, _ status: String, online: Bool = true, message: String = "", manual: Bool = false) -> String {
+            "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"os\":\"\(os)\",\"version\":\"\(ver)\",\"status\":\"\(status)\",\"online\":\(online),\"message\":\"\(message)\",\"manual\":\(manual),\"target\":\"1.7.0\"}"
+        }
+        let agents = [
+            agent("web-01", "web-01", "Debian 13", "1.6.0", "available"), agent("web-02", "web-02", "Debian 12", "1.6.0", "available"),
+            agent("db-01", "db-01", "Ubuntu 24.04", "1.6.0", "failed", message: "The new version did not confirm itself"),
+            agent("pi-gate", "pi-gate", "Debian 12", "1.7.0", "current"), agent("nas", "nas", "Debian 12", "1.6.0", "available", online: false),
+            agent("alfa-rdp", "alfa-rdp", "Windows Server 2022", "1.6.0", "available", manual: true),
+        ].joined(separator: ",")
+        return decode("""
+        {"channel":"\(channel)","agents_target":"1.7.0","cache_prunable":1,
+         "server":{"current":"1.7.0","available":"1.8.0","checked_at":\(now - 1800),"notes":["Updates of the server and of the agents on the phone","The faster list of the servers"],"notes_version":"1.8.0","db_migrations":{"applied":41,"shipped":42,"pending":1},"can_update":true,"update_run":{"state":"idle"}},
+         "cache":[{"version":"1.7.0","size":18400000,"downloaded_at":\(now - 86400 * 9),"verified":true,"downloaded":true},{"version":"1.6.0","size":17900000,"downloaded_at":\(now - 86400 * 40),"verified":true,"downloaded":true}],
+         "agents":[\(agents)],
+         "history":[{"id":3,"ts":\(now - 86400 * 9),"kind":"server","from":"1.6.0","to":"1.7.0","status":"success","detail":"verify ok\\nbackup ok\\nreplace ok\\nstart ok"},{"id":2,"ts":\(now - 86400 * 9),"kind":"agents","from":"1.6.0","to":"1.7.0","status":"success","detail":"pi-gate"}]}
+        """)
+    }
 }
 
 extension AppModel {

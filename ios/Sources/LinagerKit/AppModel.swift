@@ -544,6 +544,48 @@ public final class AppModel {
         if let i = webResources.firstIndex(where: { $0.id == resourceID }) { webResources[i].favorite = on }
     }
 
+    // MARK: updates of the server and of the agents
+
+    public func updates() async throws -> UpdatesInfo { try await page { try await $0.updates() } }
+    public func updatesCheck() async throws -> UpdatesInfo { try await page { try await $0.updatesCheck() } }
+    public func updatesChannel(_ channel: String) async throws -> UpdatesInfo { try await page { try await $0.updatesChannel(channel) } }
+    public func updatesPrefetch(version: String) async throws -> UpdatesInfo { try await page { try await $0.updatesPrefetch(version: version) } }
+    public func updatesPrune() async throws -> UpdatesInfo { try await page { try await $0.updatesPrune() } }
+    public func updatesServer(version: String) async throws { try await page { try await $0.updatesServer(version: version) } }
+    public func updatesAgents(serverIDs: [String]?, mode: UpdateRolloutMode, stopOnError: Bool) async throws -> UpdatesInfo {
+        try await page { try await $0.updatesAgents(serverIDs: serverIDs, mode: mode, stopOnError: stopOnError) }
+    }
+
+    // MARK: administration (users, snippets, access to the server, devices)
+
+    public func users() async throws -> [UserRow] { try await page { try await $0.users() } }
+    public func userCreate(login: String, name: String, password: String, role: UserRole, access: UserAccess, notify: Bool) async throws {
+        try await page { try await $0.userCreate(login: login, name: name, password: password, role: role, access: access, notify: notify) }
+    }
+    public func userNotify(id: Int64, enabled: Bool) async throws { try await page { try await $0.userNotify(id: id, enabled: enabled) } }
+    public func userDisable(id: Int64, disabled: Bool) async throws { try await page { try await $0.userDisable(id: id, disabled: disabled) } }
+    public func userRename(id: Int64, name: String) async throws { try await page { try await $0.userRename(id: id, name: name) } }
+    public func userAccess(id: Int64, role: UserRole, access: UserAccess) async throws { try await page { try await $0.userAccess(id: id, role: role, access: access) } }
+    public func userDelete(id: Int64) async throws { try await page { try await $0.userDelete(id: id) } }
+    public func userSetPassword(id: Int64, password: String) async throws { try await page { try await $0.userSetPassword(id: id, password: password) } }
+    public func userReset2fa(id: Int64) async throws { try await page { try await $0.userReset2fa(id: id) } }
+    public func tags() async throws -> [TagItem] { try await page { try await $0.tags() } }
+    public func snippetCreate(name: String, command: String) async throws -> Snippet { try await page { try await $0.snippetCreate(name: name, command: command) } }
+    public func snippetUpdate(id: Int64, name: String, command: String) async throws { try await page { try await $0.snippetUpdate(id: id, name: name, command: command) } }
+    public func snippetDelete(id: Int64) async throws { try await page { try await $0.snippetDelete(id: id) } }
+    public func snippetsOrder(ids: [Int64]) async throws { try await page { try await $0.snippetsOrder(ids: ids) } }
+    public func appAccess() async throws -> AppAccessState { try await page { try await $0.appAccess() } }
+    public func appAccessSave(_ config: AppAccessConfig) async throws -> AppAccessState { try await page { try await $0.appAccessSave(config) } }
+    public func appAccessCheck(_ config: AppAccessConfig, testIP: String = "") async throws -> AppAccessCheck { try await page { try await $0.appAccessCheck(config, testIP: testIP) } }
+    public func accessResolve(host: String) async throws -> AccessHost { try await page { try await $0.accessResolve(host: host) } }
+    public func appAccessLog(filter: AccessLogFilter, before: Int64 = 0) async throws -> [AccessLogRow] { try await page { try await $0.appAccessLog(filter: filter, before: before) } }
+    public func devices() async throws -> DevicesState { try await page { try await $0.devices() } }
+    public func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState { try await page { try await $0.devicesGate(enabled: enabled, keepSessions: keepSessions) } }
+    public func deviceApprove(id: Int64) async throws { try await page { try await $0.deviceApprove(id: id) } }
+    public func deviceDeny(id: Int64) async throws { try await page { try await $0.deviceDeny(id: id) } }
+    public func deviceRemove(id: Int64) async throws { try await page { try await $0.deviceRemove(id: id) } }
+    public func deviceLabel(id: Int64, label: String) async throws { try await page { try await $0.deviceLabel(id: id, label: label) } }
+
     /// The tunnel to a web resource: the audit journal is told, then the connection is opened.
     public func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel {
         try await page { try await $0.openWebTunnel(resourceID: resourceID) }

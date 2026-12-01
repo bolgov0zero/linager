@@ -13,6 +13,7 @@
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from '../me.svelte';
   import { openServer } from '../route.svelte';
   import SearchField from '../SearchField.svelte';
+  import TagBadges from '../TagBadges.svelte';
   import AssistantPane from '../assistant/AssistantPane.svelte';
   import DesktopPane from '../desktop/DesktopPane.svelte';
   import { assistantOffered, isWindows, levelOf } from '../status';
@@ -43,17 +44,17 @@
   let overflow = $state(false);
 
   const MODES: { id: ConMode; icon: string; ready: boolean }[] = [
-    { id: 'term', icon: 'square-terminal', ready: true },
+    { id: 'term', icon: 'terminal', ready: true },
     { id: 'rdp', icon: 'monitor', ready: true },
-    { id: 'asst', icon: 'app-window', ready: true },
+    { id: 'asst', icon: 'life-buoy', ready: true },
   ];
 
   // the rail: the favourites, the modes of connection (a record of the list opens in one of them) and the web resources
   const RAIL: { id: RailMode; icon: string; ready: boolean }[] = [
     { id: 'fav', icon: 'star', ready: true },
-    { id: 'term', icon: 'square-terminal', ready: true },
+    { id: 'term', icon: 'terminal', ready: true },
     { id: 'rdp', icon: 'monitor', ready: true },
-    { id: 'asst', icon: 'app-window', ready: true },
+    { id: 'asst', icon: 'life-buoy', ready: true },
     { id: 'web', icon: 'globe', ready: true },
   ];
 
@@ -270,7 +271,7 @@
           {#if e.k === 's'}
             {@const c = e.card}
             <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.serverId === c.id && x.mode === e.mode && x.id === con.active)} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
-                  <span class="dot {levelOf(c)}"></span><span class="nm">{c.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={13} /></span>{:else if favs.has(favKey(c.id, e.mode))}<span class="fav"><Icon name="star" size={12} /></span>{/if}<span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span>
+                  <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
                 </button>
           {:else if e.k === 'w'}
             {@const r = e.res}
@@ -278,7 +279,7 @@
               <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="globe" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
             </button>
           {:else}
-            <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><span>{e.name}</span><em>{e.count}</em></button>
+            <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={13} /><span>{e.name}</span><em>{e.count}</em></button>
           {/if}
         {/each}
       {/if}
@@ -320,7 +321,7 @@
             {:else if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
             {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
-            {:else}<div class="empty big"><Icon name="square-terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
+            {:else}<div class="empty big"><Icon name="terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}
         </div>
       {/each}

@@ -15,6 +15,7 @@ struct ShellMenu: View {
                 ServerMenu(card: card)
             } else if shell.section == .settings {
                 settingsHead
+                settingsGroups
                 Spacer(minLength: 0)
                 SectionPicker()
                 ToolsRow()
@@ -49,6 +50,7 @@ struct ShellMenu: View {
                 HStack(spacing: 4) {
                     ForEach(Records.modes(model), id: \.self) { m in
                         Button {
+                            if m != mode { Haptics.choose() }
                             shell.change { shell.mode = m }
                         } label: {
                             Icon(m.icon, 22)
@@ -79,6 +81,7 @@ struct ShellMenu: View {
     private func filterCell(_ f: DashboardFilter, _ title: LocalizedStringKey, _ n: Int, bad: Bool) -> some View {
         let on = shell.filter == f
         return Button {
+            if !on { Haptics.choose() }
             shell.change { shell.filter = f }
         } label: {
             VStack(spacing: 2) {
@@ -177,6 +180,44 @@ struct ShellMenu: View {
     }
 }
 
+extension ShellMenu {
+    /// What the menu of the Settings holds: the application, and for an administrator the server (its updates, with a dot when something waits).
+    @ViewBuilder fileprivate var settingsGroups: some View {
+        let admin = model.session?.role == "admin"
+        VStack(alignment: .leading, spacing: 1) {
+            Caption("menu.settings.app").padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
+            settingsRow(icon: "sliders", title: "menu.settings.main", on: shell.settingsPage == nil || !SettingsPage.server.contains(shell.settingsPage!), dot: false) { shell.settingsPage = nil }
+            if admin {
+                Caption("menu.settings.server").padding(.horizontal, 2).padding(.top, 14).padding(.bottom, 4)
+                settingsRow(icon: "users", title: "users.title", on: shell.settingsPage == .users, dot: false) { shell.settingsPage = .users }
+                settingsRow(icon: "code", title: "snip.title", on: shell.settingsPage == .snippets, dot: false) { shell.settingsPage = .snippets }
+                settingsRow(icon: "shieldok", title: "acc.title", on: shell.settingsPage == .access, dot: shell.access.dirty) { shell.settingsPage = .access }
+                settingsRow(icon: "phone", title: "dev.title", on: shell.settingsPage == .devices, dot: shell.devices.waiting > 0) { shell.settingsPage = .devices }
+                settingsRow(icon: "update", title: "upd.title", on: shell.settingsPage == .updates, dot: shell.updates.needsLook) { shell.settingsPage = .updates }
+            }
+        }
+    }
+
+    private func settingsRow(icon: String, title: LocalizedStringKey, on: Bool, dot: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            if !on { Haptics.choose() }
+            shell.change(action)
+        } label: {
+            HStack(spacing: 14) {
+                Icon(icon, 20).foregroundStyle(Theme.accentT)
+                Text(title).font(.ub(16.5, on ? .medium : .regular)).foregroundStyle(on ? Theme.accentT : Theme.fg)
+                Spacer(minLength: 8)
+                if dot { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
+            }
+            .padding(.horizontal, 12).frame(height: 46)
+            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(on ? Theme.accentSoft : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SoftPress(radius: 15))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 /// The part of the application: the console, the servers, the settings.
 struct SectionPicker: View {
     @Environment(ShellModel.self) private var shell
@@ -187,7 +228,10 @@ struct SectionPicker: View {
             HStack(spacing: 4) {
                 ForEach(ShellSection.allCases, id: \.self) { s in
                     let on = shell.pageID == nil && shell.section == s
-                    Button { shell.go(s) } label: {
+                    Button {
+                        if !on { Haptics.choose() }
+                        shell.go(s)
+                    } label: {
                         VStack(spacing: 5) {
                             Icon(s.icon, 20)
                             Text(s.title).font(.ub(11)).lineLimit(1).minimumScaleFactor(0.8)
@@ -214,9 +258,11 @@ struct ToolsRow: View {
     var body: some View {
         HStack(spacing: 6) {
             tool(icon: scheme == .dark ? "moon" : "sun", title: scheme == .dark ? L("theme.dark") : L("theme.light")) {
+                Haptics.choose()
                 withAnimation(.easeInOut(duration: 0.25)) { theme = scheme == .dark ? .light : .dark }
             }
             tool(icon: "lang", title: language.code.uppercased()) {
+                Haptics.choose()
                 language = language.next
             }
         }

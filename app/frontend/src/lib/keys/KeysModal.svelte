@@ -8,9 +8,9 @@
   import { showToast } from '../toast';
   import KeyEditModal from './KeyEditModal.svelte';
   import KeyOpenForm from './KeyOpenForm.svelte';
-  import { TYPES, bindText } from './labels';
+  import { TYPES, bindText, typeLabel } from './labels';
   import { LOCK_CHOICES, autosave, closeVault, createVault, flush, lockMinutes, lockWaiting, removeEntry, saveFile, setLockMinutes, touch, vault } from './store';
-  import { DEFAULT_FILE, PASSPHRASE_MIN, VaultError, accountOf, type Entry, type EntryType } from './vault';
+  import { DEFAULT_FILE, PASSPHRASE_MIN, VaultError, accountOf, usesOf, type Entry, type EntryType } from './vault';
 
   // The window "Keys": create or open the personal vault, then list, add, change and delete the keys.
   let { onclose }: { onclose: () => void } = $props();
@@ -45,7 +45,7 @@
   let query = $state('');
   let editing = $state<Entry | 'new' | null>(null);
   const entries = $derived($vault?.entries ?? []);
-  const shown = $derived(entries.filter((e) => filter === 'all' || e.type === filter).filter((e) => {
+  const shown = $derived(entries.filter((e) => filter === 'all' || (filter === 'any' ? usesOf(e).length === 3 : usesOf(e).includes(filter))).filter((e) => {
     const q = query.trim().toLowerCase();
     return !q || `${e.name} ${e.login} ${e.domain} ${bindText(e, t)}`.toLowerCase().includes(q);
   }).sort((a, b) => a.name.localeCompare(b.name)));
@@ -116,7 +116,7 @@
           <thead><tr><th>{t('keys.col.name')}</th><th>{t('keys.col.use')}</th><th>{t('keys.col.bind')}</th><th>{t('keys.col.login')}</th><th></th></tr></thead>
           <tbody>
             {#each shown as e (e.id)}
-              <tr><td><b>{e.name}</b></td><td><span class="badge ty-{e.type}">{t(`keys.type.${e.type}`)}</span></td><td>{bindText(e, t)}</td><td class="mono">{accountOf(e)}</td>
+              <tr><td><b>{e.name}</b></td><td><span class="badge ty-{e.type}">{typeLabel(e, t)}</span></td><td>{bindText(e, t)}</td><td class="mono">{accountOf(e)}</td>
                 <td class="r"><span class="r-btns"><button class="btn sm" type="button" onclick={() => (editing = e)}>{t('keys.edit')}</button><button class="btn sm danger" type="button" onclick={() => remove(e)}>{t('keys.delete')}</button></span></td></tr>
             {:else}<tr><td colspan="5" class="dim">{t('keys.nomatch')}</td></tr>{/each}
           </tbody>

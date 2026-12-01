@@ -21,19 +21,19 @@ const dir = {
 const ids = (l) => l.map((x) => x.id);
 
 test('what a key may be bound to depends on its type; the folders are always all of them', () => {
-  assert.deepEqual(ids(bindables(dir, 'rdp')), ['s-win-rdp']); // only the servers that offer RDP
-  assert.deepEqual(ids(bindables(dir, 'uac')), ['s-win-rdp', 's-win-nordp', 's-lin-gui']); // the Assistant, RDP sessions are seen in it too
-  assert.deepEqual(ids(bindables(dir, 'web')), ['web:1', 'web:2']); // only the resources
-  assert.equal(bindables(dir, 'any').length, 4); // "any" fits every server
+  assert.deepEqual(ids(bindables(dir, { type: 'rdp' })), ['s-win-rdp']); // only the servers that offer RDP
+  assert.deepEqual(ids(bindables(dir, { type: 'uac' })), ['s-win-rdp', 's-win-nordp', 's-lin-gui']); // the Assistant, RDP sessions are seen in it too
+  assert.deepEqual(ids(bindables(dir, { type: 'web' })), ['web:1', 'web:2']); // only the resources
+  assert.equal(bindables(dir, { type: 'any' }).length, 4); // "any" fits every server
   const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
   assert.doesNotMatch(src('./KeyBindModal.svelte'), /dir\.groups\.filter/); // no filter of the folders
 });
 
 test('the binding after a change of the type: what the new type cannot be bound to goes, what the panel forgot stays', () => {
   const refs = [{ id: 's-win-rdp', name: 'a' }, { id: 's-lin', name: 'b' }, { id: 'gone-server', name: 'c' }, { id: 'web:1', name: 'd' }];
-  assert.deepEqual(ids(fitBinding(refs, dir, 'rdp')), ['s-win-rdp', 'gone-server']);
-  assert.deepEqual(ids(fitBinding(refs, dir, 'web')), ['gone-server', 'web:1']);
-  assert.deepEqual(ids(fitBinding(refs, dir, 'any')), ['s-win-rdp', 's-lin', 'gone-server']);
+  assert.deepEqual(ids(fitBinding(refs, dir, { type: 'rdp' })), ['s-win-rdp', 'gone-server']);
+  assert.deepEqual(ids(fitBinding(refs, dir, { type: 'web' })), ['gone-server', 'web:1']);
+  assert.deepEqual(ids(fitBinding(refs, dir, { type: 'any' })), ['s-win-rdp', 's-lin', 'gone-server']);
 });
 
 test('a key bound to a web resource is for that resource; a key bound to its server (made before) still is', () => {
@@ -49,11 +49,19 @@ test('a key bound to a web resource is for that resource; a key bound to its ser
 test('the dialog of a binding says what it shows, in both languages', () => {
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
-    for (const ty of ['rdp', 'uac', 'web', 'any']) for (const k of [`keys.bindModal.only.${ty}`, `keys.bindModal.empty.${ty}`]) assert.ok(j[k], `${l} ${k}`);
+    for (const ty of ['rdp', 'uac', 'web', 'any', 'multi']) for (const k of [`keys.bindModal.only.${ty}`, `keys.bindModal.empty.${ty}`]) assert.ok(j[k], `${l} ${k}`);
   }
   const edit = readFileSync(new URL('./KeyEditModal.svelte', import.meta.url), 'utf8');
-  assert.match(edit, /<KeyBindModal \{dir\} \{type\}/);
-  assert.match(edit, /onclick=\{\(\) => setType\(ty\)\}/);
+  assert.match(edit, /<KeyBindModal \{dir\} \{kind\}/);
+  assert.match(edit, /onclick=\{\(\) => toggleUse\(u\)\}/);
+  assert.match(edit, /onclick=\{chooseAny\}/);
   assert.match(readFileSync(new URL('../web/WebPane.svelte', import.meta.url), 'utf8'), /<KeyPanel serverId=\{r\?\.server_id \?\? ''\} resourceId=\{resId\}/);
   assert.match(readFileSync(new URL('./KeyPanel.svelte', import.meta.url), 'utf8'), /sectionsFor\(\$vault\.entries, target, known, use\)/);
+});
+
+test('a key for several uses may be bound to what fits one of them', () => {
+  const ids = (l) => l.map((x) => x.id);
+  assert.deepEqual(ids(bindables(dir, { type: 'any', uses: ['rdp', 'uac'] })), ['s-win-rdp', 's-win-nordp', 's-lin-gui']); // RDP or the Assistant
+  assert.equal(bindables(dir, { type: 'any', uses: ['rdp', 'web'] }).length, 4); // with the web: every server, as "any"
+  assert.equal(bindables(dir, { type: 'any', uses: ['uac', 'web'] }).length, 4);
 });

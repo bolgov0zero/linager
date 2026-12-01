@@ -3370,5 +3370,8 @@
   "st.upd.ag3.run": "Updating",
   "st.upd.ag3.ok": "Up to date",
   "st.upd.ag3.err": "Error",
-  "st.upd.ag3.upd": "Update available"
+  "st.upd.ag3.upd": "Update available",
+  "keys.use.multi": "Fits: {list}.",
+  "keys.bindModal.only.multi": "The servers that fit the chosen uses are shown (the ones with RDP, the ones with the Assistant); a login of a web resource is reached through its server. All the folders are shown.",
+  "keys.bindModal.empty.multi": "No servers that fit."
 }

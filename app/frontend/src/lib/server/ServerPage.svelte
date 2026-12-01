@@ -57,20 +57,20 @@
   const win = $derived(s ? isWindows(s.os) : false);
   const allGroups = $derived<{ key: string; items: Item[] }[]>([
     { key: 'general', items: [
-      { key: 'overview', icon: 'layout-grid', label: t('sp.overview'), ready: true },
-      { key: 'metrics', icon: 'activity', label: t('sp.metrics'), ready: true },
-      { key: 'terminal', icon: 'square-terminal', label: win ? 'PowerShell' : t('sp.terminal'), ready: true, window: 'terminal' },
+      { key: 'overview', icon: 'activity', label: t('sp.overview'), ready: true },
+      { key: 'metrics', icon: 'chart-line', label: t('sp.metrics'), ready: true },
+      { key: 'terminal', icon: 'terminal', label: win ? 'PowerShell' : t('sp.terminal'), ready: true, window: 'terminal' },
       ...(win && s?.sample?.desktop_off !== true ? [{ key: 'desktop', icon: 'monitor', label: 'RDP', ready: true, window: 'rdp' as const }] : []),
-      ...(assistantOffered(s?.os ?? '', s?.sample) ? [{ key: 'assistant', icon: 'app-window', label: t('sp.assistant'), ready: true, window: 'asst' as const }] : []),
+      ...(assistantOffered(s?.os ?? '', s?.sample) ? [{ key: 'assistant', icon: 'life-buoy', label: t('sp.assistant'), ready: true, window: 'asst' as const }] : []),
     ] },
     { key: 'system', items: [
-      { key: 'services', icon: 'list-checks', label: t('sp.services'), ready: true },
+      { key: 'services', icon: 'settings-2', label: t('sp.services'), ready: true },
       { key: 'processes', icon: 'cpu', label: t('sp.processes'), ready: true },
-      { key: 'logs', icon: 'scroll-text', label: t('sp.logs'), ready: !win },
+      { key: 'logs', icon: 'align-left', label: t('sp.logs'), ready: !win },
       { key: 'updates', icon: 'download', label: t('sp.updates'), ready: true },
     ] },
     { key: 'fs', items: [
-      { key: 'files', icon: 'folder', label: t('sp.files'), ready: true },
+      { key: 'files', icon: 'file', label: t('sp.files'), ready: true },
       { key: 'disk', icon: 'hard-drive', label: t('sp.disk'), ready: true },
       ...(win ? [{ key: 'programs', icon: 'layout-grid', label: t('sp.programs'), ready: true }] : []),
     ] },
@@ -78,7 +78,7 @@
       ? [{ key: 'network', icon: 'network', label: t('sp.network'), ready: true }, { key: 'manage', icon: 'sliders-horizontal', label: t('srv.tab.manage'), ready: true }, { key: 'users', icon: 'users', label: t('sp.users'), ready: true }]
       : [{ key: 'network', icon: 'network', label: t('sp.network'), ready: true }, { key: 'firewall', icon: 'shield-check', label: t('sp.firewall'), ready: true },
          { key: 'security', icon: 'lock', label: t('sp.security'), ready: true }, { key: 'users', icon: 'users', label: t('sp.users'), ready: true }] },
-    ...(win ? [] : [{ key: 'apps', items: [{ key: 'docker', icon: 'container', label: 'Docker', ready: true }] }]),
+    ...(win ? [] : [{ key: 'apps', items: [{ key: 'docker', icon: 'box', label: 'Docker', ready: true }] }]),
   ]);
   // what the agent has (its modules) and what the person may use (an operator: the modules given, an auditor: none)
   const groups = $derived(allGroups.map((g) => ({ ...g, items: g.items.filter((it) => tabVisible(it.key, s?.modules ?? [])) })).filter((g) => g.items.length > 0));

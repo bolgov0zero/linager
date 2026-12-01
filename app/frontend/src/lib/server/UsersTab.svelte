@@ -140,7 +140,7 @@
             <td>{#if u.last_login > 0}{when(u.last_login)}{#if u.last_from}<div class="dim sub">{t('usr.from', { ip: u.last_from })}</div>{/if}{:else}<span class="dim">{t('usr.never')}</span>{/if}</td>
             <td>{#if u.sessions > 0}<span class="ok-t"><span class="dot ok"></span> {t('usr.sessionsN', { n: u.sessions })}</span>{:else}<span class="dim">—</span>{/if}</td>
             <td class="r"><span class="r-btns">
-              <button class="btn icon sm" type="button" disabled={u.no_shell || !online} title={u.no_shell ? t('usr.noShell') : t('usr.terminal')} onclick={(e) => { e.stopPropagation(); terminal(u); }}><Icon name="square-terminal" size={14} /></button>
+              <button class="btn icon sm" type="button" disabled={u.no_shell || !online} title={u.no_shell ? t('usr.noShell') : t('usr.terminal')} onclick={(e) => { e.stopPropagation(); terminal(u); }}><Icon name="terminal" size={14} /></button>
               <button class="btn icon sm" type="button" title={t('usr.menu')} aria-label={t('usr.menu')} onclick={(e) => openMenu(u, e)}><Icon name="ellipsis" size={14} /></button>
             </span></td>
           </tr>

@@ -65,7 +65,8 @@ struct KeysPage: View {
     @Environment(AppModel.self) private var model
     @Environment(PopCenter.self) private var pop
     @State private var query = ""
-    @State private var type: VaultType?
+    /// The chip of the filter: nil is all, else "rdp", "uac", "web" or "any" (all three).
+    @State private var type: String?
     @State private var selected: VaultEntry?
 
     var body: some View {
@@ -80,13 +81,13 @@ struct KeysPage: View {
 
     private func list(_ v: Vault) -> some View {
         let shown = v.entries.filter { e in
-            (type == nil || e.type == type) && (query.isEmpty || e.name.localizedCaseInsensitiveContains(query) || e.login.localizedCaseInsensitiveContains(query))
+            (type == nil || e.matches(type!)) && (query.isEmpty || e.name.localizedCaseInsensitiveContains(query) || e.login.localizedCaseInsensitiveContains(query))
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 chip(nil, "keys.type.all")
-                ForEach(VaultType.allCases, id: \.self) { chip($0, LocalizedStringKey("keys.type.\($0.rawValue)")) }
+                ForEach(["rdp", "uac", "web", "any"], id: \.self) { chip($0, typeKey($0)) }
                 Spacer(minLength: 0)
                 IconButton(icon: "more", label: "common.more") { menu() }
             }
@@ -110,7 +111,7 @@ struct KeysPage: View {
                                 Text(e.account).font(.ubMono(12.5)).foregroundStyle(Theme.mute).lineLimit(1).truncationMode(.middle)
                             }
                             Spacer(minLength: 8)
-                            TextBadge(text: L("keys.type.\(e.type.rawValue)"))
+                            TextBadge(text: e.useText)
                         }
                         .padding(.horizontal, 20).padding(.vertical, 9)
                         .contentShape(Rectangle())
@@ -121,10 +122,18 @@ struct KeysPage: View {
         }
     }
 
-    private func chip(_ t: VaultType?, _ title: LocalizedStringKey) -> some View {
+    /// The name of a type for a chip. The key is made as a whole string: an interpolation inside LocalizedStringKey("...") is a format ("keys.type.%@")
+    /// that no table has, and the chip would show the bare key.
+    private func typeKey(_ t: String) -> LocalizedStringKey {
+        let key = "keys.type." + t
+        return LocalizedStringKey(key)
+    }
+
+    private func chip(_ t: String?, _ title: LocalizedStringKey) -> some View {
         let on = type == t
         return Button { withAnimation(Theme.quick) { type = t } } label: {
-            Text(title).font(.ub(13.5)).foregroundStyle(on ? Theme.accentT : Theme.chipFg)
+            // one line and its own width, the same height and the same padding for all (as the chips of the choices in Settings)
+            Text(title).font(.ub(13.5)).foregroundStyle(on ? Theme.accentT : Theme.chipFg).lineLimit(1).fixedSize()
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(on ? Theme.accentSoft : Theme.chip))
         }
@@ -171,7 +180,7 @@ struct KeyDetail: View {
                 .padding(.horizontal, 20).padding(.vertical, 10)
             }
             .buttonStyle(.plain)
-            FactRow("keys.use", L("keys.type.\(entry.type.rawValue)"))
+            FactRow("keys.use", entry.useText)
             field("keys.login", entry.login, secret: false)
             if !entry.domain.isEmpty { field("keys.domain", entry.domain, secret: false) }
             field("keys.password", entry.password, secret: true)
@@ -479,5 +488,14 @@ struct WebKeysPop: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6)
         pop.hide()
         done(L("common.copied"))
+    }
+}
+
+extension VaultEntry {
+    /// Where the key is used, as the lists show it: "RDP", "UAC", "Web", "Any" (all three), and for two of the three "RDP · UAC".
+    var useText: String {
+        let u = usesList
+        if u.count == 3 { return L("keys.type.any") }
+        return u.map { L("keys.type.\($0)") }.joined(separator: " · ")
     }
 }

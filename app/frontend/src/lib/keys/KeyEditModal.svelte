@@ -4,17 +4,20 @@
   import { t } from '../i18n.svelte';
   import Modal from '../Modal.svelte';
   import KeyBindModal from './KeyBindModal.svelte';
-  import { TYPES, bindText } from './labels';
+  import { bindText, typeLabel } from './labels';
   import { bindables, fitBinding, type Directory } from './bind';
   import { loadDirectory, putEntry } from './store';
-  import { LIMITS, blankEntry, type Entry, type EntryType, type Ref } from './vault';
+  import { LIMITS, USES, blankEntry, usesOf, withUses, type Entry, type KeyUse, type Ref } from './vault';
 
   // Adds a key (`entry` is null) or changes one. The change goes into the open vault in memory; the file is saved from the window.
   let { entry, onclose }: { entry: Entry | null; onclose: () => void } = $props();
 
   const start = untrack(() => entry ?? blankEntry());
   let name = $state(start.name);
-  let type = $state<EntryType>(start.type);
+  // where the key is used: any of the three, and all three is "Any"
+  let uses = $state<KeyUse[]>(usesOf(start));
+  const kind = $derived(withUses(uses));
+  const type = $derived(kind.type);
   let groups = $state<Ref[]>(start.groups.map((g) => ({ ...g })));
   let servers = $state<Ref[]>(start.servers.map((s) => ({ ...s })));
   let login = $state(start.login);
@@ -39,7 +42,7 @@
     if (!dir) return;
     const d = dir;
     const groupSet = subtreesOf(d.groups, pickedGroups); // a folder covers the folders under it
-    const items = bindables(d, type);
+    const items = bindables(d, kind);
     const keepG = groups.filter((g) => !d.groups.some((x) => String(x.id) === g.id));
     const keepS = servers.filter((s) => !d.servers.some((x) => x.id === s.id) && !d.resources.some((x) => x.id === s.id)); // what the panel does not know any more
     groups = [...pickedGroups.map((id) => ({ id: String(id), name: d.groups.find((g) => g.id === id)?.name ?? String(id) })), ...keepG];
@@ -53,10 +56,17 @@
     ];
     picking = false;
   }
-  /** A new type: what it cannot be bound to (a Linux server for the remote desktop, a server for a web login) is taken off the binding. */
-  function setType(next: EntryType): void {
-    type = next;
-    if (dir) servers = fitBinding(servers, dir, next);
+  /** A use is switched on or off (at least one stays); what the key can no longer be bound to (a Linux server for the remote desktop, a server for a web login) is taken off the binding. */
+  function toggleUse(u: KeyUse): void {
+    const next = uses.includes(u) ? uses.filter((x) => x !== u) : USES.filter((x) => x === u || uses.includes(x));
+    if (next.length === 0) return;
+    setUses(next);
+  }
+  /** "Any" is all three. */
+  function chooseAny(): void { setUses([...USES]); }
+  function setUses(next: KeyUse[]): void {
+    uses = next;
+    if (dir) servers = fitBinding(servers, dir, withUses(next));
   }
   const forget = (kind: 'g' | 's', id: string): void => {
     if (kind === 'g') groups = groups.filter((g) => g.id !== id);
@@ -72,7 +82,7 @@
   }
   function submit(): void {
     if (!name.trim() || !login.trim()) return void (error = t('keys.edit.need'));
-    if (!putEntry({ id: start.id, name: name.trim(), type, groups, servers, login: login.trim(), domain: domain.trim(), password, note: note.trim() })) return void (error = t('keys.err.limit'));
+    if (!putEntry({ id: start.id, name: name.trim(), ...kind, groups, servers, login: login.trim(), domain: domain.trim(), password, note: note.trim() })) return void (error = t('keys.err.limit'));
     onclose();
   }
 </script>
@@ -80,8 +90,8 @@
 <Modal title={entry ? t('keys.edit.title', { name: entry.name }) : t('keys.edit.new')} {onclose}>
   <label class="fl"><span>{t('keys.f.name')}</span><span class="field"><input bind:value={name} maxlength={LIMITS.name} placeholder={t('keys.f.name.ph')} autocomplete="off" /></span></label>
   <div class="fl"><span>{t('keys.f.use')}</span>
-    <div class="row">{#each TYPES as ty (ty)}<button class="chip" type="button" aria-pressed={type === ty} onclick={() => setType(ty)}>{t(`keys.type.${ty}`)}</button>{/each}</div>
-    <small>{t(`keys.use.${type}`)}</small></div>
+    <div class="row">{#each USES as u (u)}<button class="chip" type="button" aria-pressed={uses.includes(u)} onclick={() => toggleUse(u)}>{t(`keys.type.${u}`)}</button>{/each}<button class="chip" type="button" aria-pressed={uses.length === USES.length} onclick={chooseAny}>{t('keys.type.any')}</button></div>
+    <small>{uses.length === 2 ? t('keys.use.multi', { list: typeLabel(kind, t) }) : t(`keys.use.${type}`)}</small></div>
   <div class="fl"><span>{t('keys.f.bind')}</span>
     <button class="btn" type="button" style="justify-content:space-between" disabled={!dir} onclick={() => (picking = true)}><span>{bindText({ groups, servers }, t)}</span><span class="dim">{t('keys.f.bind.change')}</span></button>
     {#if dirFailed}<span class="err-t">{t('keys.dirError')}</span>{/if}
@@ -107,4 +117,4 @@
     <button class="btn primary" type="button" onclick={submit}>{t('keys.edit.done')}</button>
   {/snippet}
 </Modal>
-{#if picking && dir}<KeyBindModal {dir} {type} servers={servers.map((s) => s.id)} groups={groups.map((g) => Number(g.id)).filter((n) => Number.isFinite(n))} onapply={applyBinding} onclose={() => (picking = false)} />{/if}
+{#if picking && dir}<KeyBindModal {dir} {kind} servers={servers.map((s) => s.id)} groups={groups.map((g) => Number(g.id)).filter((n) => Number.isFinite(n))} onapply={applyBinding} onclose={() => (picking = false)} />{/if}

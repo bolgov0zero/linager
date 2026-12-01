@@ -37,7 +37,7 @@ struct ConsoleServerRow: View {
     }
 }
 
-/// A web resource: a tile with its first letter, the name, the address and the server, the time of the answer.
+/// A web resource: a tile with the icon it was given, the name, the address and the server, the time of the answer.
 struct WebRecordRow: View {
     let resource: WebResource
     let depth: Int
@@ -48,8 +48,7 @@ struct WebRecordRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                Text(resource.name.first.map { String($0).uppercased() } ?? "?")
-                    .font(.ub(13, .bold))
+                WebIcon(name: resource.icon, size: 18)
                     .foregroundStyle(Theme.fg2)
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.chip))

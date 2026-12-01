@@ -81,7 +81,7 @@ test('the key button: the page says whether it has a login form, a picked key is
   assert.match(p, /ev\.source !== frame\.contentWindow/);
   assert.match(p, /<KeyPanel serverId=\{r\?\.server_id \?\? ''\} resourceId=\{resId\} use="web" canFill=\{form\.found\} onact=\{fillKey\} \/>/); // always active: no form only turns the fill buttons off
   assert.match(p, /postMessage\(\{ lgr: 'fill', user: action === 'password' \? undefined : accountOf\(e\), pass: action === 'login' \? undefined : e\.password, submit: action === 'signin' \}, new URL\(url\)\.origin\)/); // the origin of the frame, not "*"
-  assert.match(read('../keys/vault.ts'), /!\(use === 'web' && e\.type === 'rdp'\)/);
+  assert.match(read('../keys/vault.ts'), /\(use === 'web' && e\.type === 'rdp'\)/); // a plain RDP key is still offered to the login of a web resource
   const js = readFileSync(new URL('../../../../internal/webproxy/loginform.js', import.meta.url), 'utf8');
   assert.match(js, /ev\.source !== window\.parent/); // only the application may ask to fill
   assert.match(js, /window\.top !== window\.parent/); // only the frame right under the application runs it

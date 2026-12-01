@@ -4,18 +4,19 @@
   import SearchField from '../SearchField.svelte';
   import { t } from '../i18n.svelte';
   import { chainOf, flatten, subtreesOf } from '../folders';
-  import { bindables, type Directory } from './bind';
-  import type { EntryType } from './vault';
+  import { bindables, type Directory, type KeyKind } from './bind';
 
   // Where a key is bound: folders and servers. A folder covers all its servers and the folders under it, also the future ones. Nothing marked: all servers.
-  let { dir, type, servers, groups, onapply, onclose }: { dir: Directory; /** The type of the key: what it may be bound to depends on it. */ type: EntryType; servers: string[]; groups: number[]; onapply: (servers: string[], groups: number[]) => void; onclose: () => void } = $props();
+  let { dir, kind, servers, groups, onapply, onclose }: { dir: Directory; /** What the key is for (its type and, for two of the three, which): what it may be bound to depends on it. */ kind: KeyKind; servers: string[]; groups: number[]; onapply: (servers: string[], groups: number[]) => void; onclose: () => void } = $props();
 
   let pickedS = $state<string[]>(untrack(() => [...servers]));
   let pickedG = $state<number[]>(untrack(() => [...groups]));
   let q = $state('');
 
   // the servers of the list (or the web resources) that the type of the key may be bound to; every folder is shown
-  const items = $derived(bindables(dir, type));
+  const items = $derived(bindables(dir, kind));
+  /** The word of the texts: the type, or "multi" for a key that is for two of the three. */
+  const word = $derived(kind.uses ? 'multi' : kind.type);
   const coveredFolders = $derived(subtreesOf(dir.groups, pickedG));
   const covered = (id: string): boolean => {
     const g = items.find((s) => s.id === id)?.group_id;
@@ -38,12 +39,12 @@
   {#if dir.groups.length}
     <div class="bind-list">{#each nodes as g (g.id)}<label class="ck" style="padding-left:{g.depth * 16}px"><input type="checkbox" checked={pickedG.includes(g.id) || viaParent(g.id)} disabled={viaParent(g.id)} onchange={() => toggleG(g.id)} />{g.name}</label>{/each}</div>
   {/if}
-  <p class="dim">{t(`keys.bindModal.only.${type}`)}</p>
+  <p class="dim">{t(`keys.bindModal.only.${word}`)}</p>
   <SearchField placeholder={t('pult.search')} bind:value={q} spellcheck={false} />
   <div class="bind-list">
     {#each shown as s (s.id)}
       <label class="ck"><input type="checkbox" checked={pickedS.includes(s.id) || covered(s.id)} disabled={covered(s.id)} onchange={() => toggleS(s.id)} />{s.name}</label>
-    {:else}<p class="dim">{t(`keys.bindModal.empty.${type}`)}</p>{/each}
+    {:else}<p class="dim">{t(`keys.bindModal.empty.${word}`)}</p>{/each}
   </div>
   <p class="dim">{pickedS.length + pickedG.length === 0 ? t('keys.bindModal.none') : t('keys.bindModal.total', { n: total })}</p>
   {#snippet foot()}

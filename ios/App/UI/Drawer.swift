@@ -11,6 +11,8 @@ struct Drawer<Menu: View, Main: View>: View {
     @ViewBuilder let main: () -> Main
 
     @State private var drag: CGFloat = 0
+    /// Where the menu would end if the finger were lifted now (past the middle: open); a change of it is the tick of the swipe.
+    @State private var heads: Bool?
     @State private var insets = ShellInsets()
 
     private let reach: CGFloat = 0.82
@@ -49,15 +51,21 @@ struct Drawer<Menu: View, Main: View>: View {
                     .offset(x: shift * p)
             }
             .frame(width: w, height: h)
-            .gesture(HPan(direction: open ? .left : .right, enabled: swipe) { t in
+            .gesture(HPan(direction: open ? .left : .right, enabled: swipe, exclusive: true) { t in
                 drag = open ? min(0, max(-shift, t)) : max(0, min(shift, t))
+                let will = ((open ? shift : 0) + drag) / shift > 0.5
+                if let before = heads, before != will { Haptics.threshold() }
+                heads = will
             } onEnd: { t, v in
                 let now = max(0, min(1, ((open ? shift : 0) + (open ? min(0, max(-shift, t)) : max(0, min(shift, t)))) / shift))
                 let projected = now + (v / shift) * 0.14
+                let was = open
+                heads = nil
                 withAnimation(Theme.drawer) {
                     open = projected > 0.5
                     drag = 0
                 }
+                if open != was { Haptics.settle() }
             })
         }
         .ignoresSafeArea()

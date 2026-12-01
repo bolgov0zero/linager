@@ -98,13 +98,14 @@ struct SwipeRow<Content: View>: View {
             dx = x > -reach ? x : -reach + (x + reach) * 0.25
             if !crossed, t <= -reach * 0.7 {
                 crossed = true
-                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+                Haptics.threshold()
             } else if crossed, t > -reach * 0.7 {
                 crossed = false
             }
         } onEnd: { t, v in
             let fire = t <= -reach * 0.7 || v < -520
             crossed = false
+            if fire { Haptics.settle() }
             withAnimation(Theme.drawer) { dx = 0 }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(fire ? 230 : 320))

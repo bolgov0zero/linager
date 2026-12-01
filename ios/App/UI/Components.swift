@@ -24,6 +24,23 @@ struct Icon: View {
     }
 }
 
+/// The icon that a web resource was given when it was made: a Lucide name of the pack of the resources (`wi-<name>` in the assets, made from
+/// docs/design/icons/icons.json). A name that the application does not have is a globe.
+struct WebIcon: View {
+    let name: String
+    var size: CGFloat = 18
+
+    var body: some View {
+        let asset = UIImage(named: "wi-" + name) != nil ? "wi-" + name : "wi-globe"
+        Image(asset)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 extension Level {
     /// The colour of the dot of a state.
     var tint: Color {

@@ -24,7 +24,7 @@
 
   type Tab = 'confirm' | 'link' | 'ssh';
   const TABS: Tab[] = ['confirm', 'link', 'ssh'];
-  const TAB_ICON: Record<Tab, string> = { confirm: 'circle-check', link: 'link', ssh: 'square-terminal' };
+  const TAB_ICON: Record<Tab, string> = { confirm: 'circle-check', link: 'link', ssh: 'terminal' };
   let tab = $state<Tab>('confirm');
   let pending = $state(0);
   let groups = $state<Group[]>([]);

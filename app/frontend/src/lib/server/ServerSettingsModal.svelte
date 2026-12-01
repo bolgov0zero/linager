@@ -41,7 +41,7 @@
   const MAX_AUTORUN = 2000;
   const canTags = isAdmin();
   const label: Record<TrayMode, string> = { terminal: 'tray.mode.terminal', rdp: 'tray.mode.rdp', asst: 'tray.mode.asst' };
-  const icon: Record<TrayMode, string> = { terminal: 'square-terminal', rdp: 'monitor', asst: 'app-window' };
+  const icon: Record<TrayMode, string> = { terminal: 'terminal', rdp: 'monitor', asst: 'life-buoy' };
 
   // svelte-ignore state_referenced_locally
   let tags = $state<string[]>(server.tags.map((x) => x.name)); // a copy to edit: the dialog saves it as a whole

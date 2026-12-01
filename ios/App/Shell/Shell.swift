@@ -46,6 +46,7 @@ struct Shell: View {
         .onChange(of: shell.folder) { selection.end() }
         .onChange(of: shell.pageID) { selection.end() }
         .onChange(of: shell.pageSection) { selection.end() }
+        .onChange(of: shell.settingsPage) { selection.end() }
         // last, so that what is presented over the shell (the terminal, the web, the sheets) gets the same environment as the shell itself
         .environment(shell)
         .environment(selection)

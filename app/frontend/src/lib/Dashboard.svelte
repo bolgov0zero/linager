@@ -106,14 +106,14 @@
   function showMenu(e: MouseEvent, card: ServerCard): void {
     e.preventDefault();
     const items: CtxItem[] = [];
-    if (hasModule('terminal')) items.push({ key: 'term', label: t('dash.menu.terminal'), icon: 'square-terminal', disabled: !card.online, onselect: () => openIn(card, 'terminal') });
+    if (hasModule('terminal')) items.push({ key: 'term', label: t('dash.menu.terminal'), icon: 'terminal', disabled: !card.online, onselect: () => openIn(card, 'terminal') });
     if (hasModule('desktop') && rdpOffered(card)) items.push({ key: 'rdp', label: t('dash.menu.rdp'), icon: 'monitor', disabled: !card.online, onselect: () => openIn(card, 'rdp') });
     if (canAssistant() && assistantOffered(card.os, card.sample)) {
-      items.push({ key: 'asst', label: t('dash.menu.asst'), icon: 'app-window', disabled: !card.online, onselect: () => openIn(card, 'asst') });
+      items.push({ key: 'asst', label: t('dash.menu.asst'), icon: 'life-buoy', disabled: !card.online, onselect: () => openIn(card, 'asst') });
       // whoever may both control and watch gets the second as an item of its own: the window that only shows the picture
       if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => { openTab(card.id, card.name, 'asst', true); setSection('console'); } });
     }
-    items.push({ key: 'open', label: t('dash.menu.open'), icon: 'external-link', separated: items.length > 0, onselect: () => openServer(card.id) });
+    items.push({ key: 'open', label: t('dash.menu.open'), icon: 'server', separated: items.length > 0, onselect: () => openServer(card.id) });
     if (isAdmin() && editing && groups.length > 0) {
       items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', separated: true, onselect: () => (pickFolderFor = card) });
     }
