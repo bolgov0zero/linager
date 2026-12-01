@@ -14,8 +14,8 @@
 
   let { id, title, embedded = false, nativeWindows = false, initialUser = '', onwindow }: { id: string; title: string; embedded?: boolean; nativeWindows?: boolean; initialUser?: string; /** The button "in a separate window" (a Console tab gives it, like the Assistant and RDP do). */ onwindow?: () => void } = $props();
 
-  // The terminal is always dark, like the mockup.
-  const THEME = { background: '#0a0c0f', foreground: '#d7dbe3', cursor: '#3b82f6', selectionBackground: '#2b2f37' };
+  // The terminal is always dark: the graphite of the iPhone application.
+  const THEME = { background: '#141619', foreground: '#eceae8', cursor: '#6f9cff', selectionBackground: '#363940' };
   const LIMIT_CODE = 4029;
 
   let host = $state<HTMLDivElement | null>(null);
@@ -43,7 +43,7 @@
     const as = user;
     if (!host) return;
     if (!embedded) document.title = `${t('term.title')} · ${title}`;
-    const term = new Terminal({ fontFamily: '"Medeo Mono", ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: THEME, scrollback: 5000 });
+    const term = new Terminal({ fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: THEME, scrollback: 5000 });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host);

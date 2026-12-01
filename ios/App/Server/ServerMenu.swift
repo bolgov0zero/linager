@@ -25,6 +25,15 @@ struct ServerMenu: View {
             }
             .padding(.horizontal, 4).padding(.top, 4)
 
+            Button { shell.closePage(keepMenu: true) } label: {
+                HStack(spacing: 14) {
+                    Icon("left", 20).foregroundStyle(Theme.accentT)
+                    Text("srv.backToList").font(.ub(16.5)).foregroundStyle(Theme.fg)
+                    Spacer()
+                }
+                .padding(.horizontal, 12).frame(height: 46).contentShape(Rectangle())
+            }
+            .buttonStyle(SoftPress(radius: 15))
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(groups.indices, id: \.self) { i in
@@ -41,15 +50,6 @@ struct ServerMenu: View {
             .scrollIndicators(.hidden)
             .frame(maxHeight: .infinity, alignment: .top)
 
-            Button { shell.closePage() } label: {
-                HStack(spacing: 14) {
-                    Icon("left", 20).foregroundStyle(Theme.accentT)
-                    Text("srv.backToList").font(.ub(16.5)).foregroundStyle(Theme.fg)
-                    Spacer()
-                }
-                .padding(.horizontal, 12).frame(height: 46).contentShape(Rectangle())
-            }
-            .buttonStyle(SoftPress(radius: 15))
             ToolsRow()
         }
     }

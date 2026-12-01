@@ -1951,6 +1951,7 @@
   "st.security.invalidPassword": "Invalid password",
   "st.settings.section.connection": "Connection",
   "st.settings.title": "Settings",
+  "st.settings.fontLicense": "Ubuntu typeface · Ubuntu Font Licence 1.0 (the text of the licence is kept next to the fonts)",
   "st.settings.nav": "Settings sections",
   "st.settings.section.profile": "Profile",
   "st.settings.section.users": "Users",

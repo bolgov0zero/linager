@@ -62,6 +62,8 @@ enum Theme {
     // MARK: motion
 
     /// The menu and the main block: one spring for opening, closing and the rest of a drag.
+    /// The colour of the system keyboard (the strip behind its rounded corners is of it).
+    static let keyboard = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: 0x2B2B2E) : UIColor(rgb: 0xD1D3D7) })
     static let drawer = Animation.spring(response: 0.42, dampingFraction: 0.86)
     static let snap = Animation.spring(response: 0.34, dampingFraction: 0.82)
     static let quick = Animation.easeOut(duration: 0.18)

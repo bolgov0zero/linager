@@ -73,10 +73,6 @@ struct SwipeRow<Content: View>: View {
     var body: some View {
         let picked = selection.on && selection.contains(id)
         ZStack(alignment: .trailing) {
-            RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous).fill(Theme.accent)
-                .overlay(alignment: .trailing) { Icon(icon, 22).foregroundStyle(Theme.onAccent).padding(.trailing, 18) }
-                .opacity(dragging ? 1 : 0)
-
             content()
                 // a swipe in progress (and the moment after it) is not a tap on the record
                 .allowsHitTesting(!selection.on && !dragging)
@@ -86,6 +82,12 @@ struct SwipeRow<Content: View>: View {
                 }
                 .background(RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous).fill(picked || dragging ? Theme.sel : Color.clear))
                 .offset(x: dx)
+        }
+        // the underlay is a background: it takes the size of the record and never makes the record taller than it is
+        .background(alignment: .trailing) {
+            RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous).fill(Theme.accent)
+                .overlay(alignment: .trailing) { Icon(icon, 22).foregroundStyle(Theme.onAccent).padding(.trailing, 18) }
+                .opacity(dragging ? 1 : 0)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous))
         .padding(.horizontal, 8)

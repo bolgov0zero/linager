@@ -49,6 +49,14 @@ struct HPan: UIGestureRecognizerRepresentable {
             let dx = abs(v.x) > 1 ? v.x : t.x
             let dy = abs(v.y) > 1 ? v.y : t.y
             guard abs(dx) > abs(dy) * 1.2 else { return false }
+            // a finger on something that scrolls sideways (the path of the files, a row of chips) scrolls it, and moves nothing else
+            if let view = p.view, let hit = view.hitTest(p.location(in: view), with: nil) {
+                var v: UIView? = hit
+                while let cur = v, cur !== view {
+                    if let s = cur as? UIScrollView, s.contentSize.width > s.bounds.width + 1 { return false }
+                    v = cur.superview
+                }
+            }
             switch direction {
             case .left: return dx < 0
             case .right: return dx > 0

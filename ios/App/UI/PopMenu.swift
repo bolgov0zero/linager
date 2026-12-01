@@ -186,3 +186,21 @@ struct PopRowLabel: View {
 struct PopGap: View {
     var body: some View { Color.clear.frame(height: 8) }
 }
+
+/// Scrolling content in a menu that is as tall as the content, up to a limit (then it scrolls). The height of the content is measured, so the
+/// menu does not stretch to the limit the way a bare ScrollView does.
+struct FitScroll<Content: View>: View {
+    var maxHeight: CGFloat = 460
+    @ViewBuilder let content: () -> Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            content()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: height > 0 ? min(height, maxHeight) : 60)
+    }
+}

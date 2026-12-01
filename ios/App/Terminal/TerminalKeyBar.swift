@@ -145,7 +145,6 @@ struct TerminalKeyBar: View {
             .accessibilityLabel(Text("key.hide"))
         }
         .frame(height: KeyBarInputView.height)
-        .background(Theme.bg)
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
@@ -169,7 +168,7 @@ final class KeyBarInputView: UIInputView {
     @MainActor init(terminal: TerminalView) {
         model = KeyBarModel(terminal: terminal)
         host = UIHostingController(rootView: TerminalKeyBar(model: model))
-        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: Self.height), inputViewStyle: .default)
+        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: Self.height), inputViewStyle: .keyboard)
         allowsSelfSizing = true
         // the bar stands right on the keyboard: the home indicator below is not its own room
         host.safeAreaRegions = []

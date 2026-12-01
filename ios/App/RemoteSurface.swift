@@ -518,6 +518,8 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     var smartDashesType: UITextSmartDashesType { get { .no } set {} }
     var smartInsertDeleteType: UITextSmartInsertDeleteType { get { .no } set {} }
     var keyboardType: UIKeyboardType { get { .default } set {} }
+    /// The keyboard is of the theme of the application (its bar over it is).
+    var keyboardAppearance: UIKeyboardAppearance = .default
 
     func toggleKeyboard() {
         if isFirstResponder { resignFirstResponder() } else { becomeFirstResponder() }
@@ -610,6 +612,7 @@ struct RemoteSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> RemoteSurfaceView {
         let v = RemoteSurfaceView(frame: .zero)
         v.model = model
+        v.keyboardAppearance = context.environment.colorScheme == .dark ? .dark : .light
         v.setAccessory(keyBar())
         model.onFrame = { [weak v] image, size in v?.setImage(image, size: size) }
         return v
@@ -619,6 +622,7 @@ struct RemoteSurface: UIViewRepresentable {
         if v.zoom != zoom { v.zoom = zoom }
         v.touchMode = touch
         v.selectMode = select
+        v.keyboardAppearance = context.environment.colorScheme == .dark ? .dark : .light
         if keyboard != v.isFirstResponder {
             if keyboard { _ = v.becomeFirstResponder() } else { _ = v.resignFirstResponder() }
         }

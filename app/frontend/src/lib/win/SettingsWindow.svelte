@@ -48,6 +48,7 @@
       <button class="sn" type="button" aria-current={current === s.id} onclick={() => (section = s.id)}><Icon name={s.icon} size={15} /><span>{t(`st.settings.section.${s.id}`)}</span></button>
     {/each}
     <div class="set-foot">w/ ❤️ by bolgov0zero</div>
+    <div class="set-lic">{t('st.settings.fontLicense')}</div>
   </nav>
   <div class="set-body">
     {#if lost}<div class="err" role="alert" style="margin-bottom:12px">{t('st.settings.lost')}</div>{/if}

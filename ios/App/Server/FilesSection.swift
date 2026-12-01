@@ -66,7 +66,6 @@ struct FilesSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     InlineSearch(text: $query, prompt: "srv.files.search").padding(.bottom, 4)
                     if list != nil {
-                        if !selection.on && !entries.isEmpty { SwipeHint() }
                         if entries.isEmpty {
                             EmptyNote(icon: query.isEmpty ? "folder" : "search", title: query.isEmpty ? "srv.files.empty" : "ui.noResults")
                         } else {
@@ -140,8 +139,8 @@ struct FilesSection: View {
         Button {
             if e.isFolder {
                 go(FilePath.child(folder, e.name))
-            } else if e.kind == .file {
-                // a file opens in the editor at once (what is not text says so there)
+            } else if e.isEditable {
+                // a file that can be text opens in the editor at once; an archive, a picture, a program is downloaded and shown instead
                 editing = PathItem(path: FilePath.child(folder, e.name))
             } else {
                 Task { await open(e, share: false) }
@@ -263,7 +262,7 @@ struct FilesSection: View {
             permissions = PathItem(path: FilePath.child(folder, e.name))
         }
         let edit = PanelAction(icon: "pencil", title: L("srv.files.edit"), single: true) { ids in
-            guard let e = picked(ids).first, e.kind == .file else { return }
+            guard let e = picked(ids).first, e.isEditable else { return }
             finish()
             editing = PathItem(path: FilePath.child(folder, e.name))
         }

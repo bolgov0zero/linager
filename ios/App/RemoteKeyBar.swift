@@ -62,7 +62,6 @@ struct RemoteKeyBar: View {
         }
         .padding(.horizontal, side)
         .frame(maxHeight: .infinity)
-        .background(Theme.bg)
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
@@ -87,7 +86,7 @@ final class GlassAccessoryView<Content: View>: UIInputView {
 
     @MainActor init(content: Content) {
         host = UIHostingController(rootView: content)
-        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: Self.height), inputViewStyle: .default)
+        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: Self.height), inputViewStyle: .keyboard)
         allowsSelfSizing = true
         // the bar stands right on the keyboard: the home indicator below is not its own room (it would lift the glass by that much)
         host.safeAreaRegions = []

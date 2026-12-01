@@ -168,4 +168,4 @@ Go, один бинарник `linager` (`server`, `agent`, `install`, `update`,
 
 ## Лицензия
 
-[Apache-2.0](LICENSE). Шрифты Medeo под SIL OFL 1.1 ([docs/design/mockup/fonts/](docs/design/mockup/fonts/)).
+[Apache-2.0](LICENSE). Шрифты Ubuntu под Ubuntu Font Licence 1.0 ([app/frontend/public/fonts/UFL.txt](app/frontend/public/fonts/UFL.txt)).

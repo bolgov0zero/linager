@@ -139,11 +139,7 @@ private struct SnippetsPop: View {
                 .padding(14).frame(maxWidth: .infinity)
             case .loaded(let list):
                 // the menu is as tall as its snippets; with very many of them it scrolls
-                ViewThatFits(in: .vertical) {
-                    snippetList(list)
-                    ScrollView { snippetList(list) }.scrollIndicators(.hidden)
-                }
-                .frame(maxHeight: 420)
+                FitScroll(maxHeight: 420) { snippetList(list) }
             }
         }
         .environment(picks)
@@ -209,6 +205,8 @@ struct TerminalRepresentable: UIViewRepresentable {
         v.nativeForegroundColor = Self.foreground(dark: dark)
         // our own key bar instead of the stock one of the emulator: the look of the rest of the application
         v.inputAccessoryView = KeyBarInputView(terminal: v)
+        // the keyboard is of the theme of the application, as the bar over it is
+        v.keyboardAppearance = dark ? .dark : .light
         context.coordinator.terminal = v
         model.attach { [weak v] bytes in v?.feed(byteArray: bytes[...]) }
 
@@ -224,6 +222,7 @@ struct TerminalRepresentable: UIViewRepresentable {
     func updateUIView(_ v: TerminalView, context: Context) {
         v.nativeBackgroundColor = Self.background(dark: dark)
         v.nativeForegroundColor = Self.foreground(dark: dark)
+        v.keyboardAppearance = dark ? .dark : .light
         // the keyboard comes up as soon as the view is on the screen
         if v.window != nil, !context.coordinator.focused {
             context.coordinator.focused = true

@@ -159,8 +159,9 @@ struct MetricChart: View {
                 }
             }
             .chartXSelection(value: $shared)
-            .chartYScale(domain: 0...yTop)
-            .chartXScale(domain: xDomain)
+            .chartYScale(domain: 0...yTop, range: .plotDimension(padding: 2))
+            // the ends of the line (and its width) stay inside the frame of the plot
+            .chartXScale(domain: xDomain, range: .plotDimension(padding: 3))
             // the grid is drawn inside the plot (below), not by the axes: the lines of an axis run on past the frame to its labels
             .chartXAxis {
                 AxisMarks(values: xTicks) { _ in

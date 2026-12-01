@@ -295,6 +295,30 @@ public struct FileEntry: Decodable, Hashable, Sendable, Identifiable {
 
     public var isFolder: Bool { kind == .dir }
 
+    /// The most the agent reads into the text editor (1 MiB).
+    public static let editLimit: Int64 = 1 << 20
+
+    /// The extensions of files that are not text: archives, images, sound and video, documents, programs, databases, fonts, keys and images of disks.
+    private static let notText: Set<String> = [
+        "zip", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "7z", "rar", "tar", "zst", "lz", "lz4", "lzma", "z", "cab", "deb", "rpm", "apk", "ipa", "msi", "dmg", "iso", "img",
+        "qcow", "qcow2", "vmdk", "vdi", "vhd", "vhdx", "squashfs", "jar", "war", "ear", "whl", "egg",
+        "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "ico", "icns", "tif", "tiff", "psd", "raw", "cr2", "nef", "avif",
+        "mp3", "mp4", "m4a", "m4v", "mov", "avi", "mkv", "wav", "flac", "ogg", "oga", "ogv", "opus", "webm", "wmv", "wma", "aac", "mpg", "mpeg", "3gp",
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "pages", "numbers", "key", "epub",
+        "bin", "exe", "dll", "so", "dylib", "o", "a", "lib", "obj", "class", "pyc", "pyo", "wasm", "elf", "ko", "dat", "core", "swp",
+        "db", "sqlite", "sqlite3", "mdb", "ldb", "lmdb", "mdf", "frm", "ibd", "dump",
+        "ttf", "otf", "woff", "woff2", "eot",
+        "p12", "pfx", "der", "jks", "keystore", "lvault", "gpg", "kdbx",
+    ]
+
+    /// Whether the file can be edited as text: a regular file within the limit of the editor whose extension is not one of a file that is not text.
+    /// What the name does not tell (a file with an unknown extension) is judged by the agent when it reads it.
+    public var isEditable: Bool {
+        guard kind == .file, size <= Self.editLimit else { return false }
+        let ext = (name as NSString).pathExtension.lowercased()
+        return ext.isEmpty || !Self.notText.contains(ext)
+    }
+
     enum CodingKeys: String, CodingKey {
         case name, type, size, owner, group, mtime
         case modeStr = "mode_str"

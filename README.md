@@ -168,4 +168,4 @@ Go, a single `linager` binary (`server`, `agent`, `install`, `update`, `backup`,
 
 ## License
 
-[Apache-2.0](LICENSE). The Medeo fonts are under SIL OFL 1.1 ([docs/design/mockup/fonts/](docs/design/mockup/fonts/)).
+[Apache-2.0](LICENSE). The Ubuntu fonts are under the Ubuntu Font Licence 1.0 ([app/frontend/public/fonts/UFL.txt](app/frontend/public/fonts/UFL.txt)).

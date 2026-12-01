@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+- Change (desktop application): **the look of the iPhone application**: the themes are now "Milk" (light) and "Graphite" (dark) with the same palette (`app/frontend/src/app.css` and `ios/App/UI/Theme.swift` hold the same numbers), the buttons of the accent are flat, and the terminal stays dark in the graphite of the phone. The accent in the dark theme is the lighter blue with dark text on it.
+- Change (desktop application, iPhone application): **the typeface is Ubuntu** (Ubuntu and Ubuntu Mono, Ubuntu Font Licence 1.0) instead of Medeo Sans and Medeo Mono; the fonts are kept in the application with the text of the licence (`app/frontend/public/fonts/UFL.txt`), and Settings of the desktop application name the licence under the copyright in the sidebar. The Medeo fonts are removed from the application.
+- Change (desktop application, iPhone application): **one file of icons for both**: `docs/design/icons/icons.json` (Lucide, ISC) with the glyphs of the iPhone application as the model, and the generator `docs/design/icons/gen.py` that writes `app/frontend/src/lib/icons.ts` and the asset set of the iPhone application (`ios/tools/gen_icons.py` calls it). The stroke of the desktop icons is 1.8 like on the phone; the 5 icons of the desktop that kept a nested `<svg>` are cleaned.
+- Fix (iPhone application): the menus of the snippets and of the keys are as tall as their content (they were stretched); the bar of keys over the keyboard takes the backdrop of the system keyboard and the keyboard follows the theme of the application; in Files a tap opens the editor only for a file that can be text (archives, pictures, programs, files above 1 MiB are downloaded and shown), several files can be picked, and the hint of the swipe is gone; the charts keep the line and the grid inside the frame; a swipe on the path of the files no longer drags the page; "All servers" in the menu of a page stays on top of the sections and keeps the menu open; the folders open in the menu are remembered.
+
 ## 1.6.0
 
 The stable release of the 1.6.0 line: it gathers everything of 1.6.0-beta.1 to beta.6 (see the sections below) and the new iPhone application.

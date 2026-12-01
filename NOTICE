@@ -1,8 +1,9 @@
 Linager
 Copyright 2026 bolgov0zero
 
-This product includes the Medeo Mono and Medeo Pixel fonts, licensed under
-the SIL Open Font License 1.1. See docs/design/mockup/fonts/LICENSE-Medeo-OFL.txt.
+This product includes the Ubuntu and Ubuntu Mono fonts, licensed under the
+Ubuntu Font Licence 1.0. See app/frontend/public/fonts/UFL.txt and ios/App/Fonts/UFL.txt.
+The icons are from Lucide (https://lucide.dev), ISC licence.
 
 This product includes icons from Pixelarticons 2.4.2 (https://pixelarticons.com), licensed under the MIT License.
 See web/src/lib/ui/pixelarticons-LICENSE.txt.

@@ -131,4 +131,18 @@ struct WebHeadTests {
             #expect(s.fitting.map(\.id) == ["a"])
         }
     }
+
+    @Test func onlyWhatCanBeTextIsEditable() {
+        func entry(_ name: String, _ size: Int64 = 100, kind: FileEntry.Kind = .file) -> FileEntry { FileEntry(name: name, kind: kind, size: size) }
+        #expect(entry("nginx.conf").isEditable)
+        #expect(entry("Makefile").isEditable)
+        #expect(entry(".bashrc").isEditable)
+        #expect(entry("notes.unknown").isEditable)
+        #expect(entry("logo.svg").isEditable)
+        #expect(entry("backup.tar.gz").isEditable == false)
+        #expect(entry("photo.JPG").isEditable == false)
+        #expect(entry("app.bin").isEditable == false)
+        #expect(entry("big.log", 2_000_000).isEditable == false)
+        #expect(entry("etc", kind: .dir).isEditable == false)
+    }
 }

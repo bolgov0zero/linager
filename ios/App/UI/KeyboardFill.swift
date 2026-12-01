@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The system keyboard has rounded top corners, and under the bar of keys that stands on it they leave two small gaps where the screen behind shows
-/// through. This fills the strip under the bar with the colour of the bar, behind the keyboard, so that the bar seems to reach under the corners.
+/// through. This fills the strip under the bar with the colour of the keyboard, behind the keyboard, so that the bar seems to reach under the corners.
 private struct KeyboardCornerFill: ViewModifier {
     /// The height of the bar of keys (it is part of the frame the keyboard reports).
     let barHeight: CGFloat
@@ -13,7 +13,7 @@ private struct KeyboardCornerFill: ViewModifier {
             .overlay {
                 GeometryReader { g in
                     if let edge {
-                        Theme.bg
+                        Theme.keyboard
                             .frame(width: g.size.width, height: 120)
                             .position(x: g.size.width / 2, y: edge + 60)
                             .transition(.opacity)

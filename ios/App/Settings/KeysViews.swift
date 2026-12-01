@@ -253,11 +253,7 @@ struct KeysPop<Row: View>: View {
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 6)
             // it grows with the keys, and scrolls when they are more than the screen has room for
-            ViewThatFits(in: .vertical) {
-                content
-                ScrollView { content }.scrollIndicators(.hidden)
-            }
-            .frame(maxHeight: 460)
+            FitScroll { content }
         }
     }
 

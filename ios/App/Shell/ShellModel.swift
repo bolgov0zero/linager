@@ -221,7 +221,15 @@ final class ShellModel {
         }
     }
 
-    func closePage() {
+    /// Back to the list of servers. `keepMenu`: the menu stays open (the button of the menu of the page), and shows the menu of the list.
+    func closePage(keepMenu: Bool = false) {
+        if keepMenu {
+            withAnimation(Theme.quick) {
+                pageID = nil
+                page = nil
+            }
+            return
+        }
         change {
             pageID = nil
             page = nil
