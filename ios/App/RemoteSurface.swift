@@ -12,7 +12,7 @@ enum RemoteTouchMode: String { case direct, pad }
 /// it moves by the finger and a tap clicks where the pointer is. A second tap that is held (a tap and at once a press) holds the left button
 /// while the finger moves: a window is moved, a text is selected; lifted at once it is the second click of a double click. A long press is the
 /// right button, and so is a tap of two fingers. Two fingers scroll the page (the wheel), or move a picture that is larger than the screen.
-/// A pinch zooms.
+/// A pinch zooms; the two fingers are told apart by the whole gesture, so that fingers that go side by side only scroll.
 final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     weak var model: RemoteModel?
 
@@ -43,6 +43,10 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     private var accessory: UIView?
     private var pinchStart: (scale: CGFloat, anchor: CGPoint)?
+    /// Two fingers are either a scroll or a zoom, never both: the whole gesture is judged (LinagerKit/TwoFingerGesture.swift) and the choice stays until the fingers are lifted.
+    private var arbiter = TwoFingerArbiter()
+    /// The scale of the recognizer of the pinch at the moment the choice was a zoom: what it counted before that does not zoom the picture.
+    private var pinchBase: CGFloat?
     private var lastMoveSent = CGPoint(x: -1, y: -1)
     private var pendingMove: CGPoint?
     private var lastMoveTime: TimeInterval = 0
@@ -335,6 +339,7 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         if down.count > 1 {
             // a second finger: this is a scroll, a pinch or a tap of two; the one finger is over
             multi = true
+            if down.count == 2 { arbiter.reset(); pinchBase = nil }
             if var t = track {
                 t.hold?.cancel()
                 if t.buttonDown { releaseButton() }
@@ -447,13 +452,23 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         model?.send(.button(0, down: false, x: Int(pointer.x), y: Int(pointer.y)))
     }
 
+    /// Feeds the two fingers of a recognizer to the arbiter: the distance between them and their centre.
+    @discardableResult
+    private func arbitrate(_ g: UIGestureRecognizer) -> TwoFingerArbiter.Mode {
+        guard g.numberOfTouches >= 2 else { return arbiter.mode }
+        let p = g.location(ofTouch: 0, in: self), q = g.location(ofTouch: 1, in: self)
+        return arbiter.update(distance: Double(hypot(p.x - q.x, p.y - q.y)), x: Double((p.x + q.x) / 2), y: Double((p.y + q.y) / 2))
+    }
+
     @objc private func twoFingerPan(_ g: UIPanGestureRecognizer) {
         switch g.state {
         case .began:
             wheelRest = .zero
+            arbitrate(g)
         case .changed:
             let t = g.translation(in: self)
-            g.setTranslation(.zero, in: self)
+            g.setTranslation(.zero, in: self) // what moved before the choice is let go: a scroll begins where it was told
+            guard arbitrate(g) == .scroll else { return }
             let a = area, s = scale
             let overflowX = pictureSize.width * s > a.width + 1, overflowY = pictureSize.height * s > a.height + 1
             // what does not fit moves the picture, what does fit is the wheel of the mouse
@@ -483,14 +498,24 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         case .began:
             let s = scale
             pinchStart = (s, CGPoint(x: (c.x - picture.frame.minX) / s, y: (c.y - picture.frame.minY) / s))
+            pinchBase = nil
+            arbitrate(g)
         case .changed:
-            guard let st = pinchStart else { return }
-            let s = max(minScale, min(8, st.scale * g.scale))
+            // two fingers that go in parallel are a scroll: the picture is zoomed only when the gesture was told to be a zoom, from that moment on
+            guard arbitrate(g) == .zoom else { return }
+            if pinchBase == nil {
+                pinchBase = g.scale
+                let s = scale
+                pinchStart = (s, CGPoint(x: (c.x - picture.frame.minX) / s, y: (c.y - picture.frame.minY) / s))
+            }
+            guard let st = pinchStart, let base = pinchBase, base > 0 else { return }
+            let s = max(minScale, min(8, st.scale * g.scale / base))
             userScale = s
             manualOrigin = CGPoint(x: c.x - st.anchor.x * s, y: c.y - st.anchor.y * s)
             layoutPicture(animated: false)
         case .ended, .cancelled:
             pinchStart = nil
+            pinchBase = nil
             // a pinch back to the whole picture is the "fit" again
             if let s = userScale, abs(s - baseScale) < 0.02 { userScale = nil; manualOrigin = nil; layoutPicture(animated: true) }
         default: break

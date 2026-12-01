@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix (iPhone application): **two fingers that go side by side scroll the remote screen and no longer zoom it** (the Assistant and the remote desktop). The recognizer of the pinch began at the first point of a scroll, because the fingers never go exactly in parallel, and the picture was scaled as the page was scrolled. The whole gesture is judged now (`TwoFingerArbiter` in LinagerKit): after about 8 points of the move the choice is made once, a scroll when the centre of the fingers moved more than the distance between them changed and a zoom otherwise, and it stays until the fingers are lifted. The zoom itself is as it was (a pinch, the scale from 'fit the screen' to 8 times).
+
 ## 1.7.0
 
 - Change (desktop application): **the look of the iPhone application**: the themes are now "Milk" (light) and "Graphite" (dark) with the same palette (`app/frontend/src/app.css` and `ios/App/UI/Theme.swift` hold the same numbers), the buttons of the accent are flat, and the terminal stays dark in the graphite of the phone. The accent in the dark theme is the lighter blue with dark text on it.
