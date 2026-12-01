@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1
+
+- Fix (iPhone application, build): the release of 1.9.0 had no IPA, because a test of the model of the keyboard failed on the build server: the tests shared the copy of the keyboard that the model keeps in the defaults of the phone. The copy is kept in defaults that a test replaces now (`AppModel(keyboardCache:)`); the application itself is as in 1.9.0.
+
 ## 1.9.0
 
 - New (iPhone application, server): **the extra keyboard of the terminal, the Assistant and RDP.** The menu of the Settings has "Keyboard": three blocks of 4 keys stand on the bar over the keyboard, chosen from 17 presets and from the blocks of the person (up to 40, a name and 4 keys); held upright two blocks are seen and the third scrolls sideways, held sideways all three are seen, and the two buttons of the bar stand still. The button of the bar opens the full set of the keys (by groups, scrolling) in the place of the keyboard of the system, and the same button brings the keyboard back. New keys: Enter and Backspace, Copy and Paste (from the clipboard), sticky Alt and Shift, Shift+Tab, the combinations `^R ^W ^K ^B ^X ^O` and `M-b`, `M-f`, and the signs `( ) ? , .`. The blocks and the choice belong to the account: the server keeps them (`GET` and `PUT /api/keyboard`, the table `user_keyboard`, migration 00036, no entry in the audit journal), and every phone of the person shows the same; a copy on the phone keeps the bar right without the server. The Assistant and RDP have the same bar and the same full set instead of their own key bar (the keys go as keys of Windows, `^C` and `M-b` as Ctrl+C and Alt+B, "Copy" and "Paste" as Ctrl+C and Ctrl+V; Win and Ins are in the catalog). The server takes a document with up to three places on the bar (two of the earlier build are still taken). LinagerKit: `Keyboard.swift` (`KeyboardCatalog`, `KeyboardDoc`, `KeyboardSet`), two calls of `LinagerAPI`. Two icons are added to `icons.json` (`corner-down-left`, `delete`).
