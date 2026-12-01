@@ -141,7 +141,8 @@ private struct Rig {
         snaps = MemorySnapshotStore()
         let fake = api
         model = AppModel(store: store, snapshots: snaps, makeClient: { _ in fake }, probe: probe,
-                         now: { Date(timeIntervalSince1970: 1_000_000) }, liveDelay: liveDelay, retryDelay: .milliseconds(30), waitDelay: .milliseconds(20))
+                         now: { Date(timeIntervalSince1970: 1_000_000) }, liveDelay: liveDelay, retryDelay: .milliseconds(30), waitDelay: .milliseconds(20),
+                         keyboardCache: UserDefaults(suiteName: "linager.tests." + UUID().uuidString) ?? .standard)
     }
 
     /// The persisting of the session runs in a task of its own.

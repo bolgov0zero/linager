@@ -55,6 +55,8 @@ public final class AppModel {
     /// The extra keyboard of the account: what the server keeps, or its last copy while the server is out of reach.
     public private(set) var keyboard: KeyboardDoc = .empty
     private var keyboardLoaded = false
+    /// Where the last copy of the keyboard is kept (the defaults of the phone; a test brings its own).
+    private let keyboardCache: UserDefaults
     /// True until the first answer (or the first failure) of the dashboard.
     public private(set) var loading = false
     /// The server cannot be reached: what is shown comes from the last answer.
@@ -96,7 +98,9 @@ public final class AppModel {
                 liveDelay: Duration = .seconds(1),
                 retryDelay: Duration = .seconds(3),
                 waitDelay: Duration = .seconds(3),
-                flagsEvery: Duration = .seconds(30)) {
+                flagsEvery: Duration = .seconds(30),
+                keyboardCache: UserDefaults = .standard) {
+        self.keyboardCache = keyboardCache
         self.flagsEvery = flagsEvery
         self.store = store
         self.snapshots = snapshots
@@ -544,7 +548,7 @@ public final class AppModel {
 
     /// Reads the keyboard of the account: the last copy at once (so the bar is right before the server answers, and without it), then the server's.
     public func loadKeyboard() async {
-        if keyboard == .empty, let data = UserDefaults.standard.data(forKey: keyboardCacheKey), let cached = try? JSONDecoder().decode(KeyboardDoc.self, from: data) {
+        if keyboard == .empty, let data = keyboardCache.data(forKey: keyboardCacheKey), let cached = try? JSONDecoder().decode(KeyboardDoc.self, from: data) {
             keyboard = cached
         }
         guard let client else { return }
@@ -568,7 +572,7 @@ public final class AppModel {
     }
 
     private func cacheKeyboard() {
-        if let data = try? JSONEncoder().encode(keyboard) { UserDefaults.standard.set(data, forKey: keyboardCacheKey) }
+        if let data = try? JSONEncoder().encode(keyboard) { keyboardCache.set(data, forKey: keyboardCacheKey) }
     }
 
     /// Marks a server for a way to open it (or takes the mark off) and updates the list at once.
