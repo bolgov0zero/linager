@@ -2,106 +2,87 @@ import LinagerKit
 import SwiftUI
 import UIKit
 
-/// The keys of the remote keyboard that the keyboard of the phone does not have: the same flat bar as the key bar of the terminal. Ctrl, Alt
-/// and Win are sticky (they hold for the next key).
-struct RemoteKeyBar: View {
-    let model: RemoteModel
-    let onHide: () -> Void
+/// The extra keyboard for the remote screens (the Assistant and the remote desktop): the same bar and the same full set as the terminal's
+/// (ExtraKeyboard.swift, the blocks of the account), and what a key sends is the keys of Windows. Ctrl, Alt, Shift and Win are sticky (they hold
+/// for the next key); the combinations (`^C`, `M-b`) go as Ctrl+letter and Alt+letter, which is what they mean on the computer; "Copy" and "Paste"
+/// are Ctrl+C and Ctrl+V there.
+@MainActor
+final class RemoteKeyHost: ExtraKeyHost {
+    private let remote: RemoteModel
+    private let onHide: () -> Void
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
 
-    var body: some View {
-        GeometryReader { g in bar(side: sideMargin(width: g.size.width)) }
-            .frame(height: GlassAccessoryView<RemoteKeyBar>.height)
+    init(remote: RemoteModel, onHide: @escaping () -> Void) {
+        self.remote = remote
+        self.onHide = onHide
+        KeyboardMetrics.observe()
     }
 
-    /// The room at the sides. In portrait a small one. In landscape the keyboard keeps its letters between the notch (and the home bar) and
-    /// the side keys (the globe, the microphone): the bar stands over the letters only, not under the Dynamic Island.
-    private func sideMargin(width: CGFloat) -> CGFloat {
-        width > 600 ? width * 0.13 : 10
-    }
+    var barBlocks: [KeyboardBlock] { remote.extraBar }
+    var fullOpen: Bool { remote.fullKeys }
 
-    private func bar(side: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    press(.word("esc"), "key.esc", ScanCodes.esc)
-                    sticky("ctrl", "key.ctrl", .ctrl)
-                    sticky("alt", "key.alt", .alt)
-                    sticky("win", "key.win", .win)
-                    press(.word("tab"), "key.tab", ScanCodes.tab)
-                    divider
-                    press(.icon("left"), "key.left", ScanCodes.left, repeats: true)
-                    press(.icon("down"), "key.down", ScanCodes.down, repeats: true)
-                    press(.icon("up"), "key.up", ScanCodes.up, repeats: true)
-                    press(.icon("right"), "key.right", ScanCodes.right, repeats: true)
-                    divider
-                    ForEach(Array("~|/-\\`[]{}<>&*=+%$#@!^_:;\"'".enumerated()), id: \.offset) { _, c in
-                        KeyCap(face: .mono(String(c)), label: LocalizedStringKey(String(c))) { model.typeText(String(c)) }
-                    }
-                    divider
-                    press(.word("home"), "key.home", ScanCodes.home)
-                    press(.word("end"), "key.end", ScanCodes.end)
-                    press(.word("pgup"), "key.pgup", ScanCodes.pageUp)
-                    press(.word("pgdn"), "key.pgdn", ScanCodes.pageDown)
-                    press(.word("ins"), "key.ins", ScanCodes.insert)
-                    press(.word("del"), "key.del", ScanCodes.delete)
-                    divider
-                    ForEach(1...12, id: \.self) { n in
-                        KeyCap(face: .word("F\(n)"), label: LocalizedStringKey("F\(n)")) {
-                            if let k = ScanCodes.function(n) { model.press(k) }
-                        }
-                    }
-                }
-                .padding(.horizontal, 6)
-            }
-            Rectangle().fill(Theme.line).frame(width: 1, height: 22)
-            Button(action: onHide) {
-                Icon("down", 20).foregroundStyle(Theme.fg2).frame(width: 46, height: 40).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("key.hide"))
+    func isActive(_ id: String) -> Bool {
+        switch id {
+        case "ctrl": remote.modifiers.contains(.ctrl)
+        case "alt": remote.modifiers.contains(.alt)
+        case "shift": remote.modifiers.contains(.shift)
+        case "win": remote.modifiers.contains(.win)
+        default: false
         }
-        .padding(.horizontal, side)
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
-    private var divider: some View {
-        Rectangle().fill(Theme.line).frame(width: 1, height: 20).padding(.horizontal, 4)
+    func isAvailable(_ id: String) -> Bool { true }
+
+    func toggleFull() {
+        haptic.impactOccurred()
+        remote.fullKeys.toggle()
     }
 
-    private func press(_ face: KeyCap.Face, _ label: LocalizedStringKey, _ key: KeyStroke, repeats: Bool = false) -> some View {
-        KeyCap(face: face, repeats: repeats, label: label) { model.press(key) }
+    func hideKeyboard() {
+        remote.fullKeys = false
+        onHide()
     }
 
-    private func sticky(_ word: String, _ label: LocalizedStringKey, _ m: AssistModifiers) -> some View {
-        KeyCap(face: .word(word), active: model.modifiers.contains(m), label: label) { model.toggle(m) }
+    func press(_ id: String) {
+        haptic.impactOccurred()
+        switch id {
+        case "ctrl": remote.toggle(.ctrl)
+        case "alt": remote.toggle(.alt)
+        case "shift": remote.toggle(.shift)
+        case "win": remote.toggle(.win)
+        case "esc": remote.press(ScanCodes.esc)
+        case "tab": remote.press(ScanCodes.tab)
+        case "stab": remote.shortcut(ScanCodes.tab, with: [.shift], label: "Shift+Tab")
+        case "enter": remote.press(ScanCodes.enter)
+        case "bksp": remote.press(ScanCodes.backspace)
+        case "left": remote.press(ScanCodes.left)
+        case "right": remote.press(ScanCodes.right)
+        case "up": remote.press(ScanCodes.up)
+        case "down": remote.press(ScanCodes.down)
+        case "home": remote.press(ScanCodes.home)
+        case "end": remote.press(ScanCodes.end)
+        case "pgup": remote.press(ScanCodes.pageUp)
+        case "pgdn": remote.press(ScanCodes.pageDown)
+        case "ins": remote.press(ScanCodes.insert)
+        case "del": remote.press(ScanCodes.delete)
+        case "copy": letter("c", with: .ctrl, label: "Ctrl+C")
+        case "paste": letter("v", with: .ctrl, label: "Ctrl+V")
+        case "ab": letter("b", with: .alt, label: "Alt+B")
+        case "af": letter("f", with: .alt, label: "Alt+F")
+        default:
+            if id.count == 2, id.hasPrefix("c"), let ch = id.last, "adeklorwxbczu".contains(ch) {
+                letter(String(ch), with: .ctrl, label: "Ctrl+" + String(ch).uppercased())
+            } else if id.hasPrefix("f"), let n = Int(id.dropFirst()), let k = ScanCodes.function(n) {
+                remote.press(k)
+            } else {
+                remote.typeText(id)
+            }
+        }
     }
-}
 
-/// A SwiftUI bar as the accessory of a keyboard: it stands right on the keyboard.
-final class GlassAccessoryView<Content: View>: UIInputView {
-    static var height: CGFloat { 46 }
-
-    private let host: UIHostingController<Content>
-
-    @MainActor init(content: Content) {
-        host = UIHostingController(rootView: content)
-        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: Self.height), inputViewStyle: .keyboard)
-        allowsSelfSizing = true
-        // the bar stands right on the keyboard: the home indicator below is not its own room (it would lift the glass by that much)
-        host.safeAreaRegions = []
-        host.view.backgroundColor = .clear
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(host.view)
-        NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
-            host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
-            host.view.topAnchor.constraint(equalTo: topAnchor),
-            host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+    /// A key of a letter with a modifier, whatever else is held.
+    private func letter(_ l: String, with m: AssistModifiers, label: String) {
+        guard let c = l.first, let k = ScanCodes.stroke(for: c) else { return }
+        remote.shortcut(k, with: m, label: label)
     }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: Self.height) }
 }

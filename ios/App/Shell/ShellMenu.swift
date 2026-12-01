@@ -186,7 +186,8 @@ extension ShellMenu {
         let admin = model.session?.role == "admin"
         VStack(alignment: .leading, spacing: 1) {
             Caption("menu.settings.app").padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
-            settingsRow(icon: "sliders", title: "menu.settings.main", on: shell.settingsPage == nil || !SettingsPage.server.contains(shell.settingsPage!), dot: false) { shell.settingsPage = nil }
+            settingsRow(icon: "sliders", title: "menu.settings.main", on: shell.settingsPage == nil || !(SettingsPage.server + [.keyboard]).contains(shell.settingsPage!), dot: false) { shell.settingsPage = nil }
+            settingsRow(icon: "kbd", title: "kbd.title", on: shell.settingsPage == .keyboard, dot: false) { shell.settingsPage = .keyboard }
             if admin {
                 Caption("menu.settings.server").padding(.horizontal, 2).padding(.top, 14).padding(.bottom, 4)
                 settingsRow(icon: "users", title: "users.title", on: shell.settingsPage == .users, dot: false) { shell.settingsPage = .users }

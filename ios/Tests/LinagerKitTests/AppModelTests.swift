@@ -54,6 +54,15 @@ actor FakeAPI: LinagerAPI {
     func webResources() async -> [WebResource] { webs }
     func setFavorite(serverID: String, mode: String, on: Bool) async throws {}
     func setWebFavorite(resourceID: Int64, on: Bool) async throws {}
+    var keyboardOnServer = KeyboardDoc.empty
+    var keyboardRefuses = false
+    func keyboard() async throws -> KeyboardDoc { keyboardOnServer }
+    func setKeyboard(_ doc: KeyboardDoc) async throws -> KeyboardDoc {
+        if keyboardRefuses { throw LinagerError.unreachable("refused") }
+        keyboardOnServer = doc
+        return doc
+    }
+    func set(keyboard: KeyboardDoc, refuses: Bool = false) { keyboardOnServer = keyboard; keyboardRefuses = refuses }
     func agentFlags() async -> [String: AgentFlag] {
         flagsCalls += 1
         return flags
@@ -191,6 +200,38 @@ struct AppModelTests {
         await r.model.refresh()
         #expect(r.model.favorites == [Favorite(serverId: "a", mode: "term")])
         #expect(r.model.webResources.map(\.name) == ["Grafana"])
+    }
+
+    // MARK: the extra keyboard
+
+    private var kbDoc: KeyboardDoc { KeyboardDoc(blocks: [KeyboardBlock(id: "u1", name: "Vim", keys: ["esc", ":", "/", "cc"])], slots: ["u1", "arr", "nav"]) }
+
+    @Test func theKeyboardComesFromTheServerOnceTheDashboardIsLoaded() async throws {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, token: "tok", csrf: "c1"))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.api.set(keyboard: kbDoc)
+        await r.model.launch()
+        await r.model.refresh()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(r.model.keyboard == kbDoc)
+    }
+
+    @Test func aChangeOfTheKeyboardIsShownAndKeptByTheServer() async throws {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, token: "tok", csrf: "c1"))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.model.launch()
+        try await r.model.saveKeyboard(kbDoc)
+        #expect(r.model.keyboard == kbDoc)
+        #expect(await r.api.keyboardOnServer == kbDoc)
+    }
+
+    @Test func aRefusedChangeOfTheKeyboardGoesBack() async throws {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, token: "tok", csrf: "c1"))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.api.set(keyboard: .empty, refuses: true)
+        await r.model.launch()
+        await #expect(throws: LinagerError.self) { try await r.model.saveKeyboard(kbDoc) }
+        #expect(r.model.keyboard == .empty)
     }
 
     @Test func aWebResourceIsMarkedAndUnmarkedAtOnce() async throws {

@@ -552,8 +552,18 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
     override var canBecomeFirstResponder: Bool { true }
     override var inputAccessoryView: UIView? { accessory }
+    /// The full set of the extra keyboard, while it stands in the place of the keyboard of the system.
+    private var fullSet: UIView?
+    override var inputView: UIView? { fullSet }
 
     func setAccessory(_ view: UIView?) { accessory = view }
+
+    /// Puts the full set in the place of the keyboard (made when it is needed), or the keyboard back.
+    func setFullSet(_ on: Bool, make: () -> UIView) {
+        guard on != (fullSet != nil) else { return }
+        fullSet = on ? make() : nil
+        reloadInputViews()
+    }
 
     var hasText: Bool { true }
 
@@ -659,6 +669,10 @@ struct RemoteSurface: UIViewRepresentable {
     /// Becomes true to open the keyboard and false to close it.
     let keyboard: Bool
     let keyBar: @MainActor () -> UIView
+    /// Makes the full set of the extra keyboard (nil: the keyboard of the system is shown).
+    let fullSet: @MainActor () -> UIView
+    /// The full set is asked for.
+    let fullOpen: Bool
 
     func makeUIView(context: Context) -> RemoteSurfaceView {
         let v = RemoteSurfaceView(frame: .zero)
@@ -674,6 +688,7 @@ struct RemoteSurface: UIViewRepresentable {
         v.touchMode = touch
         v.selectMode = select
         v.keyboardAppearance = context.environment.colorScheme == .dark ? .dark : .light
+        v.setFullSet(fullOpen, make: fullSet)
         if keyboard != v.isFirstResponder {
             if keyboard { _ = v.becomeFirstResponder() } else { _ = v.resignFirstResponder() }
         }

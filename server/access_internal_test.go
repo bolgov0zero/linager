@@ -24,7 +24,8 @@ func TestRouteTableIsComplete(t *testing.T) {
 		"POST /api/me/totp/disable": true, "POST /api/me/password": true, "POST /api/me/recovery-codes": true,
 		"GET /api/servers": true, "GET /api/groups": true, "GET /api/dashboard": true,
 		"PUT /api/dashboard/order": true, "GET /api/live": true,
-		"GET /api/favorites": true, // the own records of the Console
+		"GET /api/favorites": true,                            // the own records of the Console
+		"GET /api/keyboard":  true, "PUT /api/keyboard": true, // the own extra keyboard of the iPhone application
 		// the web resources: the handlers give each role what it may see (administrators all, an operator the ones it was given,
 		// an auditor none), and a resource that is not given does not exist for the user
 		"GET /api/web/resources": true, "POST /api/web/resources/{id}/open": true, "POST /api/web/resources/{id}/check": true,

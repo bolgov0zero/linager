@@ -23,7 +23,7 @@ private struct TerminalContent: View {
         VStack(spacing: 0) {
             head
             ZStack(alignment: .bottom) {
-                TerminalRepresentable(model: term, dark: scheme == .dark)
+                TerminalRepresentable(model: term, dark: scheme == .dark, keyboard: model.keyboard.resolved())
                 if let size = term.hud {
                     Text(L("term.size", Int(size)))
                         .font(.ub(17, .medium))
@@ -189,6 +189,8 @@ private struct ClosedBar: View {
 struct TerminalRepresentable: UIViewRepresentable {
     let model: TerminalModel
     let dark: Bool
+    /// The two blocks of the bar over the keyboard.
+    let keyboard: KeyboardSet
 
     static func background(dark: Bool) -> UIColor { dark ? UIColor(rgb: 0x141619) : UIColor(rgb: 0xF2F1EC) }
     static func foreground(dark: Bool) -> UIColor { dark ? UIColor(rgb: 0xECEBE8) : UIColor(rgb: 0x24231F) }
@@ -204,7 +206,10 @@ struct TerminalRepresentable: UIViewRepresentable {
         v.nativeBackgroundColor = Self.background(dark: dark)
         v.nativeForegroundColor = Self.foreground(dark: dark)
         // our own key bar instead of the stock one of the emulator: the look of the rest of the application
-        v.inputAccessoryView = KeyBarInputView(terminal: v)
+        let keys = KeyBarModel(terminal: v)
+        keys.apply(keyboard)
+        v.inputAccessoryView = KeyBarInputView(host: keys)
+        context.coordinator.keys = keys
         // the keyboard is of the theme of the application, as the bar over it is
         v.keyboardAppearance = dark ? .dark : .light
         context.coordinator.terminal = v
@@ -223,6 +228,7 @@ struct TerminalRepresentable: UIViewRepresentable {
         v.nativeBackgroundColor = Self.background(dark: dark)
         v.nativeForegroundColor = Self.foreground(dark: dark)
         v.keyboardAppearance = dark ? .dark : .light
+        context.coordinator.keys?.apply(keyboard)
         // the keyboard comes up as soon as the view is on the screen
         if v.window != nil, !context.coordinator.focused {
             context.coordinator.focused = true
@@ -236,6 +242,8 @@ struct TerminalRepresentable: UIViewRepresentable {
     final class Coordinator: NSObject, TerminalViewDelegate {
         let model: TerminalModel
         weak var terminal: TerminalView?
+        /// The keys of the bar over the keyboard.
+        var keys: KeyBarModel?
         var focused = false
         private var pinchStart: Double = TerminalModel.defaultSize
 
@@ -254,7 +262,10 @@ struct TerminalRepresentable: UIViewRepresentable {
         // MARK: TerminalViewDelegate
 
         func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) { model.sizeChanged(cols: newCols, rows: newRows) }
-        func send(source: TerminalView, data: ArraySlice<UInt8>) { model.send(Data(data)) }
+        func send(source: TerminalView, data: ArraySlice<UInt8>) {
+            // Alt or Shift held on the bar changes the letter the keyboard types
+            if let changed = keys?.adjust(typed: data) { model.send(Data(changed)) } else { model.send(Data(data)) }
+        }
         func clipboardCopy(source: TerminalView, content: Data) { UIPasteboard.general.string = String(decoding: content, as: UTF8.self) }
         func setTerminalTitle(source: TerminalView, title: String) {}
         func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}

@@ -906,17 +906,17 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .kc-menu{position:absolute;right:0;top:100%;margin-top:6px;z-index:3;min-width:170px;padding:4px;display:flex;flex-direction:column;border:1px solid var(--border-h);border-radius:var(--radius);background:var(--pop-bg);box-shadow:var(--shadow-pop)}
 .pop .kc-menu button{height:28px;padding:0 9px;justify-content:flex-start}.pop .kc-menu button.danger{color:var(--crit-t)}
 
-/* the tags on the dashboard: a letter on the colour of the tag, the name slides out over the neighbours on hover */
+/* the tags on the dashboard: a letter on the colour of the tag, the name slides out over the neighbours on hover; the badge is the size of the badge of the system (.os): 18 px, the letter in the mono type */
 .tbs{display:inline-flex;align-items:center;gap:3px;flex:none}
-.tb{position:relative;flex:none;width:20px;height:20px}
-.tb-i{position:absolute;left:0;top:0;height:20px;box-sizing:border-box;width:max-content;max-width:20px;overflow:hidden;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--tg) 38%,transparent);background:color-mix(in srgb,var(--tg) 18%,var(--surface));color:color-mix(in srgb,var(--tg) 55%,var(--text));transition:max-width .18s ease,box-shadow .18s}
-.tb-l{position:absolute;left:0;top:0;width:18px;height:18px;display:grid;place-items:center;font-size:11px;font-weight:600;transition:opacity .1s}
+.tb{position:relative;flex:none;width:18px;height:18px}
+.tb-i{position:absolute;left:0;top:0;height:18px;box-sizing:border-box;width:max-content;max-width:18px;overflow:hidden;border-radius:4px;border:1px solid color-mix(in srgb,var(--tg) 38%,transparent);background:color-mix(in srgb,var(--tg) 18%,var(--surface));color:color-mix(in srgb,var(--tg) 55%,var(--text));transition:max-width .18s ease,box-shadow .18s}
+.tb-l{position:absolute;left:0;top:0;width:16px;height:16px;display:grid;place-items:center;font:600 10px var(--mono);transition:opacity .1s}
 .tb-l i{display:block;font-style:normal;line-height:1}
 /* the letter is centred by its capitals, not by the em box: the fonts of the engines keep different room above and below the baseline */
 @supports (text-box: trim-both cap alphabetic){.tb-l i{text-box:trim-both cap alphabetic}}
-.tb-n{display:block;height:18px;line-height:18px;padding:0 8px;font-size:11.5px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .12s .06s}
+.tb-n{display:block;height:16px;line-height:16px;padding:0 7px;font-size:11px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .12s .06s}
 .tb:hover{z-index:6}.tb:hover .tb-i{max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.35)}.tb:hover .tb-l{opacity:0}.tb:hover .tb-n{opacity:1}
-.tb-more .tb-l{font:500 10.5px var(--mono)}.tb-more .tb-i{background:var(--surface);border-color:var(--border-h);color:var(--text2)}
+.tb-more .tb-l{font:600 10px var(--mono)}.tb-more .tb-i{background:var(--surface);border-color:var(--border-h);color:var(--text2)}
 .c-foot .up{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c-foot .tbs{margin:0 6px 0 auto}
 .mini-f .mchips{flex:1}.mini-f .tbs{margin-left:2px}
 .tbl.rows .tbs{display:flex}

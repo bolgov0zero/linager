@@ -52,6 +52,9 @@ public final class AppModel {
     /// The records of the console that were marked, and the web resources of this account (both are extras: a server that does not have them leaves them empty).
     public private(set) var favorites: [Favorite] = []
     public private(set) var webResources: [WebResource] = []
+    /// The extra keyboard of the account: what the server keeps, or its last copy while the server is out of reach.
+    public private(set) var keyboard: KeyboardDoc = .empty
+    private var keyboardLoaded = false
     /// True until the first answer (or the first failure) of the dashboard.
     public private(set) var loading = false
     /// The server cannot be reached: what is shown comes from the last answer.
@@ -265,6 +268,10 @@ public final class AppModel {
             folders = newFolders
             favorites = await fav
             webResources = await web
+            if !keyboardLoaded {
+                keyboardLoaded = true
+                Task { await self.loadKeyboard() }
+            }
             if let flags {
                 agentFlags = flags
                 flagsAt = ContinuousClock.now
@@ -323,6 +330,7 @@ public final class AppModel {
             adopt(p)
         }
         session = nil
+        keyboardLoaded = false
         screen = .login
         loginError = notice
     }
@@ -530,6 +538,39 @@ public final class AppModel {
         try await client.setAssistantSettings(serverID: serverID, settings)
     }
 
+    // MARK: the extra keyboard
+
+    private var keyboardCacheKey: String { "kbd.\(endpoint.map { "\($0.host):\($0.port)" } ?? "").\(session?.login ?? rememberedLogin ?? "")" }
+
+    /// Reads the keyboard of the account: the last copy at once (so the bar is right before the server answers, and without it), then the server's.
+    public func loadKeyboard() async {
+        if keyboard == .empty, let data = UserDefaults.standard.data(forKey: keyboardCacheKey), let cached = try? JSONDecoder().decode(KeyboardDoc.self, from: data) {
+            keyboard = cached
+        }
+        guard let client else { return }
+        if let fresh = try? await client.keyboard() {
+            keyboard = fresh
+            cacheKeyboard()
+        }
+    }
+
+    /// Keeps a changed keyboard: the screen shows it at once, the server is told; if the server refuses (or cannot be reached) the screen goes back.
+    public func saveKeyboard(_ doc: KeyboardDoc) async throws {
+        let before = keyboard
+        keyboard = doc
+        do {
+            keyboard = try await page { try await $0.setKeyboard(doc) }
+            cacheKeyboard()
+        } catch {
+            keyboard = before
+            throw error
+        }
+    }
+
+    private func cacheKeyboard() {
+        if let data = try? JSONEncoder().encode(keyboard) { UserDefaults.standard.set(data, forKey: keyboardCacheKey) }
+    }
+
     /// Marks a server for a way to open it (or takes the mark off) and updates the list at once.
     public func setFavorite(serverID: String, mode: String, on: Bool) async throws {
         try await page { try await $0.setFavorite(serverID: serverID, mode: mode, on: on) }
@@ -678,6 +719,8 @@ public final class AppModel {
         agentFlags = [:]
         flagsAt = nil
         session = nil
+        keyboard = .empty
+        keyboardLoaded = false
         offline = false
         updatedAt = nil
         pinProblem = nil

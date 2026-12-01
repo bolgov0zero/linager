@@ -24,7 +24,7 @@ enum ShellSection: String, CaseIterable, Hashable {
 
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
-    case about, keys, users, snippets, access, devices, updates
+    case about, keys, keyboard, users, snippets, access, devices, updates
 
     /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
     static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .updates]
@@ -189,7 +189,7 @@ final class ShellModel {
         #if DEBUG
         // to look at a page of the Settings without a finger: LINAGER_PAGE=updates in the environment of the launch (the demo build)
         if let name = ProcessInfo.processInfo.environment["LINAGER_PAGE"] {
-            settingsPage = ["about": .about, "keys": .keys, "users": .users, "snippets": .snippets, "access": .access, "devices": .devices, "updates": .updates][name]
+            settingsPage = ["about": .about, "keys": .keys, "keyboard": .keyboard, "users": .users, "snippets": .snippets, "access": .access, "devices": .devices, "updates": .updates][name]
             if settingsPage != nil { section = .settings }
         }
         // and a sheet of it: LINAGER_SHEET=users.new, users.user3, users.access3, snippets.edit1, snippets.order, access.apply, access.test, access.tab, devices.device5, devices.enable

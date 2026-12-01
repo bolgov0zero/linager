@@ -79,6 +79,10 @@ public protocol LinagerAPI: Sendable {
     /// The records of the console that the person marked (a server and a way to open it). Any failure gives an empty list: it is an extra.
     func favorites() async -> [Favorite]
     func setFavorite(serverID: String, mode: String, on: Bool) async throws
+    /// The extra keyboard of the account (the blocks of keys and the two on the bar). It is the account's own data: every role has it.
+    func keyboard() async throws -> KeyboardDoc
+    /// Replaces it; the server answers with what it kept.
+    func setKeyboard(_ doc: KeyboardDoc) async throws -> KeyboardDoc
     /// The web resources the account may open. Any failure gives an empty list: it is an extra.
     func webResources() async -> [WebResource]
     func setWebFavorite(resourceID: Int64, on: Bool) async throws
@@ -133,6 +137,8 @@ public protocol LinagerAPI: Sendable {
 
 public extension LinagerAPI {
     func favorites() async -> [Favorite] { [] }
+    func keyboard() async throws -> KeyboardDoc { .empty }
+    func setKeyboard(_ doc: KeyboardDoc) async throws -> KeyboardDoc { throw LinagerError.notFound }
     func setFavorite(serverID: String, mode: String, on: Bool) async throws { throw LinagerError.notFound }
     func webResources() async -> [WebResource] { [] }
     func setWebFavorite(resourceID: Int64, on: Bool) async throws { throw LinagerError.notFound }
@@ -574,6 +580,10 @@ public actor LinagerClient: LinagerAPI {
     public func favorites() async -> [Favorite] {
         (try? await send("GET", "api/favorites")) ?? []
     }
+
+    public func keyboard() async throws -> KeyboardDoc { try await send("GET", "api/keyboard") }
+
+    public func setKeyboard(_ doc: KeyboardDoc) async throws -> KeyboardDoc { try await send("PUT", "api/keyboard", body: doc) }
 
     public func setFavorite(serverID: String, mode: String, on: Bool) async throws {
         struct Empty: Decodable {}

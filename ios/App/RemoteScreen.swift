@@ -48,9 +48,11 @@ private struct RemoteScreenBody: View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 Color.black.ignoresSafeArea()
-                RemoteSurface(model: remote, zoom: zoom, touch: touch, select: selectMode, keyboard: keyboardWanted) {
+                RemoteSurface(model: remote, zoom: zoom, touch: touch, select: selectMode, keyboard: keyboardWanted, keyBar: {
                     UIKitAccessory.make(for: remote) { keyboardWanted = false }
-                }
+                }, fullSet: {
+                    FullSetInputView(host: RemoteKeyHost(remote: remote) { keyboardWanted = false })
+                }, fullOpen: remote.fullKeys)
                 .ignoresSafeArea()
                 // the picture comes out of a soft blur and a little smaller; the black "connecting" cover fades at the same time
                 .opacity(revealed ? 1 : 0)
@@ -99,6 +101,7 @@ private struct RemoteScreenBody: View {
         .onChange(of: folded) { _, now in if now { openMenu = nil; menuOn = false } }
         .onChange(of: remote.keyboardShown) { _, shown in
             keyboardWanted = shown
+            if !shown { remote.fullKeys = false }
             // the keyboard takes half of the screen: the panel steps aside into its button, and comes back when the keyboard goes
             if shown, !folded {
                 autoFolded = true
@@ -109,7 +112,9 @@ private struct RemoteScreenBody: View {
             }
         }
         .sheet(isPresented: $showTyping) { SignInTypingSheet(remote: remote) }
-        .keyboardCornerFill(barHeight: GlassAccessoryView<RemoteKeyBar>.height)
+        .onAppear { remote.extraBar = model.keyboard.resolved().bar }
+        .onChange(of: model.keyboard) { _, doc in remote.extraBar = doc.resolved().bar }
+        .keyboardCornerFill(barHeight: KeyBarInputView.height)
     }
 
     /// The key button: with the vault open the list of the keys; with it locked and Face ID on, the face is asked for at once, with no sheet in
@@ -541,11 +546,11 @@ private struct PanelItem {
     }
 }
 
-/// The glass bar over the keyboard, made for a remote screen.
+/// The extra keyboard over the keyboard, made for a remote screen.
 @MainActor
 enum UIKitAccessory {
     static func make(for model: RemoteModel, onHide: @escaping () -> Void) -> UIView {
-        GlassAccessoryView(content: RemoteKeyBar(model: model, onHide: onHide))
+        KeyBarInputView(host: RemoteKeyHost(remote: model, onHide: onHide))
     }
 }
 

@@ -114,6 +114,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "DELETE /api/devices/{id}", "admin", a.deviceRemove)
 	a.route(mux, "GET /api/servers", "any", a.listServers)
 	a.route(mux, "GET /api/favorites", "any", a.favoritesList)
+	a.route(mux, "GET /api/keyboard", "any", a.keyboardGet)
+	a.route(mux, "PUT /api/keyboard", "any", a.keyboardSet)
 	a.route(mux, "PUT /api/servers/{id}/favorites/{mode}", "srv", a.favoriteSet(true))
 	a.route(mux, "DELETE /api/servers/{id}/favorites/{mode}", "srv", a.favoriteSet(false))
 	a.route(mux, "DELETE /api/servers/{id}", "srv:admin", a.deleteServer)

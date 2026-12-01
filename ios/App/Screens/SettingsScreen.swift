@@ -30,6 +30,7 @@ struct SettingsScreen: View {
                     case nil: list
                     case .about: AboutPage()
                     case .keys: KeysPage()
+                    case .keyboard: KeyboardPage()
                     case .users: UsersPage(model: shell.users)
                     case .snippets: SnippetsPage(model: shell.snippets)
                     case .access: AccessPage(model: shell.access)
@@ -73,6 +74,7 @@ struct SettingsScreen: View {
         switch page {
         case .about: "about.title"
         case .keys: "keys.title"
+        case .keyboard: "kbd.title"
         case .users: "users.title"
         case .snippets: "snip.title"
         case .access: "acc.title"

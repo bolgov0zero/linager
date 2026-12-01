@@ -44,6 +44,9 @@ final class RemoteModel {
     /// The picture has had its first tiles.
     private(set) var hasPicture = false
     private(set) var keyboardShown = false
+    /// The three blocks of the extra keyboard (the account's), and whether its full set stands in the place of the keyboard.
+    var extraBar: [KeyboardBlock] = KeyboardDoc.empty.resolved().bar
+    var fullKeys = false
     /// The Assistant is connecting again by itself after a sign-in (the picture stays, nothing is asked).
     private(set) var reconnecting = false
 
