@@ -1,0 +1,165 @@
+import LinagerKit
+import SwiftUI
+
+/// A server of the console: the dot, the name, the system, and the address (or the way it opens, in the favorites).
+struct ConsoleServerRow: View {
+    let card: ServerCard
+    var kind: ConnectKind?
+    let depth: Int
+    let open: () -> Void
+
+    var body: some View {
+        let level = levelOf(card)
+        Button(action: open) {
+            HStack(spacing: 10) {
+                LevelDot(level: level)
+                Text(card.name)
+                    .font(.ub(16, .medium))
+                    .foregroundStyle(level == .off ? Theme.mute : Theme.fg)
+                    .lineLimit(1)
+                CardMarks(card: card)
+                Spacer(minLength: 8)
+                Text(card.online ? card.address : L("st.off"))
+                    .font(.ub(13, .regular, relativeTo: .footnote))
+                    .foregroundStyle(Theme.mute)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                // in the favorites the records are of different ways to connect: the way is at the right edge
+                if let kind { Icon(kind.icon, 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
+            }
+            .padding(.leading, 12 + CGFloat(depth) * 16)
+            .padding(.trailing, 12)
+            .frame(minHeight: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: card.name + ", " + level.title))
+    }
+}
+
+/// A web resource: a tile with its first letter, the name, the address and the server, the time of the answer.
+struct WebRecordRow: View {
+    let resource: WebResource
+    let depth: Int
+    /// In the favorites the way to connect (a globe) is at the right edge.
+    var wayIcon = false
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                Text(resource.name.first.map { String($0).uppercased() } ?? "?")
+                    .font(.ub(13, .bold))
+                    .foregroundStyle(Theme.fg2)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.chip))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(resource.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
+                    Text(resource.address + (resource.serverName.isEmpty ? "" : " · " + resource.serverName))
+                        .font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 8)
+                state
+                if wayIcon { Icon("globe", 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
+            }
+            .padding(.leading, 12 + CGFloat(depth) * 16)
+            .padding(.trailing, 12)
+            .padding(.vertical, 8)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var state: some View {
+        switch resource.state {
+        case "ok":
+            HStack(spacing: 6) {
+                if let ms = resource.ms { Text(L("web.ms", ms)).font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).monospacedDigit() }
+                LevelDot(level: .ok)
+            }
+        case "warn":
+            TextBadge(text: resource.ms.map { L("web.ms", $0) } ?? L("st.warn"), tone: .warn)
+        case "crit", "off":
+            TextBadge(text: L("web.unreachable"), tone: .bad)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// A server of the servers screen: the name with the badges of its system and state, and under it the load: the processor, the memory, the network.
+struct ServerCardRow: View {
+    let card: ServerCard
+    let depth: Int
+    let open: () -> Void
+
+    var body: some View {
+        let level = levelOf(card)
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 7) {
+                    LevelDot(level: level)
+                    Text(card.name).font(.ub(16, .medium)).foregroundStyle(level == .off ? Theme.mute : Theme.fg).lineLimit(1)
+                    CardMarks(card: card)
+                    Spacer(minLength: 6)
+                    StateChips(chips: chips(for: card), max: 3)
+                }
+                if !card.online || card.sample == nil {
+                    Text(card.online ? L("srv.noData") : offlineText)
+                        .font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute)
+                        .padding(.leading, 15)
+                } else if let s = card.sample {
+                    HStack(alignment: .top, spacing: 14) {
+                        meter("m.cpu", s.cpu).frame(maxWidth: .infinity)
+                        meter("m.ram", s.memPct).frame(maxWidth: .infinity)
+                        network(s).frame(maxWidth: .infinity)
+                    }
+                    .padding(.leading, 15)
+                }
+            }
+            .padding(.leading, 12 + CGFloat(depth) * 16)
+            .padding(.trailing, 12)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: card.name + ", " + level.title))
+    }
+
+    private var offlineText: String {
+        card.lastSeenAt.map { L("srv.offlineSince", Fmt.ago($0)) } ?? L("srv.offline")
+    }
+
+    private func meter(_ title: LocalizedStringKey, _ v: Double) -> some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.ub(11.5, .regular, relativeTo: .caption2)).foregroundStyle(Theme.mute)
+                Spacer(minLength: 2)
+                Text("\(Int(v.rounded()))%").font(.ub(12.5, .medium, relativeTo: .caption)).foregroundStyle(Theme.fg2).monospacedDigit()
+            }
+            MeterBar(value: v)
+        }
+    }
+
+    private func network(_ s: Sample) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("m.net").font(.ub(11.5, .regular, relativeTo: .caption2)).foregroundStyle(Theme.mute)
+                Spacer(minLength: 2)
+                Text(Fmt.rate(s.rxBps + s.txBps)).font(.ub(12.5, .medium, relativeTo: .caption)).foregroundStyle(Theme.fg2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Text("↓ \(Fmt.mb(s.rxBps))  ↑ \(Fmt.mb(s.txBps))")
+                .font(.ub(11, .regular, relativeTo: .caption2)).foregroundStyle(Theme.mute).monospacedDigit().lineLimit(1)
+        }
+    }
+}
+
+extension Fmt {
+    /// Megabytes per second with a digit after the point, for the two arrows of the network.
+    static func mb(_ bytesPerSecond: Double) -> String {
+        let v = max(0, bytesPerSecond) / 1_048_576
+        return v >= 10 ? String(format: "%.0f", v) : String(format: "%.1f", v)
+    }
+}

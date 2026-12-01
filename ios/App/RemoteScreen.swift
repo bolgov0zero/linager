@@ -7,6 +7,14 @@ struct RemoteScreen: View {
     let card: ServerCard
     /// The remote desktop (RDP) instead of the Assistant: how to sign in to the computer. The screen is the same.
     var rdp: RdpParams?
+
+    var body: some View { RemoteScreenBody(card: card, rdp: rdp).popHost() }
+}
+
+private struct RemoteScreenBody: View {
+    let card: ServerCard
+    var rdp: RdpParams?
+    @Environment(PopCenter.self) private var pop
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -22,7 +30,10 @@ struct RemoteScreen: View {
     @State private var keyboardWanted = false
     @State private var fab: CGPoint?
     @State private var dragStart: CGPoint?
-    @State private var showSignIn = false
+    @State private var showTyping = false
+    /// The panel and the button it folds into share the shape: the capsule gathers into the circle and opens from it.
+    @Namespace private var fold
+    private let foldAnimation = Animation.spring(response: 0.46, dampingFraction: 0.84)
     @State private var selectMode = false
     /// The phone has turned to landscape. The connection starts and the picture shows only then, so the turn is not a jerk of a live picture.
     @State private var turned = false
@@ -91,30 +102,26 @@ struct RemoteScreen: View {
             // the keyboard takes half of the screen: the panel steps aside into its button, and comes back when the keyboard goes
             if shown, !folded {
                 autoFolded = true
-                withAnimation { folded = true }
+                withAnimation(foldAnimation) { folded = true }
             } else if !shown, autoFolded {
                 autoFolded = false
-                withAnimation { folded = false }
+                withAnimation(foldAnimation) { folded = false }
             }
         }
-        .alert("remote.failed.title", isPresented: Binding(get: { failureText != nil }, set: { if !$0 { dismiss() } })) {
-            Button("common.ok") { dismiss() }
-        } message: {
-            Text(failureText ?? "")
-        }
-        .sheet(isPresented: $showSignIn) { SignInKeysSheet(remote: remote, card: card) }
+        .sheet(isPresented: $showTyping) { SignInTypingSheet(remote: remote) }
+        .keyboardCornerFill(barHeight: GlassAccessoryView<RemoteKeyBar>.height)
     }
 
     /// The key button: with the vault open the list of the keys; with it locked and Face ID on, the face is asked for at once, with no sheet in
     /// between, and the list follows. If the face does not open it, the sheet with the passphrase is there.
     private func openKeys() {
-        guard vault.state == .locked, vault.faceIDOn else {
-            showSignIn = true
-            return
+        let show = {
+            pop.show(.topCenter, width: 360) { SignInKeysPop(remote: remote, card: card) { showTyping = true } }
         }
+        guard vault.state == .locked, vault.faceIDOn else { show(); return }
         Task {
             await vault.unlockWithFaceID(context: lock.authenticated)
-            showSignIn = true
+            show()
         }
     }
 
@@ -152,22 +159,22 @@ struct RemoteScreen: View {
             .transition(.opacity)
         }
         if remote.reconnecting {
-            Text("remote.reconnecting").font(.footnote).padding(.horizontal, 12).padding(.vertical, 6)
-                .glassEffect(.regular, in: .capsule)
+            Text("remote.reconnecting").font(.ub(13)).foregroundStyle(Theme.fg).padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule(style: .continuous).fill(Theme.pop)).overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, 62)
                 .allowsHitTesting(false)
         }
         if remote.state == .waking {
-            Text("remote.waking").font(.footnote).padding(.horizontal, 12).padding(.vertical, 6)
-                .glassEffect(.regular, in: .capsule)
+            Text("remote.waking").font(.ub(13)).foregroundStyle(Theme.fg).padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule(style: .continuous).fill(Theme.pop)).overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, 62)
                 .allowsHitTesting(false)
         }
         if showStats, remote.hello != nil, remote.state == .open, remote.hasPicture {
             Text(L("remote.stats", Int(remote.stats.fps.rounded()), String(format: "%.1f", Double(remote.stats.kbps) / 1000)))
-                .font(.system(.caption2, design: .monospaced)).monospacedDigit()
+                .font(.ubMono(12)).foregroundStyle(Theme.fg2).monospacedDigit()
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .glassEffect(.regular, in: .capsule)
+                .background(Capsule(style: .continuous).fill(Theme.pop)).overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .padding(.leading, i.leading + 8).padding(.bottom, max(i.bottom, 8) + 4)
                 .allowsHitTesting(false)
@@ -176,94 +183,148 @@ struct RemoteScreen: View {
             Text("↓\(remote.sentDowns) ↑\(remote.sentUps) m\(remote.sentMoves)  \(remote.leftHeld ? "HELD" : "free")  \(Int(remote.lastPoint.x)),\(Int(remote.lastPoint.y))")
                 .font(.system(.caption2, design: .monospaced)).monospacedDigit()
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .glassEffect(.regular, in: .capsule)
+                .background(Capsule(style: .continuous).fill(Theme.pop)).overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .padding(.trailing, i.trailing + 8).padding(.bottom, max(i.bottom, 8) + 4)
                 .allowsHitTesting(false)
         }
         if let notice = remote.notice {
-            Text(notice).font(.subheadline.weight(.medium)).padding(.horizontal, 16).padding(.vertical, 8)
-                .glassEffect(.regular, in: .capsule)
+            Text(notice).font(.ub(14.5, .medium)).foregroundStyle(Theme.fg).padding(.horizontal, 16).padding(.vertical, 8)
+                .background(Capsule(style: .continuous).fill(Theme.pop)).overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .offset(y: 40)
                 .allowsHitTesting(false)
                 .transition(.opacity)
         }
         if case .closed(let reason) = remote.state {
-            VStack(spacing: 6) {
-                Text("remote.closed").font(.headline)
-                Text(reason).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                HStack(spacing: 8) {
-                    Button { remote.reconnect() } label: { Text("remote.reconnect").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
-                    Button { dismiss() } label: { Text("remote.close").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
-                }
-                .controlSize(.large)
-                .padding(.top, 6)
+            card(title: "remote.closed", text: reason) {
+                SecondaryButton(title: "remote.close") { dismiss() }
+                PrimaryButton(title: "remote.reconnect") { remote.reconnect() }
             }
-            .padding(18)
-            .frame(width: 360)
-            .glassEffect(.regular, in: .rect(cornerRadius: 26))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        if let text = failureText {
+            card(title: "remote.failed.title", text: text) {
+                PrimaryButton(title: "common.ok") { dismiss() }
+            }
+        }
+    }
+
+    /// A card in the middle of the picture: what happened and the ways out.
+    private func card<Buttons: View>(title: LocalizedStringKey, text: String, @ViewBuilder _ buttons: () -> Buttons) -> some View {
+        VStack(spacing: 8) {
+            Text(title).font(.ub(18, .bold)).foregroundStyle(Theme.fg)
+            Text(text).font(.ub(14)).foregroundStyle(Theme.mute).multilineTextAlignment(.center)
+            HStack(spacing: 8) { buttons() }.padding(.top, 8)
+        }
+        .padding(20)
+        .frame(width: 380)
+        .background(RoundedRectangle(cornerRadius: Theme.rPop, style: .continuous).fill(Theme.pop))
+        .overlay(RoundedRectangle(cornerRadius: Theme.rPop, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 22, y: 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: the panel
 
     @ViewBuilder private func panel(_ geo: GeometryProxy) -> some View {
         let i = geo.safeAreaInsets
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.red).frame(width: 44, height: 44).contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel(Text("remote.close"))
+        // one capsule: the close, the tools (they scroll when they do not fit), the fold
+        HStack(spacing: 0) {
+            Button { dismiss() } label: {
+                Icon("x", 21).foregroundStyle(Theme.critT).frame(width: 44, height: 44).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("remote.close"))
+            Rectangle().fill(Theme.line).frame(width: 1, height: 22).padding(.horizontal, 5)
 
-                HStack(spacing: 0) {
-                    barButton("keyboard", "remote.keyboard", active: keyboardWanted) { keyboardWanted.toggle() }
-                    menuButton(.keys, "command", "remote.keys")
-                    menuButton(.mouse, selectMode ? "text.cursor" : (touch == .direct ? "hand.point.up.left" : "rectangle.and.hand.point.up.left"), "remote.mouse")
-                    menuButton(.zoom, "arrow.up.left.and.arrow.down.right", "remote.zoom")
-                    // the clipboard, the monitors and the quality are the Assistant's; the remote desktop has none of them yet
-                    if !remote.isRdp { menuButton(.clipboard, "doc.on.clipboard", "remote.clipboard") }
-                    if let h = remote.hello, h.monitors.count > 1 { menuButton(.monitor, "display.2", "remote.monitor") }
-                    if !remote.isRdp { menuButton(.quality, "gauge.with.dots.needle.33percent", "remote.quality") }
-                    if remote.stats.isSignInDesktop {
-                        barButton("key", "remote.signin", active: false, badge: true) { openKeys() }
-                    }
+            // as wide as the tools are; only when they do not fit they scroll under a fade
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { tools }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) { tools }
                 }
-                .padding(.horizontal, 5)
-                .frame(height: 44)
-                // where the menus open: right under the capsule, between the close and the fold buttons
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("remote")) } action: { capsule = $0 }
-                .glassEffect(.regular, in: .capsule)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.93), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            }
 
-                Button { withAnimation { folded = true; autoFolded = false } } label: {
-                    Image(systemName: "chevron.up").font(.system(size: 16, weight: .bold)).foregroundStyle(.primary).frame(width: 44, height: 44).contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel(Text("remote.fold"))
+            Rectangle().fill(Theme.line).frame(width: 1, height: 22).padding(.horizontal, 5)
+            Button { withAnimation(foldAnimation) { folded = true; autoFolded = false } } label: {
+                Icon("up", 21).foregroundStyle(Theme.fg2).frame(width: 44, height: 44).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("remote.fold"))
+        }
+        // the buttons fade quickly while the shape goes into the button; they come back after the shape has opened
+        .opacity(folded ? 0 : 1)
+        .animation(folded ? .easeOut(duration: 0.12) : .easeOut(duration: 0.2).delay(0.16), value: folded)
+        .padding(5)
+        .background {
+            if !folded {
+                Capsule(style: .continuous).fill(Theme.pop)
+                    .overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.45), radius: 14, y: 8)
+                    .matchedGeometryEffect(id: "bar", in: fold)
             }
         }
+        // where the menus open: right under the capsule
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("remote")) } action: { capsule = $0 }
         .padding(.top, 8)
         .padding(.horizontal, max(i.leading, i.trailing) + 8)
         .frame(maxWidth: .infinity, alignment: .center)
-        .opacity(folded ? 0 : 1)
-        .offset(y: folded ? -16 : 0)
         .allowsHitTesting(!folded)
+    }
+
+    @ViewBuilder private var tools: some View {
+            barButton("keyboard", "remote.keyboard", active: keyboardWanted) { keyboardWanted.toggle() }
+            menuButton(.keys, "command", "remote.keys")
+            menuButton(.mouse, selectMode ? "text.cursor" : (touch == .direct ? "hand.point.up.left" : "rectangle.and.hand.point.up.left"), "remote.mouse")
+            menuButton(.zoom, "arrow.up.left.and.arrow.down.right", "remote.zoom")
+            // the clipboard, the monitors and the quality are the Assistant's; the remote desktop has none of them yet
+            if !remote.isRdp { menuButton(.clipboard, "doc.on.clipboard", "remote.clipboard") }
+            if let h = remote.hello, h.monitors.count > 1 { menuButton(.monitor, "display.2", "remote.monitor") }
+            if !remote.isRdp { menuButton(.quality, "gauge.with.dots.needle.33percent", "remote.quality") }
+            if remote.stats.isSignInDesktop {
+                barButton("key", "remote.signin", active: false, badge: true) { openKeys() }
+            }
+    }
+
+    /// The icon of the application for a name of a symbol that the menus were written with.
+    static func icon(_ sf: String) -> String {
+        switch sf {
+        case "keyboard": "kbd"
+        case "command": "command"
+        case "hand.point.up.left": "hand"
+        case "rectangle.and.hand.point.up.left", "cursorarrow": "cursor"
+        case "text.cursor": "tcursor"
+        case "arrow.up.left.and.arrow.down.right": "maximize"
+        case "doc.on.clipboard": "clipboard"
+        case "display.2", "display": "monitor"
+        case "gauge.with.dots.needle.33percent", "gauge.with.dots.needle.50percent": "gauge"
+        case "gauge.with.dots.needle.100percent": "zap"
+        case "key": "key"
+        case "lock.open": "lock"
+        case "square.grid.2x2": "grid"
+        case "rectangle.on.rectangle", "doc.on.doc": "copy"
+        case "waveform.path.ecg.rectangle", "chart.xyaxis.line": "pulse"
+        case "escape": "x"
+        case "ladybug": "alert"
+        case "arrow.left.and.right": "swap"
+        case "1.magnifyingglass": "search"
+        case "arrow.up.doc": "arrowup"
+        case "arrow.down.doc": "update"
+        case "leaf": "leaf"
+        case "slider.horizontal.3": "sliders"
+        default: "check"
+        }
     }
 
     private func barButton(_ symbol: String, _ label: LocalizedStringKey, active: Bool, badge: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(active ? Color.white : Color.primary)
-                .frame(minWidth: 38, minHeight: 36)
-                .background(Capsule().fill(active ? Color.accentColor : Color.clear))
-                .overlay(alignment: .topTrailing) { if badge { Circle().fill(Color.orange).frame(width: 8, height: 8).offset(x: -4, y: 4) } }
-                .contentShape(Capsule())
+            Icon(Self.icon(symbol), 22)
+                .foregroundStyle(active ? Theme.accentT : Theme.fg2)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(active ? Theme.accentSoft : Color.clear))
+                .overlay(alignment: .topTrailing) { if badge { Circle().fill(Theme.crit).frame(width: 8, height: 8).padding(.top, 9).padding(.trailing, 9) } }
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
@@ -284,12 +345,11 @@ struct RemoteScreen: View {
                 openMenu = menu
             }
         } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(Color.primary)
-                .frame(minWidth: 38, minHeight: 36)
-                .background(Capsule().fill(on ? Color.primary.opacity(0.14) : Color.clear))
-                .contentShape(Capsule())
+            Icon(Self.icon(symbol), 22)
+                .foregroundStyle(on ? Theme.accentT : Theme.fg2)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(on ? Theme.accentSoft : Color.clear))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("remote")) } action: { buttonFrames[menu] = $0 }
@@ -308,23 +368,26 @@ struct RemoteScreen: View {
             let room = max(140, geo.size.height - capsule.maxY - 12 - geo.safeAreaInsets.bottom)
             let rows = menuRows(menu)
             // the menu grows out of its button: it starts small at the button and opens down, as a system menu does
-            let from = buttonFrames[menu].map { UnitPoint(x: min(1, max(0, ($0.midX - capsule.minX) / capsule.width)), y: 0) } ?? .top
+            let from = buttonFrames[menu].map { UnitPoint(x: min(1, max(0, ($0.midX - capsule.minX) / max(1, capsule.width))), y: 0) } ?? .top
             // the height of the rows (an estimate until they are measured), so the sheet has no empty room
             let estimate = CGFloat(rows.joined().count) * 42 + CGFloat(max(0, rows.count - 1)) * 9 + 16
             ZStack(alignment: .topLeading) {
-                // a tap beside the menu closes it and does not reach the picture
-                Color.clear.contentShape(Rectangle()).onTapGesture { closeMenu() }.ignoresSafeArea()
+                // a tap beside the menu closes it and does not reach the picture; the picture dims behind it
+                Color.black.opacity(menuOn ? 0.5 : 0).contentShape(Rectangle()).onTapGesture { closeMenu() }.ignoresSafeArea()
                 ScrollView {
                     menuList(rows)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { menuHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(width: capsule.width, height: min(menuHeight > 0 ? menuHeight : estimate, room))
-                .glassEffect(.regular, in: .rect(cornerRadius: 26))
+                .frame(width: min(capsule.width, 340), height: min(menuHeight > 0 ? menuHeight : estimate, room))
+                .background(RoundedRectangle(cornerRadius: Theme.rPop, style: .continuous).fill(Theme.pop))
+                .overlay(RoundedRectangle(cornerRadius: Theme.rPop, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.rPop, style: .continuous))
+                .shadow(color: .black.opacity(0.5), radius: 22, y: 12)
                 // scaled about its own corner above the button, then moved into place (a scale after the move would pivot about the wrong point)
                 .scaleEffect(menuOn ? 1 : 0.25, anchor: from)
                 .opacity(menuOn ? 1 : 0)
-                .offset(x: capsule.minX, y: capsule.maxY + 8)
+                .offset(x: capsule.minX + (capsule.width - min(capsule.width, 340)) / 2, y: capsule.maxY + 8)
                 .onAppear { withAnimation(Self.menuSpring) { menuOn = true } }
             }
         }
@@ -333,30 +396,21 @@ struct RemoteScreen: View {
     private func menuList(_ sections: [[PanelItem]]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(sections.enumerated()), id: \.offset) { si, items in
-                if si > 0 { Divider().padding(.horizontal, 16) }
+                if si > 0 { PopGap() }
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     Button {
                         closeMenu()
                         item.action()
                     } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: item.symbol).font(.system(size: 17)).frame(width: 24)
-                            Text(item.title).font(.body)
-                            Spacer(minLength: 8)
-                            if item.checked { Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold)) }
-                        }
-                        .foregroundStyle(Color.primary)
-                        .padding(.horizontal, 18)
-                        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-                        .contentShape(Rectangle())
+                        PopRowLabel(icon: Self.icon(item.symbol), title: item.titleText, checked: item.checked, enabled: !item.disabled)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SoftPress(radius: 16))
                     .disabled(item.disabled)
                     .accessibilityAddTraits(item.checked ? .isSelected : [])
                 }
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 8).padding(.horizontal, 8)
     }
 
     /// The rows of a menu, in groups (a line between the groups).
@@ -400,7 +454,7 @@ struct RemoteScreen: View {
             guard let h = remote.hello else { return [] }
             var items = [PanelItem("display.2", "remote.monitor.all", checked: h.monitor == -1) { remote.selectMonitor(-1) }]
             for i in h.monitors.indices {
-                items.append(PanelItem("display", LocalizedStringKey(L("remote.monitor.n", i + 1)), checked: h.monitor == i) { remote.selectMonitor(i) })
+                items.append(PanelItem("display", L("remote.monitor.n", i + 1), checked: h.monitor == i) { remote.selectMonitor(i) })
             }
             return [items]
         case .quality:
@@ -429,9 +483,15 @@ struct RemoteScreen: View {
         let home = CGPoint(x: maxX, y: 12)
         let pos = fab ?? home
         if folded {
-            Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
+            Icon("more", 22).foregroundStyle(Theme.fg)
                 .frame(width: size, height: size)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .transition(.opacity.animation(.easeOut(duration: 0.18).delay(0.14)))
+                .background {
+                    Circle().fill(Theme.pop)
+                        .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
+                        .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+                        .matchedGeometryEffect(id: "bar", in: fold)
+                }
                 .contentShape(Circle())
                 .scaleEffect(dragStart == nil ? 1 : 1.08)
                 .position(x: pos.x + size / 2, y: pos.y + size / 2)
@@ -449,13 +509,12 @@ struct RemoteScreen: View {
                                 // it sticks to the nearer side
                                 withAnimation(.snappy) { fab = CGPoint(x: f.x + size / 2 < geo.size.width / 2 ? minX : maxX, y: f.y) }
                             } else {
-                                withAnimation { folded = false; autoFolded = false }
+                                withAnimation(foldAnimation) { folded = false; autoFolded = false }
                             }
                         }
                 )
                 .accessibilityLabel(Text("remote.panel"))
                 .accessibilityAddTraits(.isButton)
-                .transition(.scale.combined(with: .opacity))
         }
     }
 }
@@ -466,12 +525,14 @@ private enum PanelMenu: Hashable { case keys, mouse, zoom, clipboard, monitor, q
 /// A row of a menu of the panel.
 private struct PanelItem {
     let symbol: String
-    let title: LocalizedStringKey
+    /// A key of the strings, or a text that is ready.
+    let title: String
+    var titleText: String { L(title) }
     var checked = false
     var disabled = false
     let action: () -> Void
 
-    init(_ symbol: String, _ title: LocalizedStringKey, checked: Bool = false, disabled: Bool = false, action: @escaping () -> Void) {
+    init(_ symbol: String, _ title: String, checked: Bool = false, disabled: Bool = false, action: @escaping () -> Void) {
         self.symbol = symbol
         self.title = title
         self.checked = checked
@@ -496,36 +557,25 @@ struct SignInTypingSheet: View {
     @State private var after = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    SecureField("remote.signin.field", text: $text)
-                        .textContentType(.password)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Picker("remote.signin.after", selection: $after) {
-                        Text("remote.signin.none").tag("")
-                        Text("remote.signin.tab").tag("tab")
-                        Text("remote.signin.enter").tag("enter")
-                    }
-                } footer: {
-                    Text("remote.signin.hint")
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("remote.signin.title").font(.ub(22, .bold, relativeTo: .title2)).foregroundStyle(Theme.fg)
+                Spacer()
+                IconButton(icon: "x", label: "common.cancel") { dismiss() }
             }
-            .navigationTitle("remote.signin.title")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("common.cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("remote.signin.type") {
-                        _ = remote.typeOnSignIn(text, after: after)
-                        text = ""
-                        dismiss()
-                    }
-                    .disabled(text.isEmpty)
-                }
+            InputField(title: "remote.signin.field", text: $text, secure: true, content: .password)
+            ChoiceRow(title: "remote.signin.after", value: $after, options: [("", L("remote.signin.none")), ("tab", L("remote.signin.tab")), ("enter", L("remote.signin.enter"))]).padding(.horizontal, -20)
+            Text("remote.signin.hint").font(.ub(12.5)).foregroundStyle(Theme.mute)
+            PrimaryButton(title: "remote.signin.type", enabled: !text.isEmpty) {
+                _ = remote.typeOnSignIn(text, after: after)
+                text = ""
+                dismiss()
             }
+            Spacer(minLength: 0)
         }
+        .padding(20)
+        .background(Theme.bg.ignoresSafeArea())
+        .presentationCornerRadius(30)
         .presentationSizing(.form)
     }
 }

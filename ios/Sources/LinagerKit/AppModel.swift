@@ -49,6 +49,9 @@ public final class AppModel {
     public private(set) var cards: [ServerCard] = []
     public private(set) var folders: [Folder] = []
     public private(set) var agentFlags: [String: AgentFlag] = [:]
+    /// The records of the console that were marked, and the web resources of this account (both are extras: a server that does not have them leaves them empty).
+    public private(set) var favorites: [Favorite] = []
+    public private(set) var webResources: [WebResource] = []
     /// True until the first answer (or the first failure) of the dashboard.
     public private(set) var loading = false
     /// The server cannot be reached: what is shown comes from the last answer.
@@ -255,9 +258,13 @@ public final class AppModel {
             async let c = client.dashboard()
             async let f = client.folders()
             async let a: [String: AgentFlag]? = askFlags ? await client.agentFlags() : nil
+            async let fav = client.favorites()
+            async let web = client.webResources()
             let (newCards, newFolders, flags) = try await (c, f, a)
             cards = newCards
             folders = newFolders
+            favorites = await fav
+            webResources = await web
             if let flags {
                 agentFlags = flags
                 flagsAt = ContinuousClock.now
@@ -522,6 +529,27 @@ public final class AppModel {
         guard let client else { throw LinagerError.unauthorized }
         try await client.setAssistantSettings(serverID: serverID, settings)
     }
+
+    /// Marks a server for a way to open it (or takes the mark off) and updates the list at once.
+    public func setFavorite(serverID: String, mode: String, on: Bool) async throws {
+        try await page { try await $0.setFavorite(serverID: serverID, mode: mode, on: on) }
+        let f = Favorite(serverId: serverID, mode: mode)
+        favorites.removeAll { $0 == f }
+        if on { favorites.append(f) }
+    }
+
+    /// Marks a web resource (or takes the mark off) and updates the list at once.
+    public func setWebFavorite(resourceID: Int64, on: Bool) async throws {
+        try await page { try await $0.setWebFavorite(resourceID: resourceID, on: on) }
+        if let i = webResources.firstIndex(where: { $0.id == resourceID }) { webResources[i].favorite = on }
+    }
+
+    /// The tunnel to a web resource: the audit journal is told, then the connection is opened.
+    public func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel {
+        try await page { try await $0.openWebTunnel(resourceID: resourceID) }
+    }
+
+    public func webOpened(resourceID: Int64) async { await client?.webOpened(resourceID: resourceID) }
 
     public func snippets() async throws -> [Snippet] {
         guard let client else { throw LinagerError.unauthorized }

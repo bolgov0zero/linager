@@ -1,0 +1,261 @@
+import LinagerKit
+import SwiftUI
+
+/// The settings: the server and the account, the lock and the keys, the look and the language, the sign-out; and a page about the application.
+struct SettingsScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(LockModel.self) private var lock
+    @Environment(VaultModel.self) private var vault
+    @Environment(PopCenter.self) private var pop
+    @Environment(Toaster.self) private var toaster
+    @AppStorage("app.theme") private var theme: AppTheme = .system
+    @AppStorage("app.language") private var language: AppLanguage = .system
+
+    private enum Page { case about, keys }
+    @State private var page: Page?
+    @State private var fingerprintOpen = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(icon: page == nil ? "sliders" : nil, title: {
+                ScreenTitle(text: L(page == .about ? "about.title" : page == .keys ? "keys.title" : "sec.settings"), note: page == nil ? "Linager" : "")
+            }, trailing: {
+                if page != nil { IconButton(icon: "back", label: "common.back") { withAnimation(Theme.snap) { page = nil } } }
+            })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch page {
+                    case nil: list
+                    case .about: AboutPage()
+                    case .keys: KeysPage()
+                    }
+                }
+                .padding(.bottom, 40)
+                .transition(.opacity)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .animation(Theme.quick, value: page)
+    }
+
+    // MARK: the list
+
+    @ViewBuilder private var list: some View {
+        block("settings.connection") {
+            FactRow("acc.address", model.endpoint?.display ?? "—", mono: true)
+            FactRow("settings.status", model.offline ? L("st.off") : L("settings.connected"), tint: model.offline ? Theme.warnT : Theme.okT)
+            if let fp = model.fingerprint {
+                Button {
+                    withAnimation(Theme.quick) { fingerprintOpen.toggle() }
+                } label: {
+                    FactRow("acc.fingerprint", fingerprintOpen ? "" : shortFingerprint(fp), mono: true)
+                }
+                .buttonStyle(.plain)
+                if fingerprintOpen {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(fp).font(.ubMono(13)).foregroundStyle(Theme.fg2).textSelection(.enabled)
+                        Button {
+                            UIPasteboard.general.string = fp
+                            toaster.show(L("common.copied"))
+                        } label: {
+                            Text("common.copy").font(.ub(14, .medium)).foregroundStyle(Theme.accentT)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 10)
+                }
+            }
+            FactRow("acc.login", model.session?.login ?? model.rememberedLogin ?? "—")
+            if let role = model.session?.role { FactRow("acc.role", roleTitle(role)) }
+        }
+        block("settings.security") {
+            ToggleRow(title: "acc.lock", isOn: Binding(get: { lock.enabled }, set: { on in Task { _ = await lock.setEnabled(on) } }))
+            LinkRow(title: "keys.title", value: vault.state == .unlocked ? L("keys.state.unlocked") : (vault.fileName == nil ? L("keys.subtitle.none") : L("keys.state.locked"))) {
+                withAnimation(Theme.snap) { page = .keys }
+            }
+        }
+        block("settings.look") {
+            ChoiceRow(title: "acc.theme", value: $theme, options: [(.system, L("acc.theme.system")), (.light, L("theme.light")), (.dark, L("theme.dark"))])
+            ChoiceRow(title: "settings.language", value: $language, options: [(.system, L("acc.theme.system")), (.ru, "Русский"), (.en, "English")])
+        }
+        block("settings.app") {
+            LinkRow(title: "about.title", value: version) { withAnimation(Theme.snap) { page = .about } }
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            DangerRow(title: "acc.signout") {
+                pop.ask(L("acc.signout.title"), button: L("acc.signout")) { Task { await model.signOut() } }
+            }
+            DangerRow(title: "acc.forget") {
+                pop.ask(L("acc.forget.title"), message: L("acc.forget.text"), button: L("acc.forget")) { Task { await model.forgetServer() } }
+            }
+        }
+        .padding(.top, 18)
+        Text("w/ ❤️ by bolgov0zero")
+            .font(.ub(11.5, .regular, relativeTo: .caption2))
+            .foregroundStyle(Theme.mute)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 30)
+            .padding(.bottom, 10)
+            .accessibilityHidden(true)
+    }
+
+    private func block<C: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Caption(title).padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 6)
+            content()
+        }
+    }
+
+    private func roleTitle(_ role: String) -> String {
+        switch role {
+        case "admin": L("role.admin")
+        case "operator": L("role.operator")
+        case "auditor": L("role.auditor")
+        default: role
+        }
+    }
+
+    private var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    }
+
+    /// "9F:2A…C1": the start and the end of a fingerprint, to know it by.
+    private func shortFingerprint(_ fp: String) -> String {
+        let raw = fp.replacingOccurrences(of: "SHA256:", with: "")
+        guard raw.count > 12 else { return raw }
+        return raw.prefix(6) + "…" + raw.suffix(4)
+    }
+}
+
+// MARK: rows
+
+/// A line with a switch at the end.
+struct ToggleRow: View {
+    let title: LocalizedStringKey
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            HStack {
+                Text(title).font(.ub(15.5)).foregroundStyle(Theme.fg)
+                Spacer(minLength: 12)
+                PillSwitch(isOn: isOn)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 9)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(isOn ? "common.on" : "common.off"))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The switch: a track and a white knob, in the accent when it is on.
+struct PillSwitch: View {
+    let isOn: Bool
+
+    var body: some View {
+        ZStack(alignment: isOn ? .trailing : .leading) {
+            Capsule(style: .continuous).fill(isOn ? Theme.accent : Theme.track).frame(width: 46, height: 28)
+            Circle().fill(.white).frame(width: 22, height: 22).shadow(color: .black.opacity(0.28), radius: 1.5, y: 1).padding(3)
+        }
+        .animation(Theme.snap, value: isOn)
+    }
+}
+
+/// A line that leads to another page: the name, a note, a chevron.
+struct LinkRow: View {
+    let title: LocalizedStringKey
+    var value: String = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(title).font(.ub(15.5)).foregroundStyle(Theme.fg)
+                Spacer(minLength: 12)
+                Text(value).font(.ub(14)).foregroundStyle(Theme.mute).lineLimit(1)
+                Icon("right", 16).foregroundStyle(Theme.mute)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SoftPress())
+        .padding(.horizontal, 0)
+    }
+}
+
+/// A line with a few chips to choose from.
+struct ChoiceRow<V: Hashable>: View {
+    let title: LocalizedStringKey
+    @Binding var value: V
+    let options: [(V, String)]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).font(.ub(15.5)).foregroundStyle(Theme.fg).lineLimit(1)
+            Spacer(minLength: 8)
+            HStack(spacing: 6) {
+                ForEach(options, id: \.0) { o in
+                    let on = o.0 == value
+                    Button {
+                        withAnimation(Theme.quick) { value = o.0 }
+                    } label: {
+                        Text(o.1).font(.ub(13.5)).foregroundStyle(on ? Theme.accentT : Theme.chipFg).lineLimit(1)
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(on ? Theme.accentSoft : Theme.chip))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 9)
+    }
+}
+
+/// A line of a dangerous action: red, no icon.
+struct DangerRow: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.ub(15.5)).foregroundStyle(Theme.critT)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.vertical, 13)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(SoftPress())
+    }
+}
+
+// MARK: about
+
+/// The logo, the version, the copyright, and a word about the typeface.
+struct AboutPage: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            Image("Logo")
+                .resizable().scaledToFit()
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.top, 36)
+                .accessibilityHidden(true)
+            Text("Linager").font(.ub(28, .bold, relativeTo: .title)).foregroundStyle(Theme.fg).padding(.top, 10)
+            Text(L("acc.version", info("CFBundleShortVersionString"), info("CFBundleVersion")))
+                .font(.ub(14)).foregroundStyle(Theme.mute)
+            Text("Copyright © 2026 bolgov0zero\nw/ ❤️ by bolgov0zero")
+                .font(.ub(13.5)).foregroundStyle(Theme.fg2).multilineTextAlignment(.center).lineSpacing(3).padding(.top, 18)
+            Text("about.license").font(.ub(12.5)).foregroundStyle(Theme.mute).padding(.top, 2)
+            Text("about.font")
+                .font(.ub(12.5)).foregroundStyle(Theme.mute).multilineTextAlignment(.center).lineSpacing(2)
+                .padding(.horizontal, 36).padding(.top, 40)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func info(_ key: String) -> String { Bundle.main.infoDictionary?[key] as? String ?? "?" }
+}

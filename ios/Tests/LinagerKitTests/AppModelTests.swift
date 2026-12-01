@@ -47,6 +47,13 @@ actor FakeAPI: LinagerAPI {
     }
 
     func folders() async throws -> [Folder] { foldersResult }
+    var favs: [Favorite] = []
+    var webs: [WebResource] = []
+    func set(favorites: [Favorite], web: [WebResource]) { favs = favorites; webs = web }
+    func favorites() async -> [Favorite] { favs }
+    func webResources() async -> [WebResource] { webs }
+    func setFavorite(serverID: String, mode: String, on: Bool) async throws {}
+    func setWebFavorite(resourceID: Int64, on: Bool) async throws {}
     func agentFlags() async -> [String: AgentFlag] {
         flagsCalls += 1
         return flags
@@ -174,6 +181,39 @@ struct AppModelTests {
         #expect(r.model.connectError == .unreachable("refused"))
         #expect(r.model.pending == nil)
         #expect(!r.model.probing)
+    }
+
+    @Test func favoritesAndWebResourcesComeWithTheDashboard() async {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, token: "tok", csrf: "c1"))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.api.set(favorites: [Favorite(serverId: "a", mode: "term")], web: [WebResource(id: 7, name: "Grafana", address: "10.0.0.1:3000", serverId: "a")])
+        await r.model.launch()
+        await r.model.refresh()
+        #expect(r.model.favorites == [Favorite(serverId: "a", mode: "term")])
+        #expect(r.model.webResources.map(\.name) == ["Grafana"])
+    }
+
+    @Test func aWebResourceIsMarkedAndUnmarkedAtOnce() async throws {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, token: "tok", csrf: "c1"))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.api.set(favorites: [], web: [WebResource(id: 7, name: "Grafana", serverId: "a")])
+        await r.model.launch()
+        await r.model.refresh()
+        try await r.model.setWebFavorite(resourceID: 7, on: true)
+        #expect(r.model.webResources.first?.favorite == true)
+        try await r.model.setWebFavorite(resourceID: 7, on: false)
+        #expect(r.model.webResources.first?.favorite == false)
+    }
+
+    @Test func aMarkIsKeptAtOnceAndTakenOff() async throws {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, token: "tok", csrf: "c1"))
+        await r.api.set(dashboard: .success([cardA]))
+        await r.model.launch()
+        try await r.model.setFavorite(serverID: "a", mode: "rdp", on: true)
+        try await r.model.setFavorite(serverID: "a", mode: "rdp", on: true)
+        #expect(r.model.favorites == [Favorite(serverId: "a", mode: "rdp")])
+        try await r.model.setFavorite(serverID: "a", mode: "rdp", on: false)
+        #expect(r.model.favorites.isEmpty)
     }
 
     @Test func signInShowsTheDashboardAndKeepsTheSession() async {

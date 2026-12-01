@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0
+
+The stable release of the 1.6.0 line: it gathers everything of 1.6.0-beta.1 to beta.6 (see the sections below) and the new iPhone application.
+
+- Change (iPhone application): **a new design from scratch**, after the mockup `docs/design/ios/index.html`: the light theme "Milk" and the dark "Graphite", the Ubuntu font (kept in the application with its licence text, `ios/App/Fonts/UFL.txt`), its own set of icons, smooth spring motion. A menu opens from the left under the main block, which slides aside; the sections are Console, Servers and Settings (with "About"); there are no "+" buttons and no separators in the lists. A swipe to the left on a record turns on the select mode: one record in the Console and the Servers, several in Files and Updates, with a capsule of actions at the bottom. The badges of the system and of the tags are the same size as on the desktop.
+- New (iPhone application): **web resources open in the application** through the server and its agent (a tunnel on the loopback, the `Host` of the resource set), also with **https**: the phone encrypts the connection itself and judges the certificate as the desktop application does (the pinned fingerprint, the check by trusted authorities, or no check). The lock in front of the address opens the card of the connection and the certificate; the key button opens the key file (the keys of the web, "any" and RDP; "Sign in" fills the form of the page with the same script as the desktop one, or only the login or only the password); the menu has the scale of the page (50 to 300 %). Web resources can be favorites; in the favorites every record has the icon of its connection at the right edge.
+- Change (iPhone application): **the page of a server** in three groups of sections (the overview, the metrics, the files; the services, the processes, Docker, the logs; the disk, the updates), a round button to connect (the menu of the ways when there are several), the charts in cards with a tooltip, the files open in the editor with a tap, the actions of the files in icons.
+- Change (iPhone application): the key file opens as a menu (not a window) in the Assistant, the remote desktop and the web resource; a key of the web is no longer offered for the Assistant and the remote desktop. The panel of the Assistant and of the remote desktop gathers into its button and opens from it; the bar of keys is filled under the rounded corners of the keyboard.
+- Fix (iPhone application): the swipe of a record no longer opens it, the main block does not answer while the menu is dragged, the buttons of the menu answer, the snippets of the terminal no longer crash the application, the folders opened in the menu are remembered.
+
 ## 1.6.0-beta.6
 
 - Fix (desktop application): the small buttons (copy, show) of the key panel were pressed to the left of their boxes; the choice of the number of operators in Settings was stretched over the whole width with four buttons and is as wide as its buttons now.

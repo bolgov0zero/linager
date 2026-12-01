@@ -93,14 +93,21 @@ struct LockOverlay: View {
 
     var body: some View {
         ZStack {
-            Rectangle().fill(.regularMaterial).ignoresSafeArea()
-            Color(.systemBackground).opacity(0.6).ignoresSafeArea()
+            Theme.bg.ignoresSafeArea()
             VStack(spacing: 14) {
-                Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(.secondary)
-                Text("lock.title").font(.title3.weight(.semibold))
+                Icon("lock", 44).foregroundStyle(Theme.mute)
+                Text("lock.title").font(.ub(22, .bold, relativeTo: .title2)).foregroundStyle(Theme.fg)
                 if lock.locked {
-                    Button { Task { await lock.unlock() } } label: { Label("lock.unlock", systemImage: "faceid") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                    Button { Task { await lock.unlock() } } label: {
+                        HStack(spacing: 8) {
+                            Icon("user", 20)
+                            Text("lock.unlock").font(.ub(17, .medium))
+                        }
+                        .foregroundStyle(Theme.onAccent).padding(.horizontal, 26).frame(height: 52)
+                        .background(Capsule(style: .continuous).fill(Theme.accent))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 6)
                 }
             }
         }

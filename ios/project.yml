@@ -43,7 +43,7 @@ targets:
         # the RDP core (Rust, ios/rdp; build-ipa.sh builds it first): its C header as a module, and the static library
         SWIFT_INCLUDE_PATHS: $(SRCROOT)/rdp/include
         LIBRARY_SEARCH_PATHS: $(SRCROOT)/rdp/target/aarch64-apple-ios/release
-        OTHER_LDFLAGS: -llinager_rdp
+        OTHER_LDFLAGS: "-llinager_rdp -lz"
     info:
       path: App/Info.plist
       properties:
@@ -54,6 +54,8 @@ targets:
         CFBundleLocalizations: [en, ru]
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
+        # Ubuntu (Ubuntu Font Licence 1.0, the text is App/Fonts/UFL.txt): the typeface of the whole application
+        UIAppFonts: [Ubuntu-Regular.ttf, Ubuntu-Medium.ttf, Ubuntu-Bold.ttf, UbuntuMono-Regular.ttf, UbuntuMono-Bold.ttf]
         # portrait everywhere; the remote screen asks for landscape itself (AppDelegate, Orientation.swift)
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:

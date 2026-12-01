@@ -1,0 +1,71 @@
+import SwiftUI
+
+/// The main block and the menu under it. The menu does not slide in: the main block slides aside (82% of the width) and uncovers it, its corners
+/// round, a shadow falls on the menu, and the menu itself moves a little the other way. A drag from anywhere to the right opens it and a drag to
+/// the left (or a tap on the block that is left) closes it; at the end of a drag the spring goes on from the speed of the finger.
+struct Drawer<Menu: View, Main: View>: View {
+    @Binding var open: Bool
+    /// A drag may open and close it (off in the select mode and while a page is open over it).
+    var swipe = true
+    @ViewBuilder let menu: () -> Menu
+    @ViewBuilder let main: () -> Main
+
+    @State private var drag: CGFloat = 0
+    @State private var insets = ShellInsets()
+
+    private let reach: CGFloat = 0.82
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let shift = w * reach
+            let p = progress(shift)
+            ZStack(alignment: .topLeading) {
+                Theme.menu
+
+                menu()
+                    .frame(width: shift, height: h, alignment: .topLeading)
+                    .offset(x: (1 - p) * -34)
+                    .opacity(0.25 + 0.75 * p)
+                    .allowsHitTesting(p > 0.6)
+                    .accessibilityHidden(!open)
+
+                main()
+                    .frame(width: w, height: h, alignment: .top)
+                    .background(Theme.bg)
+                    .clipShape(RoundedRectangle(cornerRadius: 30 * p, style: .continuous))
+                    .shadow(color: Theme.shadow.opacity(Double(p)), radius: 22, x: 14, y: 0)
+                    .allowsHitTesting(p == 0)
+                    // the layer that closes the menu moves with the block (it covers the block, not the menu)
+                    .overlay(alignment: .topLeading) {
+                        if p > 0 {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture { withAnimation(Theme.drawer) { open = false } }
+                                .accessibilityLabel(Text("menu.close"))
+                                .accessibilityAddTraits(.isButton)
+                        }
+                    }
+                    .offset(x: shift * p)
+            }
+            .frame(width: w, height: h)
+            .gesture(HPan(direction: open ? .left : .right, enabled: swipe) { t in
+                drag = open ? min(0, max(-shift, t)) : max(0, min(shift, t))
+            } onEnd: { t, v in
+                let now = max(0, min(1, ((open ? shift : 0) + (open ? min(0, max(-shift, t)) : max(0, min(shift, t)))) / shift))
+                let projected = now + (v / shift) * 0.14
+                withAnimation(Theme.drawer) {
+                    open = projected > 0.5
+                    drag = 0
+                }
+            })
+        }
+        .ignoresSafeArea()
+        .environment(\.shellInsets, insets)
+        .onAppear { insets = ShellInsets.window }
+    }
+
+    private func progress(_ shift: CGFloat) -> CGFloat {
+        max(0, min(1, ((open ? shift : 0) + drag) / shift))
+    }
+}

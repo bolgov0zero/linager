@@ -2,7 +2,7 @@ import LinagerKit
 import SwiftUI
 import UIKit
 
-/// The keys of the remote keyboard that the keyboard of the phone does not have: the same glass capsule as the key bar of the terminal. Ctrl, Alt
+/// The keys of the remote keyboard that the keyboard of the phone does not have: the same flat bar as the key bar of the terminal. Ctrl, Alt
 /// and Win are sticky (they hold for the next key).
 struct RemoteKeyBar: View {
     let model: RemoteModel
@@ -20,63 +20,54 @@ struct RemoteKeyBar: View {
     }
 
     private func bar(side: CGFloat) -> some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
-                        press(.word("esc"), "key.esc", ScanCodes.esc)
-                        sticky("ctrl", "key.ctrl", .ctrl)
-                        sticky("alt", "key.alt", .alt)
-                        sticky("win", "key.win", .win)
-                        press(.word("tab"), "key.tab", ScanCodes.tab)
-                        divider
-                        press(.symbol("arrow.left"), "key.left", ScanCodes.left, repeats: true)
-                        press(.symbol("arrow.down"), "key.down", ScanCodes.down, repeats: true)
-                        press(.symbol("arrow.up"), "key.up", ScanCodes.up, repeats: true)
-                        press(.symbol("arrow.right"), "key.right", ScanCodes.right, repeats: true)
-                        divider
-                        ForEach(Array("~|/-\\`[]{}<>&*=+%$#@!^_:;\"'".enumerated()), id: \.offset) { _, c in
-                            KeyCap(face: .mono(String(c)), label: LocalizedStringKey(String(c))) { model.typeText(String(c)) }
-                        }
-                        divider
-                        press(.word("home"), "key.home", ScanCodes.home)
-                        press(.word("end"), "key.end", ScanCodes.end)
-                        press(.word("pgup"), "key.pgup", ScanCodes.pageUp)
-                        press(.word("pgdn"), "key.pgdn", ScanCodes.pageDown)
-                        press(.word("ins"), "key.ins", ScanCodes.insert)
-                        press(.word("del"), "key.del", ScanCodes.delete)
-                        divider
-                        ForEach(1...12, id: \.self) { n in
-                            KeyCap(face: .word("F\(n)"), label: LocalizedStringKey("F\(n)")) {
-                                if let k = ScanCodes.function(n) { model.press(k) }
-                            }
+        HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    press(.word("esc"), "key.esc", ScanCodes.esc)
+                    sticky("ctrl", "key.ctrl", .ctrl)
+                    sticky("alt", "key.alt", .alt)
+                    sticky("win", "key.win", .win)
+                    press(.word("tab"), "key.tab", ScanCodes.tab)
+                    divider
+                    press(.icon("left"), "key.left", ScanCodes.left, repeats: true)
+                    press(.icon("down"), "key.down", ScanCodes.down, repeats: true)
+                    press(.icon("up"), "key.up", ScanCodes.up, repeats: true)
+                    press(.icon("right"), "key.right", ScanCodes.right, repeats: true)
+                    divider
+                    ForEach(Array("~|/-\\`[]{}<>&*=+%$#@!^_:;\"'".enumerated()), id: \.offset) { _, c in
+                        KeyCap(face: .mono(String(c)), label: LocalizedStringKey(String(c))) { model.typeText(String(c)) }
+                    }
+                    divider
+                    press(.word("home"), "key.home", ScanCodes.home)
+                    press(.word("end"), "key.end", ScanCodes.end)
+                    press(.word("pgup"), "key.pgup", ScanCodes.pageUp)
+                    press(.word("pgdn"), "key.pgdn", ScanCodes.pageDown)
+                    press(.word("ins"), "key.ins", ScanCodes.insert)
+                    press(.word("del"), "key.del", ScanCodes.delete)
+                    divider
+                    ForEach(1...12, id: \.self) { n in
+                        KeyCap(face: .word("F\(n)"), label: LocalizedStringKey("F\(n)")) {
+                            if let k = ScanCodes.function(n) { model.press(k) }
                         }
                     }
-                    .padding(.horizontal, 6)
                 }
-                .frame(height: 44)
-                .clipShape(Capsule())
-                .glassEffect(.regular, in: .capsule)
-
-                Button(action: onHide) {
-                    Image(systemName: "keyboard.chevron.compact.down")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel(Text("key.hide"))
+                .padding(.horizontal, 6)
             }
-            .padding(.horizontal, side)
-            .padding(.top, 7)
-            .padding(.bottom, 9) // a little room above the keyboard
+            Rectangle().fill(Theme.line).frame(width: 1, height: 22)
+            Button(action: onHide) {
+                Icon("down", 20).foregroundStyle(Theme.fg2).frame(width: 46, height: 40).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("key.hide"))
         }
+        .padding(.horizontal, side)
+        .frame(maxHeight: .infinity)
+        .background(Theme.bg)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
     private var divider: some View {
-        Rectangle().fill(Color.primary.opacity(0.18)).frame(width: 0.5, height: 20).padding(.horizontal, 4)
+        Rectangle().fill(Theme.line).frame(width: 1, height: 20).padding(.horizontal, 4)
     }
 
     private func press(_ face: KeyCap.Face, _ label: LocalizedStringKey, _ key: KeyStroke, repeats: Bool = false) -> some View {
@@ -88,9 +79,9 @@ struct RemoteKeyBar: View {
     }
 }
 
-/// A SwiftUI bar as the accessory of a keyboard: a transparent input view, so that the glass floats over the picture.
+/// A SwiftUI bar as the accessory of a keyboard: it stands right on the keyboard.
 final class GlassAccessoryView<Content: View>: UIInputView {
-    static var height: CGFloat { 60 }
+    static var height: CGFloat { 46 }
 
     private let host: UIHostingController<Content>
 

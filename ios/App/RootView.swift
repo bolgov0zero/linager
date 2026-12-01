@@ -10,17 +10,19 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
+            Theme.bg.ignoresSafeArea()
             switch model.screen {
-            case .launching: ProgressView()
+            case .launching: Splash()
             case .connect: ConnectView()
             case .login: LoginView()
             case .waiting: WaitingView()
-            case .dashboard: MainView()
+            case .dashboard: Shell()
             }
             if lock.locked || lock.covering { LockOverlay() }
         }
-        .animation(.default, value: model.screen)
-        .animation(.default, value: lock.locked || lock.covering)
+        .popHost()
+        .animation(.easeOut(duration: 0.25), value: model.screen)
+        .animation(.easeOut(duration: 0.2), value: lock.locked || lock.covering)
         .onChange(of: model.pinProblem) { _, new in showPinAlert = new != nil }
         // the keys are forgotten when the person leaves the server (a sign-out, a forgotten server)
         .onChange(of: model.screen) { _, new in
@@ -34,5 +36,14 @@ struct RootView: View {
             Text("pin.text")
         }
         .sheet(isPresented: $showPinSheet, onDismiss: { if model.pinProblem != nil { model.dismissPinProblem() } }) { PinChangeSheet() }
+    }
+}
+
+/// The picture while the saved server is being read.
+struct Splash: View {
+    var body: some View {
+        Image("Logo").resizable().scaledToFit().frame(width: 96, height: 96)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .accessibilityHidden(true)
     }
 }

@@ -33,8 +33,10 @@ public struct VaultEntry: Hashable, Sendable, Identifiable {
     public let domain: String
     public let password: String
     public let note: String
+    /// The key is for the login form of a web resource (in the file it is the type "any" with the mark `web`).
+    public let web: Bool
 
-    public init(id: String, name: String, type: VaultType, groups: [VaultRef] = [], servers: [VaultRef] = [], login: String, domain: String = "", password: String = "", note: String = "") {
+    public init(id: String, name: String, type: VaultType, groups: [VaultRef] = [], servers: [VaultRef] = [], login: String, domain: String = "", password: String = "", note: String = "", web: Bool = false) {
         self.id = id
         self.name = name
         self.type = type
@@ -44,6 +46,7 @@ public struct VaultEntry: Hashable, Sendable, Identifiable {
         self.domain = domain
         self.password = password
         self.note = note
+        self.web = web
     }
 
     /// "CORP\user", or just the login when there is no domain.
@@ -144,7 +147,7 @@ public enum VaultFile {
               let note = text(o["note"], noteMax, optional: true),
               let groups = refs(o["groups"]), let servers = refs(o["servers"]),
               let typeName = o["type"] as? String, let type = VaultType(rawValue: typeName) else { return nil }
-        return VaultEntry(id: id, name: name, type: type, groups: groups, servers: servers, login: login, domain: domain, password: password, note: note)
+        return VaultEntry(id: id, name: name, type: type, groups: groups, servers: servers, login: login, domain: domain, password: password, note: note, web: o["web"] as? Bool == true)
     }
 }
 
@@ -191,9 +194,27 @@ public enum VaultKeys {
     public static func sections(_ entries: [VaultEntry], serverId: String, groupChain: [Int64], known: VaultKnown, use: VaultType) -> VaultSections {
         var out = VaultSections()
         let chain = Set(groupChain.map(String.init))
-        for e in entries where e.type == .any || e.type == use {
+        // a key of the web (in the file: "any" with the mark) is for the login form of a web resource only
+        for e in entries where (e.type == .any && !e.web) || e.type == use {
             if isForAll(e) || isLost(e, known: known) { out.all.append(e) }
             else if e.servers.contains(where: { $0.id == serverId }) { out.here.append(e) }
+            else if e.groups.contains(where: { chain.contains($0.id) }) { out.group.append(e) }
+            else { out.other.append(e) }
+        }
+        func byName(_ list: inout [VaultEntry]) { list.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
+        byName(&out.here); byName(&out.group); byName(&out.all); byName(&out.other)
+        return out
+    }
+
+    /// The keys for the login form of a web resource: the types "any" (the web ones too) and "rdp" (a login and a password), not "uac". A key bound
+    /// to the resource itself (`web:` and its number) comes first, as on the desktop.
+    public static func sections(forResource resourceId: Int64, serverId: String, entries: [VaultEntry], groupChain: [Int64], known: VaultKnown) -> VaultSections {
+        var out = VaultSections()
+        let chain = Set(groupChain.map(String.init))
+        let mine = "web:\(resourceId)"
+        for e in entries where e.type != .uac {
+            if isForAll(e) || isLost(e, known: known) { out.all.append(e) }
+            else if e.servers.contains(where: { $0.id == serverId || $0.id == mine }) { out.here.append(e) }
             else if e.groups.contains(where: { chain.contains($0.id) }) { out.group.append(e) }
             else { out.other.append(e) }
         }

@@ -76,6 +76,25 @@ public protocol LinagerAPI: Sendable {
     func terminalUsers(serverID: String) async -> [String]
     /// The session cookie and the CSRF token as they are now, to be kept.
     func credentials() async -> Credentials
+    /// The records of the console that the person marked (a server and a way to open it). Any failure gives an empty list: it is an extra.
+    func favorites() async -> [Favorite]
+    func setFavorite(serverID: String, mode: String, on: Bool) async throws
+    /// The web resources the account may open. Any failure gives an empty list: it is an extra.
+    func webResources() async -> [WebResource]
+    func setWebFavorite(resourceID: Int64, on: Bool) async throws
+    /// Tells the server (for the audit journal) that the person opens a resource.
+    func webOpened(resourceID: Int64) async
+    /// One TCP connection to the address of a resource, through the server and its agent.
+    func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel
+}
+
+public extension LinagerAPI {
+    func favorites() async -> [Favorite] { [] }
+    func setFavorite(serverID: String, mode: String, on: Bool) async throws { throw LinagerError.notFound }
+    func webResources() async -> [WebResource] { [] }
+    func setWebFavorite(resourceID: Int64, on: Bool) async throws { throw LinagerError.notFound }
+    func webOpened(resourceID: Int64) async {}
+    func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel { throw LinagerError.notFound }
 }
 
 public struct Credentials: Sendable, Equatable {
@@ -475,6 +494,41 @@ public actor LinagerClient: LinagerAPI {
         struct Body: Encodable { let server_id: String }
         struct Empty: Decodable {}
         _ = try? await send("POST", "api/snippets/\(id)/ran", body: Body(server_id: serverID)) as Empty
+    }
+
+    public func favorites() async -> [Favorite] {
+        (try? await send("GET", "api/favorites")) ?? []
+    }
+
+    public func setFavorite(serverID: String, mode: String, on: Bool) async throws {
+        struct Empty: Decodable {}
+        _ = try await send(on ? "PUT" : "DELETE", "api/servers/\(try Self.escaped(serverID))/favorites/\(mode)", body: on ? [String: String]() : nil) as Empty
+    }
+
+    public func webResources() async -> [WebResource] {
+        (try? await send("GET", "api/web/resources")) ?? []
+    }
+
+    public func setWebFavorite(resourceID: Int64, on: Bool) async throws {
+        struct Empty: Decodable {}
+        _ = try await send(on ? "PUT" : "DELETE", "api/web/resources/\(resourceID)/favorite", body: on ? [String: String]() : nil) as Empty
+    }
+
+    public func webOpened(resourceID: Int64) async {
+        struct Empty: Decodable {}
+        _ = try? await send("POST", "api/web/resources/\(resourceID)/open", body: [String: String]()) as Empty
+    }
+
+    public func openWebTunnel(resourceID: Int64) async throws -> ByteTunnel {
+        do {
+            let task = try await openSocket(path: "api/web/resources/\(resourceID)/tunnel", query: [])
+            let tunnel = ByteTunnel(task: task, owner: self)
+            tunnel.start()
+            return tunnel
+        } catch LinagerError.server(let status, _) where status == 409 {
+            // the intermediary of the server is off
+            throw LinagerError.noPermission
+        }
     }
 
     public func terminalUsers(serverID: String) async -> [String] {

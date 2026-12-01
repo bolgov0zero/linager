@@ -1,0 +1,84 @@
+import LinagerKit
+import SwiftUI
+
+/// A record of a list of the console or of the servers: a server (with the way it is opened when it comes from the favorites), or a web resource.
+struct ListRecord: Identifiable, Hashable {
+    let id: String
+    let folder: Int64?
+    let card: ServerCard?
+    let web: WebResource?
+    /// The way a favorite is opened.
+    let kind: ConnectKind?
+
+    static func server(_ c: ServerCard, kind: ConnectKind? = nil) -> ListRecord {
+        ListRecord(id: kind.map { c.id + ":" + $0.favoriteMode } ?? c.id, folder: c.folderId, card: c, web: nil, kind: kind)
+    }
+
+    static func resource(_ w: WebResource) -> ListRecord {
+        ListRecord(id: "w:\(w.id)", folder: w.folderId, card: nil, web: w, kind: nil)
+    }
+}
+
+/// What the lists show, before the folder is chosen: the same for the screen and for the menu, whose tree counts these records.
+@MainActor
+enum Records {
+    /// The modes this account may use, in the order of the picker of the menu.
+    static func modes(_ model: AppModel) -> [ConsoleMode] {
+        ConsoleMode.allCases.filter { m in
+            switch m {
+            case .favorites: true
+            case .terminal: model.session == nil || model.canUseTerminal
+            case .rdp: model.session == nil || model.canUseDesktop
+            case .assistant: model.session == nil || model.canUseAssistant
+            case .web: true
+            }
+        }
+    }
+
+    static func console(_ model: AppModel, mode: ConsoleMode, query: String) -> [ListRecord] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let folders = Dictionary(uniqueKeysWithValues: model.folders.map { ($0.id, $0.name) })
+        func hit(_ name: String, _ extra: String...) -> Bool {
+            q.isEmpty || name.localizedCaseInsensitiveContains(q) || extra.contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+        switch mode {
+        case .favorites:
+            return model.favorites.compactMap { f -> ListRecord? in
+                guard let kind = ConnectKind(favoriteMode: f.mode), let c = model.cards.first(where: { $0.id == f.serverId }), kind.offers(c) else { return nil }
+                guard hit(c.name, c.address, c.os, c.folderId.flatMap { folders[$0] } ?? "") else { return nil }
+                return .server(c, kind: kind)
+            } + model.webResources.filter { $0.favorite && hit($0.name, $0.address, $0.serverName, $0.folderId.flatMap { folders[$0] } ?? "") }.map { .resource($0) }
+        case .terminal, .rdp, .assistant:
+            guard let kind = mode.kind else { return [] }
+            return model.cards.filter { kind.offers($0) && hit($0.name, $0.address, $0.os, $0.folderId.flatMap { folders[$0] } ?? "") }.map { .server($0) }
+        case .web:
+            return model.webResources.filter { hit($0.name, $0.address, $0.serverName, $0.folderId.flatMap { folders[$0] } ?? "") }.map { .resource($0) }
+        }
+    }
+
+    static func servers(_ model: AppModel, filter: DashboardFilter, query: String) -> [ListRecord] {
+        Dashboard.visible(model.cards, filter: filter, query: query, folder: nil, folders: model.folders, order: .dashboard).map { .server($0) }
+    }
+
+    /// The records laid out by the tree of folders.
+    static func rows(_ records: [ListRecord], model: AppModel, root: Int64?, collapsed: Set<Int64>) -> [FolderRow<ListRecord>] {
+        FolderRows.build(items: records, folderOf: \.folder, idOf: \.id, folders: model.folders, root: root, collapsed: collapsed, looseName: L("list.noFolder"))
+    }
+}
+
+// MARK: opening
+
+extension ShellModel {
+    /// Opens a server the way asked for. A server that does not answer is told, not opened.
+    func open(_ card: ServerCard, _ kind: ConnectKind, toast: Toaster) {
+        guard card.online else {
+            toast.show(L("console.offline.text", card.name))
+            return
+        }
+        switch kind {
+        case .terminal: terminal = card
+        case .assistant: remote = card
+        case .rdp: rdpLogin = card
+        }
+    }
+}
