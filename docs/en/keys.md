@@ -2,6 +2,8 @@
 
 "Keys" is your personal encrypted file of logins and passwords. It saves typing them: in the RDP form you choose a key and the login, the domain and the password are filled in. The item "Keys" is in the menu of the top bar of every user of the server (an administrator, an operator, an auditor); everyone has their own file. While the vault is open, the item in the menu has an open lock icon of the dark orange colour.
 
+![Keys](../screenshots/en/keys.png)
+
 ## The main points
 
 - **The file is kept by you, not by the server.** The database of the server, `/etc/linager` and the audit journal have neither the keys nor the passphrase. A leaked database or a compromised server does not reveal the keys.

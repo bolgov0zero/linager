@@ -2,6 +2,10 @@
 
 Settings in the application → **Server access** restricts who may connect to the application port and shows a journal of the connections. This is the only way to the interface, so the restriction applies to all the management. The agent port is not affected, the servers stay connected.
 
+![The restriction of access](../screenshots/en/access-restriction.png)
+
+![The journal of connections](../screenshots/en/access-journal.png)
+
 The application port accepts a direct TLS connection, nothing stands in front of it. The address of the connection itself is judged; `X-Forwarded-For` and the like are dropped.
 
 ## Modes

@@ -2,6 +2,10 @@
 
 The agent runs on Windows 10 / 11 and Windows Server 2016 and newer (x64) and connects to a Linager server the same way as the Linux one. The **server stays on Linux**. The Windows agent has the modules that map onto Windows directly, and nothing else.
 
+![A Windows computer](../screenshots/en/windows-overview.png)
+
+![The Management tab](../screenshots/en/assistant-manage.png)
+
 ## What works
 
 | Tab | What it does on Windows |

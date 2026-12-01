@@ -1,6 +1,6 @@
 # Introduction
 
-Linager is an open-source system for managing Debian, Ubuntu and Windows servers: a desktop application, a server and lightweight agents on the managed hosts.
+Linager is an open-source system for managing Debian, Ubuntu and Windows servers: a desktop application, an iPhone client, a server and lightweight agents on the managed hosts.
 
 ## What you get
 
@@ -10,7 +10,12 @@ Linager is an open-source system for managing Debian, Ubuntu and Windows servers
 - A Windows agent: the same server page with RDP and the Assistant in the application, services, users and Windows Update.
 - The **Assistant**: the screen of a Windows or Linux (GNOME on Wayland) computer and its control in the application, with no new session; a Dispatcher for processes and services.
 - The **Console** view of the dashboard: a list of servers and live sessions in tabs (terminal, RDP, Assistant), see [the Console view](console).
-- Editing a Docker container, ignoring single package or container updates, a native iPhone client.
+- **Web resources**: a web interface that only a server can reach (Grafana on `127.0.0.1`, the router of an office) opens in a tab through the server and its agent, with no port opened, see [Web resources](web).
+- **Keys**: a personal encrypted file of logins and passwords that never leaves your computer and fills RDP, web forms and the sign-in screen of the Assistant, see [Keys](keys).
+- Folders (nested up to 8 levels), colour tags and access by a server, a folder or a tag; the themes Milk and Graphite.
+- Editing a Docker container, ignoring single package or container updates.
+- A native **iPhone** client (SwiftUI, iOS 26): the dashboard, the Console, a server page, the terminal, RDP, the Assistant and web resources, see [the iPhone application](ios).
+- Devices: every application that signs in is listed, and a new one can wait for an administrator's approval, see [Devices](devices).
 - Roles, 2FA and an audit log of every administrator action.
 - Access control for the server: a white or black list by real client address and DDNS name, and a journal of the connections.
 

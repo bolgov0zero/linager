@@ -33,7 +33,7 @@ const docsMatch = (p: string) => `^${p}/(introduction|install|access|devices|con
 export default defineConfig({
   srcDir: 'content',
   title: 'Linager',
-  description: 'Open-source server management for Debian, Ubuntu and Windows: a desktop application, a server and lightweight agents.',
+  description: 'Open-source server management for Debian, Ubuntu and Windows: a desktop application, an iPhone client, a server and lightweight agents.',
   base: '/linager/',
   cleanUrls: true,
   lastUpdated: false,
@@ -41,9 +41,9 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/linager/logo.svg' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Linager: server management for Debian and Ubuntu' }],
-    ['meta', { property: 'og:description', content: 'A desktop application and a lightweight agent on every host: live metrics, terminal, files, firewall, Docker.' }],
+    ['meta', { property: 'og:description', content: 'A desktop application, an iPhone client and a lightweight agent on every host: live metrics, terminal, files, firewall, Docker, a remote screen and web resources.' }],
     ['meta', { property: 'og:image', content: `${SITE}/screenshots/en/dashboard.png` }],
-    ['meta', { name: 'theme-color', content: '#2b55d9' }],
+    ['meta', { name: 'theme-color', content: '#2f6fed' }],
   ],
   locales: {
     root: {
@@ -62,14 +62,14 @@ export default defineConfig({
         }),
         outline: { label: 'On this page', level: [2, 3] },
         docFooter: { prev: 'Previous', next: 'Next' },
-        footer: { message: 'Released under the Apache-2.0 license. Fonts: Medeo, SIL OFL 1.1.', copyright: 'Linager' },
+        footer: { message: 'Released under the Apache-2.0 license. Fonts: Ubuntu, Ubuntu Font Licence 1.0.', copyright: 'Linager' },
       },
     },
     ru: {
       label: 'Русский',
       lang: 'ru-RU',
       link: '/ru/',
-      description: 'Открытая система управления серверами на Debian, Ubuntu и Windows: приложение для рабочего стола, сервер и лёгкие агенты.',
+      description: 'Открытая система управления серверами на Debian, Ubuntu и Windows: приложение для рабочего стола, клиент для iPhone, сервер и лёгкие агенты.',
       themeConfig: {
         nav: [
           { text: 'Главная', link: '/ru/', activeMatch: '^/ru/$' },
@@ -89,7 +89,7 @@ export default defineConfig({
         langMenuLabel: 'Язык',
         lightModeSwitchTitle: 'Светлая тема',
         darkModeSwitchTitle: 'Тёмная тема',
-        footer: { message: 'Лицензия Apache-2.0. Шрифты: Medeo, SIL OFL 1.1.', copyright: 'Linager' },
+        footer: { message: 'Лицензия Apache-2.0. Шрифты: Ubuntu, Ubuntu Font Licence 1.0.', copyright: 'Linager' },
       },
     },
   },

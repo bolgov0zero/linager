@@ -2,6 +2,12 @@
 
 The desktop application (macOS, Windows, Linux) shows the interface of a server in native windows. It is the only interface of the server. The server is installed with the terminal installer (`linager install server`); the application connects to a ready server.
 
+![The dashboard](../screenshots/en/dashboard.png)
+
+![A server page](../screenshots/en/server-overview.png)
+
+![Folders in the settings](../screenshots/en/settings-folders.png)
+
 **State (stage 2).** There is the server page: Overview, Metrics, Terminal, Services, Processes, Logs, Updates, Disk, Files (tree and table), Network, Firewall, Security, Users, Docker; dangerous actions ask first. Every tab can be changed: users, SSH sessions, fail2ban and keys, the network and the firewall (with a 30 second rollback), Docker (containers, images, editing a container). Windows of their own: the terminal (user list, snippets, Files, Manager), the note, files, the manager, the file editor. The Console: the list of servers, tabs of sessions, terminals, the Assistant, RDP and Keys (the key button of the top bar, the file is opened and saved through the dialogs of the system). The Windows tabs (users, Windows Update, programs, network adapters). Earlier: the connection with a certificate check, sign-in (login, password, 2FA), the dashboard in three layouts (cards, compact cards, rows), light and dark themes, Russian and English, a terminal in a window of its own. Self-update from a button in Settings → Updates. The tray: an icon in the notification area (below). Not yet: notifications, signed and notarized builds, sign-in with a passkey (removed).
 
 ## Connecting

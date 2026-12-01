@@ -2,6 +2,14 @@
 
 A separate native iPhone application (SwiftUI), not a wrapper around a web view. It has the list of servers and the server page (metrics, files, services, processes, Docker, logs, disk, updates), the terminal, the Assistant, RDP, web resources and keys. The source is in `ios/`, the mockup of the screens in `docs/design/ios/index.html`.
 
+<p align="center">
+<img src="../screenshots/en/ios-servers.png" alt="Servers" width="19%">
+<img src="../screenshots/en/ios-menu.png" alt="The menu" width="19%">
+<img src="../screenshots/en/ios-server.png" alt="A server page" width="19%">
+<img src="../screenshots/en/ios-dark-terminal.png" alt="The terminal in Graphite" width="19%">
+<img src="../screenshots/en/ios-web.png" alt="A web resource" width="19%">
+</p>
+
 ## What it does
 
 - Connects to a server by address and application port. The certificate is pinned on the first connection (the way SSH remembers a host key): the application shows the fingerprint, the person compares it with the server and confirms.

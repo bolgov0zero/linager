@@ -2,6 +2,8 @@
 
 Settings in the application → **Devices**: the list of the applications (the desktop application, the iPhone application, Android later) that sign in to the server, and the confirmation of new devices. The section is for an administrator only.
 
+![Devices in the settings](../screenshots/en/settings-devices.png)
+
 ## What a device is
 
 At its first start the application makes a random secret token (256 bits) and keeps it in a protected store: the Keychain on an iPhone, the key store of the system on a computer. The token goes to the server in the header `X-Linager-Device`; the server keeps only its hash. The header `X-Linager-Client` tells what the application is (`platform=ios&app=0.1.0&os=27.1&model=iPhone18%2C1`). A device belongs to one user: one phone under two accounts is two devices. Installing the application again makes a new device.

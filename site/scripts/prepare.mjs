@@ -23,6 +23,7 @@ function fixLinks(md) {
   return md
     .replaceAll('](../../SECURITY.md)', `](${REPO_URL}/blob/main/SECURITY.md)`)
     .replaceAll('](../screenshots/', '](/screenshots/')
+    .replaceAll('src="../screenshots/', `src="/screenshots/`)
     .replaceAll('](../design/', `](${REPO_URL}/tree/main/docs/design/`)
     .replace(/\]\(\.\.\/(?:en|ru)\/\)/g, '](/)');
 }
@@ -54,10 +55,10 @@ for (const f of fs.readdirSync(path.join(site, 'static'))) {
   }
 }
 
-// public assets: screenshots, fonts (with their licence), the icons of the web app
+// public assets: screenshots, fonts (Ubuntu, with the licence text of the Ubuntu Font Licence 1.0)
 fs.cpSync(path.join(repo, 'docs/screenshots'), path.join(out, 'public/screenshots'), { recursive: true });
 fs.mkdirSync(path.join(out, 'public/fonts'), { recursive: true });
-for (const f of ['MedeoMonoVariable.woff2', 'MedeoPixelVariable.woff', 'LICENSE-Medeo-OFL.txt']) {
-  fs.copyFileSync(path.join(repo, 'docs/design/mockup/fonts', f), path.join(out, 'public/fonts', f));
+for (const f of ['Ubuntu-Regular.ttf', 'Ubuntu-Medium.ttf', 'Ubuntu-Bold.ttf', 'UbuntuMono-Regular.ttf', 'UbuntuMono-Bold.ttf', 'UFL.txt']) {
+  fs.copyFileSync(path.join(repo, 'app/frontend/public/fonts', f), path.join(out, 'public/fonts', f));
 }
 console.log('site content ready:', out);

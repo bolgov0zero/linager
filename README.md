@@ -5,9 +5,9 @@
 # Linager
 
 **Open-source server management for Debian, Ubuntu and Windows.**
-A desktop application, a server and a lightweight agent on every host: live metrics, terminal, files, services, apt, firewall, Docker, a remote screen (RDP and the Assistant for Windows and Linux), a Console view for many sessions at once, and signed self-updates.
+A desktop application, an iPhone client, a server and a lightweight agent on every host: live metrics, terminal, files, services, apt, firewall, Docker, a remote screen (RDP and the Assistant for Windows and Linux), a Console view for many sessions at once, and signed self-updates.
 
-[![Release](https://img.shields.io/github/v/release/bolgov0zero/linager?style=flat-square&color=2b55d9)](https://github.com/bolgov0zero/linager/releases/latest)
+[![Release](https://img.shields.io/github/v/release/bolgov0zero/linager?style=flat-square&color=2f6fed)](https://github.com/bolgov0zero/linager/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/bolgov0zero/linager/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/bolgov0zero/linager/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/bolgov0zero/linager?style=flat-square)](LICENSE)
 [![Go](https://img.shields.io/github/go-mod/go-version/bolgov0zero/linager?style=flat-square)](go.mod)
@@ -15,7 +15,11 @@ A desktop application, a server and a lightweight agent on every host: live metr
 
 **English** · [Русский](README.ru.md)
 
-[**Website**](https://bolgov0zero.github.io/linager/) · [Features](#features) · [Install](#install) · [How it works](#how-it-works) · [Documentation](#documentation)
+[**Website**](https://bolgov0zero.github.io/linager/) · [Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [How it works](#how-it-works) · [Documentation](#documentation)
+
+<br>
+
+<img src="docs/screenshots/en/dashboard.png" alt="The Linager dashboard: servers as cards with a tree of folders" width="900">
 
 </div>
 
@@ -28,13 +32,63 @@ A desktop application, a server and a lightweight agent on every host: live metr
 - **Small footprint.** The server runs on Debian and Ubuntu (amd64), the agent also on arm64 (Raspberry Pi 4, 64-bit OS).
 - **Linux and Windows together.** The Windows agent (10/11, Server 2016+) gives metrics, a terminal, services, users, Windows Update and a **remote desktop in the application**.
 - **The screen of a host.** RDP for Windows (nothing to install, port 3389 stays closed) and the **Assistant**: the console of a Windows or Linux (GNOME on Wayland) computer, with the sign-in screen, the lock screen and UAC, with no new session and without pushing the person at the computer out. Everything opens in the **Console** view: the servers on the left, the sessions in tabs.
-- **Russian and English**, light and dark themes.
+- **Russian and English**, the themes **Milk** (light) and **Graphite** (dark), the same in the desktop application and on the iPhone.
+
+## Screenshots
+
+The desktop application in the theme Milk (the light one); the screens are made on a test server with simulated hosts.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/dashboard.png" alt="The dashboard: cards, a tree of folders, tags"><br><sub>The dashboard: cards, a tree of folders, tags</sub></td>
+<td width="50%"><img src="docs/screenshots/en/dashboard-dark.png" alt="The same in Graphite, the dark theme"><br><sub>The same in Graphite, the dark theme</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/console.png" alt="The Console: sessions of many servers in tabs"><br><sub>The Console: sessions of many servers in tabs</sub></td>
+<td width="50%"><img src="docs/screenshots/en/web.png" alt="Web resources: pages only a server can reach"><br><sub>Web resources: pages only a server can reach</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/server-overview.png" alt="A server page with the sections on the left"><br><sub>A server page with the sections on the left</sub></td>
+<td width="50%"><img src="docs/screenshots/en/metrics.png" alt="Metrics: charts, events and reboots on the chart"><br><sub>Metrics: charts, events and reboots on the chart</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/terminal.png" alt="The terminal through the agent"><br><sub>The terminal through the agent</sub></td>
+<td width="50%"><img src="docs/screenshots/en/files.png" alt="Files: a folder tree and a table"><br><sub>Files: a folder tree and a table</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/firewall.png" alt="The firewall: a draft with a 30 second rollback"><br><sub>The firewall: a draft with a 30 second rollback</sub></td>
+<td width="50%"><img src="docs/screenshots/en/docker.png" alt="Docker: containers, images, compose projects"><br><sub>Docker: containers, images, compose projects</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/windows-overview.png" alt="A Windows host in the same application"><br><sub>A Windows host in the same application</sub></td>
+<td width="50%"><img src="docs/screenshots/en/add-server.png" alt="Adding a server: by a link, over SSH or a key"><br><sub>Adding a server: by a link, over SSH or a key</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/settings-folders.png" alt="Settings: nested folders"><br><sub>Settings: nested folders</sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings-devices.png" alt="Settings: devices and their approval"><br><sub>Settings: devices and their approval</sub></td>
+</tr>
+</table>
+
+## The iPhone application
+
+A native client for iOS 26 (SwiftUI) with the same themes, the same Ubuntu font and the same icons as the desktop application. It shows the dashboard with a tree of folders, the Console (the terminal, RDP, the Assistant and web resources), a server page with the metrics, files, services, processes, Docker, logs, disk and updates, and it opens the key file of the desktop application with Face ID. It is installed without a signature (sideloading): the IPA comes with every release. Details: [docs/en/ios.md](docs/en/ios.md).
+
+<p align="center">
+<img src="docs/screenshots/en/ios-servers.png" alt="Servers" width="19%">
+<img src="docs/screenshots/en/ios-menu.png" alt="The menu" width="19%">
+<img src="docs/screenshots/en/ios-server.png" alt="A server page" width="19%">
+<img src="docs/screenshots/en/ios-dark-terminal.png" alt="The terminal in Graphite" width="19%">
+<img src="docs/screenshots/en/ios-web.png" alt="A web resource" width="19%">
+</p>
+
+<sub>The pictures of the iPhone application are the screens of the design mockup ([docs/design/ios/](docs/design/ios/index.html)); the pictures of the remote screens (the Assistant and RDP) are drawn.</sub>
 
 ## Features
 
 | | |
 |---|---|
 | **Dashboard** | Compact cards or rows, a Linux or Windows badge, a tree of folders, tags, filters, search by name or IP. CPU, RAM, disk, network, uptime, pending updates, reboot needed, failed services at a glance. The view switch, "Add server" and the settings live in the top bar; on a server page the same bar carries its name, state, note, reboot and delete. |
+| **Folders and tags** | A server lies in one folder and the folders nest up to 8 levels; tags colour and group servers across folders. Access can be given by a server, a folder or a tag (Settings → Folders, Tags). |
 | **Console** | The third view of the dashboard: a list of servers by folder on the left (a switch decides what a click opens: Terminal, RDP or Assistant), the live sessions in tabs on top, the state is remembered. Floating windows (terminals, Files, Dispatcher) stay on top and are listed in the side list. Many servers in one window. |
 | **Assistant** | The screen of a computer and its control: the mouse, the keys, the text clipboard, a choice of monitor. **Windows** (Home too): the console or the session of another user, the lock screen, sign-in and UAC, Ctrl+Alt+Del. **Linux** (GNOME on Wayland): the desktop, and below the compositor the GDM sign-in screen, the lock screen and X11. No new session and no question to the person at the computer; every opening goes to the audit log. The picture is set in the "Management" tab: presets, colours, frame rate, traffic limit. |
 | **RDP** | A Windows remote desktop in a tab or in a floating window. The client is part of the application (WebAssembly), nothing to install, port 3389 stays closed: the connection goes through the agent. Clipboard both ways, the resolution follows the window, Ctrl+Alt+Del; on a Mac Cmd works as Ctrl. You sign in with a Windows account, the password is not stored. |
@@ -56,7 +110,7 @@ A desktop application, a server and a lightweight agent on every host: live metr
 | **Server access control** | A white or black list of the addresses that may connect to the application port, by address, network and DDNS name, and a journal of the connections. |
 | **Adding servers** | Three ways: confirm a key shown by the installer, an **install link** (one command on the new host, for Linux and for Windows, the signed release comes from your server, one click or none to approve), or an **install over SSH** from the application (checks, stages, output, rollback on failure). |
 | **Self-update** | Signed releases (minisign), a database backup before the update, automatic rollback, staged rollout to agents; the application updates itself from the same signed releases. |
-| **iPhone** | A native client for iOS 26 (SwiftUI): the dashboard, the console and a server page. Installed without a signature (sideloading). Details: [docs/en/ios.md](docs/en/ios.md). |
+| **iPhone** | A native client for iOS 26 (SwiftUI): the dashboard with a tree of folders, the Console (terminal, RDP, the Assistant, web resources), a server page (overview, metrics, files, services, processes, Docker, logs, disk, updates), the key file and Face ID. Installed without a signature (sideloading). Details: [docs/en/ios.md](docs/en/ios.md). |
 
 Details per module: [docs/en/modules.md](docs/en/modules.md). History of changes: [CHANGELOG.md](CHANGELOG.md).
 

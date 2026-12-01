@@ -155,7 +155,7 @@ func main() {
 		keyCh := make(chan string, 1)
 		done := make(chan error, 1)
 		go func() {
-			done <- agent.Enroll(ctx, agent.EnrollOptions{Server: *serverAddr, DataDir: dir, AgentVersion: "0.3.2", PollEvery: 300 * time.Millisecond,
+			done <- agent.Enroll(ctx, agent.EnrollOptions{Server: *serverAddr, DataDir: dir, AgentVersion: "1.7.0", PollEvery: 300 * time.Millisecond,
 				Confirm: func(string) bool { return true },
 				Show:    func(k, _, _ string) { keyCh <- k }})
 		}()
@@ -181,7 +181,7 @@ func main() {
 		}
 		f := &fake{p: p, boot: time.Now().Add(-40 * 24 * time.Hour).Unix()}
 		go func() {
-			_ = agent.Run(ctx, agent.RunOptions{DataDir: dir, AgentVersion: "0.3.2", Log: log, Collector: f, SampleEvery: 2 * time.Second})
+			_ = agent.Run(ctx, agent.RunOptions{DataDir: dir, AgentVersion: "1.7.0", Log: log, Collector: f, SampleEvery: 2 * time.Second})
 		}()
 	}
 

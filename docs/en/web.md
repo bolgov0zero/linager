@@ -2,6 +2,8 @@
 
 Many web interfaces can only be reached from one server: Grafana on `127.0.0.1:3000`, Portainer, the page of a router of the office. The **intermediary** opens them from the application without opening anything on the network: the page goes through the Linager server and the agent of that server.
 
+![Web resources](../screenshots/en/web.png)
+
 ## How it works
 
 1. An administrator turns the intermediary **on** for a server (the settings of the server, the section **Intermediary**).

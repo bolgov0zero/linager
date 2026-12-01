@@ -2,6 +2,14 @@
 
 Отдельное нативное приложение для iPhone (SwiftUI), не обёртка над web view. Состав: список серверов и страница сервера (метрики, файлы, службы, процессы, Docker, журналы, диск, обновления), терминал, Помощник, RDP, веб-ресурсы, ключи. Исходники лежат в `ios/`, макет экранов в `docs/design/ios/index.html`.
 
+<p align="center">
+<img src="../screenshots/ru/ios-servers.png" alt="Серверы" width="19%">
+<img src="../screenshots/ru/ios-menu.png" alt="Меню" width="19%">
+<img src="../screenshots/ru/ios-server.png" alt="Страница сервера" width="19%">
+<img src="../screenshots/ru/ios-dark-terminal.png" alt="Терминал в «Графите»" width="19%">
+<img src="../screenshots/ru/ios-web.png" alt="Веб-ресурс" width="19%">
+</p>
+
 ## Что умеет
 
 - Подключение к серверу по адресу и порту приложения. Сертификат закрепляется при первом подключении (как SSH запоминает ключ хоста): приложение показывает отпечаток, человек сверяет его с сервером и подтверждает.
