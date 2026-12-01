@@ -134,7 +134,6 @@ struct DevicesPage: View {
                 if s.others.isEmpty {
                     Text("dev.empty").font(.ub(14)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity).padding(.top, 20)
                 } else {
-                    SwipeHint()
                     ForEach(s.others) { d in
                         SwipeRow(id: String(d.id), multi: true) {
                             Button { model.sheet = .device(d.id) } label: { DeviceListRow(device: d) }.buttonStyle(.plain)

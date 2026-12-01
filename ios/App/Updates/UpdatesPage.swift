@@ -297,12 +297,22 @@ struct UpdateAgentsList: View {
     /// The rollout that is going on: how many of the agents it had are done.
     private var runBar: some View {
         let busy = info.agentsBusy.count
-        return HStack(spacing: 10) {
-            ProgressView().controlSize(.small).tint(Theme.accentT)
-            Text(L("upd.rollout.running", busy)).font(.ub(14, .medium)).foregroundStyle(Theme.accentT)
-            Spacer()
+        // the bar fills as the agents of the rollout come to the version of the server
+        let done = info.agents.filter { $0.status == "current" && $0.version == info.agentsTarget }.count
+        let all = done + busy
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small).tint(Theme.accentT)
+                Text(L("upd.rollout.running", busy)).font(.ub(14, .medium)).foregroundStyle(Theme.accentT)
+                Spacer()
+                if all > 0 { Text("\(done)/\(all)").font(.ub(13, .medium)).foregroundStyle(Theme.accentT).monospacedDigit() }
+            }
+            if all > 0 {
+                ProgressView(value: Double(done), total: Double(all)).tint(Theme.accent)
+                    .animation(Theme.quick, value: done)
+            }
         }
-        .padding(.horizontal, 14).frame(height: 46)
+        .padding(.horizontal, 14).padding(.vertical, 13)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accentSoft))
         .padding(.horizontal, 16).padding(.top, 12)
     }
@@ -384,13 +394,22 @@ struct UpdateAgentRow: View {
         case "available" where agent.manual: TextBadge(text: L("upd.badge.manual"), tone: .warn)
         case "available": TextBadge(text: "↑ " + (agent.target ?? target).versionLabel, tone: .info)
         case "failed": TextBadge(text: L("upd.badge.failed"), tone: .bad)
-        case "queued": TextBadge(text: L("upd.badge.queued"))
+        case "queued":
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini).tint(Theme.mute)
+                TextBadge(text: L("upd.badge.queued"))
+            }
         case "rollback": TextBadge(text: L("upd.badge.rollback"), tone: .warn)
         case "unsupported": TextBadge(text: L("upd.badge.unsupported"))
         default:
-            VStack(alignment: .trailing, spacing: 4) {
-                Text("\(Int((agent.progress * 100).rounded()))%").font(.ub(12.5, .medium)).foregroundStyle(Theme.accentT).monospacedDigit()
-                ProgressView(value: agent.progress).tint(Theme.accent).frame(width: 64)
+            if agent.progress > 0 {
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("\(Int((agent.progress * 100).rounded()))%").font(.ub(12.5, .medium)).foregroundStyle(Theme.accentT).monospacedDigit()
+                    ProgressView(value: agent.progress).tint(Theme.accent).frame(width: 64)
+                }
+            } else {
+                // the server tells no steps yet: a turning mark shows that it is going on
+                ProgressView().controlSize(.small).tint(Theme.accentT).frame(width: 64)
             }
         }
     }

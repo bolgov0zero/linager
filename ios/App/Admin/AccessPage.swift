@@ -313,7 +313,6 @@ struct AccessPage: View {
             if d.rules.isEmpty {
                 Text("acc.list.empty").font(.ub(14)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity).padding(.vertical, 26)
             } else {
-                SwipeHint()
                 ForEach(d.rules, id: \.cidr) { r in
                     SwipeRow(id: r.cidr, multi: true) {
                         Button { model.sheet = .entry(r.cidr) } label: { AccessRuleRow(rule: r, host: model.hosts[r.cidr]) }.buttonStyle(.plain)

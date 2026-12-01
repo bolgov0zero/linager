@@ -61,8 +61,9 @@ struct UpdatesTests {
 
     @Test func whichAgentsCanBeUpdated() throws {
         let i = try info()
-        // offered and on the line: web-01; a Windows agent with its MSI, one that is off the line, one that is busy and the current one are not
-        #expect(i.agentsToUpdate.map(\.name) == ["web-01"])
+        // offered and on the line: web-01, and stage-ci whose last update failed (it can be tried again); a Windows agent with its MSI, one that is
+        // off the line, one that is busy and the current one are not
+        #expect(i.agentsToUpdate.map(\.name) == ["web-01", "stage-ci"])
         #expect(i.agentsBusy.map(\.name) == ["db-01"])
         #expect(i.agentsWithProblems.map(\.name) == ["nas", "stage-ci"])
         #expect(i.agents.first { $0.name == "alfa-erp" }?.isWindows == true)
@@ -72,10 +73,10 @@ struct UpdatesTests {
 
     @Test func theFiltersAndTheirCounts() throws {
         let i = try info()
-        #expect(UpdateCounts(i) == UpdateCounts.make(all: 6, need: 2, problems: 2))
+        #expect(UpdateCounts(i) == UpdateCounts.make(all: 6, need: 3, problems: 2))
         func names(_ f: UpdateFilter) -> [String] { i.agents.filter(f.passes).map(\.name) }
         #expect(names(.all).count == 6)
-        #expect(names(.need) == ["web-01", "db-01"])
+        #expect(names(.need) == ["web-01", "db-01", "stage-ci"])
         #expect(names(.problems) == ["nas", "stage-ci"])
     }
 

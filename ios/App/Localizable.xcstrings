@@ -13686,23 +13686,6 @@
         }
       }
     },
-    "ui.swipeHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Swipe a record to the left to pick it"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Смахните запись влево, чтобы выбрать"
-          }
-        }
-      }
-    },
     "unit.perSecond": {
       "extractionState": "manual",
       "localizations": {

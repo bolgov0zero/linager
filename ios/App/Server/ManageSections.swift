@@ -4,19 +4,6 @@ import SwiftUI
 // The pages of management of a server: services, processes, Docker and the disk. A record swipes to the left into the select mode and the panel at the
 // bottom acts on the records that are picked; what is dangerous is asked about first.
 
-/// The line under the head of a list whose records swipe.
-struct SwipeHint: View {
-    var body: some View {
-        HStack(spacing: 6) {
-            Icon("left", 14)
-            Text("ui.swipeHint")
-        }
-        .font(.ub(12.5, .regular, relativeTo: .caption))
-        .foregroundStyle(Theme.mute)
-        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 2)
-    }
-}
-
 /// A dot for the state of a record.
 struct StateDot: View {
     let color: Color
@@ -51,7 +38,6 @@ struct ServicesSection: View {
                 ToolChips(options: Self.filters, selection: $filter).padding(.top, 8)
                 InlineSearch(text: $query, prompt: "srv.svc.search")
             }
-            if !selection.on { SwipeHint() }
             if rows.isEmpty {
                 EmptyNote(icon: "search", title: "ui.noResults")
             } else {
@@ -160,7 +146,6 @@ struct ProcessesSection: View {
     var body: some View {
         SectionScroll(ready: list != nil, failure: failure, retry: load) {
             ToolChips(options: Self.sorts, selection: Binding(get: { sort }, set: { sortRaw = $0.rawValue })).padding(.top, 8)
-            if !selection.on { SwipeHint() }
             if let list {
                 ForEach(list.processes) { p in
                     SwipeRow(id: String(p.pid)) {
@@ -242,7 +227,6 @@ struct DockerSection: View {
                 if !info.available {
                     EmptyNote(icon: "box", title: "srv.dock.none")
                 } else {
-                    if !selection.on { SwipeHint() }
                     Caption("srv.dock.containers").padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
                     if info.containers.isEmpty { Text("srv.dock.noContainers").font(.ub(14.5)).foregroundStyle(Theme.mute).padding(.horizontal, 20).padding(.vertical, 8) }
                     ForEach(info.containers) { c in

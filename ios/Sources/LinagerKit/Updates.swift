@@ -280,8 +280,9 @@ public struct UpdateAgent: Decodable, Hashable, Sendable, Identifiable {
     }
 
     public var isWindows: Bool { os.lowercased().contains("windows") }
-    /// An update can be started now: it is offered, the agent is on the line and the panel may install it (not a Windows agent that needs its MSI).
-    public var canUpdate: Bool { status == "available" && online && !manual }
+    /// An update can be started now: it is offered (or the last one failed and can be tried again), the agent is on the line and the panel may
+    /// install it (not a Windows agent that needs its MSI).
+    public var canUpdate: Bool { (status == "available" || status == "failed") && online && !manual }
     /// An update of this agent is going on or waits for its turn.
     public var isBusy: Bool { status == "updating" || status == "queued" || status == "rollback" }
     /// Something is wrong with it: the last update failed, or it is not on the line.

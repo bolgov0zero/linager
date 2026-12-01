@@ -111,7 +111,6 @@ struct SnippetsPage: View {
                 PageNote(text: L("snip.order.hint")).padding(.bottom, 4)
                 ReorderRows(items: model.items, onMove: model.move) { SnippetRow(snippet: $0) }
             } else {
-                SwipeHint()
                 ForEach(model.items) { s in
                     SwipeRow(id: String(s.id), multi: true) {
                         Button { model.sheet = .edit(s) } label: { SnippetRow(snippet: s) }.buttonStyle(.plain)

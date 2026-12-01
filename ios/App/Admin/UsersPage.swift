@@ -130,7 +130,6 @@ struct UsersPage: View {
             } else if model.shown.isEmpty {
                 Text("users.empty").font(.ub(14)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity).padding(.top, 50)
             } else {
-                SwipeHint()
                 ForEach(model.shown) { u in
                     SwipeRow(id: String(u.id), swipes: !u.current, multi: true) {
                         Button { model.sheet = .user(u.id) } label: { UserListRow(user: u) }.buttonStyle(.plain)

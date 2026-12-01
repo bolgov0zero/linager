@@ -45,6 +45,8 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     private var pinchStart: (scale: CGFloat, anchor: CGPoint)?
     /// Two fingers are either a scroll or a zoom, never both: the whole gesture is judged (LinagerKit/TwoFingerGesture.swift) and the choice stays until the fingers are lifted.
     private var arbiter = TwoFingerArbiter()
+    /// Where the pointer stood when the first finger came down (a scroll with two fingers must not leave it moved).
+    private var pointerBeforeTouch: CGPoint?
     /// The scale of the recognizer of the pinch at the moment the choice was a zoom: what it counted before that does not zoom the picture.
     private var pinchBase: CGFloat?
     private var lastMoveSent = CGPoint(x: -1, y: -1)
@@ -111,6 +113,10 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         twoPan.maximumNumberOfTouches = 2
         addGesture(twoPan)
         addGesture(UIPinchGestureRecognizer(target: self, action: #selector(pinch(_:))))
+        let threePan = UIPanGestureRecognizer(target: self, action: #selector(threeFingerPan(_:)))
+        threePan.minimumNumberOfTouches = 3
+        threePan.maximumNumberOfTouches = 3
+        addGesture(threePan)
 
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
@@ -343,12 +349,18 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             if var t = track {
                 t.hold?.cancel()
                 if t.buttonDown { releaseButton() }
+                // the first finger moved the pointer a little before the second one came down: the pointer goes back, a scroll does not move it
+                if t.moved && !t.buttonDown, let back = pointerBeforeTouch {
+                    movePointer(to: back)
+                    flushMove()
+                }
                 track = nil
             }
             return
         }
         guard let touch = touches.first else { return }
         multi = false
+        pointerBeforeTouch = pointer
         let loc = touch.location(in: self)
         var t = Track(start: loc, last: loc, began: now())
         // a second tap of a double tap (UIKit counts it, with its own time and distance) or a tap of our own count, or the selection mode
@@ -469,19 +481,19 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             let t = g.translation(in: self)
             g.setTranslation(.zero, in: self) // what moved before the choice is let go: a scroll begins where it was told
             guard arbitrate(g) == .scroll else { return }
-            let a = area, s = scale
-            let overflowX = pictureSize.width * s > a.width + 1, overflowY = pictureSize.height * s > a.height + 1
-            // what does not fit moves the picture, what does fit is the wheel of the mouse
-            var wheelDX: CGFloat = 0, wheelDY: CGFloat = 0
-            var o = manualOrigin ?? origin(for: s)
-            if overflowX { o.x += t.x } else { wheelDX = -t.x }
-            if overflowY { o.y += t.y } else { wheelDY = -t.y }
-            if overflowX || overflowY {
-                manualOrigin = o
-                layoutPicture(animated: false)
-            }
-            wheelRest.x += wheelDX / 28
-            wheelRest.y += wheelDY / 28
+            // two fingers that go in parallel are the wheel of the mouse, always: the page of the computer scrolls under a pointer that stays where it is.
+            // (A picture that is larger than the screen is moved with three fingers.)
+            let s = scale
+            // a notch of the wheel is about 60 pixels of the remote screen: with the picture shrunk to the phone the page goes as far as the fingers
+            // when a notch is sent for that many points of them, and a quick swipe goes farther than a slow one
+            let notch = max(5, min(24, 40 * s))
+            let v = g.velocity(in: self)
+            let boost = 1 + min(2, hypot(v.x, v.y) / 1000)
+            // a swipe that is mostly up and down does not scroll sideways, and the other way round
+            let ax = abs(t.x), ay = abs(t.y)
+            let dx: CGFloat = ay > ax * 2 ? 0 : -t.x, dy: CGFloat = ax > ay * 2 ? 0 : -t.y
+            wheelRest.x += dx * boost / notch
+            wheelRest.y += dy * boost / notch
             let nx = Int(wheelRest.x.rounded(.towardZero)), ny = Int(wheelRest.y.rounded(.towardZero))
             if nx != 0 || ny != 0 {
                 wheelRest.x -= CGFloat(nx)
@@ -490,6 +502,20 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             }
         default: break
         }
+    }
+
+    /// Three fingers move a picture that is larger than the screen (two fingers are the wheel of the mouse).
+    @objc private func threeFingerPan(_ g: UIPanGestureRecognizer) {
+        guard g.state == .changed else { return }
+        let t = g.translation(in: self)
+        g.setTranslation(.zero, in: self)
+        let a = area, s = scale, w = pictureSize.width * s, h = pictureSize.height * s
+        guard w > a.width + 1 || h > a.height + 1 else { return }
+        var o = manualOrigin ?? origin(for: s)
+        if w > a.width + 1 { o.x = max(a.maxX - w, min(a.minX, o.x + t.x)) }
+        if h > a.height + 1 { o.y = max(a.maxY - h, min(a.minY, o.y + t.y)) }
+        manualOrigin = o
+        layoutPicture(animated: false)
     }
 
     @objc private func pinch(_ g: UIPinchGestureRecognizer) {

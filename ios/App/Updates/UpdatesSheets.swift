@@ -163,12 +163,15 @@ private struct RolloutSheet: View {
         let n = ids.count
         SheetFrame(title: L("upd.rollout.title", n), subtitle: updates.info.map { "→ " + $0.agentsTarget.versionLabel }) {
             VStack(alignment: .leading, spacing: 0) {
-                Caption("upd.rollout.order").padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 6)
-                VStack(spacing: 6) {
-                    ForEach(UpdateRolloutMode.allCases, id: \.self) { m in option(m) }
+                // the order and the stop are for several agents; one agent is just updated
+                if n > 1 {
+                    Caption("upd.rollout.order").padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 6)
+                    VStack(spacing: 6) {
+                        ForEach(UpdateRolloutMode.allCases, id: \.self) { m in option(m) }
+                    }
+                    .padding(.horizontal, 16)
+                    ToggleRow(title: "upd.rollout.stop", isOn: $updates.stopOnError).padding(.top, 8)
                 }
-                .padding(.horizontal, 16)
-                ToggleRow(title: "upd.rollout.stop", isOn: $updates.stopOnError).padding(.top, 8)
                 Text("upd.rollout.hint").font(.ub(12.5)).foregroundStyle(Theme.mute).padding(.horizontal, 20)
                 if let e = updates.error { FormNote(text: e).padding(.horizontal, 20).padding(.top, 10) }
             }

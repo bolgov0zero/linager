@@ -923,7 +923,7 @@ function serverBody(){
  }
  /* records: swipe to the left selects, the panel at the bottom has the actions */
  const li=(n,sub,right)=>swRow(`<div class="li"><div class="lt"><div class="ln">${n}</div><div class="ls">${sub}</div></div><div class="lr">${right}</div></div>`,'select',n);
- const hint=st.sel.on?'':`<div class="swh">${ic('left',14)}Смахните запись влево, чтобы выбрать</div>`;
+ const hint='';
  if(sec==='services')return hint+[['nginx','Веб-сервер',1],['postgresql','База данных',1],['redis-server','Кеш',1],['cron','Планировщик',1],['fail2ban','Защита SSH',0],['linager-agent','Агент Linager',1]].map(x=>li(x[0],x[1],x[2]?'<span class="chip ok">работает</span>':'<span class="chip">остановлена</span>')).join('');
  if(sec==='procs')return hint+`<div class="st" style="padding-top:12px">По загрузке процессора</div>`+[['nginx',312,34],['postgres',884,21],['node',1290,12],['linager-agent',640,3],['redis-server',901,2],['sshd',118,0]].map(x=>li(x[0],'PID '+x[1],x[2]+'%')).join('');
  if(sec==='docker')return hint+[['app-api','registry/app:2.14','Up 3 дня'],['app-worker','registry/app:2.14','Up 3 дня'],['pg-backup','postgres:16','Exited (0)'],['traefik','traefik:v3.1','Up 12 дней']].map(x=>li(x[0],x[1],x[2].startsWith('Up')?'<span class="chip ok">'+x[2]+'</span>':'<span class="chip">'+x[2]+'</span>')).join('');
@@ -1645,7 +1645,7 @@ function shConfirm(o){
  openSh({title:o.title,sub:o.sub,body:`<p class="shp">${o.text}</p>${o.extra||''}`,
   foot:`<button class="upb sec" data-act="sh-close">Отмена</button><button class="upb pri${o.danger?' dng':''}" data-act="set-conf">${o.ok}</button>`});
 }
-const hint=()=>st.sel.on?'':`<div class="swh">${ic('left',14)}Смахните запись влево, чтобы выбрать</div>`;
+const hint=()=>'';
 const selIds=()=>Object.keys(st.sel.set);
 function subRefresh(){
  if(!isSub())return;
