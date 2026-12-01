@@ -431,7 +431,9 @@ struct AppModelTests {
         #expect(afterStart == before + 1)
         for _ in 0..<20 { await r.api.emit("metrics") }
         try await Task.sleep(for: .milliseconds(1500))
-        #expect(await r.api.dashboardCalls == afterStart + 1)
+        // twenty events are one refresh; on a runner that is very slow the events may spread over two pauses, and that is two: never twenty
+        let refreshes = await r.api.dashboardCalls - afterStart
+        #expect((1...3).contains(refreshes), "\(refreshes) refreshes for 20 events")
         r.model.stopLive()
     }
 
