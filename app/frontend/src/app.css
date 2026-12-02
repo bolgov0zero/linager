@@ -146,8 +146,9 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .empty{display:grid;place-items:center;gap:8px;padding:50px 20px;color:var(--text3);text-align:center}
 .empty.big{flex:1;align-content:center}.empty.big h3{color:var(--text);font-size:15px;font-weight:600}.empty.big p{max-width:360px}
 /* compact cards: the name, the badges with the address and the state with the buttons at the left, three rings at the right */
-.mini-grid{grid-template-columns:repeat(auto-fill,minmax(min(392px,100%),1fr));gap:8px}
-.card.mini{flex-direction:row;align-items:center;gap:12px;padding:9px 12px}
+/* 320 px: three cards in a row in the smallest window with the tree of folders open */
+.mini-grid{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:8px}
+.card.mini{flex-direction:row;align-items:center;gap:8px;padding:9px 10px}
 .card.mini::before{content:none}
 .card.mini:hover{z-index:2}
 .card.mini.st-warn{border-color:color-mix(in srgb,var(--warn) 34%,var(--border))}
@@ -155,15 +156,15 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .mini-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .mini-t{display:flex;align-items:center;gap:10px;height:18px;padding-left:3px}
 .mini-t h3{min-width:0;font-size:13px;font-weight:700;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini-l{display:flex;align-items:center;gap:8px;height:22px;min-width:0}
+.mini-l{display:flex;align-items:center;gap:6px;height:22px;min-width:0}
 .mini-bdg{display:flex;align-items:center;gap:3px;flex:none}
 .mini .os{margin:0}
 .mini-ip{min-width:0;font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini .acts{gap:2px;margin-left:auto;flex:none}
-.mini-rings{display:flex;gap:8px;flex:none}
-.mini-ring{display:flex;flex-direction:column;align-items:center;gap:3px;width:44px}
+.mini .acts{gap:0;margin-left:auto;flex:none}
+.mini-rings{display:flex;gap:4px;flex:none}
+.mini-ring{display:flex;flex-direction:column;align-items:center;gap:3px;width:40px}
 .mini-ring small{font-size:10px;line-height:12px;color:var(--text3);white-space:nowrap}
-.mini-rg{position:relative;display:grid;place-items:center;width:44px;height:44px}
+.mini-rg{position:relative;display:grid;place-items:center;width:40px;height:40px}
 .mini-rg svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .mini-rg circle{fill:none;stroke-width:4}
 .mini-rg .tr{stroke:var(--track)}

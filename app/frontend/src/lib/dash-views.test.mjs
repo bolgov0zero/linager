@@ -38,5 +38,5 @@ test('a compact card shows the three loads as rings, with the name, the badges, 
   assert.match(mini, /class="mini-ip mono"[^>]*>\{card\.address\}/);
   assert.match(mini, /tag\.clean/); // "OK" where there is nothing to show; the address has its own place
   assert.doesNotMatch(mini, /class="bar"/);
-  assert.match(css, /\.mini-grid\{grid-template-columns:repeat\(auto-fill,minmax\(min\(392px,100%\),1fr\)\)/);
+  assert.match(css, /\.mini-grid\{grid-template-columns:repeat\(auto-fill,minmax\(min\(320px,100%\),1fr\)\)/);
 });

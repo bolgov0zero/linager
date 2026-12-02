@@ -24,11 +24,14 @@
           { l: t('card.disk'), v: -1 },
         ],
   );
-  // What needs a look as small chips (failures, a reboot, updates, Docker images, the agent), "OK" when there is nothing. Three chips fit
-  // next to the buttons; the rest fold into "+N" (the tooltip lists them).
-  const chips = $derived(visibleChips(chipsOf(card, agent), 3));
-  // a ring of 44 px: the length of its circle, of which the load takes its share
-  const RING = 2 * Math.PI * 20;
+  // What needs a look as small chips (failures, a reboot, updates, Docker images, the agent), "OK" when there is nothing. Three places
+  // fit next to the buttons: with more than three chips two stay and the rest fold into "+N" (the tooltip lists them).
+  const chips = $derived.by(() => {
+    const all = chipsOf(card, agent);
+    return visibleChips(all, all.length > 3 ? 2 : 3);
+  });
+  // a ring of 40 px: the length of its circle, of which the load takes its share
+  const RING = 2 * Math.PI * 18;
   const chipTitle = (x: Chip): string => t(`tag.${x.id}`, { n: x.n ?? 0 });
 </script>
 
@@ -66,9 +69,9 @@
     {#each cols as c (c.l)}
       <div class="mini-ring {c.v < 0 ? '' : `lv-${meter(c.v)}`}">
         <span class="mini-rg">
-          <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-            <circle class="tr" cx="22" cy="22" r="20" />
-            {#if c.v > 0}<circle class="fl" cx="22" cy="22" r="20" stroke-dasharray="{(RING * Math.min(100, c.v)) / 100} {RING}" />{/if}
+          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+            <circle class="tr" cx="20" cy="20" r="18" />
+            {#if c.v > 0}<circle class="fl" cx="20" cy="20" r="18" stroke-dasharray="{(RING * Math.min(100, c.v)) / 100} {RING}" />{/if}
           </svg>
           <b>{c.v < 0 ? '—' : c.v}</b>
         </span>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.2
+
+- Change (desktop application): **more compact cards in a row**: a card is narrower (three in a row in the smallest window with the folders open, where there were two).
+
 ## 1.11.1
 
 - Change (desktop application): **the compact cards were redone**: CPU, RAM and disk are three rings at the right of the card; the name has a line of its own, with the badge of the system, the tags and the address under it, then the state and the connection buttons.

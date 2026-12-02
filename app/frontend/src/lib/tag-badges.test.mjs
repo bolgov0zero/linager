@@ -41,7 +41,7 @@ test('the tag field offers the tags that fit, the ones that start with the text 
 test('the dashboard shows the badges next to the badge of the system: compact cards (3), rows (4, no column of their own)', () => {
   const mini = src('./Mini.svelte');
   assert.match(mini, /class="os"[^\n]*\n\s*<TagBadges tags=\{card\.tag_items \?\? \[\]\} max=\{3\}/);
-  assert.match(mini, /visibleChips\(chipsOf\(card, agent\), 3\)/);
+  assert.match(mini, /visibleChips\(all, all\.length > 3 \? 2 : 3\)/); // never more than three places
   const rows = src('./Rows.svelte');
   assert.match(rows, /class="os"[^\n]*\n\s*<TagBadges tags=\{c\.tag_items \?\? \[\]\} max=\{4\}/);
   assert.doesNotMatch(rows, /rows\.tags/);
