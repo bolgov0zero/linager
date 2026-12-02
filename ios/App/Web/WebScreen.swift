@@ -23,6 +23,7 @@ private struct WebContent: View {
     @State private var proxy: WebProxy?
     @State private var attempt = 0
     @State private var certificate: WebCertificate?
+    @State private var auth = WebAuth()
 
     private enum Phase: Equatable { case starting, ready(UInt16), failed(String) }
 
@@ -37,7 +38,7 @@ private struct WebContent: View {
                 switch phase {
                 case .ready(let port):
                     if let t = target, let url = URL(string: "http://127.0.0.1:\(port)\(t.path)") {
-                        WebPage(url: url, target: t, port: port, state: page) { toaster.show(L("web.blocked", $0)) }
+                        WebPage(url: url, target: t, port: port, state: page, auth: auth) { toaster.show(L("web.blocked", $0)) }
                             .id(attempt)
                     }
                 case .starting:
@@ -52,7 +53,12 @@ private struct WebContent: View {
         .background(Theme.bg.ignoresSafeArea())
         .task(id: attempt) { await start() }
         .onAppear { page.bind(resourceID: resource.id) }
-        .onDisappear { proxy?.stop() }
+        .onDisappear {
+            auth.reset()
+            proxy?.stop()
+        }
+        // the resource asks for a name and a password itself (HTTP Basic or Digest); the sheet goes when the question is answered or closed
+        .sheet(item: Binding(get: { auth.prompt }, set: { _ in })) { WebAuthSheet(resource: live, prompt: $0, auth: auth) }
     }
 
     // MARK: the head
@@ -243,6 +249,7 @@ private struct WebContent: View {
 
     /// The tunnel is opened for every connection of the page; the audit journal is told once.
     private func start() async {
+        auth.reset()
         proxy?.stop()
         phase = .starting
         guard let t = target else { phase = .failed(L("web.badAddress")); return }

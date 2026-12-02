@@ -150,7 +150,7 @@ func (c *Connection) agentServer() *http.Server {
 
 // appTLS is the certificate of the agent port, TLS 1.3 only: the application is our own client.
 func (c *Connection) appTLS() *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{c.keys.TLS, c.keys.TLSAlt}}
+	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{c.keys.TLS, c.keys.TLSAlt}, GetCertificate: c.keys.certificateFor}
 }
 
 // stripForwarded removes what a reverse proxy would add. The application port is a direct connection: a client must

@@ -9,7 +9,7 @@
 
 Both ports use one certificate, so the section shows one fingerprint (SHA-256). The application remembers it on the first connection, the way SSH remembers a host key.
 
-The server really has two certificates with one name: Ed25519 and ECDSA P-256. A client gets the one whose signature it can verify: the desktop application, the agent and `wget` get Ed25519, while an **iPhone or iPad** (Apple's TLS) and Windows PowerShell get ECDSA. Their fingerprints differ. The main fingerprint (Ed25519) is shown in the section and on the line `Certificate fingerprint`; the ECDSA one, which an iPhone shows, is printed by `linager server app-port` on a line of its own, `Fingerprint for iPhone and iPad`, and the API returns it as `fingerprint_alt`.
+The server really has two certificates with one name: Ed25519 and ECDSA P-256. A client gets the one whose signature it can verify: the desktop application, the agent and `wget` get Ed25519, while an **iPhone or iPad** (Apple's TLS) and Windows PowerShell get ECDSA. The choice depends only on what the client can verify, not on the name it asked for: a client may connect by an address or a domain the certificate does not list (it checks the fingerprint). The fingerprints of the two certificates differ. The main fingerprint (Ed25519) is shown in the section and on the line `Certificate fingerprint`; the ECDSA one, which an iPhone shows, is printed by `linager server app-port` on a line of its own, `Fingerprint for iPhone and iPad`, and the API returns it as `fingerprint_alt`.
 
 ## Application port
 

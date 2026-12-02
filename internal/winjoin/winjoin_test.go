@@ -33,3 +33,29 @@ func TestScriptHasEverythingItNeeds(t *testing.T) {
 		t.Error("single quotes must be doubled")
 	}
 }
+
+// A computer that had the agent must end up with this link's registration: the old identity and package go first, the
+// address is stored before the install, and nothing is touched until the new installer is downloaded and verified.
+func TestScriptReplacesAnEarlierInstall(t *testing.T) {
+	s := ScriptText("panel:9443", "SHA256:agent", "SHA256:pin", "lk_secret", "deadbeef")
+	last := -1
+	for _, step := range []string{
+		"The installer does not match the signed release.",
+		"Stop-Service -Name LinagerAgent",
+		"'/x ' + $code",
+		"'state.json', 'agent.crt', 'agent.key'",
+		"$key.SetValue('Server', $server)",
+		"$key.SetValue('Fingerprint', $fp)",
+		"-Value $token",
+		"'/i \"' + $msi",
+	} {
+		i := strings.Index(s, step)
+		if i < 0 {
+			t.Fatalf("the script lacks %q", step)
+		}
+		if i < last {
+			t.Fatalf("%q comes too early", step)
+		}
+		last = i
+	}
+}

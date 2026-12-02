@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.1
+
+- New (iPhone application): **a web resource that asks for a name and a password itself (HTTP Basic or Digest) can be signed in to.** A sheet asks for them, typed or taken from a key of the vault; they are not kept on the phone and last while the screen of the resource is open. Before, the page showed the bare "Unauthorized". NTLM and Negotiate are not supported.
+- Fix (server): **Windows PowerShell and Apple's TLS can connect by any address or domain of the server.** With a name that the certificate does not list, the server gave them the Ed25519 certificate and the connection failed, so an install link with such an external name did not work from Windows. The certificate is now chosen by what the client can verify, on the agent port and on the application port.
+- Fix (server): **an install link on a Windows computer that already had the agent replaces it.** The earlier registration stayed, the script said "Done", the service connected with the old identity, was told it had been removed and stopped. The script now stops the service, removes the earlier package, registration and stored address, and installs anew (the server is enough to update; agents need no update).
+
 ## 1.10.0
 
 - New (iPhone application): **the pages of a server for Network, Firewall, Security, Users, Docker and, on Windows, Management**, in the side menu under the groups of the desktop application. Rules of the firewall are added and edited, the draft is applied with the rollback of 30 seconds; interfaces and DNS are set the same way; accounts are created, edited and deleted; fail2ban, SSH sessions and keys are managed; containers are updated and images removed (mockup `docs/design/ios/manage.html`).

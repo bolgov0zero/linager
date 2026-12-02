@@ -385,6 +385,7 @@ struct WebPage: UIViewRepresentable {
     let target: WebTarget
     let port: UInt16
     let state: WebPageState
+    let auth: WebAuth
     let onBlocked: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -426,6 +427,14 @@ struct WebPage: UIViewRepresentable {
                 v.observe(\.estimatedProgress, options: [.new]) { [weak self] v, _ in Task { @MainActor in self?.parent.state.progress = v.estimatedProgress } },
                 v.observe(\.isLoading, options: [.new]) { [weak self] v, _ in Task { @MainActor in self?.parent.state.loading = v.isLoading } },
             ]
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { parent.auth.navigationStarted() }
+
+        /// HTTP Basic and Digest: without this the page ends as the bare "Unauthorized".
+        func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+                     completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+            parent.auth.handle(challenge.protectionSpace, failures: challenge.previousFailureCount, port: Int(parent.port), answer: completionHandler)
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { parent.state.apply() }

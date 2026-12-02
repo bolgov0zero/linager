@@ -28,12 +28,22 @@ func TestAgentPortOffersEcdsaToClientsWithoutEd25519(t *testing.T) {
 	if pki.Fingerprint(keys.TLSDER) == pki.Fingerprint(keys.TLSAltDER) {
 		t.Fatal("two certificates, two fingerprints")
 	}
-	cfg := (&AgentPort{Keys: keys}).TLSConfig()
-	pick := func(schemes []tls.SignatureScheme, versions []uint16) *tls.Certificate {
-		hi := &tls.ClientHelloInfo{SignatureSchemes: schemes, SupportedVersions: versions, SupportedCurves: []tls.CurveID{tls.CurveP256, tls.X25519}, SupportedPoints: []uint8{0}, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_AES_128_GCM_SHA256}}
+	agentCfg := (&AgentPort{Keys: keys}).TLSConfig()
+	// pick chooses as crypto/tls does: GetCertificate for a client that names the server, the list otherwise
+	pick := func(cfg *tls.Config, name string, schemes []tls.SignatureScheme, versions []uint16) *tls.Certificate {
+		hi := &tls.ClientHelloInfo{ServerName: name, SignatureSchemes: schemes, SupportedVersions: versions, SupportedCurves: []tls.CurveID{tls.CurveP256, tls.X25519}, SupportedPoints: []uint8{0}, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_AES_128_GCM_SHA256}}
 		c := cfg
-		if g, err := cfg.GetConfigForClient(hi); err == nil && g != nil {
-			c = g
+		if cfg.GetConfigForClient != nil {
+			if g, err := cfg.GetConfigForClient(hi); err == nil && g != nil {
+				c = g
+			}
+		}
+		if c.GetCertificate != nil && name != "" {
+			got, err := c.GetCertificate(hi)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got
 		}
 		for i := range c.Certificates {
 			if hi.SupportsCertificate(&c.Certificates[i]) == nil {
@@ -43,12 +53,21 @@ func TestAgentPortOffersEcdsaToClientsWithoutEd25519(t *testing.T) {
 		return nil
 	}
 	schannel := []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256, tls.ECDSAWithP384AndSHA384, tls.PSSWithSHA256, tls.PKCS1WithSHA256}
-	if c := pick(schannel, []uint16{tls.VersionTLS12}); c == nil || string(c.Certificate[0]) != string(keys.TLSAltDER) {
-		t.Fatal("a client without Ed25519 must get the ECDSA certificate")
-	}
-	modern := append([]tls.SignatureScheme{tls.Ed25519}, schannel...)
-	if c := pick(modern, []uint16{tls.VersionTLS13, tls.VersionTLS12}); c == nil || string(c.Certificate[0]) != string(keys.TLSDER) {
-		t.Fatal("an agent (Ed25519) must keep getting the Ed25519 certificate")
+	appCfg := (&Connection{keys: keys}).appTLS()
+	// the names: none, one of the certificate, and two it does not list (a domain and a public address)
+	for _, name := range []string{"", "panel.example.com", "ddns.example.net", "203.0.113.5"} {
+		if c := pick(agentCfg, name, schannel, []uint16{tls.VersionTLS12}); c == nil || string(c.Certificate[0]) != string(keys.TLSAltDER) {
+			t.Fatalf("%q: a client without Ed25519 must get the ECDSA certificate", name)
+		}
+		for _, cfg := range []*tls.Config{agentCfg, appCfg} {
+			if c := pick(cfg, name, schannel, []uint16{tls.VersionTLS13}); c == nil || string(c.Certificate[0]) != string(keys.TLSAltDER) {
+				t.Fatalf("%q: a TLS 1.3 client without Ed25519 must get the ECDSA certificate", name)
+			}
+			modern := append([]tls.SignatureScheme{tls.Ed25519}, schannel...)
+			if c := pick(cfg, name, modern, []uint16{tls.VersionTLS13, tls.VersionTLS12}); c == nil || string(c.Certificate[0]) != string(keys.TLSDER) {
+				t.Fatalf("%q: an agent (Ed25519) must keep getting the Ed25519 certificate", name)
+			}
+		}
 	}
 	// a server of an earlier version has no ECDSA certificate yet: it is made on load, for the same hosts
 	loaded, err := LoadKeys(dir)

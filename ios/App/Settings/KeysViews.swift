@@ -421,12 +421,7 @@ struct WebKeysPop: View {
     @State private var more: String?
     @State private var note: String?
 
-    private var sections: VaultSections {
-        guard let v = vault.vault else { return VaultSections() }
-        let folder = resource.folderId ?? model.cards.first { $0.id == resource.serverId }?.folderId
-        let known = VaultKnown(servers: Set(model.cards.map(\.id) + model.webResources.map { "web:\($0.id)" }), groups: Set(model.folders.map { String($0.id) }))
-        return VaultKeys.sections(forResource: resource.id, serverId: resource.serverId, entries: v.entries, groupChain: VaultKeys.chain(of: folder, in: model.folders), known: known)
-    }
+    private var sections: VaultSections { webSections(resource, model: model, vault: vault) }
 
     var body: some View {
         KeysPop(hint: "web.keys.open", hereTitle: "web.keys.here", sections: sections,
@@ -488,6 +483,35 @@ struct WebKeysPop: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6)
         pop.hide()
         done(L("common.copied"))
+    }
+}
+
+/// The keys that fit a web resource: those bound to it first, then those of its server and its folder, then the rest.
+@MainActor private func webSections(_ resource: WebResource, model: AppModel, vault: VaultModel) -> VaultSections {
+    guard let v = vault.vault else { return VaultSections() }
+    let folder = resource.folderId ?? model.cards.first { $0.id == resource.serverId }?.folderId
+    let known = VaultKnown(servers: Set(model.cards.map(\.id) + model.webResources.map { "web:\($0.id)" }), groups: Set(model.folders.map { String($0.id) }))
+    return VaultKeys.sections(forResource: resource.id, serverId: resource.serverId, entries: v.entries, groupChain: VaultKeys.chain(of: folder, in: model.folders), known: known)
+}
+
+/// The keys for the HTTP sign-in of a web resource: a tap fills the form.
+struct WebAuthKeysPop: View {
+    let resource: WebResource
+    let pick: (VaultEntry) -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(VaultModel.self) private var vault
+    @Environment(PopCenter.self) private var pop
+
+    var body: some View {
+        KeysPop(hint: "web.keys.open", hereTitle: "web.keys.here", sections: webSections(resource, model: model, vault: vault)) { e in
+            Button { pop.hide(); pick(e) } label: {
+                KeyLines(entry: e)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(SoftPress(radius: 14))
+        }
     }
 }
 

@@ -184,3 +184,16 @@ func LoadKeys(dir string) (*Keys, error) {
 	}
 	return &Keys{CA: ca, TLS: pair, TLSDER: pair.Certificate[0], TLSAlt: alt, TLSAltDER: alt.Certificate[0], CmdKey: cmd, CmdPubkey: cmd.Public().(ed25519.PublicKey)}, nil
 }
+
+// certificateFor picks the certificate by what the client can verify and never by the name it asked for. The two
+// certificates list the names the server was installed with, but a client may come by any other (a public address, a
+// domain added later), and it checks the fingerprint, not the name. Left to itself, crypto/tls gives a client with an
+// unlisted name the first certificate, which Windows PowerShell and Apple's TLS cannot verify.
+func (k *Keys) certificateFor(hi *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	anyName := *hi
+	anyName.ServerName = ""
+	if anyName.SupportsCertificate(&k.TLS) != nil && anyName.SupportsCertificate(&k.TLSAlt) == nil {
+		return &k.TLSAlt, nil
+	}
+	return &k.TLS, nil
+}

@@ -47,8 +47,28 @@ $msi = Join-Path $env:TEMP 'linager-agent_windows_amd64.msi'
 (New-Object Net.WebClient).DownloadFile("https://$server/v1/join/$token/msi", $msi)
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $msi).Hash -ne $want) { Remove-Item -LiteralPath $msi -Force; throw 'The installer does not match the signed release.' }
 
-# The one-time code of the link goes to the service through a file that only SYSTEM and the administrators can read.
+# A computer that had the agent keeps its identity when the package is removed or the server is deleted in the
+# application, and the service would go on with it and never use this link. The earlier install is removed first.
 $dir = Join-Path $env:ProgramData 'Linager\agent'
+$hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+$uninstall = $hklm.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
+$packages = @($uninstall.GetSubKeyNames() | Where-Object { $_ -like '{*}' -and $uninstall.OpenSubKey($_).GetValue('DisplayName') -eq 'Linager Agent' })
+$service = Get-Service -Name LinagerAgent -ErrorAction SilentlyContinue
+if ($service -or $packages.Count -or (Test-Path -LiteralPath (Join-Path $dir 'state.json'))) { 'This computer already had the agent: the earlier install and its registration are replaced.' }
+if ($service) { Stop-Service -Name LinagerAgent -Force }
+foreach ($code in $packages) {
+    $u = Start-Process -FilePath msiexec.exe -ArgumentList ('/x ' + $code + ' /qn /norestart') -Wait -PassThru
+    if ($u.ExitCode -ne 0 -and $u.ExitCode -ne 3010) { throw "The earlier agent could not be removed (code $($u.ExitCode))." }
+}
+foreach ($name in 'state.json', 'agent.crt', 'agent.key') { Remove-Item -LiteralPath (Join-Path $dir $name) -Force -ErrorAction SilentlyContinue }
+
+# The package remembers the address of an earlier install and prefers it to the one on the command line.
+$key = $hklm.CreateSubKey('SOFTWARE\Linager\Agent')
+$key.SetValue('Server', $server)
+$key.SetValue('Fingerprint', $fp)
+$key.Close()
+
+# The one-time code of the link goes to the service through a file that only SYSTEM and the administrators can read.
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 & icacls.exe (Split-Path $dir) /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 Set-Content -LiteralPath (Join-Path $dir 'join.token') -Value $token -NoNewline -Encoding ASCII
