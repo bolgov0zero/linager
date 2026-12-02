@@ -66,6 +66,22 @@ make -C app bundle   # app/bin/Linager.app
 make -C app zip      # app/bin/linager-desktop_macos_arm64.zip (x86_64 on Intel), to hand it to another Mac
 ```
 
+## Users, management, services and processes
+
+- **Settings → Users.** A table: name and login, role, what is open to them, 2FA, the date of creation; a search and a filter by role. A click on a row opens the dialog of the user: the access (servers, folders, tags, web resources and modules by name; "Change"), reset of the password and of 2FA, the notice on the computer, "Disable" and "Delete". Escape closes only the topmost dialog.
+- **Overview of a server.** On top the "passport": the OS, host name, kernel and architecture, whether the server is online, the processor, memory, uptime and the agent.
+- **Management (Windows).** Two tiles with switches (Remote Desktop and Ctrl+Alt+Del) and the list of Windows sessions with the "Assistant" button. Turning RDP off and changing the policy are confirmed.
+- **Accounts of a server (the same for Linux and Windows).** On top, who is signed in now, with "End". On Linux these are the SSH sessions of the Security module; without that module, and for a sign-in that is not SSH, the account is shown with its number of sessions. Below is the table (rights, groups, last sign-in, sessions); the accounts of the system are behind the "System" filter (a search finds them too). A click on a row opens the account with its actions, a right click opens the same menu.
+- **Services.** Grouped by state: failed, running, stopped (folded). Restart, stop and start appear on hover. The dialog of a service: state, start at boot, "Leave out of the server status", PID, since when it runs and its memory (these three need an agent newer than 1.9.2).
+- **Processes.** Grouped by program with the sums of CPU and memory; a program of several processes unfolds. The dialog of a process: the whole command (it can be copied), PID, user, load and "End". All processes are read (up to 2000), every 3 seconds.
+
+## Network, firewall, security and Docker
+
+- **Network (Linux and Windows).** On top the "passport" of the main connection: address, gateway, DNS, MAC and traffic, with "Details" and "Edit". Below, the other interfaces in a table; a click opens one. On Linux the routes and the configuration are folded, and a draft is a bar on top.
+- **Firewall.** The three chains on one screen, each with its policy and "+ Rule". A click on a rule opens it: **a rule can be edited** (as a line of nft when it says more than the form can), moved to another chain or deleted; everything goes to the draft and is checked by the server. On the right are the cards "Ports", "Journal", "Address lists" and nftables.
+- **Security.** Four cards (SSH and system settings, fail2ban, failed sign-ins, keys), their details and actions in dialogs; below, the SSH sessions and the successful sign-ins.
+- **Docker.** Every compose project is a card with the actions on the project, the containers outside projects have a card of their own; a container opens in a dialog, a right click gives the same menu. The images have **"Remove the unused"**: the images no container uses are removed one by one after a confirmation (the audit log has each).
+
 ## The tray
 
 The application lives in the notification area (the menu bar of macOS, the tray of Windows and Linux). The icon is the logo without a background: macOS colours it itself, on Windows and Linux it is dark or white to suit the bar of the system. Closing the window **hides** the application in the tray instead of quitting; the Dock icon stays. Quit with "Quit" of the icon menu or with Cmd+Q. A click on the icon, with either button, opens its menu ("Open" brings the window back). A second start does not open a second copy, it shows the window of the first.

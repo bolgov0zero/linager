@@ -46,6 +46,9 @@ enum Theme {
     /// A popover, the panel of actions.
     static let pop = dyn(0xFFFFFF, 0x30343C)
     static let shadow = dyn(0x1E1C14, 0x000000, la: 0.26, da: 0.65)
+    /// The tile a record of the Console and of the Servers stands on: a breath off the page (the `--soft` of the mockup). Opaque: while a record
+    /// is swiped it covers the underlay.
+    static let tile = dyn(0xEFEEEB, 0x282A2E)
     /// A record that is picked or that is swiped: the accent over the page.
     static let sel = Color(uiColor: UIColor { t in
         let dark = t.userInterfaceStyle == .dark

@@ -59,8 +59,10 @@ final class TerminalModel {
 
     // MARK: wiring
 
-    func configure(_ backend: TerminalBackend) {
+    /// `user`: the account the first shell runs as (empty: the default one).
+    func configure(_ backend: TerminalBackend, user: String = "") {
         self.backend = backend
+        if !started { self.user = user }
         startWhenReady()
         Task { users = await backend.users() }
     }

@@ -35,7 +35,7 @@ struct ServersScreen: View {
                         GroupHead(name: name, count: count, depth: depth, open: open) { shell.toggleFolded(id) }
                     case .record(let rec, _, let depth):
                         if let c = rec.card {
-                            SwipeRow(id: rec.id) { ServerCardRow(card: c, depth: depth) { shell.openPage(c.id) } }
+                            SwipeRow(id: rec.id, tile: depth) { ServerCardRow(card: c) { shell.openPage(c.id) } }
                         }
                     }
                 }

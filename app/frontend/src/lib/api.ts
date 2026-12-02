@@ -603,6 +603,8 @@ export interface ServiceUnit {
   enabled: string;
 }
 export type ServiceAction = 'start' | 'stop' | 'restart' | 'enable' | 'disable';
+/** The process of one service: its number, when it started (unix seconds) and its memory; zero means not known. */
+export interface ServiceInfo { pid: number; since: number; memory: number; /** The process hosts other services too (Windows). */ shared: boolean }
 
 export interface ProcessInfo { pid: number; user: string; cpu: number; mem_pct: number; rss: number; state: string; cmd: string }
 export interface ProcessList { processes: ProcessInfo[]; total: number }
@@ -628,6 +630,7 @@ export const serverApi = {
   history: (id: string, period: Period) => request<History>('GET', `api/servers/${enc(id)}/metrics?period=${period}`),
   services: (id: string) => request<{ services: ServiceUnit[] }>('GET', `api/servers/${enc(id)}/services`),
   /** Rejects with status 409 and code `dangerous` when the action needs confirm: true. */
+  serviceInfo: (id: string, unit: string) => request<ServiceInfo>('GET', `api/servers/${enc(id)}/services/${enc(unit)}/info`),
   serviceAction: (id: string, unit: string, action: ServiceAction, confirm: boolean) =>
     request<{ ok: boolean }>('POST', `api/servers/${enc(id)}/services/${enc(unit)}/${action}`, { confirm }),
   processes: (id: string, sort: 'cpu' | 'mem' | 'name', n = 30) => request<ProcessList>('GET', `api/servers/${enc(id)}/processes?sort=${sort}&n=${n}`),

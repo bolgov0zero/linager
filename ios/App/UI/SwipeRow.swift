@@ -59,6 +59,8 @@ struct SwipeRow<Content: View>: View {
     var swipes = true
     /// Several records of the list may be picked.
     var multi = false
+    /// The records of the Console and of the Servers stand on tiles: how deep the folder of the record is. nil: a plain record of a list.
+    var tile: Int?
     /// What a swipe does; the select mode by default.
     var action: (() -> Void)?
     @ViewBuilder let content: () -> Content
@@ -69,6 +71,7 @@ struct SwipeRow<Content: View>: View {
     @State private var crossed = false
 
     private let reach: CGFloat = 56
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous) }
 
     var body: some View {
         let picked = selection.on && selection.contains(id)
@@ -80,17 +83,20 @@ struct SwipeRow<Content: View>: View {
                     // in a list of several picks a tap picks and unpicks the record
                     if selection.on && selection.multi { Color.clear.contentShape(Rectangle()).onTapGesture { selection.toggle(id) } }
                 }
-                .background(RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous).fill(picked || dragging ? Theme.sel : Color.clear))
+                // the tile, the highlight of a swipe and of a picked record are one shape: the highlight is the tile in another colour
+                .background(shape.fill(picked || dragging ? Theme.sel : (tile == nil ? Color.clear : Theme.tile)))
                 .offset(x: dx)
         }
         // the underlay is a background: it takes the size of the record and never makes the record taller than it is
         .background(alignment: .trailing) {
-            RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous).fill(Theme.accent)
+            shape.fill(Theme.accent)
                 .overlay(alignment: .trailing) { Icon(icon, 22).foregroundStyle(Theme.onAccent).padding(.trailing, 18) }
                 .opacity(dragging ? 1 : 0)
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.rRow, style: .continuous))
-        .padding(.horizontal, 8)
+        .clipShape(shape)
+        // a tile moves in with its folder, so everything the record draws moves with it
+        .padding(.leading, tile.map { 12 + CGFloat($0) * 16 } ?? 8)
+        .padding(.trailing, tile == nil ? 8 : 12)
         .padding(.bottom, 4)
         .gesture(HPan(direction: .left, enabled: swipes && !selection.on) { t in
             dragging = true
@@ -131,7 +137,7 @@ struct PanelAction: Identifiable {
     var run: ([String]) -> Void
 }
 
-/// The capsule at the bottom of the select mode: the first actions with a word, then icons, then "..." with the rest in a menu.
+/// The capsule at the bottom of the select mode: the actions as icons (their words are read by VoiceOver), then "..." with the rest in a menu with words.
 struct ActionPanel: View {
     var main: [PanelAction]
     var icons: [PanelAction] = []
@@ -144,8 +150,7 @@ struct ActionPanel: View {
     var body: some View {
         let none = selection.ids.isEmpty
         HStack(spacing: 2) {
-            ForEach(main) { a in button(a, word: true, off: none || (a.single && selection.ids.count != 1)) }
-            ForEach(icons) { a in button(a, word: false, off: none || (a.single && selection.ids.count != 1)) }
+            ForEach(main + icons) { a in button(a, off: none || (a.single && selection.ids.count != 1)) }
             if !more.isEmpty {
                 Button {
                     pop.show(.bottomTrailing, bottomInset: insets.bottom + 90) {
@@ -172,19 +177,16 @@ struct ActionPanel: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    private func button(_ a: PanelAction, word: Bool, off: Bool) -> some View {
+    private func button(_ a: PanelAction, off: Bool) -> some View {
         Button {
             let ids = selection.ids
             guard !ids.isEmpty else { return }
             a.run(ids)
         } label: {
-            HStack(spacing: 8) {
-                Icon(a.icon, 22).foregroundStyle(a.destructive ? Theme.critT : Theme.accentT)
-                if word { Text(a.title).font(.ub(15.5, .medium)).foregroundStyle(Theme.fg).lineLimit(1).fixedSize() }
-            }
-            .padding(.horizontal, word ? 14 : 11)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Capsule())
+            Icon(a.icon, 22).foregroundStyle(a.destructive ? Theme.critT : Theme.accentT)
+                .padding(.horizontal, 11)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Capsule())
         }
         .buttonStyle(SoftPress(radius: 22))
         .disabled(off)

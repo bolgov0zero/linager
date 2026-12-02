@@ -277,6 +277,13 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pop .sw{margin:0 0 2px}
 .sw .row,.sw .wrow{padding-right:12px;padding-left:calc(12px + var(--d,0) * 16px)}
 .sw .card{padding:14px 12px 14px calc(12px + var(--d,0) * 16px)}
+/* the records of the Console and of the Servers stand on tiles (variant D of lists.html): the tile, the highlight of a swipe and of a
+   picked record are one shape, moved in with the folder of the record */
+.sw.tile{margin:0 12px 4px calc(12px + var(--d,0) * 16px)}
+.sw.tile .sw-fg{background:color-mix(in srgb,var(--fg) 4.5%,var(--bg))}
+.sw.tile.dragging .sw-fg,.sw.tile.sel .sw-fg{background:var(--sel)}
+.sw.tile .row,.sw.tile .wrow,.sw.tile .card{padding-left:14px;padding-right:14px}
+.sw.tile .tr{background:color-mix(in srgb,var(--fg) 8%,transparent)}
 .pop .pf{padding:8px 14px 6px;font-size:12.5px;color:var(--mute)}
 .pi{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:0 14px;border-radius:16px;font-size:17px;text-align:left;color:var(--fg)}
 .pi svg{flex:none;color:var(--accent-t)}
@@ -738,7 +745,7 @@ function head(o,nosearch){
  const sel=st.sel.on;
  const burger=sel?'<span style="width:8px"></span>':`<button class="ib" data-act="menu-toggle" aria-label="Меню">${ic('menu',22)}${problems()?'<i class="pip"></i>':''}</button>`;
 
- const right=sel?`<button class="done" data-act="seldone">Готово</button>`:o.back?`<button class="ib" data-act="${o.backAct||'back'}" aria-label="${o.backLabel||'К списку серверов'}">${ic('back',22)}</button>`:nosearch?'':`<button class="ib" data-act="stub" data-m="Поиск появится на следующем этапе" aria-label="Поиск">${ic('search',22)}</button>`;
+ const right=sel?`<button class="done" data-act="seldone" aria-label="Готово">${ic('check',22)}</button>`:o.back?`<button class="ib" data-act="${o.backAct||'back'}" aria-label="${o.backLabel||'К списку серверов'}">${ic('back',22)}</button>`:nosearch?'':`<button class="ib" data-act="stub" data-m="Поиск появится на следующем этапе" aria-label="Поиск">${ic('search',22)}</button>`;
  return `<div class="head">${burger}
   ${o.icon?`<span class="hi">${ic(o.icon,26)}</span>`:''}
   <div class="t"><h1>${o.title}</h1><span class="sub">${o.sub||''}</span></div>
@@ -769,7 +776,7 @@ const tap=(a,id)=>st.sel.on?'':` data-act="${a}" data-id="${esc(id)}"`;
 function consoleList(){
  const web=st.mode==='web';
  const h=tgroups(ctx(),(i,d)=>(web||i.fm==='web')?webRow(i,d):
-  swRow(`<div class="row" style="--d:${d}"${tap('open',i.id)}${i.fm?` data-m="${i.fm}"`:''}><span class="dot ${dotCls(i.s)}"></span><span class="nm">${i.id}</span>${osb(i)}<span class="meta">${i.s==='off'?'не в сети':i.ip}</span>${i.fm?`<span class="wayic" title="${i.fm}">${ic(FMI[i.fm],18)}</span>`:''}</div>`,'select',i.k||i.id));
+  swRow(`<div class="row" style="--d:${d}"${tap('open',i.id)}${i.fm?` data-m="${i.fm}"`:''}><span class="dot ${dotCls(i.s)}"></span><span class="nm">${i.id}</span>${osb(i)}<span class="meta">${i.s==='off'?'не в сети':i.ip}</span>${i.fm?`<span class="wayic" title="${i.fm}">${ic(FMI[i.fm],18)}</span>`:''}</div>`,'select',i.k||i.id,undefined,d));
  return h||`<div class="empty">В этой папке пока ничего нет</div>`;
 }
 function bar(label,v){return `<div><div class="mt"><span>${label}</span><b>${v}%</b></div><div class="tr"><i class="${lvl(v)}" style="width:${v}%"></i></div></div>`}
@@ -779,13 +786,13 @@ function serverCards(){
    <div class="c1"><span class="dot ${dotCls(s.s)}"></span><span class="nm">${s.id}</span>${osb(s)}${chips(s)}</div>
    <div class="c2">${s.s==='off'?`<div class="off">Не в сети · ${s.last}</div>`:
      bar('CPU',s.cpu)+bar('RAM',s.ram)+`<div><div class="mt"><span>Сеть</span><b>${(s.rx+s.tx).toFixed(1)} МБ/с</b></div><div class="nt">↓ ${s.rx} &nbsp;↑ ${s.tx}</div></div>`}</div>
-  </div>`,'select',s.id));
+  </div>`,'select',s.id,undefined,d));
  return h||`<div class="empty">Нет серверов под этот фильтр</div>`;
 }
 function webRow(w,d=0){
  return swRow(`<div class="wrow" style="--d:${d}"${tap('web',w.n)}><span class="fav">${ic(w.i||'globe',18)}</span>
   <div class="wt"><div class="wn">${esc(w.n)}</div><div class="wu">${esc(w.u)} · ${w.sv}</div></div>
-  <div class="wr">${w.s==='down'?'<span class="chip bad">недоступен</span>':w.s==='slow'?`<span class="chip warn">${w.ms} мс</span>`:`<span>${w.ms} мс</span><span class="dot"></span>`}${w.fm?`<span class="wayic">${ic('globe',18)}</span>`:''}</div></div>`,'select',w.k||w.n);
+  <div class="wr">${w.s==='down'?'<span class="chip bad">недоступен</span>':w.s==='slow'?`<span class="chip warn">${w.ms} мс</span>`:`<span>${w.ms} мс</span><span class="dot"></span>`}${w.fm?`<span class="wayic">${ic('globe',18)}</span>`:''}</div></div>`,'select',w.k||w.n,undefined,d);
 }
 function seed(str){let h=7;for(const c of str)h=(h*31+c.charCodeAt(0))>>>0;return()=>((h=(h*1664525+1013904223)>>>0)/4294967296)}
 function spark(id,base,amp,n){
@@ -844,9 +851,10 @@ function webRes(s){
  if(!ws.length)return '';
  return `<div class="st">Веб-ресурсы</div>`+ws.map(w=>`<div class="li" data-act="web" data-id="${esc(w.n)}"><span class="fav">${ic(w.i||'globe',18)}</span><div class="lt"><div class="ln">${esc(w.n)}</div><div class="ls" style="font-family:var(--mono)">${esc(w.u)}</div></div><div class="lr">${w.s==='down'?'<span class="chip bad">недоступен</span>':w.s==='slow'?`<span class="chip warn">${w.ms} мс</span>`:w.ms+' мс'}</div></div>`).join('');
 }
-function swRow(inner,kind,id,idx){
+function swRow(inner,kind,id,idx,depth){
+ const tile=depth!==undefined;
  const on=st.sel.on&&kind==='select',picked=!!st.sel.set[id];
- return `<div class="sw${picked?' sel':''}" data-kind="${kind}" data-id="${esc(id)}"${idx!==undefined?` data-i="${idx}"`:''}${on?' data-act="selrow"':''}><div class="sw-act">${ic('cog',22)}</div><div class="sw-fg">${inner}</div></div>`;
+ return `<div class="sw${tile?' tile':''}${picked?' sel':''}"${tile?` style="--d:${depth}"`:''} data-kind="${kind}" data-id="${esc(id)}"${idx!==undefined?` data-i="${idx}"`:''}${on?' data-act="selrow"':''}><div class="sw-act">${ic('cog',22)}</div><div class="sw-fg">${inner}</div></div>`;
 }
 /* the actions of the panel at the bottom: two with a word, then icons, then "..." with the rest */
 const BAR={
@@ -1491,7 +1499,7 @@ function upServerRun(){
     clearInterval(upSrvTimer);s.ver=UP_NOTES.ver;s.phase='done';UP.checked='только что';
     UP.hist.unshift({k:'srv',t:`Сервер ${'1.6.0'} → ${UP_NOTES.ver}`,w:'только что',who:'admin',d:'2 мин 05 с',r:'ok'});
     UP.ag.forEach(a=>{if(a.st==='ok'&&a.ver!==s.ver)a.prev='ok'});
-    setShBody({title:'Сервер обновлён',sub:`Теперь ${s.ver} · ${UP_NOTES.date}`,body:`<div class="big">v${s.ver}<small>работает</small></div>`+stpHtml(steps,6,null)+`<div class="upn ok">${ic('check',18)}<span>Все шаги выполнены. Теперь агентов можно обновить: ${upCnt().need} шт.</span></div>`,foot:`<button class="upb sec" data-act="sh-close">Готово</button><button class="upb pri" data-act="up-all">Обновить агентов</button>`,lock:false});
+    setShBody({title:'Сервер обновлён',sub:`Теперь ${s.ver} · ${UP_NOTES.date}`,body:`<div class="big">v${s.ver}<small>работает</small></div>`+stpHtml(steps,6,null)+`<div class="upn ok">${ic('check',18)}<span>Все шаги выполнены. Теперь агентов можно обновить: ${upCnt().need} шт.</span></div>`,foot:`<button class="upb sec" data-act="sh-close" aria-label="Готово">${ic('check',20)}</button><button class="upb pri" data-act="up-all">Обновить агентов</button>`,lock:false});
     upRefresh();
     return;
    }
@@ -1769,7 +1777,7 @@ function usPickView(k){
   if(a.mods.some(m=>ROOTM.includes(m)))body+=`<div class="upn warn" style="margin:14px 0 0">${ic('alert',18)}<span>Модули с пометкой «доступ как root» дают на хосте почти всё: оператор с терминалом может, например, удалить агента.</span></div>`;
  }
  UD.view=k;
- setShBody({title,sub,body,foot:`<button class="upb pri" data-act="us-pickdone">Готово · ${k==='sv'?a.sv.length:a[k].length}</button>`});
+ setShBody({title,sub,body,foot:`<button class="upb pri" data-act="us-pickdone" aria-label="Готово">${ic('check',20)}${k==='sv'?a.sv.length:a[k].length}</button>`});
 }
 function usSave(){
  udSync();
@@ -1812,7 +1820,7 @@ function snBody(){
  const row=(s,i)=>o
   ?`<div class="pl" data-sn="${i}"><div class="li"><span style="flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--chip);color:var(--fg2)">${ic('code',18)}</span><div class="lt"><div class="ln">${esc(s[0])}</div><div class="ls mono">${esc(s[1])}</div></div><span class="gripx" data-grip="${i}" aria-label="Перетащите, чтобы изменить порядок">${ic('grip',20)}</span></div></div>`
   :swRow(`<div class="li"${tap('sn-edit',i)}><span class="hi2" style="flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--chip);color:var(--fg2)">${ic('code',18)}</span><div class="lt"><div class="ln">${esc(s[0])}</div><div class="ls mono">${esc(s[1])}</div></div></div>`,'select',String(i));
- return `<div class="top2"><button class="upb pri" data-act="sn-edit" data-id="-1">${ic('plus',20)}Добавить сниппет</button>${SNIPS.length>1?`<button class="upb sec" style="flex:none;padding:0 16px" data-act="sn-ord">${o?'Готово':'Порядок'}</button>`:''}</div>
+ return `<div class="top2"><button class="upb pri" data-act="sn-edit" data-id="-1">${ic('plus',20)}Добавить сниппет</button>${SNIPS.length>1?`<button class="upb sec" style="flex:none;padding:0 16px" data-act="sn-ord" aria-label="${o?'Готово':'Порядок'}">${o?ic('check',20):'Порядок'}</button>`:''}</div>
   <div class="lead2">Команды для терминала, общие для всех пользователей. В терминале из списка «Сниппеты» команду можно вставить и выполнить сразу или только вставить.${o?' <b style="color:var(--fg2);font-weight:500">Перетащите строку за значок справа.</b>':''}</div>
   ${SNIPS.length?(o?'':hint())+SNIPS.map(row).join(''):`<div class="empty">Сниппетов пока нет</div>`}<div class="foot">${o?'Порядок сниппетов в терминале такой же':'Сниппеты видны в терминале у всех пользователей'}</div>`;
 }

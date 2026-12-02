@@ -29,6 +29,7 @@ func useSimWindows() {
 	devModules = []string{"metrics", "terminal", "desktop", "assistant", "services", "processes", "logs", "files", "disk", "users", "programs", "winupdate", "network", "system"}
 	devCommands = map[string]CmdFunc{
 		"services.list":      ok(simWinServices()),
+		"services.info":      ok(UnitInfo{PID: 981, Since: time.Now().Add(-70 * time.Hour).Unix(), Memory: 57 << 20}),
 		"processes.list":     ok(simProcesses()),
 		"disk.state":         ok(simWinDisk()),
 		"disk.scan":          ok(simWinScan()),

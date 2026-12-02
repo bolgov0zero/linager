@@ -80,6 +80,9 @@ actor DemoAPI: LinagerAPI {
     func serverDetail(serverID: String) async throws -> ServerDetail {
         let c = try await dashboard().first { $0.id == serverID } ?? { throw LinagerError.notFound }()
         let s = c.sample
+        let modules = isWindows(c.os)
+            ? "\"services\",\"processes\",\"disk\",\"winupdate\",\"files\",\"network\",\"users\",\"assistant\",\"desktop\""
+            : "\"services\",\"processes\",\"logs\",\"apt\",\"files\",\"disk\",\"network\",\"firewall\",\"security\",\"users\",\"docker\""
         return decode("""
         {"id":"\(c.id)","name":"\(c.name)","hostname":"\(c.name).local","address":"\(c.address)","os":"\(c.os)","agent_version":"1.6.0-beta.6","online":\(c.online),
          "system":{"hostname":"\(c.name)","os":"\(c.os)","kernel":"6.12.8","arch":"amd64","cpu_model":"Intel Xeon E-2288G","cpu_cores":8,"mem_total":17179869184},
@@ -87,7 +90,7 @@ actor DemoAPI: LinagerAPI {
                    "disks":[{"mount":"/","total":85899345920,"used":\(Int64((s?.diskPct ?? 0) * 858_993_459)),"pct":\(s?.diskPct ?? 0)}],"disk_pct":\(s?.diskPct ?? 0),
                    "rx_bps":\(s?.rxBps ?? 0),"tx_bps":\(s?.txBps ?? 0),"load":[0.34,0.41,0.38],"uptime":3500000,"procs":212,"failed_services":\(s?.failedServices ?? 0),
                    "reboot_required":\(s?.rebootRequired ?? false),"updates":\(s?.updates ?? 0),"security_updates":\(s?.securityUpdates ?? 0),"image_updates":\(s?.imageUpdates ?? 0)},
-         "spark":[],"modules":[],"tag_items":[{"id":1,"name":"prod","color":"emerald"}],"note":"Основной веб-узел.\\n\\n- nginx + app\\n- бэкап в 03:00"}
+         "spark":[],"modules":[\(modules)],"tag_items":[{"id":1,"name":"prod","color":"emerald"}],"note":"Основной веб-узел.\\n\\n- nginx + app\\n- бэкап в 03:00"}
         """)
     }
 
@@ -162,10 +165,11 @@ actor DemoAPI: LinagerAPI {
     }
     func docker(serverID: String) async throws -> DockerInfo {
         decode("""
-        {"available":true,"containers":[{"id":"c1","name":"app-api","image":"registry/app:2.14","state":"running","status":"Up 3 days","ports":["8080->80"],"cpu":4.2,"mem_used":210000000,"mem_limit":0,"upd":"new"},
-         {"id":"c2","name":"app-worker","image":"registry/app:2.14","state":"running","status":"Up 3 days","ports":[],"cpu":1.1,"mem_used":98000000,"mem_limit":0,"upd":"current"},
-         {"id":"c3","name":"pg-backup","image":"postgres:16","state":"exited","status":"Exited (0) 2 hours ago","ports":[],"cpu":0,"mem_used":0,"mem_limit":0,"upd":"current"}],
-         "images":[{"id":"i1","repo_tags":["registry/app:2.14"],"size":420000000,"used":true},{"id":"i2","repo_tags":["postgres:16"],"size":380000000,"used":true},{"id":"i3","repo_tags":["traefik:v3.0"],"size":160000000,"used":false}]}
+        {"available":true,"containers":[{"id":"c1","name":"web","image":"nginx:1.27","state":"running","status":"Up 3 days","ports":["80->80","443->443"],"cpu":0.4,"mem_used":39800000,"mem_limit":0,"upd":"new","compose":true,"project":"shop"},
+         {"id":"c2","name":"api","image":"ghcr.io/acme/api:2.4","state":"running","status":"Up 3 days","ports":["8000->8000"],"cpu":6.2,"mem_used":432000000,"mem_limit":0,"upd":"current","compose":true,"project":"shop"},
+         {"id":"c3","name":"grafana","image":"grafana/grafana:11.3","state":"running","status":"Up 12 hours","ports":["3000->3000"],"cpu":0.9,"mem_used":197000000,"mem_limit":0,"upd":"new"},
+         {"id":"c4","name":"prometheus","image":"prom/prometheus:v3","state":"exited","status":"Exited (1) 2 hours ago","ports":["9090->9090"],"cpu":0,"mem_used":0,"mem_limit":0,"upd":"current"}],
+         "images":[{"id":"i1","repo_tags":["nginx:1.27"],"size":192000000,"used":true},{"id":"i2","repo_tags":["postgres:17"],"size":438000000,"used":true},{"id":"i3","repo_tags":["redis:7"],"size":117000000,"used":false},{"id":"i4","repo_tags":[],"size":281000000,"used":false}]}
         """)
     }
     func dockerAction(serverID: String, containerID: String, action: DockerAction) async throws {}
@@ -181,6 +185,99 @@ actor DemoAPI: LinagerAPI {
     func deleteServer(serverID: String, name: String, uninstall: Bool) async throws {}
     func winUpdates(serverID: String) async throws -> WinUpdateList { WinUpdateList() }
     func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection { throw LinagerError.agentOffline }
+
+    // MARK: the management of a server (the data of docs/design/ios/manage.html)
+
+    private var fwDraft: Data?
+    private var netDraft: Data?
+    private var rdpOn = true
+    private var sasOn = false
+
+    func manage(_ method: String, _ path: String, body: Data?) async throws -> Data {
+        let tail = path.split(separator: "/", maxSplits: 3).last.map(String.init) ?? ""
+        func json(_ s: String) -> Data { Data(s.utf8) }
+        func object(_ d: Data?) -> [String: Any] { d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
+        /// The answer with the draft that was given before.
+        func withDraft(_ answer: String, _ draft: Data?) -> Data {
+            var o = object(json(answer))
+            if let draft { o["draft"] = object(draft) }
+            return (try? JSONSerialization.data(withJSONObject: o)) ?? json(answer)
+        }
+        switch (method, tail) {
+        case ("PUT", "firewall/draft"): fwDraft = body
+        case ("DELETE", "firewall/draft"), ("POST", "firewall/confirm"): fwDraft = nil
+        case ("PUT", "network/draft"): netDraft = body
+        case ("DELETE", "network/draft"), ("POST", "network/confirm"): netDraft = nil
+        case ("POST", "firewall/validate"): return json(#"{"ok":true}"#)
+        case ("POST", "firewall/apply"), ("POST", "network/apply"), ("POST", "network/dns"), ("POST", "network/config"), ("POST", "win/network/apply"):
+            return json("{\"id\":\"demo\",\"deadline\":\(Int(Date().timeIntervalSince1970) + 30)}")
+        case ("GET", "users"):
+            return json("""
+            {"groups":["docker","www-data","adm","backup"],"shells":["/bin/bash","/bin/sh","/usr/sbin/nologin"],"root_login":false,"users":[
+             {"name":"ivan","uid":1000,"gecos":"Иван Петров","home":"/home/ivan","shell":"/bin/bash","groups":["docker","adm"],"sudo":"pw","locked":false,"last_login":\(now - 9000),"last_from":"192.168.1.20","sessions":2,"human":true},
+             {"name":"deploy","uid":1001,"gecos":"Выкладка","home":"/home/deploy","shell":"/bin/bash","groups":["docker","www-data"],"sudo":"nopw","locked":false,"last_login":\(now - 4000),"sessions":0,"human":true},
+             {"name":"backup","uid":1002,"gecos":"Резервные копии","home":"/home/backup","shell":"/bin/sh","groups":["backup"],"sudo":"none","locked":true,"sessions":0,"human":true},
+             {"name":"root","uid":0,"home":"/root","shell":"/bin/bash","groups":[],"sudo":"root","sessions":0,"human":false},
+             {"name":"www-data","uid":33,"home":"/var/www","shell":"/usr/sbin/nologin","groups":[],"sudo":"none","sessions":0,"human":false,"no_shell":true}]}
+            """)
+        case ("POST", "win/users/state"):
+            return json("""
+            {"groups":["Administrators","Users","Remote Desktop Users"],"users":[
+             {"name":"ivan","full_name":"Иван Петров","enabled":true,"groups":["Administrators","Users"],"last_logon":\(now - 3000)},
+             {"name":"test","full_name":"Тестовый Вася","enabled":false,"groups":["Users"]},
+             {"name":"svc-backup","full_name":"Резервные копии","enabled":true,"groups":["Users"]},
+             {"name":"Guest","enabled":false,"builtin":true,"sid":"S-1-5-21-1-2-3-501","groups":[]}],
+             "sessions":[{"id":1,"user":"ivan","state":"active","type":"console","screen":true}]}
+            """)
+        case ("GET", "security"):
+            return json("""
+            {"period_days":7,"self_ip":"192.168.1.20","auto_updates":true,
+             "ssh":{"installed":true,"ports":["22"],"permit_root_login":"yes","password_auth":"yes","pubkey_auth":"yes","permit_empty_passwords":"no"},
+             "fail2ban":{"installed":true,"active":true,"jails":[{"name":"sshd","total_banned":1208}],"settings":{"maxretry":5,"findtime":600,"bantime":3600,"increment":false,"recidive":false,"ignore":["127.0.0.1/8","::1"]},
+              "bans":[{"ip":"203.0.113.99","jail":"sshd","unban_at":\(now + 3000),"attempts":12},{"ip":"198.51.100.7","jail":"sshd","unban_at":\(now + 5000),"attempts":8}]},
+             "failures":{"total":1476,"addresses":212,"top_ips":[{"ip":"203.0.113.99","count":612,"users":9},{"ip":"192.0.2.55","count":204,"users":3}]},
+             "logins":[{"time":\(now - 4000),"user":"deploy","ip":"192.168.1.31","method":"publickey"},{"time":\(now - 9000),"user":"ivan","ip":"192.168.1.20","method":"publickey"},{"time":\(now - 90000),"user":"root","ip":"198.51.100.9","method":"password","prior_failures":3}],
+             "keys":[{"user":"ivan","file":"/home/ivan/.ssh/authorized_keys","type":"ssh-ed25519","fingerprint":"SHA256:q1vXd8Wm2a9fKe","comment":"ivan@macbook"},{"user":"deploy","file":"/home/deploy/.ssh/authorized_keys","type":"ssh-ed25519","fingerprint":"SHA256:7hTq0LpVn4cQz1","comment":"ci@build"},{"user":"root","file":"/root/.ssh/authorized_keys","type":"ssh-rsa","bits":2048,"fingerprint":"SHA256:mZ3rYw6Ku8sBd5","comment":"old-laptop","weak":true}],
+             "sessions":[{"id":"s1","user":"ivan","ip":"192.168.1.20","since":\(now - 9000)},{"id":"s2","user":"deploy","ip":"192.168.1.31","since":\(now - 4000)}]}
+            """)
+        case ("GET", "firewall"):
+            return withDraft("""
+            {"available":true,"sets":[{"name":"db_clients","family":"ipv4","elements":["10.0.2.10","10.0.2.11","10.0.2.12"]},{"name":"blocked","family":"ipv4","elements":["198.51.100.7","203.0.113.99"]}],
+             "chains":[{"name":"input","policy":"drop","rules":[{"text":"ct state established,related accept"},{"text":"ip saddr 192.168.1.0/24 tcp dport 22 counter accept comment \\"SSH из дома\\""},{"text":"tcp dport { 80, 443 } counter accept comment \\"веб\\""},{"text":"ip saddr @db_clients tcp dport 5432 counter accept comment \\"PostgreSQL\\""},{"text":"ip saddr @blocked counter drop comment \\"заблокированные\\""},{"text":"tcp dport 3389 counter reject"}]},
+              {"name":"forward","policy":"drop","rules":[{"text":"iifname \\"docker0\\" counter accept comment \\"контейнеры наружу\\""}]},{"name":"output","policy":"accept","rules":[{"text":"tcp dport 25 counter reject comment \\"почта напрямую\\""}]}],
+             "ruleset":"table inet linager {\\n  chain input {\\n    type filter hook input priority 0; policy drop;\\n    tcp dport { 80, 443 } accept\\n  }\\n}"}
+            """, fwDraft)
+        case ("GET", "firewall/ports"):
+            return json(#"{"available":true,"listeners":[{"proto":"tcp","port":6379,"addrs":["0.0.0.0"],"process":"redis-server","firewall":"open","risky":true},{"proto":"tcp","port":8080,"addrs":["0.0.0.0"],"process":"docker-proxy","firewall":"open"},{"proto":"tcp","port":22,"addrs":["0.0.0.0","::"],"process":"sshd","firewall":"restricted","conns":2},{"proto":"tcp","port":443,"addrs":["0.0.0.0"],"process":"nginx","firewall":"allowed","conns":14}]}"#)
+        case ("GET", "firewall/log"):
+            return json("{\"available\":true,\"events\":[{\"time\":\(now - 60),\"chain\":\"input\",\"action\":\"drop\",\"src\":\"203.0.113.99\",\"dport\":22,\"proto\":\"tcp\"},{\"time\":\(now - 130),\"chain\":\"input\",\"action\":\"reject\",\"src\":\"198.51.100.7\",\"dport\":3389,\"proto\":\"tcp\"}]}")
+        case ("GET", "network"):
+            return withDraft(#"""
+            {"backend":"netplan","editable":true,"dns_editable":true,"config_editable":true,"dns":{"nameservers":["192.168.1.1","1.1.1.1"],"search":["home.lan"]},
+             "interfaces":[{"name":"ens18","state":"UP","kind":"physical","mac":"bc:24:11:7a:02:9e","mtu":1500,"mode":"static","addresses":["192.168.1.40/24"],"gateway":"192.168.1.1","rx_bytes":19756000000,"tx_bytes":6550000000,"primary":true,"editable":true},
+              {"name":"docker0","state":"UP","kind":"virtual","mac":"02:42:9f:11:60:aa","mtu":1500,"mode":"manual","addresses":["172.17.0.1/16"],"gateway":"","editable":false},
+              {"name":"ens19","state":"DOWN","kind":"physical","mac":"bc:24:11:7a:02:9f","mtu":1500,"mode":"dhcp","addresses":[],"gateway":"","editable":true}],
+             "routes":[{"dst":"default","gateway":"192.168.1.1","dev":"ens18"},{"dst":"172.17.0.0/16","gateway":"","dev":"docker0"},{"dst":"192.168.1.0/24","gateway":"","dev":"ens18"}],
+             "config_preview":"","netplan_files":[{"name":"50-cloud-init.yaml","text":"network:\n  version: 2\n  ethernets:\n    ens18:\n      addresses: [192.168.1.40/24]\n"}]}
+            """#, netDraft)
+        case ("POST", "network/validate"): return json(#"{"errors":[]}"#)
+        case ("POST", "win/network/state"):
+            return json(#"{"adapters":[{"index":1,"name":"Ethernet","description":"Intel I219-LM","mac":"00:1A:2B:3C:4D:5E","up":true,"mtu":1500,"speed_mbps":1000,"dhcp":false,"ipv4":["192.168.1.45/24"],"gateway":"192.168.1.1","dns":["192.168.1.1","1.1.1.1"]},{"index":2,"name":"Wi-Fi","description":"Intel Wi-Fi 6","mac":"00:1A:2B:3C:4D:5F","up":false,"dhcp":true,"ipv4":[],"gateway":"","dns":[]}]}"#)
+        case ("GET", "desktop/state"):
+            return json("{\"enabled\":\(rdpOn),\"listening\":\(rdpOn),\"port\":3389,\"supported\":true,\"edition\":\"Windows 11 Pro\",\"service\":\"running\"}")
+        case ("POST", "desktop/enable"): rdpOn = true
+        case ("POST", "desktop/disable"): rdpOn = false
+        case ("POST", "assistant/sas"): sasOn.toggle()
+        case ("GET", "assistant/sessions"):
+            return json("""
+            {"sas":{"policy":\(sasOn ? 1 : 0),"enabled":\(sasOn)},"sessions":[{"id":1,"user":"i.petrova","state":"active","type":"console","screen":true},
+             {"id":2,"user":"a.sidorov","state":"active","type":"rdp","client":"10.0.2.15","screen":true},{"id":3,"user":"m.kuznetsov","state":"disconnected","type":"rdp","client":"10.0.2.41","screen":false}]}
+            """)
+        case ("POST", "docker/check"): return json(#"{"new":2}"#)
+        default: break
+        }
+        return json("{}")
+    }
 
     func openTerminal(serverID: String, cols: Int, rows: Int, user: String?) async throws -> TerminalConnection { throw LinagerError.agentOffline }
     func openAssistant(serverID: String, session: String) async throws -> AssistantConnection { throw LinagerError.agentOffline }

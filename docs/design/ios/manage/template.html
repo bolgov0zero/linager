@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager iOS: макеты разделов управления</title>
+<!-- Mockup. manage.html is made by manage/build.py out of this file, screens.js and the styles of index.html. Ubuntu Font Licence 1.0: ios/App/Fonts/UFL.txt -->
+<style>/*CSS*/
+body{min-height:100vh;margin:0;overflow:auto}
+.mk{position:sticky;top:0;z-index:100;display:grid;gap:8px;padding:10px 16px;background:var(--pop);border-bottom:1px solid var(--line)}
+.mk .r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.mk .g{display:flex;flex-wrap:wrap;gap:4px}
+.mk button{padding:6px 12px;border-radius:13px;background:var(--chip);color:var(--chip-fg);font-size:13.5px}
+.mk button.on{background:var(--accent-soft);color:var(--accent-t);font-weight:500}
+.mk .hint{font-size:12.5px;color:var(--mute)}
+.row3{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:28px;padding:18px 12px 40px}
+.pcol{width:390px;display:grid;gap:10px}
+.pcol h3{margin:0;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--fg2);min-height:78px}
+.pcol h3 b{font-weight:700;color:var(--fg)}
+.pcol .phone{width:390px;height:800px;min-height:0;max-width:390px;border:1px solid var(--line);border-radius:48px;user-select:none}
+.pcol .view{height:100%}
+.pcol .sheet{transition:none}.pcol .shw.show .tdim{transition:none}
+.pcol .toast{display:none}
+/* the sign at the start of a record (the reference mockup styles it only inside the rows of actions) */
+.li .hi2{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--chip);color:var(--fg2)}
+.li .hi2 svg,.rmark svg{display:block}
+.rmark{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.rmark svg{stroke-width:2.6}
+.rmark.ok{background:var(--ok-s);color:var(--ok-t)}.rmark.bad{background:var(--crit-s);color:var(--crit-t)}.rmark.rej{background:var(--warn-s);color:var(--warn-t)}
+/* new: a grid of tiles for the security */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 16px 0}
+.tile{display:grid;gap:2px;justify-items:start;padding:14px;border-radius:24px;text-align:left;background:color-mix(in srgb,var(--fg) 4%,transparent);border:1px solid var(--line)}
+.tile .th{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.tile b{font-size:21px;font-weight:700;letter-spacing:-.01em}
+.tile small{font-size:12.5px;color:var(--mute)}
+.pcol .kv.t{padding-inline:20px}.pcol .sheet .kv.t{padding-inline:0}
+.pcol .upc .upb.s{height:38px}
+</style>
+</head>
+<body>
+<div class="mk" id="mk"></div>
+<div class="row3" id="row"></div>
+<script>
+/*ICONS*/
+/*SCREENS*/
+const G = { page: 'docker', state: 'list', os: 'linux', theme: 'dark' };
+const P = [0, 1, 2].map(() => ({}));
+const STATES = [['list', 'Список'], ['swipe', 'Свайп по записи'], ['sheet', 'Окно записи'], ['form', 'Добавление и правка'], ['draft', 'Есть черновик'], ['apply', 'Применение'], ['countdown', 'Отсчёт до отката'], ['images', 'Образы']];
+const available = (pg) => STATES.filter(([k]) => ['list', 'swipe', 'sheet', 'form'].includes(k) || (k === 'draft' && pg.draft) || ((k === 'apply' || k === 'countdown') && pg.draft) || (k === 'images' && pg.states.images));
+
+/** Puts the three phones into the state that is chosen above them. */
+function preset() {
+  const pg = PAGES[G.page];
+  P.forEach((p, i) => {
+    for (const k of Object.keys(p)) delete p[k];
+    p.os = pg.windows ? 'win' : pg.os ? G.os : 'linux';
+    if (G.state === 'swipe') {
+      p.sel = pg.states.swipe[i];
+      // the picked record stands on a tab of its own
+      if (G.page === 'security' && i === 2) p.t = 'ban';
+      if (G.page === 'firewall' && i === 2) p.t = 'rules';
+      if (G.page === 'users' && p.os === 'win') p.sel = 'test';
+      if (G.page === 'network' && p.os === 'win') p.sel = i === 1 ? 'Ethernet' : 'Wi-Fi';
+    }
+    if (G.state === 'sheet') p.sheet = G.page === 'network' && p.os === 'win' ? 'nic:Ethernet' : pg.states.sheet[i];
+    if (G.state === 'form') p.sheet = G.page === 'network' && p.os === 'win' && pg.states.form[i].startsWith('edit') ? 'edit:Ethernet' : pg.states.form[i];
+    if (G.state === 'draft') p.draft = true;
+    if (G.state === 'apply' || G.state === 'countdown') { p.draft = true; p.sheet = G.state; }
+    if (G.state === 'images') p.tab = 'img';
+  });
+}
+
+function phone(i, v) {
+  const pg = PAGES[G.page];
+  const p = P[i];
+  const variant = pg[v];
+  const win = p.os === 'win';
+  const selOn = !!p.sel;
+  const bar = pg.bar ? pg.bar(p) : '';
+  const head = `<div class="head">${selOn ? '<span style="width:8px"></span>' : `<button class="ib" aria-label="Меню">${ic('menu', 22)}<i class="pip"></i></button>`}<div class="t"><h1><span class="dot" style="display:inline-block;margin-right:10px;vertical-align:middle;width:10px;height:10px"></span>${win ? 'office-pc' : 'web-01'}</h1><span class="sub">${pg.title}</span></div><div class="hr">${selOn ? `<button class="done" data-done="1" aria-label="Готово">${ic('check', 22)}</button>` : `<button class="ib" aria-label="К списку серверов">${ic('back', 22)}</button>`}</div></div>`;
+  const fab = selOn || bar ? '' : `<button class="fab" aria-label="Терминал">${ic('terminal', 26)}</button>`;
+  let sheetHtml = '';
+  if (p.sheet) {
+    const s = pg.sheet(p, p.sheet);
+    if (s) sheetHtml = `<div class="shw show"><div class="tdim" data-close="1"></div><div class="sheet" role="dialog" aria-label="${s.title}"><div class="grab"></div><div class="sht"><h2>${s.title}</h2><button class="ib" data-close="1" aria-label="Закрыть">${ic('x', 22)}</button></div>${s.sub ? `<div class="shs">${s.sub}</div>` : ''}<div class="shb">${s.body}</div>${s.foot ? `<div class="shf">${s.foot}</div>` : ''}</div></div>`;
+  }
+  return `<div class="pcol"><h3>${v}. ${variant.note}</h3><div class="phone" data-i="${i}"><div class="main"><div class="view srv${selOn ? ' selmode' : ''}"><div class="sb"><span>16:47</span><span>92%</span></div>${head}<div class="scroll">${variant.body(p)}</div>${selOn ? pg.panel(p) : bar}${fab}</div></div>${sheetHtml}</div></div>`;
+}
+
+function render() {
+  const pg = PAGES[G.page];
+  document.documentElement.dataset.theme = G.theme;
+  const scrolls = [...document.querySelectorAll('.pcol .scroll')].map((e) => e.scrollTop);
+  const g = (key, items) => `<div class="g">${items.map(([v, t]) => `<button class="${G[key] === v ? 'on' : ''}" data-g="${key}:${v}">${t}</button>`).join('')}</div>`;
+  document.getElementById('mk').innerHTML = `<div class="r">${g('page', Object.entries(PAGES).map(([k, v]) => [k, v.title]))}<span style="flex:1"></span>${g('theme', [['light', 'Молоко'], ['dark', 'Графит']])}</div>
+    <div class="r">${g('state', available(pg))}${pg.os ? g('os', [['linux', 'Linux'], ['win', 'Windows']]) : ''}<span class="hint">Экраны живые: нажатие на запись открывает окно, потяните запись влево, чтобы увидеть панель.</span></div>`;
+  document.getElementById('row').innerHTML = ['A', 'B', 'C'].map((v, i) => phone(i, v)).join('');
+  document.querySelectorAll('.pcol .scroll').forEach((e, i) => (e.scrollTop = scrolls[i] || 0));
+  try { history.replaceState(null, '', `#${G.page}/${G.state}/${G.theme}/${G.os}`); } catch { /* a preview without history */ }
+}
+
+let drag = null;
+document.addEventListener('pointerdown', (e) => { const s = e.target.closest('[data-sw]'); drag = s ? { s, x: e.clientX } : null; });
+document.addEventListener('pointerup', (e) => {
+  if (drag && drag.x - e.clientX > 40) {
+    const i = +drag.s.closest('.phone').dataset.i;
+    P[i].sel = drag.s.dataset.sw;
+    drag.done = true;
+    render();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (drag?.done) { drag = null; return; }
+  const g = e.target.closest('[data-g]');
+  if (g) {
+    const [k, v] = g.dataset.g.split(':');
+    G[k] = v;
+    if (k === 'page') G.state = 'list';
+    if (k !== 'theme') preset();
+    return render();
+  }
+  const ph = e.target.closest('.phone');
+  if (!ph) return;
+  const p = P[+ph.dataset.i];
+  if (e.target.closest('[data-tick]')) return e.target.closest('[data-tick]').classList.toggle('on');
+  if (e.target.closest('[data-toggle]')) return e.target.closest('[data-toggle]').classList.toggle('on');
+  const set = e.target.closest('[data-set]');
+  if (set) { const [k, v] = set.dataset.set.split(':'); p[k] = v; return render(); }
+  const s = e.target.closest('[data-sheet]');
+  if (s && s.dataset.sheet && !(s.dataset.sw && p.sel)) { p.sheet = s.dataset.sheet; return render(); }
+  if (e.target.closest('[data-close]')) { p.sheet = null; return render(); }
+  if (e.target.closest('[data-done]')) { p.sel = null; return render(); }
+  // as in the application: a tap outside the panel ends the select mode
+  if (p.sel && !e.target.closest('.apanel')) { p.sel = null; render(); }
+});
+function fromHash() {
+  const [page, state, theme, os] = location.hash.slice(1).split('/');
+  if (PAGES[page]) G.page = page;
+  if (state) G.state = state;
+  if (theme) G.theme = theme;
+  if (os) G.os = os;
+  preset();
+  render();
+}
+window.addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>

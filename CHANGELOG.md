@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.10.0
+
+- New (iPhone application): **the pages of a server for Network, Firewall, Security, Users, Docker and, on Windows, Management**, in the side menu under the groups of the desktop application. Rules of the firewall are added and edited, the draft is applied with the rollback of 30 seconds; interfaces and DNS are set the same way; accounts are created, edited and deleted; fail2ban, SSH sessions and keys are managed; containers are updated and images removed (mockup `docs/design/ios/manage.html`).
+- Change (iPhone application): **the records of the Console and the Servers stand on soft tiles**, moved in with their folder; the highlight of a swipe and of a picked record is the same shape as the tile.
+- Change (iPhone application): **the panel of a swiped record has icons only**, in every list; the page of Docker was rebuilt.
+- Change (desktop and iPhone applications): **a "Done" button is a check mark** everywhere.
+- Change (release): **a release is published only when every build succeeded** and all its files are there; before, a release came out without the file of a build that failed.
+- Change (desktop application): **Network** (Linux and Windows) opens with the passport of the main connection; the other interfaces are a table, an interface opens in a dialog, routes and configuration are folded.
+- Change (desktop application): **Firewall** shows the three chains together with cards for ports, journal, address lists and nftables. New: **a rule can be edited** in its dialog (as a line of nft when the form cannot hold it).
+- Change (desktop application): **Security** is four cards with dialogs, the SSH sessions and the sign-ins.
+- Change (desktop application): **Docker** has a card for each compose project and a dialog for a container. New: **"Remove the unused" images**.
+- Change (desktop application): **the users of the settings are a table**, and a user is opened in a dialog (access by name, password, 2FA, notice, disable, delete); the form of a new user has the roles as three cards.
+- Change (desktop application): **the accounts of a server look the same on Linux and Windows**: who is signed in now on top, a table without a sideways scroll, the accounts of the system behind a filter, an account in a dialog with its actions.
+- Change (desktop application, agent, server): **services are grouped by state** (failed, running, stopped) and a service opens in a dialog; the agent tells its PID, start time and memory (`services.info`, `GET /api/servers/{id}/services/{unit}/info`; an older agent shows the dialog without them).
+- Change (desktop application): **processes are grouped by program** with the sums of CPU and memory; a process opens in a dialog with its command. All processes are read, the choice of how many is gone.
+- Change (desktop application): **Management of Windows** is two tiles with switches and the list of sessions; **the block "System" of the overview** is a compact passport of the server at the top.
+- Fix (desktop application): Escape closes only the topmost dialog (it closed the one under it too); the box "force" of the dialog that ends a Windows process had no text; the question that ends the sessions of a Linux user showed "{n}" instead of their number.
+- Fix (desktop application): **the audit journal names the actions with web resources** (added, changed, deleted, moved, opened), the settings of web access through an agent and the command of a terminal on open; they were shown as keys such as `web.open`. The filter by group has "Web resources".
+
 ## 1.9.2
 
 - Fix (desktop application): **the icons in the menu of the tray** (the menu at the icon of the application in the menu bar of macOS and in the notification area of Windows and Linux) are the ones of the rest of the application and of the iPhone application: the terminal is `terminal` (it was `square-terminal`) and the Assistant is `life-buoy` (it was `app-window`); the remote desktop is `monitor` as before. The pictures are made by `app/build/tray/make-icons.py`.

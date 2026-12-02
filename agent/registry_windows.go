@@ -21,6 +21,7 @@ func (r *Registry) registerPlatform(cfg *config.Agent, _ Collector, _ *slog.Logg
 	if cfg.Enabled("services") {
 		r.cmds["services.list"] = svcList
 		r.cmds["services.action"] = svcAction
+		r.cmds["services.info"] = svcInfo
 	}
 	if cfg.Enabled("processes") {
 		r.cmds["processes.list"] = procList

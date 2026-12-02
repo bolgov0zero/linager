@@ -3,7 +3,7 @@ name: ios-release
 # person who installs it), packed as linager-ios_arm64.ipa. Called by the release workflow; can also be run by hand to try the build.
 # The build needs the SDK of the minimum iOS of the project (ios/project.yml, deploymentTarget; iOS 26 now): the job picks the newest Xcode of the
 # runner and says so plainly when it has no such SDK. A
-# failure here does not stop the rest of the release (like the Windows agent and the desktop application).
+# failure here stops the release: it is published only with every build in it.
 on:
   workflow_dispatch:
     inputs:

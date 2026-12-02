@@ -199,7 +199,7 @@ struct OverviewSection: View {
         if !list.isEmpty {
             PageBlock("srv.web") {
                 ForEach(list) { w in
-                    WebRecordRow(resource: w, depth: 0) {
+                    WebRecordRow(resource: w, inset: 12) {
                         guard w.proxyOn else { return }
                         shell.web = w
                     }

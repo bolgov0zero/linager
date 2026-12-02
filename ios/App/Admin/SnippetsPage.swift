@@ -93,10 +93,11 @@ struct SnippetsPage: View {
             TopActions {
                 PageButton(title: L("snip.add"), icon: "plus", primary: true) { model.sheet = .edit(nil) }
                 if model.items.count > 1 {
-                    PageButton(title: L(model.ordering ? "common.done" : "snip.order"), fixed: true) {
+                    PageButton(title: model.ordering ? "" : L("snip.order"), icon: model.ordering ? "check" : nil, fixed: true) {
                         selection.end()
                         withAnimation(Theme.quick) { model.ordering.toggle() }
                     }
+                    .accessibilityLabel(Text(model.ordering ? "common.done" : "snip.order"))
                 }
             }
             PageNote(text: L("snip.hint"))

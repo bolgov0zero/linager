@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../Icon.svelte';
   import { untrack } from 'svelte';
   import Modal from '../Modal.svelte';
   import SearchField from '../SearchField.svelte';
@@ -50,6 +51,6 @@
   {#snippet foot()}
     <span class="spacer"></span>
     <button class="btn" type="button" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn primary" type="button" onclick={() => onapply(pickedS, pickedG)}>{t('keys.edit.done')}</button>
+    <button class="btn primary done-btn" type="button" title={t('keys.edit.done')} aria-label={t('keys.edit.done')} onclick={() => onapply(pickedS, pickedG)}><Icon name="check" size={16} /></button>
   {/snippet}
 </Modal>

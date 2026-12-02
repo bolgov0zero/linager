@@ -6,6 +6,9 @@
   import { errorText } from '../../errors';
   import Icon from '../../Icon.svelte';
   import { t } from '../../i18n.svelte';
+  import Modal from '../../Modal.svelte';
+  import { firstAddress, hasGateway, mainAdapter, type NetFact, type NetRow } from '../net-view';
+  import NetView from '../NetView.svelte';
 
   let { s }: { s: ServerDetail } = $props();
   const sid = $derived(s.id);
@@ -14,7 +17,8 @@
   let error = $state('');
   let busy = $state(false);
   let editing = $state<WinAdapter | null>(null);
-  let opened = $state<number[]>([]);
+  /** The adapter of the dialog of details. */
+  let openIndex = $state<number | null>(null);
   let pending = $state<{ id: string; deadline: number } | null>(null);
   let left = $state(0);
   let note = $state<{ text: string; bad: boolean } | null>(null);
@@ -58,10 +62,8 @@
     return () => clearInterval(i);
   });
 
-  const toggle = (i: number): void => {
-    opened = opened.includes(i) ? opened.filter((x) => x !== i) : [...opened, i];
-  };
   function edit(a: WinAdapter): void {
+    openIndex = null;
     editing = a;
     fMode = a.dhcp ? 'dhcp' : 'static';
     const [ip, pl] = (a.ipv4[0] ?? '').split('/');
@@ -70,6 +72,21 @@
     fGw = a.gateway === '0.0.0.0' ? '' : a.gateway;
     fDns = a.dns.join(', ');
   }
+  const speed = (a: WinAdapter): string => (a.speed_mbps ? t('net.speed', { v: a.speed_mbps }) : '—');
+  const mode = (a: WinAdapter): string => (a.dhcp ? t('wn.dhcp') : t('wn.static'));
+  const row = (a: WinAdapter): NetRow => ({ key: String(a.index), name: a.name, desc: a.description || (a.virtual ? t('wn.virtual') : t('wn.physical')), up: a.up, address: firstAddress(a.ipv4), mode: mode(a), last: speed(a) });
+  const main = $derived(mainAdapter(data?.adapters ?? []));
+  const facts = $derived.by((): NetFact[] => {
+    if (!main) return [];
+    return [
+      { icon: 'route', label: t('wn.gateway'), lines: [hasGateway(main.gateway) ? main.gateway : '—'], sub: mode(main) },
+      { icon: 'globe', label: 'DNS', lines: main.dns.length ? main.dns : ['—'] },
+      { icon: 'plug', label: t('wn.mac'), lines: [main.mac || '—'], sub: `MTU ${main.mtu}` },
+      { icon: 'activity', label: t('wn.speed'), lines: [speed(main)], sub: main.virtual ? t('wn.virtual') : t('wn.physical') },
+    ];
+  });
+  const shown = $derived(data?.adapters.find((a) => a.index === openIndex) ?? null);
+
   async function apply(): Promise<void> {
     if (!editing) return;
     const req: WinNetApply = { index: editing.index, mode: fMode, ...(fMode === 'static' ? { ip: fIp.trim(), prefix: fPrefix, gateway: fGw.trim() } : {}), dns: fDns.split(/[,\s]+/).filter(Boolean) };
@@ -103,46 +120,45 @@
 
 {#if error && !data}<div class="err">{error}</div>{:else if !data}<p class="dim">{t('win.loading')}</p>{:else}
   <div class="net-page">
-    <div class="row"><h4 class="ph" style="margin:0">{t('wn.title')}</h4><span class="grow"></span><button class="btn sm icon" type="button" title={t('win.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
     {#if note}<div class="fm-note" class:bad={note.bad}><span>{note.text}</span></div>{/if}
     {#if pending}
       <section class="pending"><div class="count"><b>{left}</b><span>{t('net.pending.seconds')}</span></div>
         <div class="pend-body"><h4>{t('wn.pending', { n: left })}</h4>
           <div class="row"><button class="btn primary" type="button" onclick={() => settle('confirm')}>{t('wn.keep')}</button><button class="btn danger" type="button" onclick={() => settle('rollback')}>{t('wn.revert')}</button></div></div></section>
     {/if}
-    {#each data.adapters as a (a.index)}
-      {@const open = opened.includes(a.index) || editing?.index === a.index}
-      <section class="panel iface">
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="ih click" onclick={() => toggle(a.index)}>
-          <h4 class="mono">{a.name}</h4>
-          <span class="badge {a.up ? 'b-ok' : 'b-mute'}">{a.up ? 'UP' : 'DOWN'}</span><span class="badge b-mute">{a.virtual ? t('wn.virtual') : t('wn.physical')}</span><span class="badge b-mute">{a.dhcp ? t('wn.dhcp') : t('wn.static')}</span>
-          <span class="grow"></span>{#if !open}<span class="mono dim">{a.ipv4[0] ?? '—'}</span>{/if}<Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
-        </div>
-        {#if open}
-          <dl class="facts">
-            <div><dt>{t('wn.desc')}</dt><dd>{a.description}</dd></div><div><dt>{t('wn.mac')}</dt><dd class="mono">{a.mac || '—'}</dd></div><div><dt>MTU</dt><dd>{a.mtu}</dd></div>
-            <div><dt>{t('wn.mode')}</dt><dd>{a.dhcp ? t('wn.dhcp') : t('wn.static')}</dd></div><div><dt>IPv4</dt><dd class="mono">{a.ipv4.join(', ') || '—'}</dd></div>
-            <div><dt>{t('wn.gateway')}</dt><dd class="mono">{a.gateway && a.gateway !== '0.0.0.0' ? a.gateway : '—'}</dd></div><div><dt>DNS</dt><dd class="mono">{a.dns.join(', ') || '—'}</dd></div>
-            <div><dt>{t('wn.speed')}</dt><dd>{a.speed_mbps ? `${a.speed_mbps} Mbit/s` : '—'}</dd></div>
-          </dl>
-          {#if editing?.index !== a.index}
-            <div class="row"><button class="btn sm" type="button" disabled={busy || !!pending || !s.online} onclick={() => edit(a)}>{t('wn.edit')}</button></div>
-          {:else}
-            <div class="mdl-stack">
-              <p class="warnbox warn">{t('wn.warnCarrier')}</p>
-              <div class="fl"><span>{t('wn.mode')}</span><CustomSelect value={fMode} options={modeOptions} onchange={(v) => (fMode = v as 'dhcp' | 'static')} /></div>
-              {#if fMode === 'static'}
-                <div class="two"><label class="fl"><span>{t('wn.ip')}</span><span class="field"><input class="mono" bind:value={fIp} placeholder="192.168.1.20" spellcheck="false" /></span></label>
-                  <label class="fl"><span>{t('wn.prefix')}</span><span class="field"><input type="number" min="1" max="30" bind:value={fPrefix} /></span></label></div>
-                <label class="fl"><span>{t('wn.gateway')}</span><span class="field"><input class="mono" bind:value={fGw} placeholder="192.168.1.1" spellcheck="false" /></span></label>
-              {/if}
-              <label class="fl"><span>{t('wn.dns')}</span><span class="field"><input class="mono" bind:value={fDns} placeholder="1.1.1.1, 8.8.8.8" spellcheck="false" /></span></label>
-              <div class="row"><button class="btn primary" type="button" disabled={busy} onclick={apply}>{t('wn.apply')}</button><button class="btn" type="button" onclick={() => (editing = null)}>{t('win.cancel')}</button></div>
-            </div>
-          {/if}
-        {/if}
-      </section>
-    {/each}
+    <NetView main={main ? row(main) : null} {facts} rows={data.adapters.filter((a) => a.index !== main?.index).map(row)} lastLabel={t('wn.speed')}
+      onopen={(key) => (openIndex = Number(key))} onedit={main ? () => main && edit(main) : undefined} editDisabled={busy || !!pending || !s.online} onrefresh={() => void load()} />
   </div>
+{/if}
+
+{#if shown}
+  {@const a = shown}
+  <Modal title={a.name} onclose={() => (openIndex = null)}>
+    <div class="chips-s"><span class="state"><span class="dot" class:off={!a.up}></span>{a.up ? t('net.up') : t('net.down')}</span><span class="badge b-mute">{a.virtual ? t('wn.virtual') : t('wn.physical')}</span></div>
+    <dl class="d-kv">
+      <dt>{t('wn.desc')}</dt><dd>{a.description}</dd>
+      <dt>{t('wn.mode')}</dt><dd>{mode(a)}</dd>
+      <dt>IPv4</dt><dd class="mono">{a.ipv4.join(', ') || '—'}</dd>
+      <dt>{t('wn.gateway')}</dt><dd class="mono">{hasGateway(a.gateway) ? a.gateway : '—'}</dd>
+      <dt>DNS</dt><dd class="mono">{a.dns.join(', ') || '—'}</dd>
+      <dt>{t('wn.mac')}</dt><dd class="mono">{a.mac || '—'}</dd>
+      <dt>MTU</dt><dd>{a.mtu}</dd>
+      <dt>{t('wn.speed')}</dt><dd>{speed(a)}</dd>
+    </dl>
+    {#snippet foot()}<span class="spacer"></span><button class="btn primary" type="button" disabled={busy || !!pending || !s.online} onclick={() => edit(a)}><Icon name="pencil" size={14} />{t('wn.edit')}</button>{/snippet}
+  </Modal>
+{/if}
+
+{#if editing}
+  <Modal title="{t('wn.edit')} · {editing.name}" onclose={() => (editing = null)}>
+    <p class="warnbox warn">{t('wn.warnCarrier')}</p>
+    <div class="fl"><span>{t('wn.mode')}</span><CustomSelect value={fMode} options={modeOptions} onchange={(v) => (fMode = v as 'dhcp' | 'static')} /></div>
+    {#if fMode === 'static'}
+      <div class="two"><label class="fl"><span>{t('wn.ip')}</span><span class="field"><input class="mono" bind:value={fIp} placeholder="192.168.1.20" spellcheck="false" /></span></label>
+        <label class="fl"><span>{t('wn.prefix')}</span><span class="field"><input type="number" min="1" max="30" bind:value={fPrefix} /></span></label></div>
+      <label class="fl"><span>{t('wn.gateway')}</span><span class="field"><input class="mono" bind:value={fGw} placeholder="192.168.1.1" spellcheck="false" /></span></label>
+    {/if}
+    <label class="fl"><span>{t('wn.dns')}</span><span class="field"><input class="mono" bind:value={fDns} placeholder="1.1.1.1, 8.8.8.8" spellcheck="false" /></span></label>
+    {#snippet foot()}<span class="spacer"></span><button class="btn" type="button" onclick={() => (editing = null)}>{t('win.cancel')}</button><button class="btn primary" type="button" disabled={busy} onclick={apply}>{t('wn.apply')}</button>{/snippet}
+  </Modal>
 {/if}

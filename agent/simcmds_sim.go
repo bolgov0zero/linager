@@ -19,6 +19,7 @@ func init() {
 	devCommands = map[string]CmdFunc{
 		"services.list":   ok(simServices()),
 		"services.action": ok(map[string]bool{"ok": true}),
+		"services.info":   ok(UnitInfo{PID: 981, Since: time.Now().Add(-70 * time.Hour).Unix(), Memory: 57 << 20}),
 		"processes.list":  ok(simProcesses()),
 		"apt.list": func(context.Context, json.RawMessage, bool) (any, error) {
 			pk := simPackages()
@@ -27,8 +28,14 @@ func init() {
 			}
 			return map[string]any{"packages": pk, "reboot_required": true, "last_check": time.Now().Add(-3 * time.Hour).Unix(), "busy": false}, nil
 		},
-		"network.state":  ok(simNetwork()),
-		"firewall.state": ok(simFirewall()),
+		"network.state":     ok(simNetwork()),
+		"firewall.state":    ok(simFirewall()),
+		"firewall.validate": ok(map[string]any{"ok": true}),
+		"firewall.ports": ok(map[string]any{"available": true, "policy": "drop", "exposed": 1, "remotes": []map[string]any{{"addr": "203.0.113.5", "port": 22, "conns": 2}}, "listeners": []Listener{
+			{Proto: "tcp", Port: 22, Addrs: []string{"0.0.0.0", "::"}, Process: "sshd", PID: 733, Conns: 2, Scope: "all", Firewall: "allowed"},
+			{Proto: "tcp", Port: 443, Addrs: []string{"0.0.0.0"}, Process: "nginx", PID: 981, Conns: 37, Scope: "all", Firewall: "allowed"},
+			{Proto: "tcp", Port: 6379, Addrs: []string{"0.0.0.0"}, Process: "redis-server", PID: 1204, Scope: "all", Firewall: "open", Risky: true},
+		}}),
 		"security.state": ok(simSecurity()),
 		"docker.state": func(context.Context, json.RawMessage, bool) (any, error) {
 			d := simDocker()
@@ -132,9 +139,9 @@ func simPackages() []AptPackage {
 
 func simNetwork() map[string]any {
 	ifs := []NetIface{
-		{Name: "ens18", State: "up", Kind: "ethernet", MAC: "bc:24:11:2a:5f:91", MTU: 1500, Mode: "static", Addresses: []string{"10.0.1.10/24", "fe80::be24:11ff:fe2a:5f91/64"}, Gateway: "10.0.1.1", SpeedMbps: 1000, RxBytes: 48 << 30, TxBytes: 22 << 30, RxPackets: 41000000, TxPackets: 30000000, Primary: true, Editable: true},
-		{Name: "docker0", State: "up", Kind: "bridge", MAC: "02:42:6b:3e:aa:10", MTU: 1500, Mode: "static", Addresses: []string{"172.17.0.1/16"}, RxBytes: 1 << 30, TxBytes: 3 << 30},
-		{Name: "lo", State: "unknown", Kind: "loopback", MTU: 65536, Mode: "static", Addresses: []string{"127.0.0.1/8", "::1/128"}, RxBytes: 5 << 30, TxBytes: 5 << 30},
+		{Name: "ens18", State: "UP", Kind: "physical", MAC: "bc:24:11:2a:5f:91", MTU: 1500, Mode: "static", Addresses: []string{"10.0.1.10/24", "fe80::be24:11ff:fe2a:5f91/64"}, Gateway: "10.0.1.1", SpeedMbps: 1000, RxBytes: 48 << 30, TxBytes: 22 << 30, RxPackets: 41000000, TxPackets: 30000000, Primary: true, Editable: true},
+		{Name: "docker0", State: "UP", Kind: "virtual", MAC: "02:42:6b:3e:aa:10", MTU: 1500, Mode: "static", Addresses: []string{"172.17.0.1/16"}, RxBytes: 1 << 30, TxBytes: 3 << 30},
+		{Name: "lo", State: "UP", Kind: "loopback", MTU: 65536, Mode: "static", Addresses: []string{"127.0.0.1/8", "::1/128"}, RxBytes: 5 << 30, TxBytes: 5 << 30},
 	}
 	routes := []map[string]any{{"dst": "default", "gateway": "10.0.1.1", "dev": "ens18", "metric": 100, "protocol": "static"}, {"dst": "10.0.1.0/24", "gateway": "", "dev": "ens18", "metric": 0, "protocol": "kernel"}, {"dst": "172.17.0.0/16", "gateway": "", "dev": "docker0", "metric": 0, "protocol": "kernel"}}
 	return map[string]any{"backend": "ifupdown", "editable": true, "config_editable": true, "interfaces": ifs, "dns": map[string][]string{"nameservers": {"10.0.1.1", "1.1.1.1"}, "search": {"example.lan"}},

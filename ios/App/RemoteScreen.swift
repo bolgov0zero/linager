@@ -7,13 +7,16 @@ struct RemoteScreen: View {
     let card: ServerCard
     /// The remote desktop (RDP) instead of the Assistant: how to sign in to the computer. The screen is the same.
     var rdp: RdpParams?
+    /// The Windows session the Assistant looks at.
+    var session = "console"
 
-    var body: some View { RemoteScreenBody(card: card, rdp: rdp).popHost() }
+    var body: some View { RemoteScreenBody(card: card, rdp: rdp, session: session).popHost() }
 }
 
 private struct RemoteScreenBody: View {
     let card: ServerCard
     var rdp: RdpParams?
+    var session = "console"
     @Environment(PopCenter.self) private var pop
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -87,7 +90,7 @@ private struct RemoteScreenBody: View {
                 return
             }
             remote.configure(AssistBackend(
-                open: { try await model.openAssistant(serverID: id, session: "console") },
+                open: { [session] in try await model.openAssistant(serverID: id, session: session) },
                 settings: { try await model.assistantSettings(serverID: id) },
                 setSettings: { try await model.setAssistantSettings(serverID: id, $0) }))
         }

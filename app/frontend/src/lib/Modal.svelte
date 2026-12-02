@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  // The open dialogs, the topmost last: Escape closes only that one (a dialog opened from a dialog leaves its parent open).
+  const stack: symbol[] = [];
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
@@ -6,9 +11,19 @@
   // A dialog over the page for a form: the title, the body and a row of buttons. It closes with the cross and Escape;
   // a click outside does not close it (a typed text must not be lost by a slip).
   let { title, onclose, wide = false, children, foot }: { title: string; onclose: () => void; wide?: boolean; children: Snippet; foot?: Snippet } = $props();
+
+  const me = Symbol();
+  $effect(() => {
+    stack.push(me);
+    return () => void stack.splice(stack.indexOf(me), 1);
+  });
+  // a question that lies over the dialog takes Escape first (Confirm marks the event)
+  const escape = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && !e.defaultPrevented && stack[stack.length - 1] === me) onclose();
+  };
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={escape} />
 
 <div class="dlg-scrim" role="presentation">
   <div class="dlg mdl" class:wide role="dialog" aria-modal="true" aria-label={title}>

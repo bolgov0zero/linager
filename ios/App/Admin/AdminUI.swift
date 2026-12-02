@@ -303,7 +303,7 @@ struct PageButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if busy { ProgressView().controlSize(.small).tint(primary ? Theme.onAccent : Theme.fg) } else if let icon { Icon(icon, 20) }
-                Text(title).font(.ub(15.5, .medium)).lineLimit(1)
+                if !title.isEmpty { Text(title).font(.ub(15.5, .medium)).lineLimit(1) }
             }
             .foregroundStyle(primary ? Theme.onAccent : Theme.fg)
             .frame(maxWidth: fixed ? nil : .infinity).frame(height: 44)

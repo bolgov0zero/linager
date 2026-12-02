@@ -26,7 +26,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key !== 'Escape') return; if (dialog.open) answer(false); else if (prompter.open) promptAnswer(null); }} />
+<svelte:window onkeydown={(e) => { if (e.key !== 'Escape' || (!dialog.open && !prompter.open)) return; e.preventDefault(); if (dialog.open) answer(false); else promptAnswer(null); }} />
 
 {#if dialog.open && dialog.ask}
   <div class="dlg-scrim" role="presentation" onclick={(e) => e.target === e.currentTarget && answer(false)}>

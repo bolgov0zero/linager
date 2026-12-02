@@ -1,7 +1,7 @@
 import LinagerKit
 import SwiftUI
 
-/// The menu of a page of a server: who it is, the sections in three groups, the way back to the list, the theme and the language.
+/// The menu of a page of a server: who it is, the sections in their groups (the ones of the desktop application), the way back to the list, the theme and the language.
 struct ServerMenu: View {
     let card: ServerCard
     @Environment(AppModel.self) private var model
@@ -10,9 +10,11 @@ struct ServerMenu: View {
     private var available: [ServerSection] { shell.page?.available(card, session: model.session) ?? [.overview, .metrics] }
 
     private let groups: [(LocalizedStringKey, [ServerSection])] = [
-        ("srv.group.state", [.overview, .metrics]),
-        ("srv.group.manage", [.services, .processes, .docker, .updates]),
-        ("srv.group.data", [.files, .logs, .disk]),
+        ("srv.group.general", [.overview, .metrics]),
+        ("srv.group.system", [.services, .processes, .logs, .updates]),
+        ("srv.group.fs", [.files, .disk]),
+        ("srv.group.net", [.network, .manage, .firewall, .security, .users]),
+        ("srv.group.apps", [.docker]),
     ]
 
     var body: some View {

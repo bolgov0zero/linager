@@ -295,6 +295,10 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
     /// "new" (a newer image exists), "current", "unknown" or empty (not checked).
     public let upd: String
     public let ignored: Bool
+    /// The container belongs to a docker compose project (it is updated through compose).
+    public var compose = false
+    public var project = ""
+    public var configFile = ""
 
     public var isRunning: Bool { state == "running" }
     public var hasNewImage: Bool { upd == "new" && !ignored }
@@ -314,7 +318,8 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, image, state, status, ports, cpu, upd, ignored
+        case id, name, image, state, status, ports, cpu, upd, ignored, compose, project
+        case configFile = "config_file"
         case memUsed = "mem_used"
         case memLimit = "mem_limit"
     }
@@ -332,6 +337,9 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
         memLimit = try c.decodeIfPresent(Int64.self, forKey: .memLimit) ?? 0
         upd = try c.decodeIfPresent(String.self, forKey: .upd) ?? ""
         ignored = try c.decodeIfPresent(Bool.self, forKey: .ignored) ?? false
+        compose = try c.decodeIfPresent(Bool.self, forKey: .compose) ?? false
+        project = try c.decodeIfPresent(String.self, forKey: .project) ?? ""
+        configFile = try c.decodeIfPresent(String.self, forKey: .configFile) ?? ""
     }
 }
 
@@ -342,7 +350,8 @@ public struct DockerImage: Decodable, Hashable, Sendable, Identifiable {
     /// Some container uses it.
     public let used: Bool
 
-    public var title: String { repoTags.first ?? String(id.prefix(12)) }
+    /// The first tag, or the short id for an untagged image (as the desktop application).
+    public var title: String { repoTags.first ?? String((id.hasPrefix("sha256:") ? String(id.dropFirst(7)) : id).prefix(12)) }
 
     public init(id: String, repoTags: [String] = [], size: Int64 = 0, used: Bool = false) {
         self.id = id
@@ -510,6 +519,13 @@ public enum ServerStream: Sendable, Equatable {
     case apt(AptMode)
     /// Windows Update: the ids of the updates to install (a GUID each; empty: all).
     case winUpdate(ids: [String])
+    /// Docker: the log of a container (or of its compose project), a pull of an image, an update of containers or of a project.
+    case dockerLogs(container: String, project: Bool)
+    case dockerPull(image: String)
+    case dockerUpdate(containers: [String], project: Bool)
+
+    /// Whether the values are ones the server accepts.
+    public var isValid: Bool { query != nil }
 
     /// The query of the stream; nil when a value is not what the server accepts (nothing odd goes into the address).
     var query: [URLQueryItem]? {
@@ -522,6 +538,19 @@ public enum ServerStream: Sendable, Equatable {
                 items.append(URLQueryItem(name: "unit", value: unit))
             }
             if kernel { items.append(URLQueryItem(name: "kernel", value: "1")) }
+            return items
+        case .dockerLogs(let container, let project):
+            guard !container.isEmpty, container.count <= 128 else { return nil }
+            return [URLQueryItem(name: "kind", value: project ? "docker-project-logs" : "docker-logs"), URLQueryItem(name: "container", value: container), URLQueryItem(name: "lines", value: "200")]
+        case .dockerPull(let image):
+            guard image.range(of: #"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$"#, options: .regularExpression) != nil else { return nil }
+            return [URLQueryItem(name: "kind", value: "docker-pull"), URLQueryItem(name: "image", value: image)]
+        case .dockerUpdate(let ids, let project):
+            guard !ids.isEmpty, ids.count <= 100, ids.allSatisfy({ $0.range(of: #"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"#, options: .regularExpression) != nil }) else { return nil }
+            var items = [URLQueryItem(name: "kind", value: "docker-update")]
+            if project { items.append(URLQueryItem(name: "container", value: ids[0])); items.append(URLQueryItem(name: "project", value: "1")) }
+            else if ids.count == 1 { items.append(URLQueryItem(name: "container", value: ids[0])) }
+            else { items.append(URLQueryItem(name: "containers", value: ids.joined(separator: ","))) }
             return items
         case .winUpdate(let ids):
             guard ids.count <= 200, ids.allSatisfy({ $0.range(of: #"^[0-9a-fA-F-]{36}$"#, options: .regularExpression) != nil }) else { return nil }

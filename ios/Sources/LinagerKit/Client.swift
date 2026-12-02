@@ -53,6 +53,8 @@ public protocol LinagerAPI: Sendable {
     /// `signal`: "TERM" (asks the program to end) or "KILL" (ends it at once).
     func killProcess(serverID: String, pid: Int, signal: String) async throws
     func apt(serverID: String) async throws -> AptList
+    /// A call of the management of a server (accounts, firewall, network...): `path` starts with "api/", `body` is JSON.
+    func manage(_ method: String, _ path: String, body: Data?) async throws -> Data
     func docker(serverID: String) async throws -> DockerInfo
     func dockerAction(serverID: String, containerID: String, action: DockerAction) async throws
     func disk(serverID: String) async throws -> DiskState
@@ -136,6 +138,8 @@ public protocol LinagerAPI: Sendable {
 }
 
 public extension LinagerAPI {
+    /// A fake of a test or of a build without these pages has nothing to answer with.
+    func manage(_ method: String, _ path: String, body: Data?) async throws -> Data { throw LinagerError.notFound }
     func favorites() async -> [Favorite] { [] }
     func keyboard() async throws -> KeyboardDoc { .empty }
     func setKeyboard(_ doc: KeyboardDoc) async throws -> KeyboardDoc { throw LinagerError.notFound }
@@ -814,6 +818,27 @@ public actor LinagerClient: LinagerAPI {
         guard let id = serverID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
               let r: Reply = try? await send("GET", "api/servers/\(id)/users") else { return [] }
         return (r.users ?? []).filter { $0.human == true || $0.name == "root" }.map(\.name)
+    }
+
+    public func manage(_ method: String, _ path: String, body: Data?) async throws -> Data {
+        // Windows takes long over some of these (the sessions, the accounts), the server waits for the agent
+        var request = try makeRequest(method, path, body: nil, timeout: 90)
+        if method != "GET", let body { request.httpBody = body }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw LinagerError.from(error, delegate: delegate)
+        }
+        guard let http = response as? HTTPURLResponse else { throw LinagerError.badResponse }
+        takeCookie(http)
+        guard (200..<300).contains(http.statusCode) else {
+            // an application of a draft that is risky: the server names the risks and waits for the word of the person
+            if http.statusCode == 409, let warnings = ApplyWarnings.read(data) { throw warnings }
+            throw LinagerError.fromStatus(http.statusCode, message: Self.errorMessage(data))
+        }
+        return data
     }
 
     // MARK: transport

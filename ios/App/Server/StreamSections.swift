@@ -186,9 +186,10 @@ struct UpdateRunHeader: View {
 
     private var dismissButton: some View {
         Button(action: dismiss) {
-            Text("srv.upd.dismiss").font(.ub(14, .medium)).foregroundStyle(Theme.accentT).padding(.horizontal, 14).frame(height: 34).background(Capsule(style: .continuous).fill(Theme.accentSoft))
+            Icon("check", 18).foregroundStyle(Theme.accentT).frame(width: 48, height: 34).background(Capsule(style: .continuous).fill(Theme.accentSoft))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text("srv.upd.dismiss"))
     }
 
     private var stageText: String {

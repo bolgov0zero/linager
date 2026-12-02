@@ -5,7 +5,8 @@ import SwiftUI
 struct ConsoleServerRow: View {
     let card: ServerCard
     var kind: ConnectKind?
-    let depth: Int
+    /// The space at the sides: 14 on the tile of a list.
+    var inset: CGFloat = 14
     let open: () -> Void
 
     var body: some View {
@@ -27,8 +28,7 @@ struct ConsoleServerRow: View {
                 // in the favorites the records are of different ways to connect: the way is at the right edge
                 if let kind { Icon(kind.icon, 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
             }
-            .padding(.leading, 12 + CGFloat(depth) * 16)
-            .padding(.trailing, 12)
+            .padding(.horizontal, inset)
             .frame(minHeight: 46)
             .contentShape(Rectangle())
         }
@@ -40,7 +40,8 @@ struct ConsoleServerRow: View {
 /// A web resource: a tile with the icon it was given, the name, the address and the server, the time of the answer.
 struct WebRecordRow: View {
     let resource: WebResource
-    let depth: Int
+    /// The space at the sides: 14 on the tile of a list.
+    var inset: CGFloat = 14
     /// In the favorites the way to connect (a globe) is at the right edge.
     var wayIcon = false
     let open: () -> Void
@@ -61,8 +62,7 @@ struct WebRecordRow: View {
                 state
                 if wayIcon { Icon("globe", 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
             }
-            .padding(.leading, 12 + CGFloat(depth) * 16)
-            .padding(.trailing, 12)
+            .padding(.horizontal, inset)
             .padding(.vertical, 8)
             .frame(minHeight: 52)
             .contentShape(Rectangle())
@@ -90,7 +90,8 @@ struct WebRecordRow: View {
 /// A server of the servers screen: the name with the badges of its system and state, and under it the load: the processor, the memory, the network.
 struct ServerCardRow: View {
     let card: ServerCard
-    let depth: Int
+    /// The space at the sides: 14 on the tile of a list.
+    var inset: CGFloat = 14
     let open: () -> Void
 
     var body: some View {
@@ -117,8 +118,7 @@ struct ServerCardRow: View {
                     .padding(.leading, 15)
                 }
             }
-            .padding(.leading, 12 + CGFloat(depth) * 16)
-            .padding(.trailing, 12)
+            .padding(.horizontal, inset)
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
@@ -138,7 +138,7 @@ struct ServerCardRow: View {
                 Spacer(minLength: 2)
                 Text("\(Int(v.rounded()))%").font(.ub(12.5, .medium, relativeTo: .caption)).foregroundStyle(Theme.fg2).monospacedDigit()
             }
-            MeterBar(value: v)
+            MeterBar(value: v, track: Theme.fg.opacity(0.08)) // the track of the page is lost on a tile
         }
     }
 

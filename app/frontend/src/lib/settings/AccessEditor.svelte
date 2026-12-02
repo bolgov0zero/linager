@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type Group, type Role, type ServerCard, type TagRow, type UserAccess, type WebResource } from '../api';
-  import CustomSelect from '../CustomSelect.svelte';
   import { subtreesOf } from '../folders';
+  import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import AccessModulesModal from './AccessModulesModal.svelte';
   import AccessServersModal from './AccessServersModal.svelte';
@@ -20,7 +20,7 @@
   let groups = $state<Group[]>([]);
   let loadError = $state(false);
 
-  const roles = $derived((['admin', 'operator', 'auditor'] as Role[]).map((r) => ({ v: r, t: t(`st.users.role.${r}`) })));
+  const ROLES: Role[] = ['admin', 'operator', 'auditor'];
   async function openTags(): Promise<void> {
     loadError = false;
     try {
@@ -56,18 +56,35 @@
 </script>
 
 <div class="mdl-stack">
-  <div class="fl"><span>{t('st.users.role')}</span><CustomSelect value={role} options={roles} onchange={(v) => (role = v as Role)} /></div>
+  <div class="d-sec">
+    <h5>{t('st.users.role')}</h5>
+    <div class="role-cards">
+      {#each ROLES as r (r)}
+        <button class="optc" type="button" aria-pressed={role === r} onclick={() => (role = r)}><b>{t(`st.users.role.${r}`)}</b><small>{t(`st.users.roleShort.${r}`)}</small></button>
+      {/each}
+    </div>
+  </div>
   <p class="dim">{t(`st.users.roleHint.${role}`)}</p>
   {#if role !== 'admin'}
-    <div class="row">
-      <button class="btn" type="button" onclick={() => void openServers()}>{t('st.acc.servers.button')} <span class="dim">{serverCount}</span></button>
-      <button class="btn" type="button" onclick={() => void openTags()}>{t('st.acc.tags.button')} <span class="dim">{access.tags.length}</span></button>
-      {#if role === 'operator'}<button class="btn" type="button" onclick={() => void openWeb()}>{t('st.acc.web.button')} <span class="dim">{access.web.length}</span></button>{/if}
-      {#if role === 'operator'}<button class="btn" type="button" onclick={() => (modulesOpen = true)}>{t('st.acc.modules.button')} <span class="dim">{access.modules.length}</span></button>{/if}
+    <div class="pick-rows">
+      {@render pick('server', t('st.acc.servers.button'), serverCount, () => void openServers())}
+      {@render pick('tag', t('st.acc.tags.button'), access.tags.length, () => void openTags())}
+      {#if role === 'operator'}
+        {@render pick('globe', t('st.acc.web.button'), access.web.length, () => void openWeb())}
+        {@render pick('blocks', t('st.acc.modules.button'), access.modules.length, () => (modulesOpen = true))}
+      {/if}
     </div>
     {#if loadError}<div class="err" role="alert">{t('common.genericError')}</div>{/if}
   {/if}
 </div>
+
+{#snippet pick(icon: string, title: string, n: number, open: () => void)}
+  <div class="pick-row">
+    <Icon name={icon} size={16} />
+    <span class="two-l"><b>{title}</b><small>{n > 0 ? t('st.users.picked', { n }) : t('st.users.pickedNone')}</small></span>
+    <button class="btn sm" type="button" onclick={open}>{t('st.users.pick')}</button>
+  </div>
+{/snippet}
 
 {#if serversOpen}
   <AccessServersModal {servers} {groups} selectedServers={access.servers} selectedGroups={access.groups} onsave={(s, g) => { access = { ...access, servers: s, groups: g }; serversOpen = false; }} onclose={() => (serversOpen = false)} />

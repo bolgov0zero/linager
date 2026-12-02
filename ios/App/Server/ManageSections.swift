@@ -1,7 +1,7 @@
 import LinagerKit
 import SwiftUI
 
-// The pages of management of a server: services, processes, Docker and the disk. A record swipes to the left into the select mode and the panel at the
+// The pages of management of a server: services, processes and the disk. A record swipes to the left into the select mode and the panel at the
 // bottom acts on the records that are picked; what is dangerous is asked about first.
 
 /// A dot for the state of a record.
@@ -206,109 +206,6 @@ struct ProcessesSection: View {
             if list == nil { failure = e }
         } catch {
             if list == nil { failure = .unreachable(error.localizedDescription) }
-        }
-    }
-}
-
-// MARK: Docker
-
-struct DockerSection: View {
-    let card: ServerCard
-    @Environment(AppModel.self) private var model
-    @Environment(Selection.self) private var selection
-    @Environment(PopCenter.self) private var pop
-    @Environment(Toaster.self) private var toaster
-    @State private var info: DockerInfo?
-    @State private var failure: LinagerError?
-
-    var body: some View {
-        SectionScroll(ready: info != nil, failure: failure, retry: load) {
-            if let info {
-                if !info.available {
-                    EmptyNote(icon: "box", title: "srv.dock.none")
-                } else {
-                    Caption("srv.dock.containers").padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
-                    if info.containers.isEmpty { Text("srv.dock.noContainers").font(.ub(14.5)).foregroundStyle(Theme.mute).padding(.horizontal, 20).padding(.vertical, 8) }
-                    ForEach(info.containers) { c in
-                        SwipeRow(id: c.id) {
-                            ManageRecord(lead: { StateDot(color: c.isRunning ? Theme.ok : Theme.off) }, title: c.name, sub: c.image, third: detail(c)) {
-                                if c.hasNewImage { TextBadge(text: L("srv.dock.newImage"), tone: .warn) }
-                            }
-                        }
-                    }
-                    if !info.images.isEmpty {
-                        Caption("srv.dock.images").padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 6)
-                        ForEach(info.images) { image in
-                            HStack {
-                                RecordLines(title: image.title, sub: image.used ? L("srv.dock.used") : L("srv.dock.unused"))
-                                Spacer(minLength: 8)
-                                Text(sizeText(image.size)).font(.ub(14)).foregroundStyle(Theme.mute).monospacedDigit()
-                            }
-                            .padding(.horizontal, 20).padding(.vertical, 8)
-                        }
-                    }
-                }
-            }
-        }
-        .refreshing { await load() }
-        .overlay(alignment: .bottom) { if selection.on { panel() } }
-    }
-
-    private func detail(_ c: DockerContainer) -> String {
-        var parts = [c.status]
-        if c.isRunning {
-            parts.append(String(format: "CPU %.1f%%", c.cpu))
-            if c.memUsed > 0 { parts.append(Fmt.bytes(c.memUsed)) }
-        }
-        if !c.ports.isEmpty { parts.append(c.ports.prefix(2).joined(separator: ", ")) }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func panel() -> some View {
-        let all = info?.containers ?? []
-        func picked(_ ids: [String]) -> [DockerContainer] { all.filter { ids.contains($0.id) } }
-        func act(_ icon: String, _ title: String, _ a: DockerAction) -> PanelAction {
-            PanelAction(icon: icon, title: title) { ids in
-                let list = picked(ids)
-                selection.end()
-                Task { await run(list, a) }
-            }
-        }
-        let remove = PanelAction(icon: "trash", title: L("srv.dock.remove"), destructive: true) { ids in
-            let list = picked(ids)
-            guard !list.isEmpty else { return }
-            selection.end()
-            pop.ask(L("srv.dock.confirmRemove", list.map(\.name).joined(separator: ", ")), message: L("srv.dock.removeText"), button: L("srv.dock.remove")) { Task { await run(list, .remove) } }
-        }
-        let copy = PanelAction(icon: "copy", title: L("ctx.copyName")) { ids in
-            UIPasteboard.general.string = picked(ids).map(\.name).joined(separator: "\n")
-            selection.end()
-            toaster.show(L("common.copied"))
-        }
-        return ActionPanel(main: [act("rotate", L("srv.svc.act.restart"), .restart), act("square", L("srv.svc.act.stop"), .stop)],
-                           icons: [act("play", L("srv.svc.act.start"), .start), remove], more: [copy])
-    }
-
-    private func run(_ list: [DockerContainer], _ a: DockerAction) async {
-        for c in list {
-            do {
-                try await model.dockerAction(serverID: card.id, containerID: c.id, action: a)
-                toaster.show(L("srv.dock.done", c.name))
-            } catch {
-                toaster.show(failText(error))
-            }
-        }
-        await load()
-    }
-
-    private func load() async {
-        do {
-            info = try await model.docker(serverID: card.id)
-            failure = nil
-        } catch let e as LinagerError {
-            if info == nil { failure = e }
-        } catch {
-            if info == nil { failure = .unreachable(error.localizedDescription) }
         }
     }
 }

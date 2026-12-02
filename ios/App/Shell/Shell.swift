@@ -19,8 +19,8 @@ struct Shell: View {
         .popHost()
         .overlay { ToastLayer().environment(toaster) }
         .background(Theme.menu.ignoresSafeArea())
-        .fullScreenCover(item: $shell.terminal) { TerminalScreen(card: $0) }
-        .fullScreenCover(item: $shell.remote) { RemoteScreen(card: $0) }
+        .fullScreenCover(item: $shell.terminal, onDismiss: { shell.terminalUser = "" }) { TerminalScreen(card: $0, user: shell.terminalUser) }
+        .fullScreenCover(item: $shell.remote, onDismiss: { shell.assistantSession = "console" }) { RemoteScreen(card: $0, session: shell.assistantSession) }
         .sheet(item: $shell.rdpLogin, onDismiss: {
             // the cover comes after the form is gone (two presentations at once do not work)
             if let p = shell.rdpPending { shell.rdpPending = nil; shell.rdp = p }

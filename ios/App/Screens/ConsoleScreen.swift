@@ -35,7 +35,7 @@ struct ConsoleScreen: View {
                     case .head(let id, let name, let depth, let count, let open):
                         GroupHead(name: name, count: count, depth: depth, open: open) { shell.toggleFolded(id) }
                     case .record(let rec, _, let depth):
-                        SwipeRow(id: rec.id) { recordView(rec, depth: depth) }
+                        SwipeRow(id: rec.id, tile: depth) { recordView(rec) }
                     }
                 }
             }
@@ -47,13 +47,13 @@ struct ConsoleScreen: View {
 
     // MARK: rows
 
-    @ViewBuilder private func recordView(_ rec: ListRecord, depth: Int) -> some View {
+    @ViewBuilder private func recordView(_ rec: ListRecord) -> some View {
         if let c = rec.card {
-            ConsoleServerRow(card: c, kind: rec.kind, depth: depth) {
+            ConsoleServerRow(card: c, kind: rec.kind) {
                 shell.open(c, rec.kind ?? mode.kind ?? .terminal, toast: toaster)
             }
         } else if let w = rec.web {
-            WebRecordRow(resource: w, depth: depth, wayIcon: mode == .favorites) { openWeb(w) }
+            WebRecordRow(resource: w, wayIcon: mode == .favorites) { openWeb(w) }
         }
     }
 

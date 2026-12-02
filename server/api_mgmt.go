@@ -510,6 +510,28 @@ var unitNameRe = regexp.MustCompile(`^[a-zA-Z0-9:_.@-]{1,120}\.service$`)
 // winServiceNameRe is the name of a Windows service: it has no ".service" suffix.
 var winServiceNameRe = regexp.MustCompile(`^[a-zA-Z0-9:_.@$()-]{1,256}$`)
 
+// validUnit tells whether a name from the address is a service of that system.
+func validUnit(unit string, win bool) bool {
+	if win {
+		return winServiceNameRe.MatchString(unit)
+	}
+	return unitNameRe.MatchString(unit)
+}
+
+// serviceInfo is the process of one service (PID, start time, memory). An older agent has no such command.
+func (a *Admin) serviceInfo(w http.ResponseWriter, r *http.Request, _ *store.User) {
+	s := a.serverOr404(w, r)
+	if s == nil {
+		return
+	}
+	unit := r.PathValue("unit")
+	if !validUnit(unit, isWindowsOS(s.OS)) {
+		jsonErr(w, http.StatusBadRequest, "invalid unit")
+		return
+	}
+	a.proxyCall(w, r, "services", "info", map[string]any{"unit": unit}, 15*time.Second)
+}
+
 func (a *Admin) serviceAction(w http.ResponseWriter, r *http.Request, u *store.User) {
 	s := a.serverOr404(w, r)
 	if s == nil {
@@ -517,7 +539,7 @@ func (a *Admin) serviceAction(w http.ResponseWriter, r *http.Request, u *store.U
 	}
 	unit, action := r.PathValue("unit"), r.PathValue("action")
 	win := isWindowsOS(s.OS)
-	if (!win && !unitNameRe.MatchString(unit)) || (win && !winServiceNameRe.MatchString(unit)) {
+	if !validUnit(unit, win) {
 		jsonErr(w, http.StatusBadRequest, "invalid unit")
 		return
 	}

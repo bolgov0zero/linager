@@ -262,11 +262,12 @@ struct CardMarks: View {
 struct MeterBar: View {
     let value: Double
     var height: CGFloat = 3
+    var track = Theme.track
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.track)
+                Capsule().fill(track)
                 Capsule().fill(meter(value).tint).frame(width: max(0, min(1, value / 100)) * g.size.width)
             }
         }

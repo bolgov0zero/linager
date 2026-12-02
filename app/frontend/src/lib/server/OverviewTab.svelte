@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { ServerDetail } from '../api';
+  import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
-  import { fmtBytes, fmtRate, fmtUptime, meter, sparkPath } from '../status';
+  import { fmtBytes, fmtRate, fmtUptime, meter, sparkPath, isWindows } from '../status';
 
   let { s }: { s: ServerDetail } = $props();
   const sm = $derived(s.sample);
@@ -15,6 +16,24 @@
 </script>
 
 {#if !s.online}<p class="warnbox warn" style="margin-bottom:12px">{t('srv.offlineNotice')}</p>{/if}
+<section class="passport" aria-label={t('sp.system')}>
+  <div class="pp-head">
+    <span class="pp-os"><Icon name={isWindows(s.os) ? 'monitor' : 'server'} size={20} /></span>
+    <span class="two-l"><h3>{s.system?.os ?? s.os}</h3><small class="mono">{[s.hostname, s.system?.kernel, s.system?.arch].filter(Boolean).join(' · ')}</small></span>
+    <span class="grow"></span>
+    <span class="two-l pp-link">
+      <span class="state"><span class="dot" class:off={!s.online}></span>{s.online ? t('srv.ov.online') : t('srv.ov.offline')}</span>
+      {#if !s.online && s.last_seen_at}<small>{t('srv.sys.lastSeen')}: {new Date(s.last_seen_at).toLocaleString()}</small>{/if}
+    </span>
+  </div>
+  <div class="pp-facts">
+    <div><Icon name="cpu" size={16} /><span class="pp-f"><small>{t('sp.sys.cpu')}</small><span>{s.system?.cpu_model ?? '—'}</span>{#if s.system}<small>{t('srv.ov.cores', { n: s.system.cpu_cores })}</small>{/if}</span></div>
+    <div><Icon name="microchip" size={16} /><span class="pp-f"><small>{t('sp.sys.mem')}</small><span>{fmtBytes(s.system?.mem_total)}</span></span></div>
+    <div><Icon name="clock" size={16} /><span class="pp-f"><small>{t('srv.sys.uptime')}</small><span>{sm ? fmtUptime(sm.uptime, units) : '—'}</span>{#if sm?.boot_time}<small>{t('srv.ov.since', { date: new Date(sm.boot_time * 1000).toLocaleString() })}</small>{/if}</span></div>
+    <div><Icon name="plug" size={16} /><span class="pp-f"><small>{t('sp.sys.agent')}</small><span>{s.agent_version}</span><small>{t('srv.ov.enrolled', { date: new Date(s.enrolled_at).toLocaleDateString() })}</small></span></div>
+  </div>
+</section>
+
 <div class="mcs">
   <div class="mc lv-{off ? 'ok' : meter(sm!.cpu)}">
     <div class="mc-h">CPU</div><div class="mc-v">{off ? '—' : Math.round(sm!.cpu)}{#if !off}<small>%</small>{/if}</div>
@@ -52,21 +71,4 @@
       {/each}
     </tbody>
   </table>
-</section>
-
-<section class="panel">
-  <h4>{t('sp.system')}</h4>
-  <div class="dls">
-    <div class="dl"><span>{t('sp.sys.os')}</span><b>{s.system?.os ?? s.os}</b></div>
-    <div class="dl"><span>{t('sp.sys.kernel')}</span><b>{s.system?.kernel ?? '—'}</b></div>
-    <div class="dl"><span>{t('sp.sys.arch')}</span><b>{s.system?.arch ?? '—'}</b></div>
-    <div class="dl"><span>{t('sp.sys.cpu')}</span><b>{s.system ? `${s.system.cpu_model} · ${s.system.cpu_cores}` : '—'}</b></div>
-    <div class="dl"><span>{t('sp.sys.mem')}</span><b>{fmtBytes(s.system?.mem_total)}</b></div>
-    <div class="dl"><span>{t('srv.sys.uptime')}</span><b>{sm ? fmtUptime(sm.uptime, units) : '—'}</b></div>
-    <div class="dl"><span>{t('srv.sys.boot')}</span><b>{sm?.boot_time ? new Date(sm.boot_time * 1000).toLocaleString() : '—'}</b></div>
-    <div class="dl"><span>{t('srv.sys.lastSeen')}</span><b>{s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : '—'}</b></div>
-    <div class="dl"><span>{t('sp.sys.host')}</span><b>{s.hostname}</b></div>
-    <div class="dl"><span>{t('sp.sys.agent')}</span><b>{s.agent_version}</b></div>
-    <div class="dl"><span>{t('sp.sys.enrolled')}</span><b>{new Date(s.enrolled_at).toLocaleDateString()}</b></div>
-  </div>
 </section>

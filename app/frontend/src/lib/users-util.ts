@@ -18,26 +18,6 @@ export function genPassword(length = 20): string {
   return out.join('');
 }
 
-export interface UserFilter {
-  human: boolean;
-  system: boolean;
-  sudo: boolean;
-  online: boolean;
-  q: string;
-}
-
-export function filterUsers(users: readonly HostUser[], f: UserFilter): HostUser[] {
-  const q = f.q.trim().toLowerCase();
-  const byKind = f.human || f.system;
-  return users.filter((u) => {
-    if (byKind && !((f.human && u.human) || (f.system && !u.human))) return false;
-    if (f.sudo && u.sudo === 'none') return false;
-    if (f.online && u.sessions === 0) return false;
-    if (q && !`${u.name} ${u.gecos} ${u.shell} ${u.groups.join(' ')}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
-}
-
 /**
  * True when the account is the only unlocked user with sudo and root cannot log in: taking its rights or
  * locking it would leave nobody to administer the host (the agent refuses it as well).

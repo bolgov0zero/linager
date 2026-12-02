@@ -23,6 +23,7 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 	if cfg.Enabled("services") {
 		r.cmds["services.list"] = svcList
 		r.cmds["services.action"] = svcAction
+		r.cmds["services.info"] = svcInfo
 	}
 	if cfg.Enabled("apt") {
 		r.cmds["apt.list"] = aptList

@@ -13,6 +13,8 @@ struct ServerPageView: View {
     @Environment(\.shellInsets) private var insets
 
     /// The card as the dashboard has it now (it stays alive while the page is open).
+    /// A section shows a bar at the bottom (a draft that waits to be applied).
+    @State private var bottomBar = false
     private var live: ServerCard { model.cards.first { $0.id == card.id } ?? card }
     private var page: ServerPageModel? { shell.page }
     private var isAdmin: Bool { model.session?.role == "admin" }
@@ -42,14 +44,22 @@ struct ServerPageView: View {
                 case .disk: DiskSection(card: live)
                 case .updates:
                     if windows { WinUpdatesSection(card: live) } else { UpdatesSection(card: live) }
+                case .network:
+                    if windows { WinNetworkSection(card: live) } else { NetworkSection(card: live) }
+                case .manage: WinManageSection(card: live)
+                case .firewall: FirewallSection(card: live)
+                case .security: SecuritySection(card: live)
+                case .users:
+                    if windows { WinUsersSection(card: live) } else { HostUsersSection(card: live) }
                 }
             }
             .id(shown)
             .transition(.opacity)
         }
         .animation(Theme.quick, value: shown)
+        .onPreferenceChange(BottomBarKey.self) { bottomBar = $0 }
         .overlay(alignment: .bottomTrailing) {
-            if !ways.isEmpty && !selection.on {
+            if !ways.isEmpty && !selection.on && !bottomBar {
                 Button { connect() } label: {
                     // one way to connect: its own icon; several: a menu of them
                     Icon(ways.count == 1 ? ways[0].icon : "plug", 26).foregroundStyle(Theme.onAccent)

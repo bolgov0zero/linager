@@ -165,7 +165,11 @@ final class ShellModel {
 
     // what lies over the shell
     var terminal: ServerCard?
+    /// The account the next terminal starts as (the users page opens a shell as one of them); empty: the default one.
+    var terminalUser = ""
     var remote: ServerCard?
+    /// The Windows session the next Assistant looks at ("console" or its number).
+    var assistantSession = "console"
     var rdpLogin: ServerCard?
     var rdpPending: RdpTarget?
     var rdp: RdpTarget?
@@ -191,6 +195,13 @@ final class ShellModel {
         if let name = ProcessInfo.processInfo.environment["LINAGER_PAGE"] {
             settingsPage = ["about": .about, "keys": .keys, "keyboard": .keyboard, "users": .users, "snippets": .snippets, "access": .access, "devices": .devices, "updates": .updates][name]
             if settingsPage != nil { section = .settings }
+        }
+        // the page of a server: LINAGER_SERVER=web-01:docker
+        if let target = ProcessInfo.processInfo.environment["LINAGER_SERVER"]?.split(separator: ":").map(String.init), let id = target.first {
+            section = .servers
+            pageID = id
+            page = ServerPageModel(id: id)
+            pageSection = target.count > 1 ? ServerSection(rawValue: target[1]) ?? .overview : .overview
         }
         // and a sheet of it: LINAGER_SHEET=users.new, users.user3, users.access3, snippets.edit1, snippets.order, access.apply, access.test, access.tab, devices.device5, devices.enable
         if let what = ProcessInfo.processInfo.environment["LINAGER_SHEET"] {

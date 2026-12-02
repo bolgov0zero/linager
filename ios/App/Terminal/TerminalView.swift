@@ -6,12 +6,15 @@ import SwiftUI
 /// The screen of a terminal over the shell: a head with the server, the account and the snippets, the emulator, and what to do when it is closed.
 struct TerminalScreen: View {
     let card: ServerCard
+    /// The account the shell starts as; empty: the default one.
+    var user = ""
 
-    var body: some View { TerminalContent(card: card).popHost() }
+    var body: some View { TerminalContent(card: card, user: user).popHost() }
 }
 
 private struct TerminalContent: View {
     let card: ServerCard
+    var user = ""
     @Environment(AppModel.self) private var model
     @Environment(PopCenter.self) private var pop
     @Environment(\.dismiss) private var dismiss
@@ -47,7 +50,7 @@ private struct TerminalContent: View {
                 open: { cols, rows, user in try await model.openTerminal(serverID: id, cols: cols, rows: rows, user: user) },
                 users: { await model.terminalUsers(serverID: id) },
                 snippets: { try await model.snippets() },
-                ran: { await model.snippetRan(id: $0.id, serverID: id) }))
+                ran: { await model.snippetRan(id: $0.id, serverID: id) }), user: user)
         }
         .onChange(of: phase) { _, new in
             switch new {

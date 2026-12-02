@@ -348,7 +348,7 @@
   </div>
   <span class="grow"></span>
   <SearchField id="q" placeholder={t('dash.search')} bind:value={q} />
-  {#if isAdmin()}<button class="btn sm" class:primary={editing} type="button" aria-pressed={editing} onclick={toggleEdit}><Icon name={editing ? 'check' : 'pencil'} size={14} />{editing ? t('dash.done') : t('dash.edit')}</button>
+  {#if isAdmin()}<button class="btn sm" class:primary={editing} type="button" aria-pressed={editing} title={editing ? t('dash.done') : undefined} aria-label={editing ? t('dash.done') : undefined} class:done-btn={editing} onclick={toggleEdit}><Icon name={editing ? 'check' : 'pencil'} size={14} />{#if !editing}{t('dash.edit')}{/if}</button>
   <button class="btn sm" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
   <div class="seg">
     <button type="button" aria-pressed={layout === 'mini'} title={t('dash.layout.mini')} onclick={() => setLayout('mini')}><Icon name="layers" size={14} /></button>

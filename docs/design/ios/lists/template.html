@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager iOS: разделение записей</title>
+<!-- Mockup. lists.html is made by lists/build.py out of this file and the styles of index.html. Ubuntu Font Licence 1.0: ios/App/Fonts/UFL.txt -->
+<style>/*CSS*/
+body{min-height:100vh;margin:0;padding:0;overflow:auto;display:block}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;background:var(--pop);border-bottom:1px solid var(--line)}
+.mk .g{display:flex;flex-wrap:wrap;gap:4px}
+.mk button{padding:6px 12px;border-radius:13px;background:var(--chip);color:var(--chip-fg);font-size:13.5px}
+.mk button.on{background:var(--accent-soft);color:var(--accent-t);font-weight:500}
+.mk .hint{font-size:12.5px;color:var(--mute)}
+.row3{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:28px;padding:18px 12px 40px}
+.pcol{width:390px;display:grid;gap:10px}
+.pcol h3{margin:0;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--fg2);min-height:78px}
+.pcol h3 b{font-weight:700;color:var(--fg)}
+.pcol .phone{width:390px;height:844px;min-height:0;max-width:390px;border:1px solid var(--line);border-radius:48px;user-select:none}
+.pcol .view{height:100%}
+.pcol .head .ib.search{margin-right:2px}
+.pcol .head .done{height:40px;padding:0;width:52px;display:grid;place-items:center}
+.pcol .scroll{padding-bottom:90px}
+.pcol .sw-fg .row{min-height:46px;cursor:default}
+.item{position:relative}
+.item.sel .sw-fg{background:var(--sel)}
+
+/* the surface of a record that stands on the page: white on milk, a breath lighter on graphite */
+:root{--tile:#FFFFFF}
+:root[data-theme="dark"]{--tile:color-mix(in srgb,#ECEBE8 4.5%,#1E2024)}
+/* on graphite the line of the page is lost on a tile: a stronger one inside the blocks */
+:root[data-theme="dark"] .vC .block .item + .item::before{background:color-mix(in srgb,#ECEBE8 9%,transparent)}
+
+/* ---------- A: hairlines, and a rail for a folder inside a folder ---------- */
+.vA .item + .item::before{content:"";position:absolute;z-index:1;top:-2.5px;height:1px;left:calc(35px + var(--d,0) * 16px);right:20px;background:var(--line)}
+.vA .item.sel::before,.vA .item.sel + .item::before{opacity:0}
+/* the rail runs under the records: the underlay of a picked one covers it */
+.vA .item .sw{z-index:1}
+.vA .item.nested::after{content:"";position:absolute;z-index:0;top:-4px;bottom:0;left:22px;width:2px;border-radius:1px;background:var(--line)}
+.vA .item.nested.first::after{top:2px}
+.vA .item.nested.last::after{bottom:6px}
+
+/* ---------- B: a tile for every record ---------- */
+.vB .item{margin:0 12px 6px calc(12px + var(--d,0) * 16px)}
+.vB .item .sw{margin:0;border-radius:16px}
+.vB .item .sw-fg{border-radius:16px;background:var(--tile);box-shadow:inset 0 0 0 1px var(--line)}
+.vB .item.sel .sw-fg{background:var(--sel);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.vB .item .row,.vB .item .wrow{padding-left:14px;padding-right:14px}
+.vB .item .card{padding-left:14px;padding-right:14px}
+.vB .item .row{min-height:48px}
+
+/* ---------- C: one block for the records of a folder ---------- */
+.vC .block{margin:0 12px 6px calc(12px + var(--d,0) * 16px);border-radius:18px;background:var(--tile);box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.vC .block .sw{margin:0;border-radius:0}
+.vC .block .sw-fg,.vC .block .sw-act{border-radius:0}
+.vC .block .row,.vC .block .wrow{padding-left:14px;padding-right:14px}
+.vC .block .card{padding-left:14px;padding-right:14px}
+.vC .block .row{min-height:48px}
+.vC .block .item + .item::before{content:"";position:absolute;z-index:1;top:0;height:1px;left:29px;right:0;background:var(--line)}
+.vC .block .item.web + .item.web::before{left:56px}
+
+/* ---------- D: soft tiles, without a border ---------- */
+:root{--soft:color-mix(in srgb,#24231F 4.5%,#F9F8F5)}
+:root[data-theme="dark"]{--soft:color-mix(in srgb,#ECEBE8 5%,#1E2024)}
+.vD .item{margin:0 12px 4px calc(12px + var(--d,0) * 16px)}
+.vD .item .sw{margin:0;border-radius:14px}
+.vD .item .sw-fg{border-radius:14px;background:var(--soft)}
+.vD .item.sel .sw-fg{background:var(--sel)}
+.vD .item .row,.vD .item .wrow,.vD .item .card{padding-left:14px;padding-right:14px}
+
+/* ---------- E: tiles with the state on the edge instead of the dot ---------- */
+.vE .item{margin:0 12px 6px calc(12px + var(--d,0) * 16px);--state:color-mix(in srgb,var(--ok) 55%,transparent)}
+.vE .item.s-warn{--state:var(--warn)}.vE .item.s-bad{--state:var(--bad)}.vE .item.s-off{--state:var(--off)}
+.vE .item .sw{margin:0;border-radius:14px}
+.vE .item .sw-fg{border-radius:14px;background:var(--tile);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.vE .item .sw-fg::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--state)}
+.vE .item.sel .sw-fg{background:var(--sel)}
+.vE .item .row,.vE .item .wrow,.vE .item .card{padding-left:17px;padding-right:14px}
+.vE .item .row{min-height:48px}
+.vE .item .row>.dot,.vE .item .c1>.dot,.vE .item .wr>.dot{display:none}
+.vE .item .c2{margin-left:0}
+
+/* ---------- F: a sign at the start of every record, no frames at all ---------- */
+.sign{flex:none;position:relative;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 11%,transparent);color:var(--ok-t);font-family:var(--mono);font-size:15px;font-weight:700}
+.sign.w{color:var(--accent-t);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sign .dot{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border:2px solid var(--bg);box-shadow:none}
+.item.sel .sign .dot{border-color:var(--sel)}
+.vF .item .row,.vF .item .wrow{padding-top:6px;padding-bottom:6px;min-height:52px;gap:12px}
+.vF .item .fav{width:34px;height:34px;position:relative}
+.vF .item .fav .dot{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border:2px solid var(--bg);box-shadow:none}
+.vF .item.sel .fav .dot{border-color:var(--sel)}
+.vF .item .wr>.dot{display:none}
+.vF .item .card{display:flex;gap:12px;padding-top:10px;padding-bottom:10px}
+.vF .item .cb{flex:1;min-width:0}
+.vF .item .c2{margin-left:0}
+
+/* ---------- G: every other record on a soft ground ---------- */
+.vG .item{margin-left:calc(var(--d,0) * 16px)}
+.vG .item .sw{margin-bottom:0;border-radius:14px}
+.vG .item .row,.vG .item .wrow,.vG .item .card{padding-left:12px}
+.vG .item .sw-fg{border-radius:14px}
+.vG .item.odd .sw-fg{background:var(--soft)}
+.vG .item.sel .sw-fg{background:var(--sel)}
+</style>
+</head>
+<body>
+<div class="mk" id="mk"></div>
+<div class="row3" id="row"></div>
+<script>
+/*ICONS*/
+const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
+
+/* ---------- sample data ---------- */
+// a server: name, state, system, address, [cpu, ram, network, down, up], badges
+const srv = (id, state, win, address, load, chips = []) => ({ id, state, win, address, load, chips });
+const web = (id, url, state, ms) => ({ id, url, state, ms, web: true });
+const SERVERS = [
+  { id: 'prod', name: 'Production', kids: [
+    { id: 'webc', name: 'Веб-кластер', items: [
+      srv('web-01', '', 0, '10.0.5.73', [34, 61, '1,5 МБ/с', '1.1', '0.4']),
+      srv('web-02', '', 0, '10.0.3.37', [28, 57, '1,1 МБ/с', '0.9', '0.3'], [['info', 'arrowup', 3]]),
+      srv('web-03', 'bad', 0, '10.0.1.204', [93, 78, '6,6 МБ/с', '4.6', '2.0'], [['crit', 'alert', 2]])] },
+    { id: 'dbs', name: 'Базы данных', items: [
+      srv('db-01', 'bad', 0, '10.0.0.18', [41, 84, '781 КБ/с', '0.6', '0.2'], [['warn', 'arrowup', 14], ['warn', 'container', 6]]),
+      srv('db-02', 'warn', 0, '10.0.5.79', [22, 66, '1,5 МБ/с', '1.1', '0.4'], [['warn', 'power', '']])] }] },
+  { id: 'stage', name: 'Staging', items: [
+    srv('stage-app', '', 0, '10.0.4.44', [12, 38, '1,5 МБ/с', '1.1', '0.4'], [['info', 'container', 2]]),
+    srv('stage-ci', 'warn', 0, '10.0.1.25', [57, 72, '1,5 МБ/с', '1.1', '0.4'], [['warn', 'arrowup', 12]])] },
+  { id: 'home', name: 'Дом', items: [
+    srv('pi-gate', '', 0, '10.0.5.26', [9, 31, '312 КБ/с', '0.2', '0.1']),
+    srv('nas', 'off', 0, 'нет связи', null)] },
+  { id: 'cli', name: 'Клиенты', kids: [
+    { id: 'alfa', name: 'Альфа', items: [
+      srv('alfa-erp', '', 1, '10.0.6.12', [46, 69, '1,2 МБ/с', '0.8', '0.4']),
+      srv('alfa-rdp', '', 1, '10.0.6.31', [18, 44, '640 КБ/с', '0.5', '0.1'])] }] },
+];
+const WEB = [
+  { id: 'prod', name: 'Production', kids: [
+    { id: 'webc', name: 'Веб-кластер', items: [web('Grafana', 'grafana.prod.local · web-01', 'ok', 84)] }] },
+  { id: 'stage', name: 'Staging', items: [web('Gitea', 'git.stage.local:3000 · stage-app', 'ok', 112), web('Jenkins', 'ci.stage.local:8080 · stage-ci', 'warn', 1840)] },
+  { id: 'home', name: 'Дом', items: [web('Роутер', '192.168.1.1 · pi-gate', 'ok', 12), web('NAS', 'nas.home:5000 · nas', 'off', 0)] },
+  { id: 'cli', name: 'Клиенты', kids: [{ id: 'alfa', name: 'Альфа', items: [web('ERP Альфа', 'erp.alfa.example · alfa-erp', 'ok', 230)] }] },
+];
+
+const G = { page: 'console', mode: 'term', state: 'list', theme: 'light' };
+
+/* ---------- records ---------- */
+const dot = (s) => `<span class="dot ${s}"></span>`;
+const os = (r) => `<span class="os ${r.win ? 'w' : ''}">${r.win ? 'W' : 'L'}</span>`;
+const bar = (title, v) => `<div><div class="mt"><span>${title}</span><b>${v}%</b></div><div class="tr"><i class="${v >= 90 ? 'b' : v >= 75 ? 'w' : ''}" style="width:${v}%"></i></div></div>`;
+const sign = (r) => `<span class="sign ${r.win ? 'w' : ''}">${r.win ? 'W' : 'L'}${dot(r.state)}</span>`;
+const muted = (r) => (r.state === 'off' ? 'style="color:var(--mute)"' : '');
+const consoleRow = (r, d, v) => `<div class="row" style="--d:${d}">${v === 'F' ? sign(r) : dot(r.state)}<span class="nm" ${muted(r)}>${r.id}</span>${v === 'F' ? '' : os(r)}<span class="meta">${r.address}</span></div>`;
+const serverCard = (r, d, v) => {
+  const head = `<div class="c1">${v === 'F' ? '' : dot(r.state)}<span class="nm" ${muted(r)}>${r.id}</span>${v === 'F' ? '' : os(r)}<span class="mchips">${r.chips.map(([tone, icon, n]) => `<span class="mchip t-${tone}">${ic(icon, 11)}${n}</span>`).join('')}</span></div>`;
+  const load = `<div class="c2">${r.load ? `${bar('CPU', r.load[0])}${bar('ОЗУ', r.load[1])}<div><div class="mt"><span>Сеть</span><b>${r.load[2]}</b></div><div class="nt">↓ ${r.load[3]} ↑ ${r.load[4]}</div></div>` : '<div class="off">Нет связи 3 ч</div>'}</div>`;
+  return `<div class="card" style="--d:${d}">${v === 'F' ? `${sign(r)}<div class="cb">${head}${load}</div>` : head + load}</div>`;
+};
+const webRow = (r, d, v) => `<div class="wrow" style="--d:${d}"><span class="fav">${ic('globe', 17)}${v === 'F' ? dot(r.state === 'ok' ? '' : r.state === 'warn' ? 'warn' : 'bad') : ''}</span><span class="wt"><div class="wn">${r.id}</div><div class="wu">${r.url}</div></span><span class="wr">${r.state === 'ok' ? `${r.ms} мс<span class="dot"></span>` : r.state === 'warn' ? `<span class="chip warn">${r.ms} мс</span>` : '<span class="chip bad">недоступен</span>'}</span></div>`;
+
+const isWeb = () => G.page === 'console' && G.mode === 'web';
+const picked = () => (G.state !== 'sel' ? '' : isWeb() ? 'Jenkins' : 'web-02');
+
+/** One record in its swipe, with the classes the variants draw by. */
+function item(v, r, d, i, n) {
+  const state = r.web ? (r.state === 'ok' ? 'ok' : r.state === 'warn' ? 'warn' : 'bad') : r.state || 'ok';
+  const draw = r.web ? webRow : G.page === 'servers' ? serverCard : consoleRow;
+  const cls = ['item', `s-${state}`, i % 2 === 0 ? 'odd' : '', r.web ? 'web' : '', d > 0 ? 'nested' : '', i === 0 ? 'first' : '', i === n - 1 ? 'last' : '', picked() === r.id ? 'sel' : ''].filter(Boolean).join(' ');
+  return `<div class="${cls}" style="--d:${d}" data-id="${r.id}"><div class="sw"><div class="sw-act">${ic('cog', 22)}</div><div class="sw-fg">${draw(r, d, v)}</div></div></div>`;
+}
+
+const count = (f) => (f.items || []).length + (f.kids || []).reduce((n, k) => n + count(k), 0);
+
+/** A folder: its head, its own records, then the folders inside it. */
+function folder(v, f, d, shut) {
+  const closed = shut.has(f.id);
+  const head = `<div class="grp ${d ? 'dn' : ''} ${closed ? 'shut' : ''}" style="--d:${d}" data-folder="${f.id}">${d ? `<span class="gi">${ic('folder', 14)}</span>` : ''}<h2>${f.name}</h2><span class="cnt">${count(f)}</span><span class="chev">${ic('down', 16)}</span></div>`;
+  if (closed) return head;
+  const list = f.items || [];
+  // the variants A and B write the depth into every record; C puts the records of one folder into one block
+  const records = list.map((r, i) => item(v, r, v === 'C' ? 0 : d, i, list.length)).join('');
+  const own = !list.length ? '' : v === 'C' ? `<div class="block" style="--d:${d}">${records}</div>` : records;
+  return head + own + (f.kids || []).map((k) => folder(v, k, d + 1, shut)).join('');
+}
+
+/* ---------- the phones ---------- */
+const NOTES = {
+  A: '<b>Линии.</b> Тонкая черта между записями начинается под именем и повторяет отступ папки; у папки внутри папки слева направляющая. Самый тихий вариант, высота списка как сейчас.',
+  B: '<b>Плитки.</b> Каждая запись на своей мягкой плитке, записи вложенной папки сдвинуты вместе с плиткой. Записи читаются как отдельные предметы, особенно на «Серверах»; рамок на экране больше всего.',
+  C: '<b>Блок папки.</b> Записи одной папки собраны в общий блок, внутри тонкие черты. Сразу видно, где папка начинается и кончается, а рамок меньше, чем в плитках.',
+  D: '<b>Мягкие плитки.</b> Те же плитки, что в B, но без рамки: только чуть заметная заливка и меньший зазор. Спокойнее B, список немного короче.',
+  E: '<b>Плитки с краем состояния.</b> Плитки B, а состояние сервера это полоса по левому краю вместо точки: проблемные видно при прокрутке, не читая.',
+  F: '<b>Значки.</b> Без рамок и черт: у каждой записи слева значок с буквой системы и точкой состояния. Записи держатся за ровный столбец значков, как строки в новых разделах сервера.',
+  G: '<b>Через одну.</b> Каждая вторая запись на мягкой подложке. Ни рамок, ни черт, высота как сейчас; счёт начинается заново в каждой папке.',
+};
+const ALL = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+const SHUT = Object.fromEntries(ALL.map((v) => [v, new Set()]));
+// the variants on the screen: the chosen B and the new ones
+const SHOWN = new Set(['B', 'D', 'E', 'F', 'G']);
+
+function phone(v) {
+  const consolePage = G.page === 'console';
+  const data = isWeb() ? WEB : SERVERS;
+  const sel = G.state === 'sel';
+  const sub = consolePage ? (G.mode === 'web' ? 'Веб' : 'Терминал') : '13 · проблем: 6';
+  // the console lets several records be picked (the check ends the pick), the servers pick one
+  const right = sel && consolePage ? `<button class="done" aria-label="Готово">${ic('check', 22)}</button>` : `<button class="ib search" aria-label="Поиск">${ic('search', 22)}</button>`;
+  const head = `<div class="head"><button class="ib" aria-label="Меню">${ic('menu', 22)}<i class="pip"></i></button><span class="hi">${ic(consolePage ? 'terminal' : 'server', 26)}</span><div class="t"><h1>${consolePage ? 'Консоль' : 'Серверы'}</h1><span class="sub">${sub}</span></div><div class="hr">${right}</div></div>`;
+  const acts = isWeb() ? ['globe', 'star', 'copy'] : consolePage ? ['terminal', 'star', 'copy'] : ['terminal', 'power', 'star'];
+  const panel = sel ? `<div class="apanel">${acts.map((a) => `<button class="ab ${a === 'power' ? 'bad' : ''}" aria-label="${a}">${ic(a, 22)}</button>`).join('')}<button class="ab" aria-label="Ещё">${ic('more', 22)}</button></div>` : '';
+  return `<div class="pcol"><h3>${v}. ${NOTES[v]}</h3><div class="phone v${v}" data-v="${v}"><div class="main"><div class="view"><div class="sb"><span>16:47</span><span>92%</span></div>${head}<div class="scroll">${data.map((f) => folder(v, f, 0, SHUT[v])).join('')}</div>${panel}</div></div></div></div>`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = G.theme;
+  const scrolls = [...document.querySelectorAll('.pcol .scroll')].map((e) => e.scrollTop);
+  const g = (key, items) => `<div class="g">${items.map(([v, t]) => `<button class="${G[key] === v ? 'on' : ''}" data-g="${key}:${v}">${t}</button>`).join('')}</div>`;
+  document.getElementById('mk').innerHTML = `${g('page', [['console', 'Консоль'], ['servers', 'Серверы']])}${G.page === 'console' ? g('mode', [['term', 'Терминал'], ['web', 'Веб']]) : ''}${g('state', [['list', 'Список'], ['sel', 'Выбрана запись'], ['shut', 'Папка свёрнута']])}${g('theme', [['light', 'Молоко'], ['dark', 'Графит']])}<div class="g">${ALL.map((v) => `<button class="${SHOWN.has(v) ? 'on' : ''}" data-show="${v}">${v}</button>`).join('')}</div><span class="hint">Буквы включают и убирают варианты.</span>`;
+  document.getElementById('row').innerHTML = ALL.filter((v) => SHOWN.has(v)).map(phone).join('');
+  document.querySelectorAll('.pcol .scroll').forEach((e, i) => (e.scrollTop = scrolls[i] || 0));
+  try { history.replaceState(null, '', `#${G.page}/${G.mode}/${G.state}/${G.theme}`); } catch { /* a preview without history */ }
+}
+
+function preset() {
+  for (const s of Object.values(SHUT)) {
+    s.clear();
+    if (G.state === 'shut') s.add('webc').add('home');
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-g]');
+  if (g) {
+    const [k, v] = g.dataset.g.split(':');
+    G[k] = v;
+    if (k !== 'theme') preset();
+    return render();
+  }
+  const w = e.target.closest('[data-show]');
+  if (w) {
+    const v = w.dataset.show;
+    if (!SHOWN.has(v)) SHOWN.add(v); else if (SHOWN.size > 1) SHOWN.delete(v);
+    return render();
+  }
+  const f = e.target.closest('[data-folder]');
+  if (f) {
+    const s = SHUT[f.closest('.phone').dataset.v];
+    if (s.has(f.dataset.folder)) s.delete(f.dataset.folder); else s.add(f.dataset.folder);
+    render();
+  }
+});
+function fromHash() {
+  const [page, mode, state, theme] = location.hash.slice(1).split('/');
+  if (page) G.page = page;
+  if (mode) G.mode = mode;
+  if (state) G.state = state;
+  if (theme) G.theme = theme;
+  preset();
+  render();
+}
+window.addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>

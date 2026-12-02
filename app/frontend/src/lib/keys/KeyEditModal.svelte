@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../Icon.svelte';
   import { subtreesOf } from '../folders';
   import { onMount, untrack } from 'svelte';
   import { t } from '../i18n.svelte';
@@ -114,7 +115,7 @@
   {#snippet foot()}
     <span class="spacer"></span>
     <button class="btn" type="button" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn primary" type="button" onclick={submit}>{t('keys.edit.done')}</button>
+    <button class="btn primary done-btn" type="button" title={t('keys.edit.done')} aria-label={t('keys.edit.done')} onclick={submit}><Icon name="check" size={16} /></button>
   {/snippet}
 </Modal>
 {#if picking && dir}<KeyBindModal {dir} {kind} servers={servers.map((s) => s.id)} groups={groups.map((g) => Number(g.id)).filter((n) => Number.isFinite(n))} onapply={applyBinding} onclose={() => (picking = false)} />{/if}

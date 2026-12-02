@@ -10,9 +10,11 @@ test('a user can be turned off and on in the list, with a confirmation, and the 
   assert.match(u, /confirmAsk\(\{ title: t\('st\.users\.disable'\)[\s\S]*danger: true/, 'turning off is confirmed');
   assert.match(u, /api\.userDisable\(u\.id, true\)/);
   assert.match(u, /api\.userDisable\(u\.id, false\)/);
-  assert.match(u, /\{#if u\.disabled\}<span class="badge b-warn">/);
+  assert.match(u, /\{#if u\.disabled\}<span class="badge b-warn( mini)?">/);
   assert.match(u, /api\.userCreate\(newLogin\.trim\(\), newName\.trim\(\), newPassword, newRole, newAccess, newNotify && newRole !== 'auditor'\)/, 'an auditor has no notice');
-  assert.match(u, /api\.userNotify\(e\.user\.id, notify\)/);
+  assert.match(u, /api\.userNotify\(u\.id, !u\.notify\)/, 'the switch of the dialog of the user');
+  assert.match(u, /e\.role === 'auditor' && e\.user\.notify\) await api\.userNotify\(e\.user\.id, false\)/);
+  assert.match(u, /\{#if u\.role !== 'auditor'\}[\s\S]*<Switch checked=\{u\.notify \?\? false\}/, 'an auditor has no notice');
   const api = read('../api.ts');
   assert.match(api, /api\/users\/\$\{id\}\/disabled/);
   assert.match(api, /api\/users\/\$\{id\}\/notify/);

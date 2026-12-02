@@ -473,7 +473,9 @@ struct UserAccessSheet: View {
         SheetFrame(title: title, subtitle: sub) {
             VStack(alignment: .leading, spacing: 0) { content() }
         } footer: {
-            ShortButton(title: L("users.done", count), primary: true) { step = .main }
+            // a check and how many are picked, no word
+            ShortButton(title: count > 0 ? "\(count)" : "", icon: "check", primary: true) { step = .main }
+                .accessibilityLabel(Text(L("users.done", count)))
         }
     }
 

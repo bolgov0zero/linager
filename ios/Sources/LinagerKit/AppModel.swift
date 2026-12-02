@@ -485,7 +485,7 @@ public final class AppModel {
     // MARK: the page of a server
 
     /// Runs a call of the page of a server: a session that has ended or a certificate that changed is handled like anywhere else.
-    private func page<T>(_ call: (any LinagerAPI) async throws -> T) async throws -> T {
+    func page<T>(_ call: (any LinagerAPI) async throws -> T) async throws -> T {
         guard let client else { throw LinagerError.unauthorized }
         do {
             return try await call(client)

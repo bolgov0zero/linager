@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shirou/gopsutil/v4/process"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
@@ -210,6 +211,44 @@ func svcAction(ctx context.Context, raw json.RawMessage, dangerous bool) (any, e
 		return nil, errors.New(err.Error())
 	}
 	return map[string]bool{"ok": true}, nil
+}
+
+// svcInfo tells the process of one service: its number, when it started and the memory it takes.
+func svcInfo(ctx context.Context, raw json.RawMessage, _ bool) (any, error) {
+	var p struct{ Unit string }
+	if err := json.Unmarshal(raw, &p); err != nil || !unitRe.MatchString(p.Unit) {
+		return nil, errors.New("invalid unit")
+	}
+	m, err := connectSCM()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = m.Disconnect() }()
+	s, err := openLimited(m, p.Unit)
+	if err != nil {
+		return nil, errors.New("no such service")
+	}
+	defer func() { _ = s.Close() }()
+	st, err := s.Query()
+	if err != nil {
+		return nil, err
+	}
+	info := UnitInfo{PID: int(st.ProcessId)}
+	if cfg, err := s.Config(); err == nil {
+		info.Shared = cfg.ServiceType&windows.SERVICE_WIN32_SHARE_PROCESS != 0
+	}
+	if st.ProcessId == 0 {
+		return info, nil
+	}
+	if pr, err := process.NewProcessWithContext(ctx, int32(st.ProcessId)); err == nil { //nolint:gosec // a PID fits int32
+		if mi, err := pr.MemoryInfoWithContext(ctx); err == nil && mi != nil {
+			info.Memory = mi.RSS
+		}
+		if ms, err := pr.CreateTimeWithContext(ctx); err == nil {
+			info.Since = ms / 1000
+		}
+	}
+	return info, nil
 }
 
 func setStartType(s *mgr.Service, t uint32) error {

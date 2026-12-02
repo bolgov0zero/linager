@@ -52,7 +52,7 @@ struct ServerManageModelTests {
         #expect(dock.available && dock.containers[0].isRunning && dock.containers[0].hasNewImage && !dock.containers[1].hasNewImage && dock.containers[0].name == "x")
         #expect(try d.decode(DockerInfo.self, from: Data(#"{"available":false}"#.utf8)).available == false)
         let image = try d.decode(DockerImage.self, from: Data(#"{"id":"sha256:abcdefabcdefabcdef"}"#.utf8))
-        #expect(image.title == "sha256:abcde")
+        #expect(image.title == "abcdefabcdef") // an untagged image: the short id, as the desktop application names it
         let disk = try d.decode(DiskState.self, from: Data(#"{"filesystems":[{"mount":"/","pct":41,"days_left":12}],"cleanup":[{"kind":"journal","frees":5}]}"#.utf8))
         #expect(disk.filesystems[0].daysLeft == 12 && disk.cleanup[0].frees == 5)
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The sections of the page of a server, in the order of the menu (the groups of the menu are in ServerMenu).
 enum ServerSection: String, CaseIterable, Hashable {
-    case overview, metrics, files, services, processes, docker, logs, disk, updates
+    case overview, metrics, services, processes, logs, updates, files, disk, network, manage, firewall, security, users, docker
 
     var icon: String {
         switch self {
@@ -15,6 +15,11 @@ enum ServerSection: String, CaseIterable, Hashable {
         case .logs: "lines"
         case .disk: "disk"
         case .updates: "update"
+        case .network: "network"
+        case .manage: "sliders"
+        case .firewall: "shieldok"
+        case .security: "lockc"
+        case .users: "users"
         }
     }
 
@@ -39,12 +44,38 @@ enum ServerSection: String, CaseIterable, Hashable {
     /// The pages of management are the ones that an agent has as a module and that an operator is given as a right.
     var isManage: Bool { self != .overview && self != .metrics && self != .files }
 
-    /// The module of the agent behind the page.
-    func module(windows: Bool) -> String { self == .updates ? (windows ? "winupdate" : "apt") : rawValue }
+    /// The module of the agent behind the page (the settings of Windows are the matter of the module of the Assistant).
+    func module(windows: Bool) -> String {
+        switch self {
+        case .updates: windows ? "winupdate" : "apt"
+        case .manage: "assistant"
+        default: rawValue
+        }
+    }
+
     /// The right of an operator that opens the page.
-    var right: String { self == .updates ? "apt" : rawValue }
-    /// A Windows computer has four of the pages (services, processes, disk, Windows Update); Docker and the journal are the matter of a Linux server.
-    func offered(onWindows: Bool) -> Bool { !onWindows || self == .services || self == .processes || self == .disk || self == .updates }
+    var right: String {
+        switch self {
+        case .updates: "apt"
+        case .manage: "assistant"
+        default: rawValue
+        }
+    }
+
+    /// A Windows computer has no firewall, security, Docker and journal pages of ours; the settings of Windows are its own page.
+    func offered(onWindows: Bool) -> Bool {
+        switch self {
+        case .logs, .firewall, .security, .docker: !onWindows
+        case .manage: onWindows
+        default: true
+        }
+    }
+
     /// What an agent that does not report its modules (an old one) is trusted to have.
-    var knownByOldAgents: Bool { self == .services || self == .processes || self == .logs || self == .updates }
+    var knownByOldAgents: Bool {
+        switch self {
+        case .services, .processes, .logs, .updates, .network, .firewall: true
+        default: false
+        }
+    }
 }

@@ -1,4 +1,5 @@
 // A readable view of an nft rule: action, protocol, port, source and the rest.
+import type { BuildResult, RuleForm } from './fw-rule';
 
 export type ViewAction = 'accept' | 'drop' | 'reject' | 'other';
 
@@ -148,4 +149,18 @@ export function ipInList(ip: string, elements: string[]): boolean {
     if (a.v >> shift === b.v >> shift) return true;
   }
   return false;
+}
+
+/**
+ * The fields of the rule form that give exactly this rule, or null when the rule says more than the form can
+ * (an interface, a connection state, a list of sources): such a rule is edited as a line of nft. `build` is buildRule.
+ */
+export function formFromRule(text: string, build: (form: RuleForm) => BuildResult): RuleForm | null {
+  const v = parseRule(stripLog(text));
+  const proto = v.proto === 'TCP' ? 'tcp' : v.proto === 'UDP' ? 'udp' : v.proto === 'ICMP' ? 'icmp' : v.proto === '' ? 'any' : null;
+  if (v.action === 'other' || proto === null || v.extra || v.iface || v.source.includes(',')) return null;
+  const form: RuleForm = { proto, port: v.port.replace(/\s+/g, ''), source: v.source, action: v.action, comment: v.comment };
+  const built = build(form);
+  const plain = (rule: string): string => stripLog(rule).replace(/\bcounter(?: packets \d+ bytes \d+)?/g, ' ').replace(/\s+/g, ' ').trim();
+  return built.ok && plain(built.text) === plain(text) ? form : null;
 }

@@ -184,6 +184,7 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/servers/{id}/services", "srv:services", a.servicesList)
 	a.route(mux, "GET /api/servers/{id}/services-ignored", "srv:services", a.servicesIgnored)
 	a.route(mux, "PUT /api/servers/{id}/services-ignored", "srv:services", a.servicesIgnore)
+	a.route(mux, "GET /api/servers/{id}/services/{unit}/info", "srv:services", a.serviceInfo)
 	a.route(mux, "POST /api/servers/{id}/services/{unit}/{action}", "srv:services", a.serviceAction)
 	a.route(mux, "GET /api/servers/{id}/apt", "srv:apt", a.aptList)
 	a.route(mux, "PUT /api/servers/{id}/apt-ignore", "srv:apt", a.ignoreUpdates("apt"))
