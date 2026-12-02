@@ -5,28 +5,30 @@ import SwiftUI
 
 /// The screen of a terminal over the shell: a head with the server, the account and the snippets, the emulator, and what to do when it is closed.
 struct TerminalScreen: View {
+    let connection: LiveConnection
     let card: ServerCard
-    /// The account the shell starts as; empty: the default one.
-    var user = ""
 
-    var body: some View { TerminalContent(card: card, user: user).popHost() }
+    var body: some View {
+        if let term = connection.terminal { TerminalContent(connection: connection, card: card, term: term).popHost() }
+    }
 }
 
 private struct TerminalContent: View {
+    let connection: LiveConnection
     let card: ServerCard
-    var user = ""
+    /// It lives with the connection: a minimized terminal keeps its shell and what was printed.
+    let term: TerminalModel
     @Environment(AppModel.self) private var model
     @Environment(PopCenter.self) private var pop
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.minimizeConnection) private var minimize
     @Environment(\.colorScheme) private var scheme
-    @State private var term = TerminalModel()
 
     var body: some View {
         VStack(spacing: 0) {
             head
             ZStack(alignment: .bottom) {
-                TerminalRepresentable(model: term, dark: scheme == .dark, keyboard: model.keyboard.resolved())
+                TerminalRepresentable(connection: connection, model: term, dark: scheme == .dark, keyboard: model.keyboard.resolved())
                 if let size = term.hud {
                     Text(L("term.size", Int(size)))
                         .font(.ub(17, .medium))
@@ -50,20 +52,13 @@ private struct TerminalContent: View {
                 open: { cols, rows, user in try await model.openTerminal(serverID: id, cols: cols, rows: rows, user: user) },
                 users: { await model.terminalUsers(serverID: id) },
                 snippets: { try await model.snippets() },
-                ran: { await model.snippetRan(id: $0.id, serverID: id) }), user: user)
+                ran: { await model.snippetRan(id: $0.id, serverID: id) }), user: connection.requested)
         }
-        .onChange(of: phase) { _, new in
-            switch new {
-            case .background: term.enteredBackground()
-            case .active: term.becameActive()
-            default: break
-            }
-        }
-        .onChange(of: failure) { _, text in
+        // a failure that came while the terminal was minimized is told when it comes back
+        .onChange(of: failure, initial: true) { _, text in
             guard let text else { return }
             pop.inform(L("term.failed.title"), message: text, button: L("common.ok")) { dismiss() }
         }
-        .onDisappear { term.close() }
     }
 
     // MARK: the head
@@ -71,6 +66,7 @@ private struct TerminalContent: View {
     private var head: some View {
         HStack(spacing: 4) {
             IconButton(icon: "x", label: "common.close") { dismiss() }
+            IconButton(icon: "minus", label: "common.minimize") { minimize() }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     LevelDot(level: levelOf(card))
@@ -190,6 +186,8 @@ private struct ClosedBar: View {
 
 /// The emulator (SwiftTerm) in SwiftUI. The font follows the pinch, the colours follow the theme of the application.
 struct TerminalRepresentable: UIViewRepresentable {
+    /// Keeps the emulator while the terminal is minimized.
+    let connection: LiveConnection
     let model: TerminalModel
     let dark: Bool
     /// The two blocks of the bar over the keyboard.
@@ -198,10 +196,21 @@ struct TerminalRepresentable: UIViewRepresentable {
     static func background(dark: Bool) -> UIColor { dark ? UIColor(rgb: 0x141619) : UIColor(rgb: 0xF2F1EC) }
     static func foreground(dark: Bool) -> UIColor { dark ? UIColor(rgb: 0xECEBE8) : UIColor(rgb: 0x24231F) }
 
-    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+    func makeCoordinator() -> Coordinator { connection.terminalCoordinator ?? Coordinator(model: model) }
 
     func makeUIView(context: Context) -> TerminalView {
+        if let v = connection.terminalView {
+            v.removeFromSuperview()
+            context.coordinator.focused = true
+            // it comes back from the dock: the keyboard with it, once it is on the screen
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak v] in
+                if let v, v.window != nil { _ = v.becomeFirstResponder() }
+            }
+            return v
+        }
         let v = TerminalView(frame: .zero)
+        connection.terminalView = v
+        connection.terminalCoordinator = context.coordinator
         v.terminalDelegate = context.coordinator
         // the terminal starts at the top of its own frame (below the head); the system adds no inset of its own
         v.contentInsetAdjustmentBehavior = .never

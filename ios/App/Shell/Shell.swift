@@ -2,7 +2,7 @@ import LinagerKit
 import SwiftUI
 
 /// The part of the application that is open once a person is signed in: the main block and the menu under it, and everything that opens over them
-/// (the terminal, the remote screen, a web resource).
+/// (the connections: the terminal, the remote screen, a web resource; and the dock of the minimized ones).
 struct Shell: View {
     @Environment(AppModel.self) private var model
     @State private var shell = ShellModel()
@@ -11,27 +11,28 @@ struct Shell: View {
 
     var body: some View {
         @Bindable var shell = shell
-        Drawer(open: $shell.menuOpen, swipe: !selection.on) {
+        @Bindable var connections = shell.connections
+        Drawer(open: $shell.menuOpen, swipe: !selection.on && !connections.dockOpen) {
             ShellMenu()
         } main: {
-            ShellMain()
+            // the dock of the minimized connections lies on the main block (the menu slides it aside with everything else)
+            ShellMain().overlayPreferenceValue(BottomBarKey.self) { bar in
+                ConnectionDock(hidden: bar || selection.on)
+            }
         }
         .popHost()
         .overlay { ToastLayer().environment(toaster) }
         .background(Theme.menu.ignoresSafeArea())
-        .fullScreenCover(item: $shell.terminal, onDismiss: { shell.terminalUser = "" }) { TerminalScreen(card: $0, user: shell.terminalUser) }
-        .fullScreenCover(item: $shell.remote, onDismiss: { shell.assistantSession = "console" }) { RemoteScreen(card: $0, session: shell.assistantSession) }
+        .fullScreenCover(item: $connections.active) { c in ConnectionCover(connection: c, arriving: connections.arriving) }
         .sheet(item: $shell.rdpLogin, onDismiss: {
             // the cover comes after the form is gone (two presentations at once do not work)
-            if let p = shell.rdpPending { shell.rdpPending = nil; shell.rdp = p }
+            if let p = shell.rdpPending { shell.rdpPending = nil; shell.connections.open(.rdp(p.card, p.params)) }
         }) { card in
             RdpLoginSheet(card: card) { params in
                 shell.rdpPending = ShellModel.RdpTarget(card: card, params: params)
                 shell.rdpLogin = nil
             }
         }
-        .fullScreenCover(item: $shell.rdp) { RemoteScreen(card: $0.card, rdp: $0.params) }
-        .fullScreenCover(item: $shell.web) { WebScreen(resource: $0) }
         .sheet(item: $shell.pendingName, onDismiss: { shell.pendingRun = nil }) { req in
             NameConfirmSheet(request: req) {
                 let run = shell.pendingRun
@@ -47,6 +48,7 @@ struct Shell: View {
         .onChange(of: shell.pageID) { selection.end() }
         .onChange(of: shell.pageSection) { selection.end() }
         .onChange(of: shell.settingsPage) { selection.end() }
+        .onChange(of: shell.menuOpen) { _, open in if open { shell.connections.dockOpen = false } }
         // last, so that what is presented over the shell (the terminal, the web, the sheets) gets the same environment as the shell itself
         .environment(shell)
         .environment(selection)

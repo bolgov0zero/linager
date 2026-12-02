@@ -16,6 +16,7 @@ struct SettingsScreen: View {
     private var page: SettingsPage? { shell.settingsPage }
     private var isAdmin: Bool { model.session?.role == "admin" }
     @State private var fingerprintOpen = false
+    @State private var backgroundShown = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,12 +39,13 @@ struct SettingsScreen: View {
                     case .updates: UpdatesPage(updates: shell.updates)
                     }
                 }
-                .padding(.bottom, 40)
+                .padding(.bottom, shell.connections.minimized.isEmpty ? 40 : 100)
                 .transition(.opacity)
             }
             .scrollIndicators(.hidden)
         }
         .animation(Theme.quick, value: page)
+        .sheet(isPresented: $backgroundShown) { BackgroundWorkSheet(work: shell.connections.background) }
         .overlay(alignment: .bottom) {
             if selection.on {
                 switch page {
@@ -120,6 +122,10 @@ struct SettingsScreen: View {
                 withAnimation(Theme.snap) { shell.settingsPage = .keys }
             }
         }
+        block("settings.sessions") {
+            let state = shell.connections.background.state
+            LinkRow(title: "bg.title", value: backgroundValue(state), tint: state == .denied || state == .servicesOff ? Theme.warnT : nil) { backgroundShown = true }
+        }
         block("settings.look") {
             ChoiceRow(title: "acc.theme", value: $theme, options: [(.system, L("acc.theme.system")), (.light, L("theme.light")), (.dark, L("theme.dark"))])
             ChoiceRow(title: "settings.language", value: $language, options: [(.system, L("acc.theme.system")), (.ru, "Русский"), (.en, "English")])
@@ -149,6 +155,15 @@ struct SettingsScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             Caption(title).padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 6)
             content()
+        }
+    }
+
+    private func backgroundValue(_ state: BackgroundWorkState) -> String {
+        switch state {
+        case .notSet: L("bg.row.notSet")
+        case .on: L("bg.row.on")
+        case .off: L("bg.row.off")
+        case .denied, .servicesOff: L("bg.row.denied")
         }
     }
 
@@ -215,6 +230,8 @@ struct PillSwitch: View {
 struct LinkRow: View {
     let title: LocalizedStringKey
     var value: String = ""
+    /// The colour of the note when it asks for attention.
+    var tint: Color?
     let action: () -> Void
 
     var body: some View {
@@ -222,7 +239,7 @@ struct LinkRow: View {
             HStack(spacing: 10) {
                 Text(title).font(.ub(15.5)).foregroundStyle(Theme.fg)
                 Spacer(minLength: 12)
-                Text(value).font(.ub(14)).foregroundStyle(Theme.mute).lineLimit(1)
+                Text(value).font(.ub(14)).foregroundStyle(tint ?? Theme.mute).lineLimit(1)
                 Icon("right", 16).foregroundStyle(Theme.mute)
             }
             .padding(.horizontal, 20).padding(.vertical, 13)
@@ -277,32 +294,4 @@ struct DangerRow: View {
         }
         .buttonStyle(SoftPress())
     }
-}
-
-// MARK: about
-
-/// The logo, the version, the copyright, and a word about the typeface.
-struct AboutPage: View {
-    var body: some View {
-        VStack(spacing: 6) {
-            Image("Logo")
-                .resizable().scaledToFit()
-                .frame(width: 88, height: 88)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .padding(.top, 36)
-                .accessibilityHidden(true)
-            Text("Linager").font(.ub(28, .bold, relativeTo: .title)).foregroundStyle(Theme.fg).padding(.top, 10)
-            Text(L("acc.version", info("CFBundleShortVersionString"), info("CFBundleVersion")))
-                .font(.ub(14)).foregroundStyle(Theme.mute)
-            Text("Copyright © 2026 bolgov0zero\nw/ ❤️ by bolgov0zero")
-                .font(.ub(13.5)).foregroundStyle(Theme.fg2).multilineTextAlignment(.center).lineSpacing(3).padding(.top, 18)
-            Text("about.license").font(.ub(12.5)).foregroundStyle(Theme.mute).padding(.top, 2)
-            Text("about.font")
-                .font(.ub(12.5)).foregroundStyle(Theme.mute).multilineTextAlignment(.center).lineSpacing(2)
-                .padding(.horizontal, 36).padding(.top, 40)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func info(_ key: String) -> String { Bundle.main.infoDictionary?[key] as? String ?? "?" }
 }

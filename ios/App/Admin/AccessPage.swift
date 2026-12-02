@@ -662,6 +662,8 @@ struct AccessDirtyBar: View {
         .overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
         .shadow(color: Theme.shadow.opacity(0.25), radius: 14, y: 6)
         .padding(.horizontal, 12).padding(.bottom, 14)
+        // the dock of the minimized connections makes way for it
+        .preference(key: BottomBarKey.self, value: true)
     }
 }
 

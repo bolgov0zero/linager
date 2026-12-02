@@ -661,6 +661,8 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 }
 
 struct RemoteSurface: UIViewRepresentable {
+    /// Keeps the view (the picture, the scale, where the pointer is) while the screen is minimized.
+    let connection: LiveConnection
     let model: RemoteModel
     let zoom: RemoteZoom
     let touch: RemoteTouchMode
@@ -675,7 +677,12 @@ struct RemoteSurface: UIViewRepresentable {
     let fullOpen: Bool
 
     func makeUIView(context: Context) -> RemoteSurfaceView {
+        if let v = connection.surface {
+            v.removeFromSuperview()
+            return v
+        }
         let v = RemoteSurfaceView(frame: .zero)
+        connection.surface = v
         v.model = model
         v.keyboardAppearance = context.environment.colorScheme == .dark ? .dark : .light
         v.setAccessory(keyBar())

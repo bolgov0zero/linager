@@ -57,6 +57,17 @@ final class TerminalModel {
         fontSize = Self.sizeRange.contains(saved) ? saved : Self.defaultSize
     }
 
+    /// The shell has not been asked for yet (the screen has no size yet).
+    var isNew: Bool { !started }
+
+    /// The shell is no longer there.
+    var isOver: Bool {
+        switch state {
+        case .closed, .failed, .tooMany: true
+        case .connecting, .open: false
+        }
+    }
+
     // MARK: wiring
 
     /// `user`: the account the first shell runs as (empty: the default one).
@@ -184,8 +195,9 @@ final class TerminalModel {
 
     // MARK: background
 
-    func enteredBackground() {
-        guard case .open = state else { return }
+    /// `holding`: the work in the background is on and iOS does not suspend the application, so the shell stays as long as that does.
+    func enteredBackground(holding: Bool) {
+        guard case .open = state, !holding else { return }
         background = UIApplication.shared.beginBackgroundTask(withName: "terminal") { [weak self] in
             MainActor.assumeIsolated { self?.closeForBackground() }
         }

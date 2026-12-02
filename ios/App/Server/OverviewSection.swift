@@ -201,7 +201,7 @@ struct OverviewSection: View {
                 ForEach(list) { w in
                     WebRecordRow(resource: w, inset: 12) {
                         guard w.proxyOn else { return }
-                        shell.web = w
+                        shell.connections.open(.web(w))
                     }
                     .padding(.horizontal, 8)
                 }

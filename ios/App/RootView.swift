@@ -24,8 +24,9 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.25), value: model.screen)
         .animation(.easeOut(duration: 0.2), value: lock.locked || lock.covering)
         .onChange(of: model.pinProblem) { _, new in showPinAlert = new != nil }
-        // the keys are forgotten when the person leaves the server (a sign-out, a forgotten server)
+        // the keys are forgotten and the connections end when the person leaves the server (a sign-out, a forgotten server)
         .onChange(of: model.screen) { _, new in
+            if new != .dashboard { Connections.shared.closeAll() }
             if new != .dashboard { vault.lock() } else { Task { await vault.autoOpen(context: lock.authenticated) } }
         }
         .alert("pin.title", isPresented: $showPinAlert) {

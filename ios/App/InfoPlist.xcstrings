@@ -52,6 +52,23 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps connections open while Linager is in the background. Positions are not stored."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужно, чтобы подключения не обрывались, пока приложение свёрнуто. Координаты не сохраняются."
+          }
+        }
+      }
     }
   }
 }

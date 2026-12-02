@@ -27,7 +27,7 @@ struct ConsoleScreen: View {
                     withAnimation(Theme.snap) { shell.searching = false; shell.query = "" }
                 }
             }
-            RecordScroll(bottom: selection.on ? 120 : 40) {
+            RecordScroll(bottom: selection.on ? 120 : (shell.connections.minimized.isEmpty ? 40 : 100)) {
                 if model.offline && !model.cards.isEmpty { OfflineNote(since: model.updatedAt) }
                 if rows.isEmpty { empty }
                 ForEach(rows) { row in
@@ -76,11 +76,13 @@ struct ConsoleScreen: View {
     }
 
     private func openWeb(_ w: WebResource) {
+        // a minimized one comes back whatever the list says of it now
+        if shell.connections.restore(matching: ConnectionKey(.web, target: String(w.id))) { return }
         guard w.proxyOn, w.online else {
             toaster.show(L(w.online ? "web.proxyOff" : "console.offline.text", w.serverName))
             return
         }
-        shell.web = w
+        shell.connections.open(.web(w))
     }
 
     // MARK: the panel of the select mode

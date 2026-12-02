@@ -26,7 +26,7 @@ struct ServersScreen: View {
                     withAnimation(Theme.snap) { shell.searching = false; shell.query = "" }
                 }
             }
-            RecordScroll(bottom: selection.on ? 120 : 40) {
+            RecordScroll(bottom: selection.on ? 120 : (shell.connections.minimized.isEmpty ? 40 : 100)) {
                 if model.offline && !model.cards.isEmpty { OfflineNote(since: model.updatedAt) }
                 if rows.isEmpty { empty }
                 ForEach(rows) { row in

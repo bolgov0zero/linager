@@ -69,15 +69,27 @@ enum Records {
 // MARK: opening
 
 extension ShellModel {
-    /// Opens a server the way asked for. A server that does not answer is told, not opened.
+    /// Opens a server the way asked for. A connection of this kind that is minimized comes back instead of a second one; a server that
+    /// does not answer is told, not opened.
     func open(_ card: ServerCard, _ kind: ConnectKind, toast: Toaster) {
+        // the account or the session that was asked for is for this opening only
+        let user = terminalUser, session = assistantSession
+        terminalUser = ""
+        assistantSession = "console"
+        let key: ConnectionKey
+        switch kind {
+        case .terminal: key = ConnectionKey(.terminal, target: card.id, variant: user)
+        case .rdp: key = ConnectionKey(.rdp, target: card.id)
+        case .assistant: key = ConnectionKey(.assistant, target: card.id, variant: session == "console" ? "" : session)
+        }
+        if connections.restore(matching: key) { return }
         guard card.online else {
             toast.show(L("console.offline.text", card.name))
             return
         }
         switch kind {
-        case .terminal: terminal = card
-        case .assistant: remote = card
+        case .terminal: connections.open(.terminal(card), user: user)
+        case .assistant: connections.open(.assistant(card, session: session))
         case .rdp: rdpLogin = card
         }
     }

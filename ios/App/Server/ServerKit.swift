@@ -253,7 +253,7 @@ struct SheetFact: View {
 
 // MARK: a draft and its application
 
-/// A bar stands at the bottom of the page: the round button of the terminal makes way for it.
+/// A bar stands at the bottom of the page: the dock of the minimized connections makes way for it.
 struct BottomBarKey: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }

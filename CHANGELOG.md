@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New (iPhone application): **connections can be minimized.** The terminal, RDP, the Assistant and web resources go into a button at the lower right corner and keep running; the button opens a list of them, a tap brings one back, a swipe to the left closes it (mockup `docs/design/ios/minimize.html`).
+- Change (iPhone application): **the round connect button of the server page is gone**; the ways to connect are the tiles of the overview and the Console.
+- New (iPhone application): **work in the background** (Settings → Sessions). With the location allowed, iOS does not suspend the application and the connections live on after leaving it. Positions are not saved or sent anywhere.
+- Change (iPhone application): **the page "About" was rebuilt**, with the licences of what the application is made of.
+- Fix (iPhone application): **the screen of a terminal, a remote screen or a web resource is covered by the Face ID lock** too; before, it stayed on top of the lock.
+
 ## 1.10.1
 
 - New (iPhone application): **a web resource that asks for a name and a password itself (HTTP Basic or Digest) can be signed in to.** A sheet asks for them, typed or taken from a key of the vault; they are not kept on the phone and last while the screen of the resource is open. Before, the page showed the bare "Unauthorized". NTLM and Negotiate are not supported.

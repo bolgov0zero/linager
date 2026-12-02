@@ -164,16 +164,14 @@ final class ShellModel {
     var page: ServerPageModel?
 
     // what lies over the shell
-    var terminal: ServerCard?
+    /// The connections: the one on the screen and the minimized ones.
+    let connections = Connections.shared
     /// The account the next terminal starts as (the users page opens a shell as one of them); empty: the default one.
     var terminalUser = ""
-    var remote: ServerCard?
     /// The Windows session the next Assistant looks at ("console" or its number).
     var assistantSession = "console"
     var rdpLogin: ServerCard?
     var rdpPending: RdpTarget?
-    var rdp: RdpTarget?
-    var web: WebResource?
     /// A dangerous action that waits for the name of the server to be typed, and what to do then.
     var pendingName: DangerRequest?
     var pendingRun: (@MainActor () async -> Void)?

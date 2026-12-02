@@ -381,6 +381,8 @@ final class TLSUpstream: WebUpstream, @unchecked Sendable {
 /// A web view that loads one address of the loopback. A link that leaves for another address is sent through the same tunnel when it is the
 /// address of the resource, and is not followed otherwise.
 struct WebPage: UIViewRepresentable {
+    /// Keeps the web view while the resource is minimized.
+    let session: WebSession
     let url: URL
     let target: WebTarget
     let port: UInt16
@@ -388,9 +390,13 @@ struct WebPage: UIViewRepresentable {
     let auth: WebAuth
     let onBlocked: (String) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeCoordinator() -> Coordinator { session.coordinator ?? Coordinator(self) }
 
     func makeUIView(context: Context) -> WKWebView {
+        if let v = session.view {
+            v.removeFromSuperview()
+            return v
+        }
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .nonPersistent()
         // a page that forbids zooming (user-scalable=no) may still be pinched, as in Safari
@@ -402,12 +408,16 @@ struct WebPage: UIViewRepresentable {
         v.backgroundColor = .white
         v.scrollView.contentInsetAdjustmentBehavior = .automatic
         context.coordinator.observe(v)
+        session.view = v
+        session.coordinator = context.coordinator
         state.view = v
         v.load(URLRequest(url: url))
         return v
     }
 
     func updateUIView(_ v: WKWebView, context: Context) {
+        // the screen is another one after a minimize: what it says goes to it
+        context.coordinator.parent = self
         if context.coordinator.tick != state.reloadTick {
             context.coordinator.tick = state.reloadTick
             if v.url == nil { v.load(URLRequest(url: url)) } else { v.reload() }

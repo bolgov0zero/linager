@@ -1,15 +1,92 @@
 import LinagerKit
 import SwiftUI
+import WebKit
+
+/// What a web resource that is open keeps while its screen is minimized: the tunnel, the page itself, and what is known of the certificate.
+@MainActor
+@Observable
+final class WebSession {
+    enum Phase: Equatable { case starting, ready(UInt16), failed(String) }
+
+    let resource: WebResource
+    let page = WebPageState()
+    let auth = WebAuth()
+    var phase: Phase = .starting
+    var certificate: WebCertificate?
+    /// Counts the tries: a change of it starts the tunnel and the page anew.
+    var attempt = 0
+    @ObservationIgnored var view: WKWebView?
+    @ObservationIgnored var coordinator: WebPage.Coordinator?
+    @ObservationIgnored private var proxy: WebProxy?
+    @ObservationIgnored private var started = -1
+    @ObservationIgnored private var closed = false
+
+    init(resource: WebResource) {
+        self.resource = resource
+        page.bind(resourceID: resource.id)
+    }
+
+    var isOver: Bool {
+        if case .failed = phase { return true }
+        return false
+    }
+
+    /// Opens the tunnel of the current try (once: the screen may come and go). The audit journal is told once.
+    func start(_ model: AppModel, live: WebResource) {
+        guard started != attempt else { return }
+        started = attempt
+        let try_ = attempt
+        auth.reset()
+        proxy?.stop()
+        drop()
+        phase = .starting
+        guard let t = resource.target else { phase = .failed(L("web.badAddress")); return }
+        let id = resource.id
+        let p = WebProxy(target: t, tlsMode: live.tlsMode, tlsPin: live.tlsPin) { try await model.openWebTunnel(resourceID: id) }
+        Task {
+            do {
+                let certificate = try await p.check()
+                let port = try await p.start()
+                guard !closed, try_ == attempt else { p.stop(); return }
+                self.certificate = certificate
+                proxy = p
+                await model.webOpened(resourceID: id)
+                phase = .ready(port)
+            } catch {
+                p.stop()
+                if !closed, try_ == attempt { phase = .failed(failText(error)) }
+            }
+        }
+    }
+
+    private func drop() {
+        view = nil
+        coordinator = nil
+    }
+
+    func close() {
+        closed = true
+        auth.reset()
+        proxy?.stop()
+        view?.stopLoading()
+        drop()
+    }
+}
 
 /// A web resource opened in the application, through the server and its agent: a head with the name and the address, the page, and a line that
 /// says which agent it goes through.
 struct WebScreen: View {
+    let connection: LiveConnection
     let resource: WebResource
 
-    var body: some View { WebContent(resource: resource).popHost() }
+    var body: some View {
+        if let web = connection.web { WebContent(web: web, resource: resource).popHost() }
+    }
 }
 
 private struct WebContent: View {
+    /// It lives with the connection, so a minimized resource keeps its page.
+    @Bindable var web: WebSession
     let resource: WebResource
     @Environment(AppModel.self) private var model
     @Environment(ShellModel.self) private var shell
@@ -18,14 +95,12 @@ private struct WebContent: View {
     @Environment(VaultModel.self) private var vault
     @Environment(LockModel.self) private var lock
     @Environment(\.dismiss) private var dismiss
-    @State private var page = WebPageState()
-    @State private var phase: Phase = .starting
-    @State private var proxy: WebProxy?
-    @State private var attempt = 0
-    @State private var certificate: WebCertificate?
-    @State private var auth = WebAuth()
+    @Environment(\.minimizeConnection) private var minimize
 
-    private enum Phase: Equatable { case starting, ready(UInt16), failed(String) }
+    private var page: WebPageState { web.page }
+    private var phase: WebSession.Phase { web.phase }
+    private var auth: WebAuth { web.auth }
+    private var certificate: WebCertificate? { web.certificate }
 
     private var live: WebResource { model.webResources.first { $0.id == resource.id } ?? resource }
     private var card: ServerCard? { model.cards.first { $0.id == resource.serverId } }
@@ -38,8 +113,8 @@ private struct WebContent: View {
                 switch phase {
                 case .ready(let port):
                     if let t = target, let url = URL(string: "http://127.0.0.1:\(port)\(t.path)") {
-                        WebPage(url: url, target: t, port: port, state: page, auth: auth) { toaster.show(L("web.blocked", $0)) }
-                            .id(attempt)
+                        WebPage(session: web, url: url, target: t, port: port, state: page, auth: auth) { toaster.show(L("web.blocked", $0)) }
+                            .id(web.attempt)
                     }
                 case .starting:
                     Color.white.overlay { ProgressView().tint(Theme.mute) }
@@ -51,12 +126,7 @@ private struct WebContent: View {
             via
         }
         .background(Theme.bg.ignoresSafeArea())
-        .task(id: attempt) { await start() }
-        .onAppear { page.bind(resourceID: resource.id) }
-        .onDisappear {
-            auth.reset()
-            proxy?.stop()
-        }
+        .onChange(of: web.attempt, initial: true) { web.start(model, live: live) }
         // the resource asks for a name and a password itself (HTTP Basic or Digest); the sheet goes when the question is answered or closed
         .sheet(item: Binding(get: { auth.prompt }, set: { _ in })) { WebAuthSheet(resource: live, prompt: $0, auth: auth) }
     }
@@ -66,6 +136,7 @@ private struct WebContent: View {
     private var head: some View {
         HStack(spacing: 2) {
             IconButton(icon: "x", label: "common.close") { dismiss() }
+            IconButton(icon: "minus", label: "common.minimize") { minimize() }
             Button { card_() } label: {
                 HStack(spacing: 10) {
                     Icon(resource.target?.isSecure == true ? "lock" : "alert", 16).foregroundStyle(routeColor)
@@ -235,7 +306,7 @@ private struct WebContent: View {
     }
 
     private func reload() {
-        if case .ready = phase { page.reloadTick += 1 } else { attempt += 1 }
+        if case .ready = phase { page.reloadTick += 1 } else { web.attempt += 1 }
     }
 
     private func toServer() {
@@ -244,26 +315,6 @@ private struct WebContent: View {
         Task {
             try? await Task.sleep(for: .milliseconds(350))
             shell.openPage(id)
-        }
-    }
-
-    /// The tunnel is opened for every connection of the page; the audit journal is told once.
-    private func start() async {
-        auth.reset()
-        proxy?.stop()
-        phase = .starting
-        guard let t = target else { phase = .failed(L("web.badAddress")); return }
-        let id = resource.id
-        let p = WebProxy(target: t, tlsMode: live.tlsMode, tlsPin: live.tlsPin) { try await model.openWebTunnel(resourceID: id) }
-        do {
-            certificate = try await p.check()
-            let port = try await p.start()
-            proxy = p
-            await model.webOpened(resourceID: id)
-            phase = .ready(port)
-        } catch {
-            p.stop()
-            phase = .failed(failText(error))
         }
     }
 }

@@ -66,6 +66,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSFaceIDUsageDescription: Unlock Linager
+        # "Work in the background" (Settings): while the location runs iOS does not suspend the application, so the connections live on
+        NSLocationWhenInUseUsageDescription: Keeps connections open while Linager is in the background. Positions are not stored.
+        UIBackgroundModes: [location]
         NSLocalNetworkUsageDescription: Linager connects to servers in your local network.
 schemes:
   Linager:

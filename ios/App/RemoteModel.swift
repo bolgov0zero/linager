@@ -34,6 +34,14 @@ final class RemoteModel {
     }
 
     private(set) var state: State = .connecting
+
+    /// The connection is no longer there.
+    var isOver: Bool {
+        switch state {
+        case .closed, .failed, .busy: true
+        case .connecting, .open, .waking: false
+        }
+    }
     private(set) var hello: AssistHello?
     private(set) var stats = AssistStats()
     private(set) var settings: AssistSettings?

@@ -4,40 +4,62 @@ import SwiftUI
 /// The screen of a computer in the Assistant: the picture in landscape, the panel of buttons at the top that folds into a button that can be
 /// moved, the keyboard.
 struct RemoteScreen: View {
+    let connection: LiveConnection
     let card: ServerCard
     /// The remote desktop (RDP) instead of the Assistant: how to sign in to the computer. The screen is the same.
     var rdp: RdpParams?
     /// The Windows session the Assistant looks at.
     var session = "console"
 
-    var body: some View { RemoteScreenBody(card: card, rdp: rdp, session: session).popHost() }
+    var body: some View {
+        if let remote = connection.remote {
+            RemoteScreenBody(connection: connection, remote: remote, card: card, rdp: rdp, session: session).popHost()
+        }
+    }
 }
 
 private struct RemoteScreenBody: View {
+    /// What stays while the screen is minimized: the connection, the picture, how the panel stood.
+    let connection: LiveConnection
+    let remote: RemoteModel
     let card: ServerCard
     var rdp: RdpParams?
     var session = "console"
     @Environment(PopCenter.self) private var pop
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.minimizeConnection) private var minimize
     @Environment(VaultModel.self) private var vault
     @Environment(LockModel.self) private var lock
-    @State private var remote = RemoteModel()
     @AppStorage("remote.zoom") private var zoom: RemoteZoom = .fit
     @AppStorage("remote.touch") private var touch: RemoteTouchMode = .direct
     @AppStorage("remote.stats") private var showStats = true
     @AppStorage("remote.debug") private var debugInput = false
-    @State private var folded = false
-    @State private var autoFolded = false
-    @State private var keyboardWanted = false
-    @State private var fab: CGPoint?
+    private var folded: Bool {
+        get { connection.folded }
+        nonmutating set { connection.folded = newValue }
+    }
+    private var autoFolded: Bool {
+        get { connection.autoFolded }
+        nonmutating set { connection.autoFolded = newValue }
+    }
+    private var keyboardWanted: Bool {
+        get { connection.keyboardWanted }
+        nonmutating set { connection.keyboardWanted = newValue }
+    }
+    private var fab: CGPoint? {
+        get { connection.fab }
+        nonmutating set { connection.fab = newValue }
+    }
+    private var selectMode: Bool {
+        get { connection.selectMode }
+        nonmutating set { connection.selectMode = newValue }
+    }
     @State private var dragStart: CGPoint?
     @State private var showTyping = false
     /// The panel and the button it folds into share the shape: the capsule gathers into the circle and opens from it.
     @Namespace private var fold
     private let foldAnimation = Animation.spring(response: 0.46, dampingFraction: 0.84)
-    @State private var selectMode = false
     /// The phone has turned to landscape. The connection starts and the picture shows only then, so the turn is not a jerk of a live picture.
     @State private var turned = false
     @State private var openMenu: PanelMenu?
@@ -51,10 +73,11 @@ private struct RemoteScreenBody: View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 Color.black.ignoresSafeArea()
-                RemoteSurface(model: remote, zoom: zoom, touch: touch, select: selectMode, keyboard: keyboardWanted, keyBar: {
-                    UIKitAccessory.make(for: remote) { keyboardWanted = false }
-                }, fullSet: {
-                    FullSetInputView(host: RemoteKeyHost(remote: remote) { keyboardWanted = false })
+                // the view and its keys outlive this screen: they speak to the connection, not to the state of the screen
+                RemoteSurface(connection: connection, model: remote, zoom: zoom, touch: touch, select: selectMode, keyboard: keyboardWanted, keyBar: { [remote, hide = Self.keyboardHider(connection)] in
+                    UIKitAccessory.make(for: remote, onHide: hide)
+                }, fullSet: { [remote, hide = Self.keyboardHider(connection)] in
+                    FullSetInputView(host: RemoteKeyHost(remote: remote, onHide: hide))
                 }, fullOpen: remote.fullKeys)
                 .ignoresSafeArea()
                 // the picture comes out of a soft blur and a little smaller; the black "connecting" cover fades at the same time
@@ -76,10 +99,7 @@ private struct RemoteScreenBody: View {
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear { Orientation.landscape() }
-        .onDisappear {
-            remote.close()
-            Orientation.portrait()
-        }
+        .onDisappear { Orientation.portrait() }
         // if the phone does not report the turn (it is already in landscape, or it refuses), the connection starts anyway
         .task { markTurned(after: .seconds(1.5)) }
         .task(id: turned) {
@@ -93,13 +113,6 @@ private struct RemoteScreenBody: View {
                 open: { [session] in try await model.openAssistant(serverID: id, session: session) },
                 settings: { try await model.assistantSettings(serverID: id) },
                 setSettings: { try await model.setAssistantSettings(serverID: id, $0) }))
-        }
-        .onChange(of: phase) { _, new in
-            switch new {
-            case .background: remote.setPaused(true)
-            case .active: remote.setPaused(false)
-            default: break
-            }
         }
         .onChange(of: folded) { _, now in if now { openMenu = nil; menuOn = false } }
         .onChange(of: remote.keyboardShown) { _, shown in
@@ -135,6 +148,11 @@ private struct RemoteScreenBody: View {
 
     private var revealed: Bool { turned && remote.hasPicture }
 
+    /// What the "hide the keyboard" key does. The view and its keys live with the connection, so they must not hold on to it.
+    private static func keyboardHider(_ connection: LiveConnection) -> () -> Void {
+        { [weak connection] in connection?.keyboardWanted = false }
+    }
+
     private func markTurned(after delay: Duration) {
         guard !turned else { return }
         Task {
@@ -161,6 +179,8 @@ private struct RemoteScreenBody: View {
                 Text(card.name).font(.headline).foregroundStyle(.white)
                 Text("remote.connecting").font(.subheadline).foregroundStyle(.white.opacity(0.6))
             }
+            // coming back from the dock there is a picture already: only the black while the phone turns
+            .opacity(remote.hasPicture ? 0 : 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black)
             .allowsHitTesting(false)
@@ -243,6 +263,11 @@ private struct RemoteScreenBody: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("remote.close"))
+            Button { closeMenu(); minimize() } label: {
+                Icon("minus", 21).foregroundStyle(Theme.fg2).frame(width: 44, height: 44).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("common.minimize"))
             Rectangle().fill(Theme.line).frame(width: 1, height: 22).padding(.horizontal, 5)
 
             // as wide as the tools are; only when they do not fit they scroll under a fade
