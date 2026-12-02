@@ -59,6 +59,15 @@ final class UpdatesModel {
     private var poll: Task<Void, Never>?
     /// This run of the update of the server was started here: the sheet of its progress opens for it, and the page waits for the restart.
     private var watchedRun: String?
+    /// From the start of an update here until the server tells of the new run: the id of the run that was the latest before it. The server only
+    /// takes down the request, so for a moment it still answers with that earlier run, finished and with all its marks.
+    private var staleRun: String?
+    private var staleAnswers = 0
+
+    /// The server took the update and has not told of its run yet.
+    var starting: Bool { staleRun != nil }
+    /// The run to show: nothing of the earlier one while the new one is awaited.
+    var run: ServerUpdateRun { starting ? ServerUpdateRun(state: "running") : info?.server.run ?? ServerUpdateRun() }
 
     func attach(_ model: AppModel) { app = model }
 
@@ -86,12 +95,28 @@ final class UpdatesModel {
         // a run that began elsewhere (another phone, the desktop) is shown here too while it is going on
         if new.server.run.isRunning, sheet == nil { watchedRun = new.server.run.runID }
         if was && !new.server.run.isRunning { watchedRun = nil }
+        guard let old = staleRun else { return }
+        if new.server.run.runID != old {
+            staleRun = nil
+            if !new.server.run.isRunning { watchedRun = nil }
+        } else {
+            staleAnswers += 1
+            // the updater takes the request within seconds; after about a minute of the earlier run it is not coming
+            if staleAnswers > 30 { giveUpStart() }
+        }
+    }
+
+    private func giveUpStart() {
+        staleRun = nil
+        watchedRun = nil
+        if sheet == .serverRun { sheet = nil }
+        error = L("upd.run.noStart")
     }
 
     /// Asks again every two seconds while something changes by itself (a run of the server, a rollout, an agent that updates), and while the
     /// server restarts. It stops when nothing is going on.
     private func keepAsking() {
-        guard poll == nil, info?.isBusy == true || reconnecting else { return }
+        guard poll == nil, info?.isBusy == true || reconnecting || starting else { return }
         poll = Task { [weak self] in
             var silent = 0
             while !Task.isCancelled {
@@ -106,10 +131,14 @@ final class UpdatesModel {
                         silent += 1
                         // the restart takes seconds; after three minutes of silence the page gives it up
                         if self.watchedRun != nil { self.reconnecting = true }
-                        if silent > 90 { self.reconnecting = false; self.watchedRun = nil }
+                        if silent > 90 {
+                            self.reconnecting = false
+                            self.watchedRun = nil
+                            if self.starting { self.giveUpStart() }
+                        }
                     }
                 }
-                if self.info?.isBusy != true && !self.reconnecting { break }
+                if self.info?.isBusy != true && !self.reconnecting && !self.starting { break }
             }
             self?.poll = nil
         }
@@ -156,13 +185,14 @@ final class UpdatesModel {
         guard let app, let v = info?.server.available else { return false }
         working = true
         defer { working = false }
+        let before = info?.server.run.runID ?? ""
         do {
             try await app.updatesServer(version: v)
+            staleRun = before
+            staleAnswers = 0
             watchedRun = "started"
             sheet = .serverRun
-            await load(quiet: true)
-            reconnecting = true // until the server answers again with the run
-            keepAsking()
+            await load(quiet: true) // goes on asking while the run of this update is awaited
             return true
         } catch {
             self.error = Self.text(error)
@@ -193,14 +223,14 @@ final class UpdatesModel {
 
     /// A run that has just ended and says how: shown in the card for an hour.
     var recentOutcome: ServerUpdateRun? {
-        guard let run = info?.server.run, run.hasOutcome else { return nil }
+        guard !starting, let run = info?.server.run, run.hasOutcome else { return nil }
         return Date().timeIntervalSince1970 - Double(run.finishedAt) < 3600 ? run : nil
     }
 
     /// The line under the row of the updates in the Settings: the version, and what waits.
     var summary: String {
         guard let i = info else { return "" }
-        if i.server.run.isRunning { return L("upd.sub.running") }
+        if starting || i.server.run.isRunning { return L("upd.sub.running") }
         if i.server.hasNewer { return L("upd.sub.newer", i.server.current.versionLabel, (i.server.available ?? "").versionLabel) }
         let n = i.agentsToUpdate.count
         return n > 0 ? L("upd.sub.agents", i.server.current.versionLabel, n) : L("upd.sub.current", i.server.current.versionLabel)

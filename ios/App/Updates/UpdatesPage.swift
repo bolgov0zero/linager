@@ -42,7 +42,7 @@ struct UpdatesPage: View {
                 .presentationDetents(sheet == .serverRun ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(32)
-                .interactiveDismissDisabled(sheet == .serverRun && updates.info?.server.run.isRunning == true)
+                .interactiveDismissDisabled(sheet == .serverRun && updates.run.isRunning)
         }
     }
 

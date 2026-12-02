@@ -83,7 +83,7 @@ private struct ServerRunSheet: View {
     private static let order = ["verify", "backup", "stop", "replace", "migrate", "start"]
 
     var body: some View {
-        let run = updates.info?.server.run ?? ServerUpdateRun()
+        let run = updates.run
         let running = run.isRunning || (updates.reconnecting && !run.hasOutcome)
         SheetFrame(title: title(run, running), subtitle: run.to.isEmpty ? nil : "\(run.from.versionLabel) → \(run.to.versionLabel)", closable: !running) {
             VStack(alignment: .leading, spacing: 0) {

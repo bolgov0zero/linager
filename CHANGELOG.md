@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix (iPhone application): **the progress of a server update showed the previous run first** (all steps ticked), then started over: the server takes a moment to begin, and the sheet now waits for the new run with all steps not started. If it does not begin in about a minute, the page says so.
+
 ## 1.11.2
 
 - Change (desktop application): **more compact cards in a row**: a card is narrower (three in a row in the smallest window with the folders open, where there were two).
