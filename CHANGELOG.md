@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
 
+- Change (desktop application): **the window "Add server" was redone**: the ways at the left and two columns for each (mockup `docs/design/addserver.html`). Requests are a list with the picked one beside it; the code to compare is large and the key is typed into eight boxes; the address and the fingerprint for a manual install have copy buttons.
+- Change (desktop application): **an install link is no longer shown**: "External install" and "Local install" each have a "Copy" button, with what the link is good for (time left, servers joined, approval, folder, networks) and the active links under them. The button "Show script" is gone.
+- Change (desktop application): **install over SSH shows what will be checked before it starts**, with the stages in a column of their own; a check can be cancelled.
+- Fix (desktop application): **the output of an install over SSH** came out as dashes.
 - New (iPhone application): **connections can be minimized.** The terminal, RDP, the Assistant and web resources go into a button at the lower right corner and keep running; the button opens a list of them, a tap brings one back, a swipe to the left closes it (mockup `docs/design/ios/minimize.html`).
 - Change (iPhone application): **the round connect button of the server page is gone**; the ways to connect are the tiles of the overview and the Console.
 - New (iPhone application): **work in the background** (Settings → Sessions). With the location allowed, iOS does not suspend the application and the connections live on after leaving it. Positions are not saved or sent anywhere.

@@ -2,13 +2,15 @@
   import { onDestroy } from 'svelte';
   import { api, ApiError, type Group, type SSHState } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
+  import Icon from '../Icon.svelte';
+  import Hint from './Hint.svelte';
   import { folderOptions } from '../folders';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
   import Fold from '../settings/Fold.svelte';
   import { showToast } from '../toast';
-  import StageList from './StageList.svelte';
-  import { failureCode, failureText, gateList, gateStr, isBlockedHost, pluralKey, sshStages } from './ssh';
+  import StageList, { type Stage } from './StageList.svelte';
+  import { CHECK_IDS, failureCode, failureText, gateList, gateStr, isBlockedHost, pluralKey, sshStages } from './ssh';
 
   let { groups, onopen, onadded, onauthlost }: {
     groups: Group[];
@@ -62,7 +64,9 @@
 
   const phase = $derived(st?.phase);
   const installing = $derived(phase === 'installing' || phase === 'done' || phase === 'install_failed');
-  const stages = $derived(st ? sshStages(st, installing) : []);
+  /** Before a check starts the column shows what will be checked. */
+  const stages = $derived<Stage[]>(st ? sshStages(st, installing) : CHECK_IDS.map((id) => ({ id, state: 'pending', name: t(`asv.ssh.step.${id}`) })));
+  const done = $derived(st ? stages.filter((x) => x.state === 'done' || x.state === 'warn').length : 0);
   const gate = $derived(st?.gate);
   const failure = $derived(st ? failureCode(st) : { code: '', detail: '' });
   const newName = $derived(st?.new_name ?? '');
@@ -233,118 +237,128 @@
   });
 </script>
 
-<div class="asv-tab">
-  {#if view === 'form'}
-    <h3>{t('asv.tab.ssh')}</h3>
-    <p class="dim">{t('asv.ssh.lead')}</p>
-    {#if expired}<p class="warnbox warn">{t('asv.ssh.expired')}</p>{/if}
-    <form class="asv-sec" autocomplete="off" onsubmit={(e) => { e.preventDefault(); void start(); }}>
-      <h4 class="ph">{t('asv.ssh.where')}</h4>
-      <div class="panel mdl-stack">
-        <div class="asv-grid">
-          <label class="fl"><span>{t('asv.ssh.host')}</span><span class="field"><input class="mono" bind:value={host} spellcheck="false" autocomplete="off" autocapitalize="off" /></span></label>
-          <label class="fl"><span>{t('asv.ssh.port')}</span><span class="field"><input class="mono" bind:value={port} inputmode="numeric" autocomplete="off" /></span></label>
-          <label class="fl"><span>{t('asv.ssh.login')}</span><span class="field"><input class="mono" bind:value={login} spellcheck="false" autocomplete="off" autocapitalize="off" /></span></label>
-        </div>
-        {#if blocked}<p class="critt">{t('asv.ssh.blocked')}</p>{/if}
-        <div class="row">
-          <span class="dim">{t('asv.ssh.auth')}</span>
-          <button class="chip" type="button" aria-pressed={auth === 'password'} onclick={() => (auth = 'password')}>{t('asv.ssh.authPassword')}</button>
-          <button class="chip" type="button" aria-pressed={auth === 'key'} onclick={() => (auth = 'key')}>{t('asv.ssh.authKey')}</button>
-        </div>
-        {#if auth === 'password'}
-          <label class="fl"><span>{t('asv.ssh.password')}</span><span class="field"><input class="mono" type="password" bind:value={password} autocomplete="new-password" /></span></label>
-        {:else}
-          <label class="fl"><span>{t('asv.ssh.key')}</span><textarea class="mono area" rows="4" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea></label>
-          <label class="fl"><span>{t('asv.ssh.passphrase')}</span><span class="field"><input class="mono" type="password" bind:value={passphrase} autocomplete="new-password" /></span></label>
-        {/if}
-        <div class="fl"><span>{t('asv.ssh.group')}</span><CustomSelect value={String(groupId)} options={groupOptions} onchange={(v) => (groupId = Number(v))} /></div>
-        <p class="warnbox warn">{t('asv.ssh.secrets')}</p>
-        {#if startError}<div class="err" role="alert">{startError}</div>{/if}
-        <div class="row end"><button class="btn primary" type="submit" disabled={!canCheck}>{t('asv.ssh.check')}</button></div>
-      </div>
-    </form>
-  {:else}
-    <h3>{#if installing}{t('asv.ssh.installTitle', { host: st?.host ?? host })}{:else}{t('asv.ssh.checkTitle', { target: `${st?.login ?? login}@${st?.host ?? host}` })}{/if}</h3>
-    <div class="panel mdl-stack">
-      {#if !st}
-        <p class="dim">{t('asv.ssh.starting')}</p>
-      {:else}
-        <StageList {stages} nowMs={st.now_ms} label={t(installing ? 'asv.ssh.stagesInstall' : 'asv.ssh.stagesCheck')} />
-
-        {#if gate?.kind === 'hostkey'}
-          <div class="warnbox warn mdl-stack">
-            <b>{t('asv.ssh.gate.hostkeyTitle')}</b>
-            <p>{t('asv.ssh.gate.hostkeyText', { type: gateStr(gate, 'type') })}</p>
-            <p class="mono">{gateStr(gate, 'fingerprint')}</p>
-            <p>{t('asv.ssh.gate.hostkeyWarn')}</p>
-            <div class="row"><button class="btn sm primary" type="button" disabled={gateBusy} onclick={() => void answer(true)}>{t('asv.ssh.gate.trust')}</button><button class="btn sm" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button></div>
-          </div>
-        {:else if gate?.kind === 'sudo'}
-          <form class="warnbox warn mdl-stack" onsubmit={(e) => { e.preventDefault(); if (sudoPw) void answer(true, { password: sudoPw }); }}>
-            <p><b>{t('asv.ssh.gate.sudoTitle')}</b> {t('asv.ssh.gate.sudoText', { login: st.login })}</p>
-            {#if gate.data?.retry === true}<p class="critt">{t('asv.ssh.gate.sudoRetry')}</p>{/if}
-            <label class="fl"><span>{t('asv.ssh.gate.sudoField')}</span><span class="field"><input class="mono" type="password" bind:value={sudoPw} autocomplete="new-password" /></span></label>
-            <div class="row"><button class="btn sm primary" type="submit" disabled={gateBusy || !sudoPw}>{t('asv.ssh.gate.continue')}</button><button class="btn sm" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button></div>
-          </form>
-        {:else if gate?.kind === 'address'}
-          <div class="warnbox warn mdl-stack">
-            <b>{t('asv.ssh.gate.addrTitle')}</b>
-            <p>{t('asv.ssh.gate.addrText', { port: gateStr(gate, 'port') })}</p>
-            <CustomSelect value={addrPick} options={addrOptions} onchange={(v) => (addrPick = v)} />
-            {#if addrPick === OTHER}<span class="field"><input class="mono" bind:value={addrOther} placeholder={t('asv.ssh.gate.addrPlaceholder')} spellcheck="false" autocomplete="off" aria-label={t('asv.ssh.gate.addrOther')} /></span>{/if}
-            <div class="row"><button class="btn sm primary" type="button" disabled={gateBusy || !addrValue} onclick={() => void answer(true, { address: addrValue })}>{t('asv.ssh.gate.retry')}</button><button class="btn sm" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button></div>
-          </div>
-        {:else if gate?.kind === 'reinstall'}
-          <div class="warnbox warn mdl-stack">
-            <b>{t('asv.ssh.gate.reinstallTitle')}</b>
-            <p>{t('asv.ssh.gate.reinstallText')}</p>
-            <label class="ck"><input type="checkbox" bind:checked={reinstallOk} />{t('asv.ssh.gate.reinstallCheck')}</label>
-            <div class="row"><button class="btn sm primary" type="button" disabled={gateBusy || !reinstallOk} onclick={() => void answer(true)}>{t('asv.ssh.gate.continue')}</button><button class="btn sm" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button></div>
-          </div>
-        {/if}
-
-        {#if phase === 'ready'}
-          <div class="okbox mdl-stack">
-            <b>{t('asv.ssh.ready')}</b>
-            <dl class="facts one">
-              <div><dt>{t('asv.ssh.readyHost')}</dt><dd>{st.login}@{st.host}:{st.port}</dd></div>
-              {#if st.server}<div><dt>{t('asv.ssh.readyAgent')}</dt><dd>{st.server}</dd></div>{/if}
-              {#if st.mode}<div><dt>{t('asv.ssh.readyRights')}</dt><dd>{t(`asv.ssh.mode.${st.mode}`)}</dd></div>{/if}
-              <div><dt>{t('asv.ssh.readyApprove')}</dt><dd>{t('asv.ssh.readyApproveText')}</dd></div>
-              <div><dt>{t('asv.ssh.readyName')}</dt><dd>{t('asv.ssh.readyNameText')}</dd></div>
-            </dl>
-            <div class="row"><button class="btn primary" type="button" disabled={gateBusy} onclick={() => void install()}>{t('asv.ssh.install')}</button><button class="btn" type="button" onclick={edit}>{t('asv.ssh.edit')}</button></div>
-          </div>
-        {:else if phase === 'check_failed'}
-          <div class="err mdl-stack">
-            <b>{t('asv.ssh.checkFailed')}</b>
-            <p>{failureText(failure.code, auth, { login: st.login, detail: failure.detail })}</p>
-            <div class="row"><button class="btn sm" type="button" onclick={edit}>{t('asv.ssh.edit')}</button><button class="btn sm" type="button" onclick={() => void recheck()}>{t('asv.ssh.recheck')}</button></div>
-          </div>
-        {:else if phase === 'install_failed'}
-          <div class="err mdl-stack">
-            <b>{t('asv.ssh.installFailed')}</b>
-            <p>{failureText(failure.code, auth, { login: st.login, detail: failure.detail, server: st.server ?? '' })}</p>
-            <div class="row"><button class="btn sm" type="button" onclick={() => void recheck()}>{t('asv.ssh.retryAll')}</button><button class="btn sm" type="button" onclick={edit}>{t('asv.ssh.edit')}</button></div>
-          </div>
-        {:else if phase === 'done'}
-          <div class="okbox mdl-stack">
-            <p><b>{t('asv.ssh.done', { name: st.new_name ?? st.host })}</b> {t('asv.ssh.doneText')}</p>
-            <div class="row">{#if newName}<button class="btn sm primary" type="button" onclick={() => onopen(newName)}>{t('asv.ssh.open')}</button>{/if}<button class="btn sm" type="button" onclick={again}>{t('asv.ssh.again')}</button></div>
-          </div>
-        {:else if phase === 'closed'}
-          <p class="warnbox warn">{t('asv.ssh.expired')}</p>
-          <div class="row"><button class="btn sm" type="button" onclick={edit}>{t('asv.ssh.edit')}</button></div>
-        {/if}
-
-        {#if installing}
-          <Fold title={t('asv.ssh.log')} meta={t(`asv.ssh.logLines.${pluralKey(logTotal, 'ru')}`, { n: logTotal })} bind:open={logOpen}>
-            {#if logTotal > logLines.length}<p class="dim">{t('asv.ssh.logTrimmed', { total: logTotal })}</p>{/if}
-            <pre class="json mono sshlog" bind:this={logEl}>{#each logLines as line, i (i)}<span class="ln" class:cmdl={line.startsWith('$ ')}>{line}{'\n'}</span>{/each}</pre>
-          </Fold>
-        {/if}
-      {/if}
+<form class="asv-col" autocomplete="off" onsubmit={(e) => { e.preventDefault(); void start(); }}>
+  <div class="asv-head"><span class="asv-lbl">{t('asv.ssh.where')}</span></div>
+  {#if expired}<p class="warnbox warn">{t('asv.ssh.expired')}</p>{/if}
+  <fieldset class="asv-fields" disabled={view === 'session'}>
+    <div class="asv-two">
+      <label class="fl"><span>{t('asv.ssh.host')}</span><span class="field"><input class="mono" bind:value={host} spellcheck="false" autocomplete="off" autocapitalize="off" /></span></label>
+      <label class="fl"><span>{t('asv.ssh.port')}</span><span class="field"><input class="mono" bind:value={port} inputmode="numeric" autocomplete="off" /></span></label>
     </div>
+    {#if blocked}<p class="critt">{t('asv.ssh.blocked')}</p>{/if}
+    <label class="fl"><span>{t('asv.ssh.login')}</span><span class="field"><input class="mono" bind:value={login} spellcheck="false" autocomplete="off" autocapitalize="off" /></span></label>
+    <div class="fl"><span class="asv-cap">{t('asv.ssh.auth')}<Hint text={t('asv.ssh.secrets')} side="narrow" /></span>
+      <div class="seg full">
+        <button type="button" aria-pressed={auth === 'password'} onclick={() => (auth = 'password')}><Icon name="lock" size={13} />{t('asv.ssh.authPassword')}</button>
+        <button type="button" aria-pressed={auth === 'key'} onclick={() => (auth = 'key')}><Icon name="key-round" size={13} />{t('asv.ssh.authKey')}</button>
+      </div></div>
+    {#if auth === 'password'}
+      <label class="fl"><span>{t('asv.ssh.password')}</span><span class="field"><input class="mono" type="password" bind:value={password} autocomplete="new-password" /></span></label>
+    {:else}
+      <label class="fl"><span>{t('asv.ssh.key')}</span><textarea class="mono area" rows="4" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea></label>
+      <label class="fl"><span>{t('asv.ssh.passphrase')}</span><span class="field"><input class="mono" type="password" bind:value={passphrase} autocomplete="new-password" /></span></label>
+    {/if}
+    <div class="fl"><span>{t('asv.ssh.group')}</span><CustomSelect value={String(groupId)} options={groupOptions} onchange={(v) => (groupId = Number(v))} /></div>
+  </fieldset>
+  {#if startError}<div class="err" role="alert">{startError}</div>{/if}
+  <div class="asv-foot"><button class="btn primary wide" type="submit" disabled={view === 'session' || !canCheck}>{t('asv.ssh.check')}<Icon name="arrow-right" size={14} /></button></div>
+</form>
+
+<section class="asv-col right">
+  <div class="asv-head">
+    <span class="asv-lbl">{t(view === 'form' ? 'asv.ssh.plan' : installing ? 'asv.ssh.installing' : 'asv.ssh.checking')}</span>
+    <span class="grow"></span>
+    {#if st}<span class="dim mono">{t('asv.ssh.note.of', { done, total: stages.length })}</span>{/if}
+  </div>
+  <div class="bar lv-ok asv-progress"><i style="width:{st && stages.length ? Math.round((done / stages.length) * 100) : 0}%"></i></div>
+  {#if view === 'session' && !st}<p class="dim">{t('asv.ssh.starting')}</p>{/if}
+  <StageList {stages} nowMs={st?.now_ms ?? 0} label={t(installing ? 'asv.ssh.stagesInstall' : 'asv.ssh.stagesCheck')} />
+
+  {#if view === 'session' && st}
+    {#if gate?.kind === 'hostkey'}
+      <div class="asv-card">
+        <div class="asv-ct"><Icon name="key-round" size={16} /><b>{t('asv.ssh.gate.hostkeyTitle')}</b><span class="grow"></span><Hint text={t('asv.ssh.gate.hostkeyWarn')} side="left" /></div>
+        <p>{t('asv.ssh.gate.hostkeyText', { type: gateStr(gate, 'type') })}</p>
+        <p class="mono asv-fp">{gateStr(gate, 'fingerprint')}</p>
+      </div>
+      <div class="asv-foot asv-act">
+        <button class="btn" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button>
+        <button class="btn primary" type="button" disabled={gateBusy} onclick={() => void answer(true)}>{t('asv.ssh.gate.trust')}</button>
+      </div>
+    {:else if gate?.kind === 'sudo'}
+      <form class="asv-card" onsubmit={(e) => { e.preventDefault(); if (sudoPw) void answer(true, { password: sudoPw }); }}>
+        <p><b>{t('asv.ssh.gate.sudoTitle')}</b> {t('asv.ssh.gate.sudoText', { login: st.login })}</p>
+        {#if gate.data?.retry === true}<p class="critt">{t('asv.ssh.gate.sudoRetry')}</p>{/if}
+        <label class="fl"><span>{t('asv.ssh.gate.sudoField')}</span><span class="field"><input class="mono" type="password" bind:value={sudoPw} autocomplete="new-password" /></span></label>
+        <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
+      </form>
+      <div class="asv-foot asv-act">
+        <button class="btn" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button>
+        <button class="btn primary" type="button" disabled={gateBusy || !sudoPw} onclick={() => void answer(true, { password: sudoPw })}>{t('asv.ssh.gate.continue')}</button>
+      </div>
+    {:else if gate?.kind === 'address'}
+      <div class="asv-card">
+        <b>{t('asv.ssh.gate.addrTitle')}</b>
+        <p>{t('asv.ssh.gate.addrText', { port: gateStr(gate, 'port') })}</p>
+        <CustomSelect value={addrPick} options={addrOptions} onchange={(v) => (addrPick = v)} />
+        {#if addrPick === OTHER}<span class="field"><input class="mono" bind:value={addrOther} placeholder={t('asv.ssh.gate.addrPlaceholder')} spellcheck="false" autocomplete="off" aria-label={t('asv.ssh.gate.addrOther')} /></span>{/if}
+      </div>
+      <div class="asv-foot asv-act">
+        <button class="btn" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button>
+        <button class="btn primary" type="button" disabled={gateBusy || !addrValue} onclick={() => void answer(true, { address: addrValue })}>{t('asv.ssh.gate.retry')}</button>
+      </div>
+    {:else if gate?.kind === 'reinstall'}
+      <div class="asv-card">
+        <b>{t('asv.ssh.gate.reinstallTitle')}</b>
+        <p>{t('asv.ssh.gate.reinstallText')}</p>
+        <label class="ck"><input type="checkbox" bind:checked={reinstallOk} />{t('asv.ssh.gate.reinstallCheck')}</label>
+      </div>
+      <div class="asv-foot asv-act">
+        <button class="btn" type="button" disabled={gateBusy} onclick={() => void answer(false)}>{t('asv.ssh.gate.cancel')}</button>
+        <button class="btn primary" type="button" disabled={gateBusy || !reinstallOk} onclick={() => void answer(true)}>{t('asv.ssh.gate.continue')}</button>
+      </div>
+    {/if}
+
+    {#if phase === 'ready'}
+      <div class="asv-card">
+        <div class="asv-ct"><Icon name="circle-check" size={16} /><b>{t('asv.ssh.ready')}</b></div>
+        <dl class="asv-dl">
+          <dt>{t('asv.ssh.readyHost')}</dt><dd class="mono">{st.login}@{st.host}:{st.port}</dd>
+          {#if st.server}<dt>{t('asv.ssh.readyAgent')}</dt><dd class="mono">{st.server}</dd>{/if}
+          {#if st.mode}<dt>{t('asv.ssh.readyRights')}</dt><dd>{t(`asv.ssh.mode.${st.mode}`)}</dd>{/if}
+          <dt>{t('asv.ssh.readyApprove')}</dt><dd>{t('asv.ssh.readyApproveText')}</dd>
+          <dt>{t('asv.ssh.readyName')}</dt><dd>{t('asv.ssh.readyNameText')}</dd>
+        </dl>
+      </div>
+      <div class="asv-foot asv-act">
+        <button class="btn" type="button" onclick={edit}>{t('asv.ssh.edit')}</button>
+        <button class="btn primary" type="button" disabled={gateBusy} onclick={() => void install()}>{t('asv.ssh.install')}</button>
+      </div>
+    {:else if phase === 'check_failed' || phase === 'install_failed'}
+      <div class="asv-note crit" role="alert"><Icon name="triangle-alert" size={16} /><span class="asv-txt"><b>{t(phase === 'check_failed' ? 'asv.ssh.checkFailed' : 'asv.ssh.installFailed')}</b><span>{failureText(failure.code, auth, { login: st.login, detail: failure.detail, server: st.server ?? '' })}</span></span></div>
+    {:else if phase === 'done'}
+      <div class="asv-note ok"><Icon name="circle-check" size={16} /><span class="asv-txt"><b>{t('asv.ssh.done', { name: st.new_name ?? st.host })}</b><span>{t('asv.ssh.doneText')}</span></span></div>
+    {:else if phase === 'closed'}
+      <p class="warnbox warn">{t('asv.ssh.expired')}</p>
+    {/if}
+
+    {#if installing}
+      <Fold title={t('asv.ssh.log')} meta={t(`asv.ssh.logLines.${pluralKey(logTotal, 'ru')}`, { n: logTotal })} bind:open={logOpen}>
+        {#if logTotal > logLines.length}<p class="dim">{t('asv.ssh.logTrimmed', { total: logTotal })}</p>{/if}
+        <pre class="json mono sshlog" bind:this={logEl}>{#each logLines as line, i (i)}<span class:cmdl={line.startsWith('$ ')}>{line}{'\n'}</span>{/each}</pre>
+      </Fold>
+    {/if}
+
+    {#if phase === 'checking' && !gate}
+      <div class="asv-foot asv-act"><button class="btn" type="button" onclick={edit}>{t('asv.ssh.gate.cancel')}</button></div>
+    {:else if phase === 'check_failed'}
+      <div class="asv-foot asv-act"><button class="btn" type="button" onclick={edit}>{t('asv.ssh.edit')}</button><button class="btn primary" type="button" onclick={() => void recheck()}>{t('asv.ssh.recheck')}</button></div>
+    {:else if phase === 'install_failed'}
+      <div class="asv-foot asv-act"><button class="btn" type="button" onclick={edit}>{t('asv.ssh.edit')}</button><button class="btn primary" type="button" onclick={() => void recheck()}>{t('asv.ssh.retryAll')}</button></div>
+    {:else if phase === 'done'}
+      <div class="asv-foot asv-act"><button class="btn" type="button" onclick={again}>{t('asv.ssh.again')}</button>{#if newName}<button class="btn primary" type="button" onclick={() => onopen(newName)}>{t('asv.ssh.open')}</button>{/if}</div>
+    {:else if phase === 'closed'}
+      <div class="asv-foot asv-act"><button class="btn" type="button" onclick={edit}>{t('asv.ssh.edit')}</button></div>
+    {/if}
   {/if}
-</div>
+</section>

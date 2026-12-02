@@ -4,6 +4,10 @@
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
+  import Icon from '../Icon.svelte';
+  import Hint from './Hint.svelte';
+  import KeyBoxes from './KeyBoxes.svelte';
+  import OsMark from './OsMark.svelte';
 
   let { active, host, count = $bindable(0), onadded, onauthlost }: {
     /** The tab is on screen; the list of the connected servers is only refreshed then. */
@@ -27,6 +31,11 @@
   let keys = $state<Record<string, string>>({});
   let errors = $state<Record<string, string>>({});
   let busy = $state<Record<string, boolean>>({});
+
+  /** The request on the right: the one picked, else the first. */
+  let picked = $state('');
+  const current = $derived(items.find((i) => i.id === picked) ?? items[0]);
+  const typed = (item: Enrollment): boolean => !item.needs_key || (keys[item.id] ?? '').length === KEY_LENGTH;
 
   // The agent port is not the application port, so the address is the one the application connected to; the other
   // names the agent-port certificate was issued for are listed as alternatives.
@@ -71,9 +80,9 @@
       if (isUnauthorized(e)) onauthlost();
     }
   }
-  async function copyTarget(): Promise<void> {
+  async function copy(text: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(connectTarget);
+      await navigator.clipboard.writeText(text);
       showToast(t('st.common.copied'));
     } catch {
       showToast(t('st.common.copyFailed'));
@@ -145,61 +154,91 @@
   });
 </script>
 
-<div class="asv-tab">
-  <h3>{t('asv.tab.confirm')}</h3>
-
-  <div class="asv-sec">
-    <h4 class="ph">{t('asv.confirm.pending')}</h4>
+<section class="asv-col">
+  <div class="asv-block">
+    <div class="asv-head"><span class="asv-lbl">{t('asv.confirm.pending')}</span></div>
     {#if !loaded}<p class="dim">{t('dash.loading')}</p>
-    {:else if items.length === 0}<p class="dim">{t('asv.confirm.empty')}</p>{/if}
-    {#each items as item (item.id)}
-      <div class="panel mdl-stack">
-        <div class="row between">
-          <div class="row"><b class="mono">{item.hostname}</b><span class="dim mono">{item.address}</span></div>
-          <span class="badge {item.via ? 'b-info' : 'b-mute'}">{item.via ? t('asv.confirm.badgeLink') : t('asv.confirm.badgeManual')}</span>
-        </div>
-        <dl class="facts one">
-          <div><dt>{t('asv.confirm.system')}</dt><dd>{item.os}{item.agent_version ? ` · ${t('asv.confirm.agent', { version: item.agent_version })}` : ''}</dd></div>
-          <div><dt>{t('asv.confirm.from')}</dt><dd class="mono">{item.remote_addr}</dd></div>
-          <div><dt>{t('asv.confirm.fingerprint')}</dt><dd class="mono">{item.key_fingerprint}</dd></div>
-          {#if item.needs_key}<div><dt>{t('asv.confirm.code')}</dt><dd><b class="mono code">{item.verify_code}</b> <span class="dim">{t('asv.confirm.codeHint')}</span></dd></div>{/if}
-        </dl>
-        {#if item.needs_key}
-          <label class="fl"><span>{t('asv.confirm.keyLabel')}</span><span class="field"><input class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength={KEY_LENGTH} placeholder={t('asv.confirm.keyPlaceholder')} value={keys[item.id] ?? ''} oninput={(e) => onKeyInput(item.id, e)} /></span></label>
-        {:else}<p class="warnbox warn">{t('asv.confirm.viaInfo', { via: item.via ?? '' })}</p>{/if}
-        {#if errors[item.id]}<div class="err" role="alert">{errors[item.id]}</div>{/if}
-        <div class="row end">
-          <button class="btn" type="button" disabled={busy[item.id]} onclick={() => void reject(item)}>{t('asv.confirm.reject')}</button>
-          <button class="btn primary" type="button" disabled={busy[item.id] || (item.needs_key && (keys[item.id] ?? '').length !== KEY_LENGTH)} onclick={() => void approve(item)}>{t('asv.confirm.approve')}</button>
-        </div>
+    {:else if items.length === 0}<p class="dim">{t('asv.confirm.none')}</p>
+    {:else}
+      <div class="asv-list">
+        {#each items as item (item.id)}
+          <button type="button" class="asv-item" aria-current={current?.id === item.id} onclick={() => (picked = item.id)}>
+            <OsMark os={item.os} />
+            <span class="asv-txt"><b>{item.hostname}</b><small>{item.remote_addr}</small></span>
+            <span class="badge {item.needs_key ? 'b-warn' : 'b-info'}">{t(item.needs_key ? 'asv.confirm.needsKey' : 'asv.confirm.badgeLink')}</span>
+          </button>
+        {/each}
       </div>
-    {/each}
+    {/if}
   </div>
 
-  <div class="asv-sec">
-    <h4 class="ph">{t('asv.avail.title')}</h4>
-    {#if available.length === 0}<p class="dim">{t('asv.avail.empty')}</p>{/if}
-    {#each available as server (server.id)}
-      <div class="panel row between">
-        <div class="row"><b class="mono">{server.name}</b><span class="dim mono">{server.address} · {server.os}</span></div>
-        <button class="btn sm" type="button" disabled={busy[server.id]} onclick={() => void add(server)}>{t('asv.avail.add')}</button>
-      </div>
-    {/each}
-  </div>
-
-  {#if connect}
-    <div class="asv-sec">
-      <h4 class="ph">{t('asv.connect.title')}</h4>
-      <div class="panel mdl-stack">
-        <p class="dim">{t('asv.connect.hint')}</p>
-        <dl class="facts one">
-          <div><dt>{t('asv.connect.address')}</dt><dd class="mono">{host}</dd></div>
-          <div><dt>{t('asv.connect.port')}</dt><dd class="mono">{connect.port}</dd></div>
-          <div><dt>{t('asv.connect.fingerprint')}</dt><dd class="mono">{connect.fingerprint}</dd></div>
-        </dl>
-        {#if otherHosts.length > 0}<p class="dim mono">{t('asv.connect.other', { list: otherHosts.join(', ') })}</p>{/if}
-        <div class="row"><button class="btn sm" type="button" onclick={() => void copyTarget()}>{t('asv.connect.copy')}</button><span class="dim mono">{connectTarget}</span></div>
+  {#if available.length > 0}
+    <div class="asv-block">
+      <div class="asv-head"><span class="asv-lbl">{t('asv.avail.title')}</span></div>
+      <div class="asv-group">
+        {#each available as server (server.id)}
+          <div>
+            <OsMark os={server.os} />
+            <span class="asv-txt"><b>{server.name}</b><small>{server.address} · {server.os}</small></span>
+            <button class="btn sm" type="button" disabled={busy[server.id]} onclick={() => void add(server)}><Icon name="plus" size={13} />{t('asv.avail.add')}</button>
+          </div>
+        {/each}
       </div>
     </div>
   {/if}
-</div>
+
+  {#if connect}
+    <div class="asv-block asv-foot">
+      <div class="asv-head"><span class="asv-lbl">{t('asv.connect.title')}</span><Hint text={t('asv.connect.hint')} up /></div>
+      <div class="asv-group">
+        <div>
+          <span class="asv-txt"><small>{t('asv.connect.addrPort')}{otherHosts.length > 0 ? ` · ${t('asv.connect.also', { list: otherHosts.join(', ') })}` : ''}</small><b class="mono">{connectTarget}</b></span>
+          <button class="btn sm icon" type="button" title={t('asv.connect.copy')} aria-label={t('asv.connect.copy')} onclick={() => void copy(connectTarget)}><Icon name="copy" size={14} /></button>
+        </div>
+        <div>
+          <span class="asv-txt"><small>{t('asv.connect.fingerprint')}</small><b class="mono">{connect.fingerprint}</b></span>
+          <button class="btn sm icon" type="button" title={t('asv.connect.copyFp')} aria-label={t('asv.connect.copyFp')} onclick={() => void copy(connect!.fingerprint)}><Icon name="copy" size={14} /></button>
+        </div>
+      </div>
+    </div>
+  {/if}
+</section>
+
+<section class="asv-col right">
+  {#if current}
+    {@const item = current}
+    <div class="asv-title">
+      <OsMark os={item.os} />
+      <b>{item.hostname}</b>
+      <span class="badge {item.needs_key ? 'b-warn' : 'b-info'}">{item.needs_key ? t('asv.confirm.needsKey') : t('asv.confirm.byLink', { via: item.via ?? '' })}</span>
+    </div>
+    <div class="asv-card">
+      <dl class="asv-dl">
+        <dt>{t('asv.confirm.system')}</dt><dd>{item.os}{item.agent_version ? ` · ${t('asv.confirm.agent', { version: item.agent_version })}` : ''}</dd>
+        <dt>{t('asv.confirm.address')}</dt><dd class="mono">{item.address}</dd>
+        <dt>{t('asv.confirm.from')}</dt><dd class="mono">{item.remote_addr}</dd>
+        <dt>{t('asv.confirm.fingerprint')}</dt><dd class="mono">{item.key_fingerprint}</dd>
+      </dl>
+    </div>
+    {#if item.needs_key}
+      <div class="asv-card asv-codes">
+        <span class="asv-lbl">{t('asv.confirm.code')}</span>
+        <span class="asv-code">{item.verify_code}</span>
+        <span class="asv-lbl">{t('asv.confirm.keyLabel')}</span>
+        {#key item.id}
+          <KeyBoxes value={keys[item.id] ?? ''} label={t('asv.confirm.keyLabel')} oninput={(e) => onKeyInput(item.id, e)} onenter={() => void approve(item)} />
+        {/key}
+      </div>
+    {:else}
+      <div class="asv-note ok"><Icon name="shield-check" size={16} /><span>{t('asv.confirm.viaInfo')}</span></div>
+    {/if}
+    {#if errors[item.id]}<div class="err" role="alert">{errors[item.id]}</div>{/if}
+    <div class="asv-foot asv-act">
+      <button class="btn danger" type="button" disabled={busy[item.id]} onclick={() => void reject(item)}>{t('asv.confirm.reject')}</button>
+      <button class="btn primary" type="button" disabled={busy[item.id] || !typed(item)} onclick={() => void approve(item)}><Icon name="check" size={14} />{t('asv.confirm.approve')}</button>
+    </div>
+  {:else}
+    <div class="asv-head"><span class="asv-lbl">{t('asv.confirm.request')}</span></div>
+    {#if loaded}<div class="asv-empty"><Icon name="circle-check" size={30} /><b>{t('asv.confirm.allDone')}</b><span>{t('asv.confirm.allDoneHint')}</span></div>{/if}
+  {/if}
+</section>

@@ -44,12 +44,14 @@ The server is managed with the Linager application. The application port accepts
 At the end, the wizard shows the address and port of the application, the fingerprint of the certificate, the administrator login (and the password when it is generated) and a ready-to-use client installation command. The address and the fingerprint can be shown later with `linager server app-port`; it also switches the application port on for a server that has none.
 
 ### Client
-Questions: the server address `host:client-port` and confirmation of the fingerprint (or the `--fingerprint` flag). Then the wizard shows the **key** `XXXX-XXXX` and the **verification code**. Enter the key in the application ("Add server" → "Confirmations", the "Awaiting approval" block) and make sure the codes match. After confirmation, the `linager-agent` service starts. The address, port and fingerprint for this question are in the application: "Add server" → "Confirmations", the "Client connection details" block.
+Questions: the server address `host:client-port` and confirmation of the fingerprint (or the `--fingerprint` flag). Then the wizard shows the **key** `XXXX-XXXX` and the **verification code**. Enter the key in the application ("Add server" → "Confirmations": pick the request in the list of the waiting ones) and make sure the codes match. After confirmation, the `linager-agent` service starts. The address, port and fingerprint for this question are in the application: "Add server" → "Confirmations", the block "Manual install" (a copy button for the address with the port and one for the fingerprint).
+
+The window "Add server": the ways at the left (**Confirmations**, **By a link**, **Over SSH**), each with two columns: at the left what is chosen or entered, at the right what comes of it.
 
 Two ways to skip the wizard and the key: install by a link and install over SSH (below).
 
 ### Install by a link
-In "Add server" → "Install by a link" make a link: its lifetime (15 minutes, 1 hour, 24 hours, 7 days), the number of servers (1, 5, 10, 25 or unlimited), and optionally a group and the allowed networks. The application shows **two commands**: an external one (by the address that the server has on the internet) and a local one (by its address in your network). Run the one you need on the new server as root (without `sudo`: some systems do not have it; `wget` is needed, it is part of the base system of Debian and Ubuntu):
+In "Add server" → "By a link" make a link: its lifetime (15 minutes, 1 hour, 24 hours, 7 days), the number of servers (1, 5, 10, 25 or unlimited), and optionally a group and the allowed networks. The application does not show the command itself: at the right are two rows, **"External install"** (by the address that the server has on the internet) and **"Local install"** (by its address in your network), each with a "Copy" button, under a switch of Linux or Windows. There too: how long the link is still valid, how many servers joined by it, the approval, the folder and the networks. Run the copied command on the new server as root (without `sudo`: some systems do not have it; `wget` is needed, it is part of the base system of Debian and Ubuntu):
 
 ```bash
 wget -nv -O- --no-check-certificate --pinnedpubkey 'sha256//…' 'https://panel.example.com:9443/v1/join/lk_…' | sh
@@ -58,16 +60,16 @@ wget -nv -O- --no-check-certificate --pinnedpubkey 'sha256//…' 'https://panel.
 The script finds out the OS and the architecture, takes the binary **from your server** (from its cache of signed releases, no GitHub), compares it with the signed manifest and runs `linager install agent --join-token …`. The server appears in the "Confirmations" tab marked "by a link": no key to type, just press "Confirm". When the link has "Approve servers automatically" on, the server is added at once. The agent reports its own name.
 
 - The server in the command is checked by key pinning (`--pinnedpubkey`), so `--no-check-certificate` does not open a way to substitute it: only your server can answer.
-- The token is shown **once**, when it is made. The server keeps only its hash. A link can be revoked in the "Active links" block.
-- The script can be read before it runs: the "Show script" button, or the same `wget` command without `| sh`.
+- The token is shown **once**, when it is made. The server keeps only its hash. A link can be revoked in the list of the active links.
+- The script can be read before it runs: paste the copied command without the `| sh` at its end.
 - A link whose lifetime is over or whose uses are spent stops working by itself. The network limit checks the address from which the host talks to the server.
 - The addresses of the commands come from `agents.hosts` in `server.yaml` (the names and addresses of the client-port certificate) and from the address the application is connected to the server by.
 - By hand: `sudo linager install agent --server host:port --fingerprint SHA256:… --join-token lk_…` and `linager agent enroll … --join-token …`.
 
 ### Install over SSH
-In "Add server" → "Install over SSH" enter the address, port, login and password (or a private key) of the new server. The server connects by itself and installs the agent; no confirmation is needed afterwards: the SSH sign-in has already shown that the server is yours.
+In "Add server" → "Over SSH" enter the address, port, login and password (or a private key) of the new server. The server connects by itself and installs the agent; no confirmation is needed afterwards: the SSH sign-in has already shown that the server is yours.
 
-1. **Check.** The application shows the host key fingerprint (compare it with the console or the hosting panel: otherwise a password can be handed to a fake host), then checks the sign-in, the system (Debian 12/13, Ubuntu 22.04/24.04/26.04, amd64 or arm64), systemd and free disk space, the rights (root, `sudo` without a password or `sudo` with one: it is asked for and needed only while the install runs), **whether the host can reach the client port of this server** (with a choice of another server address) and whether an agent is already there (it can be reinstalled).
+1. **Check.** The stages are in the right column. The application shows the host key fingerprint (compare it with the console or the hosting panel: otherwise a password can be handed to a fake host), then checks the sign-in, the system (Debian 12/13, Ubuntu 22.04/24.04/26.04, amd64 or arm64), systemd and free disk space, the rights (root, `sudo` without a password or `sudo` with one: it is asked for and needed only while the install runs), **whether the host can reach the client port of this server** (with a choice of another server address) and whether an agent is already there (it can be reinstalled).
 2. **Install.** A one-shot token (10 minutes, one server, auto-approve), the download of the agent from the server, the check against the signed manifest, `linager install agent`, pairing, the first connection of the agent. The output of the commands is in the "Output" block.
 3. **Rollback.** If the agent does not connect within 60 seconds or the installer fails, the server removes the agent from the host (`agent uninstall --purge`) and the server entry: the host stays as it was.
 

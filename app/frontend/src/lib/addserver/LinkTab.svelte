@@ -2,14 +2,16 @@
   import { onMount } from 'svelte';
   import { api, ApiError, type Group, type JoinCommand, type JoinLink, type JoinLinkCreated } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
+  import Icon from '../Icon.svelte';
+  import Hint from './Hint.svelte';
   import { folderOptions } from '../folders';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
-  import Fold from '../settings/Fold.svelte';
   import { fmtDateTime } from '../settings/upd-format';
   import { showToast } from '../toast';
-  import { fmtIn, joinScriptText } from './link';
+  import { fmtClock } from './clock';
+  import { fmtIn } from './link';
 
   let { active, groups, onauthlost }: { active: boolean; groups: Group[]; onauthlost: () => void } = $props();
 
@@ -27,12 +29,9 @@
 
   /** The link just made: the token and the commands live only here, in memory, and are never stored anywhere. */
   let created = $state<JoinLinkCreated | null>(null);
-  let createdWith = $state({ ttl: 3600, uses: 1, auto: false });
-  let showScript = $state(false);
-  let fingerprint = $state('');
+  let createdWith = $state({ ttl: 3600, uses: 1, auto: false, group: 0, nets: [] as string[] });
 
   let links = $state<JoinLink[]>([]);
-  let linksOpen = $state(false);
   let revoking = $state<Record<number, boolean>>({});
   let now = $state(Date.now());
   let platform = $state<'linux' | 'windows'>('linux');
@@ -40,8 +39,20 @@
   const ttlOptions = $derived(TTLS.map((v) => ({ v: String(v), t: t(`asv.link.ttl.${v}`) })));
   const usesOptions = $derived(USES.map((v) => ({ v: String(v), t: v === 0 ? t('asv.link.uses.0') : String(v) })));
   const groupOptions = $derived(folderOptions(groups, t('asv.group.none')));
-  const commands = $derived(created?.commands.filter((c) => (c.kind === 'external' || c.kind === 'local') && (c.platform ?? 'linux') === platform) ?? []);
-  const scriptText = $derived(created && platform === 'linux' && commands.length > 0 ? joinScriptText(created.token, commands[0].command, fingerprint) : '');
+  /** The command of a way for the chosen system; the server leaves out a way it has no address for. */
+  const command = (kind: JoinCommand['kind']): JoinCommand | undefined => created?.commands.find((c) => c.kind === kind && (c.platform ?? 'linux') === platform);
+  const WAYS = [
+    { kind: 'external', icon: 'globe', title: 'asv.link.ext', who: 'asv.link.extHint' },
+    { kind: 'local', icon: 'network', title: 'asv.link.loc', who: 'asv.link.locHint' },
+  ] as const;
+  /** The way whose button stands out: the external one, else the one there is. */
+  const first = $derived(command('external') ? 'external' : 'local');
+
+  /** What the card on the right says: of the link just made, else of the one the form would make. */
+  const shown = $derived(created ? createdWith : { ttl, uses, auto, group: groupId, nets: parseNets(nets) ?? [] });
+  const folderName = $derived(groupOptions.find((o) => o.v === String(shown.group))?.b ?? groupOptions.find((o) => o.v === String(shown.group))?.t ?? '');
+  const used = $derived(links.find((l) => l.id === created?.id)?.uses ?? created?.uses ?? 0);
+  const left = $derived(created ? created.expires_at - Math.floor(now / 1000) : 0);
 
   function parseNets(text: string): string[] | null {
     const list = text.split(',').map((s) => s.trim()).filter(Boolean);
@@ -65,16 +76,9 @@
     busy = true;
     try {
       created = await api.joinLinkCreate({ ttl_seconds: ttl, max_uses: uses, auto_approve: auto, networks: list, group_id: groupId === 0 ? null : groupId });
-      createdWith = { ttl, uses, auto };
-      showScript = false;
+      createdWith = { ttl, uses, auto, group: groupId, nets: list };
+      now = Date.now();
       showToast(t('asv.link.createdToast'));
-      if (!fingerprint) {
-        try {
-          fingerprint = (await api.connectInfo()).fingerprint;
-        } catch {
-          // the script is shown without the fingerprint line
-        }
-      }
       await loadLinks();
     } catch (e) {
       if (isUnauthorized(e)) return onauthlost();
@@ -109,86 +113,94 @@
     }
   }
   const expiresText = (link: JoinLink): string => {
-    const left = link.expires_at - Math.floor(now / 1000);
-    return left <= 0 ? t('asv.link.expired') : t('asv.link.in', { t: fmtIn(left) });
+    const rest = link.expires_at - Math.floor(now / 1000);
+    return rest <= 0 ? t('asv.link.expired') : t('asv.link.in', { t: fmtIn(rest) });
   };
   const usedText = (link: JoinLink): string => t('asv.link.usedOf', { n: link.uses, max: link.max_uses === 0 ? '∞' : link.max_uses });
 
   onMount(() => {
     void loadLinks();
+    // the clock of the new link runs by the second, the list is asked for again less often
+    const clock = setInterval(() => (now = Date.now()), 1000);
     const timer = setInterval(() => {
-      now = Date.now();
       if (active && !document.hidden) void loadLinks();
     }, POLL_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(clock);
+      clearInterval(timer);
+    };
   });
 </script>
 
-<div class="asv-tab">
-  <h3>{t('asv.tab.link')}</h3>
-  <p class="dim">{t('asv.link.lead')}</p>
+<section class="asv-col">
+  <div class="asv-head"><span class="asv-lbl">{t('asv.link.new')}</span></div>
+  <div class="fl"><span>{t('asv.link.ttl')}</span>
+    <div class="seg full">{#each TTLS as v (v)}<button type="button" aria-pressed={ttl === v} onclick={() => (ttl = v)}>{t(`asv.link.ttl.${v}`)}</button>{/each}</div></div>
+  <div class="fl"><span>{t('asv.link.uses')}</span>
+    <div class="seg full">{#each USES as v (v)}<button type="button" aria-pressed={uses === v} title={v === 0 ? t('asv.link.uses.0') : undefined} onclick={() => (uses = v)}>{v === 0 ? '∞' : v}</button>{/each}</div></div>
+  <div class="fl"><span>{t('asv.link.group')}</span><CustomSelect value={String(groupId)} options={groupOptions} onchange={(v) => (groupId = Number(v))} /></div>
+  <label class="fl"><span>{t('asv.link.nets')}</span><span class="field"><input class="mono" bind:value={nets} placeholder={t('asv.link.netsPlaceholder')} spellcheck="false" autocomplete="off" oninput={() => (formError = '')} /></span></label>
+  <div class="asv-switch">
+    <span>{t('asv.link.auto')}</span><Hint text={t('asv.link.autoHint')} side="narrow" />
+    <span class="grow"></span>
+    <label class="sw"><input type="checkbox" role="switch" aria-label={t('asv.link.auto')} bind:checked={auto} /><i></i></label>
+  </div>
+  {#if formError}<div class="err" role="alert">{formError}</div>{/if}
+  <div class="asv-foot"><button class="btn primary wide" type="button" disabled={busy} onclick={() => void create()}><Icon name="link" size={14} />{t(created ? 'asv.link.again' : 'asv.link.create')}</button></div>
+</section>
 
-  <div class="asv-sec">
-    <h4 class="ph">{t('asv.link.new')}</h4>
-    <div class="panel mdl-stack">
-      <div class="asv-grid">
-        <div class="fl"><span>{t('asv.link.ttl')}</span><CustomSelect value={String(ttl)} options={ttlOptions} onchange={(v) => (ttl = Number(v))} /></div>
-        <div class="fl"><span>{t('asv.link.uses')}</span><CustomSelect value={String(uses)} options={usesOptions} onchange={(v) => (uses = Number(v))} /></div>
-        <div class="fl"><span>{t('asv.link.group')}</span><CustomSelect value={String(groupId)} options={groupOptions} onchange={(v) => (groupId = Number(v))} /></div>
-      </div>
-      <label class="fl"><span>{t('asv.link.nets')}</span><span class="field"><input class="mono" bind:value={nets} placeholder={t('asv.link.netsPlaceholder')} spellcheck="false" autocomplete="off" oninput={() => (formError = '')} /></span><small class="dim">{t('asv.link.netsHint')}</small></label>
-      <label class="sw-row"><span><b>{t('asv.link.auto')}</b><small>{t('asv.link.autoHint')}</small></span><span class="sw"><input type="checkbox" role="switch" bind:checked={auto} /><i></i></span></label>
-      {#if formError}<div class="err" role="alert">{formError}</div>{/if}
-      <div class="row end"><button class="btn primary" type="button" disabled={busy} onclick={() => void create()}>{t('asv.link.create')}</button></div>
+<section class="asv-col right">
+  <div class="asv-head">
+    <span class="asv-lbl">{t(created ? 'asv.link.created' : 'asv.link.willBe')}</span>
+    <span class="grow"></span>
+    <div class="seg sm" aria-label={t('asv.link.platform')}>
+      <button type="button" aria-pressed={platform === 'linux'} onclick={() => (platform = 'linux')}>Linux</button>
+      <button type="button" aria-pressed={platform === 'windows'} onclick={() => (platform = 'windows')}>Windows</button>
     </div>
   </div>
 
-  {#if created}
-    <div class="asv-sec">
-      <h4 class="ph">{t('asv.link.created')}</h4>
-      <div class="panel mdl-stack">
-        <p><b>{t('asv.link.once')}</b> {t('asv.link.onceRest', { ttl: t(`asv.link.ttl.${createdWith.ttl}`), max: createdWith.uses === 0 ? t('asv.link.uses.0') : createdWith.uses, mode: createdWith.auto ? t('asv.link.modeAuto') : t('asv.link.modeManual') })}</p>
-        <div class="seg sm" aria-label={t('asv.link.platform')}>
-          <button type="button" aria-pressed={platform === 'linux'} onclick={() => (platform = 'linux')}>Linux</button>
-          <button type="button" aria-pressed={platform === 'windows'} onclick={() => (platform = 'windows')}>Windows</button>
-        </div>
-        {#if platform === 'windows'}<p class="dim">{t('asv.link.winHint')}</p>{/if}
-        {#each commands as cmd (cmd.kind)}
-          <div class="mdl-stack">
-            <div class="row between"><b>{t(cmd.kind === 'external' ? 'asv.link.ext' : 'asv.link.loc')}</b><button class="btn sm" type="button" onclick={() => void copy(cmd)}>{t('st.common.copy')}</button></div>
-            <p class="dim">{t(cmd.kind === 'external' ? 'asv.link.extHint' : 'asv.link.locHint')}</p>
-            <pre class="json mono">{cmd.command}</pre>
-          </div>
-        {/each}
-        {#if platform === 'linux'}
-          <div class="row between"><button class="btn sm" type="button" onclick={() => (showScript = !showScript)}>{t(showScript ? 'asv.link.hideScript' : 'asv.link.showScript')}</button><span class="dim">{t('asv.link.scriptHint')}</span></div>
-          {#if showScript}<pre class="json mono">{scriptText}</pre>{/if}
-        {/if}
-        <p class="warnbox warn"><b>{t('asv.link.whyTitle')}</b> {t('asv.link.why')}</p>
-      </div>
+  <div class="asv-card">
+    <div class="asv-term">
+      <span class="asv-txt"><small>{t(created ? 'asv.link.leftLabel' : 'asv.link.willLast')}</small><b>{created ? (left > 0 ? (fmtClock(left) ?? fmtIn(left)) : t('asv.link.expired')) : t(`asv.link.ttl.${ttl}`)}</b></span>
+      <span class="grow"></span>
+      <Hint text={t('asv.link.onceHint')} side="left" />
     </div>
-  {/if}
+    <dl class="asv-dl">
+      <dt>{t('asv.link.servers')}</dt><dd>{created ? t('asv.link.usedOf', { n: used, max: shown.uses === 0 ? '∞' : shown.uses }) : shown.uses === 0 ? t('asv.link.uses.0') : shown.uses}</dd>
+      <dt>{t('asv.link.colMode')}</dt><dd>{t(shown.auto ? 'asv.link.modeAutoShort' : 'asv.link.byYou')}</dd>
+      <dt>{t('asv.link.colGroup')}</dt><dd>{folderName}</dd>
+      <dt>{t('asv.link.colNets')}</dt><dd class:mono={shown.nets.length > 0}>{shown.nets.length > 0 ? shown.nets.join(', ') : t('asv.link.netsAny')}</dd>
+    </dl>
+  </div>
 
-  <Fold title={t('asv.link.list')} meta={String(links.length)} bind:open={linksOpen}>
+  <div class="asv-group">
+    {#each WAYS as way (way.kind)}
+      {@const cmd = command(way.kind)}
+      <div title={t(way.who)}>
+        <span class="asv-tic"><Icon name={way.icon} size={17} /></span>
+        <span class="asv-txt"><b>{t(way.title)}</b><small>{!created ? t(way.who) : cmd ? t('asv.link.via', { host: cmd.host }) : t('asv.link.noAddress')}</small></span>
+        <button class="btn sm" class:primary={!created ? way.kind === 'external' : way.kind === first} type="button" disabled={!cmd || left <= 0} aria-label={t('asv.link.copyOf', { name: t(way.title) })} onclick={() => cmd && void copy(cmd)}><Icon name="copy" size={14} />{t('st.common.copy')}</button>
+      </div>
+    {/each}
+  </div>
+  <p class="asv-run dim">{t(platform === 'windows' ? 'asv.link.runWindows' : 'asv.link.runLinux')}{#if platform === 'windows'}<Hint text={t('asv.link.winHint')} side="left" />{/if}</p>
+
+  <div class="asv-block">
+    <div class="asv-head"><span class="asv-lbl">{t('asv.link.list')}</span></div>
     {#if links.length === 0}<p class="dim">{t('asv.link.listEmpty')}</p>
     {:else}
-      <div class="panel flush" style="margin:0"><table class="tbl compact">
-        <thead><tr><th>{t('asv.link.colLink')}</th><th>{t('asv.link.colCreated')}</th><th>{t('asv.link.colExpires')}</th><th>{t('asv.link.colUsed')}</th><th>{t('asv.link.colMode')}</th><th>{t('asv.link.colNets')}</th><th>{t('asv.link.colGroup')}</th><th></th></tr></thead>
-        <tbody>
-          {#each links as link (link.id)}
-            <tr>
-              <td class="mono">{link.label}</td>
-              <td>{fmtDateTime(link.created_at)}</td>
-              <td>{expiresText(link)}</td>
-              <td>{usedText(link)}{#each link.used as u (u.at + u.host)}<div class="dim">{u.host} · {fmtDateTime(u.at)}</div>{/each}</td>
-              <td>{t(link.auto_approve ? 'asv.link.modeAutoShort' : 'asv.link.modeManualShort')}</td>
-              <td class="mono">{link.networks.length > 0 ? link.networks.join(', ') : t('asv.link.netsAny')}</td>
-              <td>{link.group_name ?? '—'}</td>
-              <td class="r"><button class="btn sm" type="button" disabled={revoking[link.id]} onclick={() => void revoke(link)}>{t('asv.link.revoke')}</button></td>
-            </tr>
-          {/each}
-        </tbody>
-      </table></div>
+      <div class="asv-group">
+        {#each links as link (link.id)}
+          <div title={`${t('asv.link.colCreated')}: ${fmtDateTime(link.created_at)}`}>
+            <Icon name="link" size={14} />
+            <span class="asv-txt">
+              <b><span class="mono">{link.label}</span> · {expiresText(link)}</b>
+              <small title={link.used.map((u) => `${u.host} · ${fmtDateTime(u.at)}`).join('\n') || undefined}>{[usedText(link), t(link.auto_approve ? 'asv.link.modeAutoShort' : 'asv.link.modeManualShort'), link.networks.join(', '), link.group_name ?? '', link.used.map((u) => u.host).join(', ')].filter(Boolean).join(' · ')}</small>
+            </span>
+            <button class="btn sm icon danger" type="button" disabled={revoking[link.id]} title={t('asv.link.revoke')} aria-label={`${t('asv.link.revoke')} ${link.label}`} onclick={() => void revoke(link)}><Icon name="trash-2" size={14} /></button>
+          </div>
+        {/each}
+      </div>
     {/if}
-  </Fold>
-</div>
+  </div>
+</section>
