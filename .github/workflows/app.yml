@@ -1,8 +1,7 @@
 name: app
+# Not on a push to main: a release is the one run of release.yml. These checks are for pull requests and for a run by hand.
 on:
-  push:
-    branches: [main]
-    paths: ["app/**", ".github/workflows/app.yml", ".github/workflows/app-release.yml"]
+  workflow_dispatch:
   pull_request:
     paths: ["app/**", ".github/workflows/app.yml", ".github/workflows/app-release.yml"]
 

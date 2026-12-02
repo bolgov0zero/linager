@@ -12,9 +12,6 @@ on:
       version:
         type: string
         required: true
-  push:
-    branches: [main]
-    paths: ["agent/**", "cmd/**", "internal/**", "packaging/windows/**", ".github/workflows/windows.yml", "go.mod", "go.sum"]
   pull_request:
     paths: ["agent/**", "cmd/**", "internal/**", "packaging/windows/**", ".github/workflows/windows.yml", "go.mod", "go.sum"]
 

@@ -8,7 +8,6 @@
 A desktop application, an iPhone client, a server and a lightweight agent on every host: live metrics, terminal, files, services, apt, firewall, Docker, a remote screen (RDP and the Assistant for Windows and Linux), a Console view for many sessions at once, and signed self-updates.
 
 [![Release](https://img.shields.io/github/v/release/bolgov0zero/linager?style=flat-square&color=2f6fed)](https://github.com/bolgov0zero/linager/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/bolgov0zero/linager/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/bolgov0zero/linager/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/bolgov0zero/linager?style=flat-square)](LICENSE)
 [![Go](https://img.shields.io/github/go-mod/go-version/bolgov0zero/linager?style=flat-square)](go.mod)
 ![Platforms](https://img.shields.io/badge/Debian%2012%20%7C%2013%20%C2%B7%20Ubuntu%2022.04%20%7C%2024.04%20%7C%2026.04%20%C2%B7%20Windows%20agent-444?style=flat-square)
