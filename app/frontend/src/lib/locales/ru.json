@@ -3141,7 +3141,6 @@
   "keys.state.closed": "закрыты",
   "ssm.tags.create": "Создать тег «{name}»",
   "ssm.tags.keys": "↑↓ выбрать · Enter добавить · Esc закрыть",
-  "rows.tags": "Теги",
   "st.upd.srv.availableShort": "доступна",
   "st.upd.details": "Подробности",
   "st.upd.tab.cache": "Кэш",

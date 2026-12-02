@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -278,7 +279,7 @@ func (u *Updater) fetchTag(ctx context.Context, url, etag string) (*http.Respons
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
-	if u.Token != nil && url == u.API {
+	if u.Token != nil && (url == u.API || url == u.latestURL()) {
 		if tok := u.Token(); tok != "" {
 			req.Header.Set("Authorization", "Bearer "+tok)
 		}
@@ -314,32 +315,42 @@ type releasesCache struct {
 	Body []byte `json:"body"`
 }
 
-func (u *Updater) cachePath() string { return filepath.Join(u.Dir, "releases-cache.json") }
-
-func (u *Updater) loadCache() releasesCache {
+func (u *Updater) loadCache(name string) releasesCache {
 	var c releasesCache
-	if b, err := os.ReadFile(u.cachePath()); err == nil { //nolint:gosec // the application's own file
+	if b, err := os.ReadFile(filepath.Join(u.Dir, name)); err == nil { //nolint:gosec // the application's own file
 		_ = json.Unmarshal(b, &c)
 	}
 	return c
 }
 
-func (u *Updater) saveCache(c releasesCache) {
+func (u *Updater) saveCache(name string, c releasesCache) {
 	if err := os.MkdirAll(u.Dir, 0o700); err != nil {
 		return
 	}
 	if b, err := json.Marshal(c); err == nil {
-		_ = os.WriteFile(u.cachePath(), b, 0o600)
+		_ = os.WriteFile(filepath.Join(u.Dir, name), b, 0o600)
 	}
 }
 
-// listBody reads the list of releases; a "not modified" answer gives the cached list.
-func (u *Updater) listBody(ctx context.Context) ([]byte, error) {
-	c := u.loadCache()
+// latestURL is the address of the newest stable release, beside the list ("…/releases" has "…/releases/latest"); empty when
+// the list is not of that shape.
+func (u *Updater) latestURL() string {
+	pu, err := neturl.Parse(u.API)
+	if err != nil || !strings.HasSuffix(pu.Path, "/releases") {
+		return ""
+	}
+	pu.Path += "/latest"
+	pu.RawPath, pu.RawQuery = "", ""
+	return pu.String()
+}
+
+// cachedBody reads an answer of the release API; a "not modified" answer gives the cached one.
+func (u *Updater) cachedBody(ctx context.Context, url, name string) ([]byte, error) {
+	c := u.loadCache(name)
 	if len(c.Body) == 0 {
 		c.ETag = ""
 	}
-	resp, err := u.fetchTag(ctx, u.API, c.ETag)
+	resp, err := u.fetchTag(ctx, url, c.ETag)
 	if err != nil {
 		return nil, err
 	}
@@ -355,19 +366,24 @@ func (u *Updater) listBody(ctx context.Context) ([]byte, error) {
 		return nil, errors.New("answer too big")
 	}
 	if tag := resp.Header.Get("ETag"); tag != "" {
-		u.saveCache(releasesCache{ETag: tag, Body: b})
+		u.saveCache(name, releasesCache{ETag: tag, Body: b})
 	}
 	return b, nil
 }
 
+// releases is the list of releases, with the newest stable one added when the list does not have it: GitHub has kept a
+// published release out of its list for hours while its "latest" address already answered with it.
 func (u *Updater) releases(ctx context.Context) ([]Release, error) {
-	b, err := u.listBody(ctx)
+	b, err := u.cachedBody(ctx, u.API, "releases-cache.json")
 	if err != nil {
 		return nil, err
 	}
 	var raw []ghRelease
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return nil, err
+	}
+	if l, ok := u.latest(ctx); ok && !slices.ContainsFunc(raw, func(g ghRelease) bool { return g.Tag == l.Tag }) {
+		raw = append(raw, l)
 	}
 	var out []Release
 	for _, g := range raw {
@@ -381,6 +397,24 @@ func (u *Updater) releases(ctx context.Context) ([]Release, error) {
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// latest is the newest stable release as GitHub names it. It is only an addition to the list: when it cannot be read (there
+// is no stable release, the request is refused) the list stands as it is.
+func (u *Updater) latest(ctx context.Context) (ghRelease, bool) {
+	url := u.latestURL()
+	if url == "" {
+		return ghRelease{}, false
+	}
+	b, err := u.cachedBody(ctx, url, "latest-cache.json")
+	if err != nil {
+		return ghRelease{}, false
+	}
+	var g ghRelease
+	if err := json.Unmarshal(b, &g); err != nil || g.Tag == "" {
+		return ghRelease{}, false
+	}
+	return g, true
 }
 
 // verifiedManifest reads the manifest of a release and checks the signature and that it is the manifest of this very release.

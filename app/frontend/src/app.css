@@ -39,7 +39,7 @@ button{cursor:pointer;padding:0}
 .topbar{display:flex;align-items:center;gap:12px;padding:0 14px;height:var(--top-h);border-bottom:1px solid var(--border);background:var(--top-bg);backdrop-filter:blur(12px);flex:none;position:relative;z-index:5}
 .brand{display:flex;align-items:center;gap:9px}
 .brand b{font-size:15px;font-weight:650;letter-spacing:-.02em}
-.logo{width:26px;height:26px;flex:none;display:block;image-rendering:pixelated} /* the current Linager logo (icon.svg), not a drawn mark */
+.logo{width:28px;height:28px;flex:none;display:block;image-rendering:pixelated} /* the current Linager logo (icon.svg), not a drawn mark; its grid is 14, so the size is a multiple of 14, else the pixels come out uneven */
 .nav-tabs{margin-left:14px;background:transparent;border-color:transparent;padding:0;gap:2px}
 .nav-tabs button{height:30px;padding:0 11px}
 .nav-tabs button.on{background:var(--hover);color:var(--text);box-shadow:none}
@@ -112,6 +112,8 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .sa{fill:color-mix(in srgb,var(--sc,var(--accent)) 14%,transparent);stroke:none}
 .sl{fill:none;stroke:var(--sc,var(--accent));stroke-width:1.4;stroke-linejoin:round}
 .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 var(--gap)}
+/* one height for the whole bar: that of its small buttons (the search and the view switch are higher elsewhere) */
+.toolbar .field{height:var(--btn-sm)}.toolbar .seg{height:var(--btn-sm)}.toolbar .seg button{height:100%}
 
 /* cards */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-min),1fr));gap:var(--gap)}
@@ -143,18 +145,33 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .st-off .c-head h3{color:var(--text3)}
 .empty{display:grid;place-items:center;gap:8px;padding:50px 20px;color:var(--text3);text-align:center}
 .empty.big{flex:1;align-content:center}.empty.big h3{color:var(--text);font-size:15px;font-weight:600}.empty.big p{max-width:360px}
-/* compact cards */
-.mini-grid{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:8px}
-.card.mini{gap:7px;padding:9px 11px}
-.mini .c-head h3{font-size:13.5px}
-.mini-m{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.mini-m>div{display:grid;grid-template-columns:1fr auto;gap:2px 4px;align-items:baseline}
-.mini-m small{color:var(--text3);font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}
-.mini-m b{font:500 12px var(--mono);text-align:right}
-.mini-m .bar{grid-column:1/3;height:3px}
-.mini-f{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:22px}
-.mini-f .mono{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.warnt{color:var(--warn-t)}
-.mini-f .acts{gap:0;margin-right:-4px}
+/* compact cards: the name, the badges with the address and the state with the buttons at the left, three rings at the right */
+.mini-grid{grid-template-columns:repeat(auto-fill,minmax(min(392px,100%),1fr));gap:8px}
+.card.mini{flex-direction:row;align-items:center;gap:12px;padding:9px 12px}
+.card.mini::before{content:none}
+.card.mini:hover{z-index:2}
+.card.mini.st-warn{border-color:color-mix(in srgb,var(--warn) 34%,var(--border))}
+.card.mini.st-crit{border-color:color-mix(in srgb,var(--crit) 44%,var(--border))}
+.mini-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mini-t{display:flex;align-items:center;gap:10px;height:18px;padding-left:3px}
+.mini-t h3{min-width:0;font-size:13px;font-weight:700;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-l{display:flex;align-items:center;gap:8px;height:22px;min-width:0}
+.mini-bdg{display:flex;align-items:center;gap:3px;flex:none}
+.mini .os{margin:0}
+.mini-ip{min-width:0;font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .acts{gap:2px;margin-left:auto;flex:none}
+.mini-rings{display:flex;gap:8px;flex:none}
+.mini-ring{display:flex;flex-direction:column;align-items:center;gap:3px;width:44px}
+.mini-ring small{font-size:10px;line-height:12px;color:var(--text3);white-space:nowrap}
+.mini-rg{position:relative;display:grid;place-items:center;width:44px;height:44px}
+.mini-rg svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.mini-rg circle{fill:none;stroke-width:4}
+.mini-rg .tr{stroke:var(--track)}
+.mini-rg .fl{stroke:var(--fill);stroke-linecap:round}
+.mini-rg b{position:relative;font:700 12px/1 var(--mono);color:var(--text)}
+.mini-ring.lv-warn b{color:var(--warn-t)}.mini-ring.lv-crit b{color:var(--crit-t)}
+.card.mini.st-off .mini-t h3,.card.mini.st-off .mini-bdg,.card.mini.st-off .mini-ip,.card.mini.st-off .mini-rings{opacity:.55}
+.warnt{color:var(--warn-t)}
 /* The chips of the compact card (updates, Docker images, reboot, failures): small, one row, they fold into "+N" */
 .mchips{display:flex;align-items:center;gap:3px;min-width:0;overflow:hidden}.mchips .mono{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mchip{flex:none;display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 4px;border-radius:5px;font:500 11px var(--mono);white-space:nowrap}
@@ -229,7 +246,6 @@ input{cursor:text}
 /* a badge in a table looks as it does on a card: its icon takes the colour of the badge and sits in its flow */
 .tbl .mchip .ic,.tbl .badge .ic,.tbl .tb .ic{display:block;margin:0;vertical-align:baseline;color:inherit}
 .tbl .rtile .ic{display:block;margin:0;vertical-align:baseline}
-.tbl.rows .os{display:inline-block;height:18px;line-height:16px;vertical-align:middle;margin-left:2px}
 .btn.logout:hover{background:var(--crit-s);border-color:color-mix(in srgb,var(--crit) 45%,transparent);color:var(--crit-t)}
 /* an icon button is 26 px with a 1 px border: an icon of an even size sits exactly in the middle (15 px was half a pixel off) */
 .btn.icon .ic{margin:0}
@@ -684,7 +700,7 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .mdl-stack .err{overflow-wrap:anywhere}
 .win-pane{display:flex}.win-pane>.asst-pane{flex:1;min-width:0}
 .tbl td.nw{white-space:nowrap}
-.tbl.rows th,.tbl.rows td{padding-left:9px;padding-right:9px}.tbl.rows .m{min-width:64px;gap:6px}.tbl.rows .m b{width:30px}
+.tbl.rows th,.tbl.rows td{padding-left:9px;padding-right:9px}
 /* server page: Disk */
 .disk{display:flex;flex-direction:column;gap:12px;min-width:0}.disk .panel{margin:0}.disk .sub{text-transform:none;letter-spacing:0;margin-left:6px;font-weight:400}
 .disk .between{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.disk .row.end{justify-content:flex-end}
@@ -854,8 +870,6 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 /* a removable tag chip: the cross sits in the middle of the chip */
 .chip .btn.xs{width:18px;height:18px;margin:0 -6px 0 4px;border-radius:4px;flex:none}
 .chip{gap:0}
-/* the tags of a row of the dashboard are apart from each other */
-.tbl.rows .mchips{overflow:visible;gap:4px}
 /* the full screen of the remote desktop and of the Assistant: the picture takes the window, the buttons are an island over it */
 .asst-pane.fs{position:fixed;inset:0;z-index:200;background:#000}
 .asst-pane.fs .asst-box{position:absolute;inset:0}
@@ -978,10 +992,8 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 @supports (text-box: trim-both cap alphabetic){.tb-l i{text-box:trim-both cap alphabetic}}
 .tb-n{display:block;height:16px;line-height:16px;padding:0 7px;font-size:11px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .12s .06s}
 .tb:hover{z-index:6}.tb:hover .tb-i{max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.35)}.tb:hover .tb-l{opacity:0}.tb:hover .tb-n{opacity:1}
-.tb-more .tb-l{font:600 10px var(--mono)}.tb-more .tb-i{background:var(--surface);border-color:var(--border-h);color:var(--text2)}
+.tb-more .tb-l{font:600 10px var(--mono)}.tb-more .tb-i{background:color-mix(in srgb,var(--text) 8%,var(--surface));border-color:var(--border-hh);color:var(--text2)}
 .c-foot .up{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c-foot .tbs{margin:0 6px 0 auto}
-.mini-f .mchips{flex:1}.mini-f .tbs{margin-left:2px}
-.tbl.rows .tbs{display:flex}
 /* the list of the tag field */
 .tp-pop{overflow:auto}.pop.tp-pop button{height:32px;padding:0 8px;border-radius:7px}.pop.tp-pop button.act{background:var(--hover)}
 .tp-pop kbd{font:500 10.5px var(--mono);color:var(--text2);border:1px solid var(--border-h);border-radius:4px;padding:1px 5px}
@@ -1431,3 +1443,43 @@ body.side-dragging iframe{pointer-events:none}
 .in-dlg>.panel{display:grid;gap:12px}.in-dlg>.panel>*{margin:0}.in-dlg .f2h h4{display:none}.in-dlg .row{flex-wrap:wrap}
 /* "Done" is a check, nowhere a word */
 .btn.done-btn{justify-content:center;min-width:56px}
+
+/* ---- the rows of the dashboard. A class of their own: ".tbl.rows" is the table of the lists on the page of a server, with fixed columns,
+   which cut the names of the servers here ---- */
+.tbl.dlist th,.tbl.dlist td{padding-left:7px;padding-right:7px;white-space:nowrap}
+.tbl.dlist th:first-child,.tbl.dlist td:first-child{padding-left:14px}
+.tbl.dlist th:last-child,.tbl.dlist td:last-child{padding-right:14px}
+.tbl.dlist th.sortable{padding-left:0;padding-right:0}
+.tbl.dlist th.sortable button{padding-left:7px;padding-right:7px}
+.tbl.dlist th.c-name button{padding-left:33px}
+.tbl.dlist td{height:40px;padding-top:5px;padding-bottom:5px}
+/* the shares of the free width; "1%" is a column as wide as its widest value */
+.dlist .c-name{width:20%}.dlist .c-os{width:14%}.dlist .c-m{width:13%}
+.dlist .c-ip,.dlist .c-state,.dlist .c-up,.dlist .c-acts{width:1%}
+.dl-who{display:flex;align-items:center;gap:6px}
+.dl-who .dot{margin:0 5px 0 0}
+.tbl.dlist td.c-name b{margin:0;font-weight:700}
+.dl-bdg{display:flex;align-items:center;gap:3px;flex:none}
+.dlist .os{margin:0}
+.dlist .mchips{overflow:visible;gap:4px;min-width:96px}
+.dlist .m{min-width:104px;gap:8px}
+.dlist .m b{width:34px}
+.dlist .m.lv-warn b{color:var(--warn-t)}.dlist .m.lv-crit b{color:var(--crit-t)}
+/* three places of 26 px (fewer when a module is not given to the user) */
+.dl-btns{display:grid;grid-auto-flow:column;grid-auto-columns:26px;gap:4px;justify-content:end}
+.dlist tr.st-off td.c-name>*,.dlist tr.st-off td.c-ip,.dlist tr.st-off td.c-os,.dlist tr.st-off td.c-m>*{opacity:.55}
+/* in a narrow list the value of a meter stands over its bar */
+.dash-list{container-type:inline-size}
+@container (max-width:1320px){
+  .tbl.dlist th,.tbl.dlist td{padding-left:5px;padding-right:5px}
+  .tbl.dlist th:first-child,.tbl.dlist td:first-child{padding-left:12px}
+  .tbl.dlist th:last-child,.tbl.dlist td:last-child{padding-right:12px}
+  .tbl.dlist th.sortable button{padding-left:5px;padding-right:5px}
+  .tbl.dlist th.c-name button{padding-left:31px}
+  .dlist .c-m{width:1%}
+  .dlist .m{flex-direction:column-reverse;align-items:stretch;gap:4px;min-width:46px}
+  .dlist .m .bar{flex:none}
+  .tbl.dlist .m b{width:auto;text-align:left;line-height:15px}
+  /* arranging the servers needs the room for the buttons of a row: the loads, the uptime and the connections step aside */
+  .tbl.dlist.editing .c-m,.tbl.dlist.editing .c-up,.tbl.dlist.editing .c-acts{display:none}
+}

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.1
+
+- Change (desktop application): **the compact cards were redone**: CPU, RAM and disk are three rings at the right of the card; the name has a line of its own, with the badge of the system, the tags and the address under it, then the state and the connection buttons.
+- Change (desktop application): **the view "Rows" was redone**: the tags stand next to the badge of the system (their column is gone), the columns are as wide as their values and the connection buttons keep their places.
+- Fix (desktop application): **the view "Rows" cut the names of the servers** and hid the badge of the system: it took the fixed columns of the tables of a server page.
+- Fix (server and desktop application): **a new release is found even when GitHub's list of releases lags behind**: the latest release is asked for as well as the list. On the day of 1.11.0 the list did not have it while GitHub already named it the latest one.
+- Fix (desktop application): **the logo in the top bar and on the sign-in screens** came out uneven (its squares of different sizes) and unlike the launcher icon; it is now drawn at a multiple of its pixel grid.
+- Fix (desktop application): **the bar of the dashboard has one height**: the search and the view switch were higher than the buttons beside them.
+
 ## 1.11.0
 
 - Change (desktop application): **the window "Add server" was redone**: the ways at the left and two columns for each (mockup `docs/design/addserver.html`). Requests are a list with the picked one beside it; the code to compare is large and the key is typed into eight boxes; the address and the fingerprint for a manual install have copy buttons.

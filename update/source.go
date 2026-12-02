@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,7 +53,9 @@ type ghRelease struct {
 }
 
 type jsonSource struct {
-	url    string
+	url string
+	// latest is the address of the newest stable release beside the list (GitHub only; a mirror has none).
+	latest string
 	client *http.Client
 }
 
@@ -61,7 +64,8 @@ func GitHub(repo string) Source {
 	if repo == "" {
 		repo = DefaultRepo
 	}
-	return &jsonSource{url: "https://api.github.com/repos/" + repo + "/releases?per_page=30", client: &http.Client{Timeout: 30 * time.Second}}
+	api := "https://api.github.com/repos/" + repo + "/releases"
+	return &jsonSource{url: api + "?per_page=30", latest: api + "/latest", client: &http.Client{Timeout: 30 * time.Second}}
 }
 
 // URL returns a source reading a GitHub-shaped releases.json from base (a mirror or an offline server).
@@ -77,24 +81,38 @@ func NewSource(spec string) Source {
 	return GitHub(spec)
 }
 
-func (s *jsonSource) Releases(ctx context.Context) ([]Release, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
+// get reads one JSON answer of the release source into v.
+func (s *jsonSource) get(ctx context.Context, url string, v any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "linager-updater")
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("release list: %s", resp.Status)
+		return fmt.Errorf("release list: %s", resp.Status)
 	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(v)
+}
+
+// Releases lists the releases, with the newest stable one added when the list does not have it: GitHub has kept a published
+// release out of its list for hours while its "latest" address already answered with it.
+func (s *jsonSource) Releases(ctx context.Context) ([]Release, error) {
 	var raw []ghRelease
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&raw); err != nil {
+	if err := s.get(ctx, s.url, &raw); err != nil {
 		return nil, err
+	}
+	if s.latest != "" {
+		// only an addition: when it cannot be read, the list stands as it is
+		var l ghRelease
+		if err := s.get(ctx, s.latest, &l); err == nil && l.Tag != "" && !slices.ContainsFunc(raw, func(g ghRelease) bool { return g.Tag == l.Tag }) {
+			raw = append(raw, l)
+		}
 	}
 	out := make([]Release, 0, len(raw))
 	for _, g := range raw {

@@ -1,0 +1,462 @@
+<title>Режимы дашборда</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: prototype controls on top, under them the dashboard of the application in a window of a chosen width, scaled to the page.
+   Palette and sizes are the ones of app/frontend/src/app.css ("Milk" and "Graphite"). Server names and addresses are made up. */
+:root{
+  --sans:'Ubuntu',system-ui,sans-serif;--mono:'Ubuntu Mono',ui-monospace,Menlo,monospace;
+  --page:#e9e7e0;--bg:#f9f8f5;--bg2:#f2f1ec;--surface:#fff;--hover:rgba(36,35,31,.05);--border:#e6e3da;--border-h:#d8d4c8;--border-hh:#bab6aa;
+  --text:#24231f;--text2:#5b5951;--text3:#97948a;--accent:#2f6fed;--accent-t:#1d4fd8;--accent-soft:rgba(47,111,237,.11);--seg-on:#fff;
+  --ok:#139a64;--warn:#c9800a;--crit:#d93f3d;--ok-s:rgba(19,154,100,.1);--warn-s:rgba(201,128,10,.12);--crit-s:rgba(217,63,61,.1);--ok-t:#0e7a4f;--warn-t:#8f5600;--crit-t:#b42b29;
+  --input:#fff;--track:#eae7de;--off:#b3b9c4;--head:#f4f2ec;--shadow:0 1px 2px rgba(30,28,20,.05);--seg-sh:0 1px 2px rgba(30,28,20,.13);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --page:#101113;--bg:#1e2024;--bg2:#1a1c20;--surface:#24262b;--hover:rgba(255,255,255,.045);--border:#2b2d32;--border-h:#363940;--border-hh:#454951;
+  --text:#eceae8;--text2:#b2b2af;--text3:#7c7f86;--accent:#6f9cff;--accent-t:#6fa8ff;--accent-soft:rgba(111,156,255,.16);--seg-on:#2a2c31;
+  --ok:#34c98b;--warn:#f0a93b;--crit:#f2615f;--ok-s:rgba(52,201,139,.12);--warn-s:rgba(240,169,59,.13);--crit-s:rgba(242,97,95,.13);--ok-t:#5bd9a3;--warn-t:#f4bc63;--crit-t:#f78785;
+  --input:#191b1f;--track:#32353b;--off:#4d535e;--head:#24262b;--shadow:0 0 0 1px rgba(255,255,255,.012);--seg-sh:0 1px 2px rgba(0,0,0,.4);color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --page:#101113;--bg:#1e2024;--bg2:#1a1c20;--surface:#24262b;--hover:rgba(255,255,255,.045);--border:#2b2d32;--border-h:#363940;--border-hh:#454951;
+  --text:#eceae8;--text2:#b2b2af;--text3:#7c7f86;--accent:#6f9cff;--accent-t:#6fa8ff;--accent-soft:rgba(111,156,255,.16);--seg-on:#2a2c31;
+  --ok:#34c98b;--warn:#f0a93b;--crit:#f2615f;--ok-s:rgba(52,201,139,.12);--warn-s:rgba(240,169,59,.13);--crit-s:rgba(242,97,95,.13);--ok-t:#5bd9a3;--warn-t:#f4bc63;--crit-t:#f78785;
+  --input:#191b1f;--track:#32353b;--off:#4d535e;--head:#24262b;--shadow:0 0 0 1px rgba(255,255,255,.012);--seg-sh:0 1px 2px rgba(0,0,0,.4);color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--text);font:13px/1.45 var(--sans);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+svg.ic{flex:none;display:block}
+
+/* ---------- controls of the prototype ---------- */
+.proto{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-bottom:10px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-right:2px}
+.pc{height:28px;padding:0 11px;border:1px solid var(--border-h);border-radius:6px;background:var(--surface);color:var(--text2);font-weight:500;white-space:nowrap}
+.pc[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.about{margin:0 0 12px;max-width:78ch;color:var(--text2);min-height:38px}
+
+/* ---------- the window ---------- */
+#fit{overflow:hidden}
+.win{margin-inline:auto;background:var(--bg);border:1px solid var(--border-h);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.toolbar{display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border:1px solid var(--border-h);border-radius:6px;color:var(--text2);font-weight:500;font-size:12.5px}
+.chip em{font:normal 11.5px var(--mono);opacity:.6}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.grow{flex:1}
+.field{display:flex;align-items:center;gap:7px;height:26px;width:220px;padding:0 10px;border:1px solid var(--border-h);border-radius:6px;background:var(--input);color:var(--text3);font-size:12.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--border-h);border-radius:6px;background:var(--surface);font-weight:500;font-size:12px;white-space:nowrap}
+.btn:hover{background:var(--hover);border-color:var(--border-hh)}
+.sort{display:flex;align-items:center;gap:6px;color:var(--text3);font-size:12px}
+.sort select{height:26px;padding:0 6px;border:1px solid var(--border-h);border-radius:6px;background:var(--surface);color:var(--text);font-size:12px;font-weight:500}
+.seg{display:flex;gap:2px;height:26px;padding:2px;background:var(--bg2);border:1px solid var(--border);border-radius:6px}
+.seg span{display:flex;align-items:center;padding:0 9px;border-radius:4px;color:var(--text2)}
+.seg span.on{background:var(--seg-on);color:var(--text);box-shadow:var(--seg-sh)}
+
+/* ---------- the list: one grid, every row takes its columns, so a column is as wide as its widest value ---------- */
+.list{display:grid;column-gap:14px;align-content:start}
+.row,.hd{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;white-space:nowrap}
+.row>*,.hd>*{min-width:0}
+.hd{height:32px;padding:0 14px;font-size:11.5px;font-weight:500;color:var(--text3)}
+.hd>span{display:flex;align-items:center;gap:6px}
+.hd button{display:inline-flex;align-items:center;gap:3px;color:inherit;font:inherit;height:100%;white-space:nowrap}
+.hd button:hover,.hd button.on{color:var(--text)}
+.hd button.on .ic{color:var(--accent-t)}
+.hd i{font-style:normal;opacity:.5}
+
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.dot.warn{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 20%,transparent)}
+.dot.crit{background:var(--crit);box-shadow:0 0 0 3px color-mix(in srgb,var(--crit) 22%,transparent)}
+.dot.off{background:var(--off);box-shadow:none}
+.who{display:flex;align-items:center;gap:11px}
+.who .txt{display:flex;flex-direction:column;gap:2px}
+.nm{display:flex;align-items:center;gap:6px;height:18px}
+.nm b{font-weight:700;font-size:12.5px}
+.sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);line-height:16px}
+.sub .mono{color:var(--text2)}
+.sub i{font-style:normal;opacity:.6}
+
+.os{flex:none;width:18px;height:18px;border-radius:4px;font:700 10px/16px var(--mono);text-align:center;color:var(--ok-t);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.os.w{color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+/* the tags stand right after the badge of the system, as one group; the name of a tag slides out over what follows */
+.bdg{display:flex;align-items:center;gap:3px;flex:none}
+.tbs{display:flex;align-items:center;gap:3px;flex:none}
+.tb{position:relative;flex:none;width:18px;height:18px}
+.tb-i{position:absolute;left:0;top:0;height:18px;width:max-content;max-width:18px;overflow:hidden;border-radius:4px;border:1px solid color-mix(in srgb,var(--tg) 38%,transparent);background:color-mix(in srgb,var(--tg) 18%,var(--surface));color:color-mix(in srgb,var(--tg) 55%,var(--text));transition:max-width .18s ease,box-shadow .18s}
+.tb-l{position:absolute;left:0;top:0;width:16px;height:16px;display:grid;place-items:center;font:700 10px/1 var(--mono);transition:opacity .1s}
+.tb-n{display:block;height:16px;line-height:16px;padding:0 7px;font-size:11px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .12s .06s}
+.tb:hover{z-index:6}.tb:hover .tb-i{max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.35)}.tb:hover .tb-l{opacity:0}.tb:hover .tb-n{opacity:1}
+.red{--tg:#e5484d}.green{--tg:#3fa356}.blue{--tg:#3b6fe6}.amber{--tg:#e5a00d}.teal{--tg:#0e9aa7}.gray{--tg:#8a919d}
+
+.v-ok{--fill:var(--accent);--vt:var(--text)}.v-warn{--fill:var(--warn);--vt:var(--warn-t)}.v-crit{--fill:var(--crit);--vt:var(--crit-t)}
+.bar{display:block;height:4px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar u{display:block;height:100%;border-radius:inherit;background:var(--fill);min-width:0}
+.m{display:flex;align-items:center;gap:8px}
+.m .bar{flex:1;min-width:36px}
+.m b{width:34px;text-align:right;font:400 12px var(--mono);color:var(--vt);flex:none}
+.m.stack{flex-direction:column;align-items:stretch;gap:4px}
+.m.stack .bar{flex:none}
+.m.stack b{width:auto;text-align:left;line-height:15px;font-size:12.5px}
+.m .lb{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.m .lb small{font-size:11px;color:var(--text3);letter-spacing:.02em}
+.none{color:var(--text3)}
+
+.chips{display:flex;align-items:center;gap:4px}
+.mc{display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 5px;border-radius:5px;font:400 11px var(--mono);white-space:nowrap}
+.mc.w{font-family:var(--sans);font-size:11.5px;font-weight:500;padding:0 6px}
+.t-info{color:var(--accent-t);background:var(--accent-soft)}.t-warn{color:var(--warn-t);background:var(--warn-s)}.t-crit{color:var(--crit-t);background:var(--crit-s)}.t-ok{color:var(--ok-t);background:var(--ok-s)}.t-mute{color:var(--text2);background:var(--hover)}
+.up{font-size:12px;color:var(--text3)}
+/* three places, always in the same order: a server without desktop or Assistant keeps its place empty */
+.acts{display:grid;grid-template-columns:repeat(3,26px);gap:4px}
+.act{width:26px;height:26px;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:6px;color:var(--text2)}
+.act:hover{background:var(--hover);border-color:var(--border-hh);color:var(--text)}
+.act:disabled{opacity:.3;pointer-events:none}
+.row.off .who,.row.off .cell{opacity:.55}
+.row{cursor:default}
+
+/* ---------- A and B: a table in one panel ---------- */
+.list.tbl{background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+.tbl .hd{border-bottom:1px solid var(--border);background:var(--head);border-radius:7px 7px 0 0}
+.tbl .row{padding:0 14px;border-top:1px solid var(--border)}
+.tbl .hd+.row{border-top:0}
+.tbl .row:hover{background:var(--hover)}
+.a .row{height:40px}
+.b .row{height:52px}
+.a.list{grid-template-columns:minmax(max-content,1.5fr) max-content minmax(max-content,1.1fr) repeat(3,minmax(104px,1fr)) minmax(100px,max-content) max-content max-content}
+.a.list.narrow{grid-template-columns:minmax(max-content,1.5fr) max-content minmax(max-content,1.1fr) repeat(3,44px) minmax(100px,max-content) max-content max-content;column-gap:10px}
+.b.list{grid-template-columns:minmax(max-content,1.7fr) repeat(3,minmax(90px,1fr)) minmax(100px,max-content) max-content max-content;column-gap:22px}
+.b.list.narrow{column-gap:16px}
+
+/* ---------- C: a card for each server, the columns still line up ---------- */
+.c.list{grid-template-columns:minmax(max-content,1.6fr) repeat(3,minmax(104px,1fr)) minmax(max-content,.6fr) max-content;column-gap:24px;row-gap:6px}
+.c.list.narrow{column-gap:18px}
+.c .row{height:60px;padding:0 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+.c .row:hover{border-color:var(--border-hh)}
+.c .row.warn{border-color:color-mix(in srgb,var(--warn) 34%,var(--border))}
+.c .row.crit{border-color:color-mix(in srgb,var(--crit) 44%,var(--border))}
+.c .state{display:flex;flex-direction:column;gap:3px}
+.c .state .up{line-height:15px;font-size:11.5px}
+
+/* ---------- the mode "Cards" ---------- */
+.list.cards{grid-template-columns:repeat(auto-fill,minmax(var(--cw),1fr));gap:8px}
+.k0{--cw:212px}.k1{--cw:392px}.k2{--cw:350px}.k3{--cw:232px}.k4{--cw:280px}
+.card{position:relative;min-width:0;display:flex;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+.card:hover{border-color:var(--border-hh);z-index:2}
+.card.warn{border-color:color-mix(in srgb,var(--warn) 34%,var(--border))}
+.card.crit{border-color:color-mix(in srgb,var(--crit) 44%,var(--border))}
+.card.off .dim-off{opacity:.55}
+.k0 .card{flex-direction:column}
+/* the parts the new cards share: the name on a line of its own (never cut), one line of badges, state and buttons */
+.tl{display:flex;align-items:center;gap:10px;height:18px;white-space:nowrap}
+.tl b{font-weight:700;font-size:13px}
+.ln{display:flex;align-items:center;gap:8px;height:22px;white-space:nowrap}
+.ln .end{margin-left:auto}
+.ip{font-size:11.5px;color:var(--text3)}
+.btns{display:flex;gap:2px;flex:none}
+.btns .act{width:22px;height:22px;border-color:transparent}
+.btns .act:hover{border-color:var(--border-hh)}
+/* where there is no room for the buttons, they take the place of the state while the pointer or the focus is on the card */
+.swap .btns{display:none}
+.card:hover .swap .btns,.card:focus-within .swap .btns{display:flex}
+.card:hover .swap .state1,.card:focus-within .swap .state1{display:none}
+
+/* a ring: the share of the circle is the load, the colour is its level */
+.rg{position:relative;flex:none;display:grid;place-items:center}
+.rg svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.rg circle{fill:none}
+.rg .tr{stroke:var(--track)}
+.rg .fl{stroke:var(--fill);stroke-linecap:round}
+.rg .in{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1}
+.rg b{font:700 12px/1 var(--mono);color:var(--vt)}
+.rg small{font-size:9px;line-height:1;color:var(--text3);white-space:nowrap}
+
+/* 1 · three rings at the right */
+.k1 .card{align-items:center;gap:12px;padding:9px 12px}
+.k1 .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.k1 .col .ln:first-of-type{height:18px}
+.k1 .trio{display:flex;gap:8px}
+.cap1{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cap1>small{font-size:10px;line-height:12px;color:var(--text3)}
+
+/* 2 · one ring inside another: CPU outside, then RAM, the disk in the middle */
+.k2 .card{align-items:center;gap:12px;padding:9px 8px 9px 12px}
+.k2 .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.k2 .ln{height:18px}
+.leg{display:flex;gap:10px;font-size:11px;line-height:16px;color:var(--text3);white-space:nowrap}
+.leg b{font:700 11.5px var(--mono);color:var(--vt);margin-left:3px}
+.k2 .btns{flex-direction:column;width:22px;height:70px}
+
+/* 3 · three rings under the name */
+.k3 .card{flex-direction:column;gap:8px;padding:10px 11px}
+.k3 .trio{display:flex;justify-content:space-between;padding:0 6px}
+
+/* 4 · one ring with the highest of the three */
+.k4 .card{align-items:center;gap:11px;padding:9px 12px}
+.k4 .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+
+/* the cards as they are now, to compare with */
+.k0 .card{gap:7px;padding:9px 11px}
+.k0 .h0{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.k0 .h0 b{font-size:13.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.k0 .h0 .os{margin-left:auto}
+.k0 .m0{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.k0 .m0>div{display:grid;grid-template-columns:1fr auto;gap:2px 4px;align-items:baseline}
+.k0 .m0 small{color:var(--text3);font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}
+.k0 .m0 b{font:400 12px var(--mono);text-align:right}
+.k0 .m0 .bar{grid-column:1/3;height:3px}
+.k0 .f0{display:flex;align-items:center;gap:6px;min-height:22px;white-space:nowrap}
+.k0 .f0 .grow{display:flex;gap:3px;min-width:0;overflow:hidden}
+.k0 .f0 .mono{font-size:11px;color:var(--text3)}
+.k0 .f0 .a0{display:flex;margin-right:-4px}
+.k0 .f0 .act{width:22px;height:22px;border-color:transparent}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="proto">
+  <div class="grp"><span class="cap">Режим</span>
+    <button type="button" class="pc" data-m="cards" aria-pressed="true">Карточки</button>
+    <button type="button" class="pc" data-m="rows" aria-pressed="false">Строки</button>
+  </div>
+  <div class="grp" data-g="cards"><span class="cap">Вариант</span>
+    <button type="button" class="pc" data-v="k1">1 · Кольца в ряд</button>
+    <button type="button" class="pc" data-v="k2">2 · Тройное кольцо</button>
+    <button type="button" class="pc" data-v="k3">3 · Под именем</button>
+    <button type="button" class="pc" data-v="k4">4 · Одно кольцо</button>
+    <button type="button" class="pc" data-v="k0">Сейчас</button>
+  </div>
+  <div class="grp" data-g="rows" hidden><span class="cap">Вариант</span>
+    <button type="button" class="pc" data-v="a">A · Столбцы (выбран)</button>
+    <button type="button" class="pc" data-v="b">B · Две строки</button>
+    <button type="button" class="pc" data-v="c">C · Блоки</button>
+  </div>
+  <div class="grp"><span class="cap">Окно</span>
+    <button type="button" class="pc" data-w="auto" aria-pressed="true">По странице</button>
+    <button type="button" class="pc" data-w="1100" aria-pressed="false">1100</button>
+    <button type="button" class="pc" data-w="1700" aria-pressed="false">1700</button>
+  </div>
+  <div class="grp"><span class="cap">Тема</span>
+    <button type="button" class="pc" data-t="light" aria-pressed="false">Молоко</button>
+    <button type="button" class="pc" data-t="dark" aria-pressed="false">Графит</button>
+  </div>
+</div>
+<p class="about" id="about"></p>
+<div id="fit"><div class="win" id="win">
+  <div class="toolbar">
+    <span class="chip on">Все <em>7</em></span><span class="chip">Проблемные <em>2</em></span><span class="chip">Offline <em>1</em></span>
+    <span class="grow"></span>
+    <span class="sort" id="sortbox" hidden><label for="sortsel">Порядок</label><select id="sortsel"><option value="name">по имени</option><option value="ip">по IP</option><option value="os">по системе</option><option value="cpu">по CPU</option><option value="mem">по RAM</option><option value="disk">по диску</option><option value="state">по состоянию</option><option value="up">по uptime</option></select></span>
+    <span class="field" data-i="search">Поиск по имени или IP</span>
+    <span class="btn" data-i="pencil">Редактировать</span>
+    <span class="btn" data-i="plus">Добавить сервер</span>
+    <span class="seg"><span data-i="layers" data-s="cards"></span><span data-i="rows" data-s="rows"></span></span>
+  </div>
+  <div class="list" id="list"></div>
+</div></div>
+
+<script>
+const I = {
+  terminal:'<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  monitor:'<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  buoy:'<circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/>',
+  updates:'<circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>',
+  reboot:'<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" x2="12" y1="2" y2="12"/>',
+  failed:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  images:'<path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/>',
+  agent:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+  up:'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  down:'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  rows:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 9H3"/><path d="M21 15H3"/>'
+};
+const ic = (n, s = 14) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+const TAG = { D:['Dev','red'], P:['Prod','green'], B:['Backup','blue'], M:['Monitoring','amber'], V:['VPN','teal'], S:['Storage','gray'] };
+const S = [
+  { n:'devops-win', os:'Windows 10 Pro', w:1, ip:'10.0.1.101', tags:'D', cpu:0, mem:58, disk:59, up:[4*60+1,'4ч 1м'], chips:[['updates',1,'info']], rdp:1, asst:1 },
+  { n:'devops-runner', os:'Ubuntu 26.04.1 LTS', ip:'10.0.1.102', tags:'D', cpu:0, mem:35, disk:41, up:[12*1440+780,'12д 13ч'], chips:[['updates',4,'info']], asst:1 },
+  { n:'lscode', os:'Debian 13', ip:'10.0.1.20', tags:'', cpu:10, mem:3, disk:44, up:[3*1440+600,'3д 10ч'], chips:[] },
+  { n:'db-main', os:'Debian 12', ip:'10.0.1.5', tags:'PB', cpu:82, mem:88, disk:93, up:[128*1440+240,'128д 4ч'], chips:[['failed',1,'crit'],['reboot',0,'warn'],['updates',12,'warn']] },
+  { n:'backup-storage-frankfurt-02', os:'Ubuntu 22.04.5 LTS', ip:'192.168.100.240', tags:'PBMVS', cpu:4, mem:21, disk:81, up:[41*1440+120,'41д 2ч'], chips:[['images',3,'info'],['agent',0,'warn']] },
+  { n:'terminal-server', os:'Windows Server 2025 Datacenter', w:1, ip:'10.0.1.140', tags:'P', cpu:35, mem:71, disk:52, up:[9*1440+360,'9д 6ч'], chips:[['reboot',0,'warn'],['updates',2,'info']], rdp:1, asst:1 },
+  { n:'edge-gw', os:'Debian 12', ip:'10.0.2.1', tags:'V', off:1, up:[-1,'2ч 15м назад'], chips:[] }
+];
+const TITLE = { failed:'служб упало', reboot:'нужна перезагрузка', updates:'обновлений', images:'образов', agent:'агент: есть обновление' };
+const ABOUT = {
+  a:'Та же таблица в одну строку на сервер (40 px). Отдельной колонки тегов нет, они рядом с бейджем ОС. Колонки по ширине содержимого, поэтому имя и система не обрезаются. В узком окне полоска переезжает под число.',
+  b:'Две строки на сервер (52 px): имя с бейджами, под ним IP и система. Колонок меньше, у CPU, RAM и диска больше места. Сортировка по IP и системе — в заголовке первой колонки.',
+  c:'Каждый сервер отдельным блоком (60 px): рамка подсвечена, если есть проблема, под состоянием — uptime. Заголовка таблицы нет, порядок выбирается в панели сверху.',
+  k1:'88 px. Слева имя, бейджи с IP, состояние с кнопками; справа три кольца с процентами. Всё видно сразу, но карточка широкая.',
+  k2:'92 px. Одно тройное кольцо: снаружи CPU, посередине RAM, внутри диск; числа в том же порядке строкой. Кнопки столбиком справа.',
+  k3:'130 px. Узкая, как нынешняя: три кольца с числами под именем. Кнопки появляются на месте состояния при наведении.',
+  k4:'66 px, самые низкие. Кольцо показывает самый высокий из трёх показателей и подписывает какой; все три — в подсказке кольца. Кнопки при наведении.',
+  k0:'Как сейчас в приложении: для сравнения. Длинное имя обрезается, бейдж ОС и теги разнесены по разным углам.'
+};
+const modeOf = v => v[0] === 'k' ? 'cards' : 'rows';
+
+let view = 'k1', width = 'auto', key = 'name', dir = 1;
+const last = { cards: 'k1', rows: 'a' };
+try { const v = localStorage.getItem('dash.v'); if (v && ABOUT[v]) view = v; } catch (e) {}
+
+const level = s => s.off ? 'off' : (s.cpu > 90 || s.mem > 92 || s.disk > 90) ? 'crit' : (s.cpu > 75 || s.mem > 85 || s.disk > 80 || s.chips.some(c => c[0] === 'reboot' || c[0] === 'failed' || (c[0] === 'updates' && c[1] >= 10))) ? 'warn' : '';
+const tone = v => v >= 90 ? 'crit' : v >= 75 ? 'warn' : 'ok';
+const ipNum = a => a.split('.').reduce((n, p) => n * 256 + +p, 0);
+const val = (s, k) => ({ name:s.n, ip:ipNum(s.ip), os:s.os.toLowerCase(), cpu:s.off ? -1 : s.cpu, mem:s.off ? -1 : s.mem, disk:s.off ? -1 : s.disk,
+  state:s.off ? 1 : -s.chips.reduce((a, c) => a + (c[2] === 'crit' ? 1e6 : c[2] === 'warn' ? 1e4 : 1) , 0), up:s.up[0] })[k];
+
+function tags(s, max) {
+  const all = [...s.tags];
+  const shown = all.length <= max ? all : all.slice(0, max - 1), rest = all.slice(shown.length);
+  const one = (letter, name, color) => `<span class="tb ${color}" role="img" aria-label="${name}"><span class="tb-i"><span class="tb-l">${letter}</span><span class="tb-n">${name}</span></span></span>`;
+  if (!all.length) return '';
+  return `<span class="tbs">${shown.map(t => one(t, ...TAG[t])).join('')}${rest.length ? one('+' + rest.length, rest.map(t => TAG[t][0]).join(', '), 'gray') : ''}</span>`;
+}
+const dot = s => `<span class="dot ${level(s)}"></span>`;
+const osBadge = s => `<span class="os${s.w ? ' w' : ''}" title="${s.w ? 'Windows' : 'Linux'}">${s.w ? 'W' : 'L'}</span>`;
+const nameLine = (s, max) => `<span class="nm"><b>${s.n}</b><span class="bdg">${osBadge(s)}${tags(s, max)}</span></span>`;
+const chip = ([id, n, t]) => `<span class="mc t-${t}" title="${TITLE[id]}${n ? ': ' + n : ''}">${ic(id, 11)}${n || ''}</span>`;
+const chips = s => `<span class="chips">${s.off ? '<span class="mc w t-mute">нет связи</span>' : s.chips.length ? s.chips.map(chip).join('') : '<span class="mc w t-ok">ОК</span>'}</span>`;
+/* `packed`: only the buttons there are, as the cards of today draw them */
+const actSlots = (s, packed) => {
+  const b = (on, icon, title) => on ? `<button type="button" class="act" title="${title}" aria-label="${title}: ${s.n}"${s.off ? ' disabled' : ''}>${ic(icon)}</button>` : packed ? '' : '<span></span>';
+  return b(1, 'terminal', 'Терминал') + b(s.rdp, 'monitor', 'Рабочий стол') + b(s.asst, 'buoy', 'Помощник');
+};
+const acts = (s, packed) => packed ? actSlots(s, true) : `<span class="acts">${actSlots(s)}</span>`;
+function meter(v, off, kind, label) {
+  if (off) return kind === 'label' ? `<span class="cell m stack"><span class="lb"><small>${label}</small><b class="none">—</b></span><span class="bar"></span></span>` : '<span class="cell none">—</span>';
+  const bar = `<span class="bar"><u style="width:${v}%"></u></span>`, num = `<b>${v}%</b>`;
+  if (kind === 'label') return `<span class="cell m stack v-${tone(v)}"><span class="lb"><small>${label}</small>${num}</span>${bar}</span>`;
+  if (kind === 'stack') return `<span class="cell m stack v-${tone(v)}">${num}${bar}</span>`;
+  return `<span class="cell m v-${tone(v)}">${bar}${num}</span>`;
+}
+const sorter = (k, label) => `<button type="button" data-k="${k}" class="${key === k ? 'on' : ''}">${label}${key === k ? ic(dir === 1 ? 'up' : 'down', 11) : ''}</button>`;
+
+const METRICS = [['cpu', 'CPU'], ['mem', 'RAM'], ['disk', 'Диск']];
+/* the circle of a ring of radius r around the centre c, with the arc of the value over its track */
+const circles = (c, r, w, v, off) => {
+  const len = 2 * Math.PI * r;
+  const arc = off || !v ? '' : `<circle class="fl v-${tone(v)}" cx="${c}" cy="${c}" r="${r}" stroke-width="${w}" stroke-dasharray="${(len * v / 100).toFixed(1)} ${len.toFixed(1)}"/>`;
+  return `<circle class="tr" cx="${c}" cy="${c}" r="${r}" stroke-width="${w}"/>${arc}`;
+};
+const ring = (size, w, v, off, inside, title) => `<span class="rg v-${off ? 'ok' : tone(v)}" style="width:${size}px;height:${size}px"${title ? ` title="${title}"` : ''}><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${circles(size / 2, (size - w) / 2, w, v, off)}</svg><span class="in">${inside}</span></span>`;
+const num = (v, off) => `<b${off ? ' class="none"' : ''}>${off ? '—' : v}</b>`;
+const title = (s, name) => `<div class="tl">${dot(s)}<b class="dim-off">${name || s.n}</b></div>`;
+const badges = (s, max) => `<span class="bdg dim-off">${osBadge(s)}${tags(s, max)}</span>`;
+/* what needs a look; a server with nothing to say shows its address, as the cards do now */
+const state = s => s.off || s.chips.length ? chips(s) : `<span class="mono ip">${s.ip}</span>`;
+const btns = s => `<span class="btns">${actSlots(s, true)}</span>`;
+const swap = (s, max) => `<div class="ln swap">${badges(s, max)}<span class="end state1">${state(s)}</span><span class="btns end">${actSlots(s, true)}</span></div>`;
+const all = s => s.off ? 'нет связи' : METRICS.map(([k, l]) => `${l} ${s[k]}%`).join(' · ');
+const CARD = {
+  k1: s => `<div class="col">${title(s)}<div class="ln">${badges(s, 3)}<span class="mono ip dim-off">${s.ip}</span></div><div class="ln">${chips(s)}<span class="end">${btns(s)}</span></div></div>
+    <div class="trio dim-off">${METRICS.map(([k, l]) => `<span class="cap1">${ring(44, 4, s[k], s.off, num(s[k], s.off))}<small>${l}</small></span>`).join('')}</div>`,
+  k2: s => `<span class="rg dim-off" style="width:72px;height:72px" title="${all(s)}"><svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">${METRICS.map(([k], i) => circles(36, 33 - i * 8, 6, s[k], s.off)).join('')}</svg></span>
+    <div class="col">${title(s)}<div class="ln">${badges(s, 3)}${state(s)}</div><div class="leg dim-off">${METRICS.map(([k, l]) => `<span class="v-${s.off ? 'ok' : tone(s[k])}">${l}<b${s.off ? ' class="none"' : ''}>${s.off ? '—' : s[k] + '%'}</b></span>`).join('')}</div></div>${btns(s)}`,
+  k3: s => `${title(s)}<div class="trio dim-off">${METRICS.map(([k, l]) => ring(52, 4, s[k], s.off, `${num(s[k], s.off)}<small>${l}</small>`)).join('')}</div>${swap(s, 3)}`,
+  k4: s => {
+    const [k, l] = METRICS.slice().sort((a, b) => (s[b[0]] || 0) - (s[a[0]] || 0))[0];
+    return `<span class="dim-off">${ring(46, 4, s[k], s.off, `${num(s[k], s.off)}<small>${s.off ? 'нет' : l}</small>`, all(s))}</span><div class="col">${title(s)}${swap(s, 3)}</div>`;
+  },
+  k0: s => {
+    const list = s.chips.slice(0, s.tags ? 2 : 3);
+    const left = s.off ? '<span class="mc w t-mute">нет связи</span>' : list.length ? list.map(chip).join('') + (s.chips.length > list.length ? `<span class="mc t-mute">+${s.chips.length - list.length}</span>` : '') : `<span class="mono">${s.ip}</span>`;
+    return `<div class="h0">${dot(s)}<b>${s.n}</b>${osBadge(s)}</div>
+      <div class="m0 dim-off">${METRICS.map(([k, l]) => `<div class="v-${s.off ? 'ok' : tone(s[k])}"><small>${l}</small><b>${s.off ? '—' : s[k]}</b><span class="bar">${s.off ? '' : `<u style="width:${s[k]}%"></u>`}</span></div>`).join('')}</div>
+      <div class="f0"><span class="grow">${left}</span>${tags(s, 2)}<span class="a0">${acts(s, true)}</span></div>`;
+  }
+};
+
+function render() {
+  const list = document.getElementById('list');
+  const win = document.getElementById('win');
+  if (modeOf(view) === 'cards') {
+    list.className = `list cards ${view}`;
+    list.innerHTML = S.slice().sort((a, b) => a.n.localeCompare(b.n)).map(s => `<article class="card ${level(s)}">${CARD[view](s)}</article>`).join('');
+    return;
+  }
+  const narrow = win.offsetWidth < 1360;
+  const max = narrow ? 3 : 4;
+  const rows = S.slice().sort((a, b) => {
+    const x = val(a, key), y = val(b, key);
+    return (typeof x === 'number' ? x - y : x.localeCompare(y, undefined, { numeric: true })) * dir || a.n.localeCompare(b.n);
+  });
+  list.className = `list ${view}${view === 'c' ? '' : ' tbl'}${narrow ? ' narrow' : ''}`;
+  let html = '';
+  if (view === 'a') {
+    const kind = narrow ? 'stack' : 'line';
+    html = `<div class="hd"><span style="padding-left:19px">${sorter('name', 'Сервер')}</span><span>${sorter('ip', 'IP')}</span><span>${sorter('os', 'Система')}</span><span>${sorter('cpu', 'CPU')}</span><span>${sorter('mem', 'RAM')}</span><span>${sorter('disk', 'Диск')}</span><span>${sorter('state', 'Состояние')}</span><span>${sorter('up', 'Uptime')}</span><span></span></div>`;
+    html += rows.map(s => `<div class="row${s.off ? ' off' : ''}"><span class="who">${dot(s)}${nameLine(s, max)}</span><span class="cell mono">${s.ip}</span><span class="cell">${s.os}</span>${meter(s.cpu, s.off, kind)}${meter(s.mem, s.off, kind)}${meter(s.disk, s.off, kind)}${chips(s)}<span class="up mono">${s.up[1]}</span>${acts(s)}</div>`).join('');
+  } else if (view === 'b') {
+    html = `<div class="hd"><span style="padding-left:19px">${sorter('name', 'Сервер')}<i>·</i>${sorter('ip', 'IP')}<i>·</i>${sorter('os', 'Система')}</span><span>${sorter('cpu', 'CPU')}</span><span>${sorter('mem', 'RAM')}</span><span>${sorter('disk', 'Диск')}</span><span>${sorter('state', 'Состояние')}</span><span>${sorter('up', 'Uptime')}</span><span></span></div>`;
+    html += rows.map(s => `<div class="row${s.off ? ' off' : ''}"><span class="who">${dot(s)}<span class="txt">${nameLine(s, max)}<span class="sub"><span class="mono">${s.ip}</span><i>·</i><span>${s.os}</span></span></span></span>${meter(s.cpu, s.off, 'stack')}${meter(s.mem, s.off, 'stack')}${meter(s.disk, s.off, 'stack')}${chips(s)}<span class="up mono">${s.up[1]}</span>${acts(s)}</div>`).join('');
+  } else {
+    html = rows.map(s => `<div class="row ${level(s)}"><span class="who">${dot(s)}<span class="txt">${nameLine(s, max)}<span class="sub"><span class="mono">${s.ip}</span><i>·</i><span>${s.os}</span></span></span></span>${meter(s.cpu, s.off, 'label', 'CPU')}${meter(s.mem, s.off, 'label', 'RAM')}${meter(s.disk, s.off, 'label', 'Диск')}<span class="state">${chips(s)}<span class="up">${s.off ? 'был ' + s.up[1] : 'работает ' + s.up[1]}</span></span>${acts(s)}</div>`).join('');
+  }
+  list.innerHTML = html;
+}
+
+function layout() {
+  const fit = document.getElementById('fit'), win = document.getElementById('win');
+  const room = fit.clientWidth;
+  const w = width === 'auto' ? Math.max(1100, room) : +width;
+  win.style.zoom = 1;
+  win.style.width = w + 'px';
+  render();
+  // a column never cuts its value: if the content needs more than the chosen width, the window grows and is scaled down
+  const need = Math.ceil(document.getElementById('list').scrollWidth) + 34;
+  const real = Math.max(w, need);
+  win.style.width = real + 'px';
+  win.style.zoom = Math.min(1, room / real);
+}
+
+function press(attr, value) {
+  document.querySelectorAll(`.pc[data-${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
+}
+function setView(v) {
+  view = v;
+  const mode = modeOf(v);
+  last[mode] = v;
+  press('v', v);
+  press('m', mode);
+  document.querySelectorAll('[data-g]').forEach(g => { g.hidden = g.dataset.g !== mode; });
+  document.querySelectorAll('[data-s]').forEach(el => el.classList.toggle('on', el.dataset.s === mode));
+  document.getElementById('about').textContent = ABOUT[v];
+  document.getElementById('sortbox').hidden = v !== 'c';
+  try { localStorage.setItem('dash.v', v); } catch (e) {}
+  layout();
+}
+const dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+
+document.querySelectorAll('[data-i]').forEach(el => el.insertAdjacentHTML('afterbegin', ic(el.dataset.i)));
+document.querySelector('.proto').addEventListener('click', e => {
+  const b = e.target.closest('.pc');
+  if (!b) return;
+  if (b.dataset.v) setView(b.dataset.v);
+  if (b.dataset.m) setView(last[b.dataset.m]);
+  if (b.dataset.w) { width = b.dataset.w; press('w', width); layout(); }
+  if (b.dataset.t) { document.documentElement.dataset.theme = b.dataset.t; press('t', b.dataset.t); }
+});
+document.getElementById('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  const k = b.dataset.k;
+  if (key === k) dir = -dir; else { key = k; dir = 1; }
+  document.getElementById('sortsel').value = key;
+  layout();
+});
+document.getElementById('sortsel').addEventListener('change', e => { key = e.target.value; dir = 1; layout(); });
+new MutationObserver(() => press('t', dark() ? 'dark' : 'light')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+press('t', dark() ? 'dark' : 'light');
+let seen = 0;
+addEventListener('resize', () => { if (innerWidth !== seen) { seen = innerWidth; layout(); } });
+setView(view);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+</script>

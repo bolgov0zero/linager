@@ -14,7 +14,8 @@ test('a badge in a table looks as it does on a card: the rule of the icons of a 
 });
 
 test('the badge of the system in the rows is a box of 18 px like the one of a card, not a stretched inline span', () => {
-  assert.match(css, /\.tbl\.rows \.os\{display:inline-block;height:18px/);
+  assert.match(css, /\.os\{[^}]*line-height:16px/);
+  assert.match(css, /\.dl-bdg\{display:flex;align-items:center/); // a flex item, so the box is not stretched
 });
 
 test('"no issues" is the badge OK', () => {

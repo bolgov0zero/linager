@@ -38,13 +38,13 @@ test('the tag field offers the tags that fit, the ones that start with the text 
   assert.deepEqual(pickerOptions([], ''), []);
 });
 
-test('the dashboard shows the badges: compact cards (2, and one chip less), rows (a column of 5)', () => {
+test('the dashboard shows the badges next to the badge of the system: compact cards (3), rows (4, no column of their own)', () => {
   const mini = src('./Mini.svelte');
-  assert.match(mini, /<TagBadges tags=\{card\.tag_items \?\? \[\]\} max=\{2\}/);
-  assert.match(mini, /visibleChips\(chipsOf\(card, agent\), \(card\.tag_items\?\.length \?\? 0\) > 0 \? 2 : 3\)/);
+  assert.match(mini, /class="os"[^\n]*\n\s*<TagBadges tags=\{card\.tag_items \?\? \[\]\} max=\{3\}/);
+  assert.match(mini, /visibleChips\(chipsOf\(card, agent\), 3\)/);
   const rows = src('./Rows.svelte');
-  assert.match(rows, /<TagBadges tags=\{c\.tag_items \?\? \[\]\} max=\{5\}/);
-  assert.match(rows, /rows\.tags/);
+  assert.match(rows, /class="os"[^\n]*\n\s*<TagBadges tags=\{c\.tag_items \?\? \[\]\} max=\{4\}/);
+  assert.doesNotMatch(rows, /rows\.tags/);
 });
 
 test('the settings of a server use the own tag list, not the browser one', () => {
@@ -58,10 +58,10 @@ test('the settings of a server use the own tag list, not the browser one', () =>
   assert.match(picker, /Escape/);
 });
 
-test('the locales have the texts of the tag list and of the column', async () => {
+test('the locales have the texts of the tag list', async () => {
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(src(`./locales/${l}.json`));
-    for (const k of ['ssm.tags.create', 'ssm.tags.keys', 'rows.tags']) assert.ok(j[k], `${l} ${k}`);
+    for (const k of ['ssm.tags.create', 'ssm.tags.keys']) assert.ok(j[k], `${l} ${k}`);
   }
 });
 

@@ -66,22 +66,21 @@
       return r * sort.dir || a.name.localeCompare(b.name);
     });
   });
-  const COLS: { k: Key; label: () => string }[] = [
-    { k: 'name', label: () => t('rows.server') }, { k: 'ip', label: () => 'IP' }, { k: 'os', label: () => t('rows.system') },
-    { k: 'cpu', label: () => t('card.cpu') }, { k: 'mem', label: () => t('card.ram') }, { k: 'disk', label: () => t('card.disk') },
-    { k: 'state', label: () => t('rows.state') }, { k: 'uptime', label: () => 'Uptime' },
+  const COLS: { k: Key; cls: string; label: () => string }[] = [
+    { k: 'name', cls: 'c-name', label: () => t('rows.server') }, { k: 'ip', cls: 'c-ip', label: () => 'IP' }, { k: 'os', cls: 'c-os', label: () => t('rows.system') },
+    { k: 'cpu', cls: 'c-m', label: () => t('card.cpu') }, { k: 'mem', cls: 'c-m', label: () => t('card.ram') }, { k: 'disk', cls: 'c-m', label: () => t('card.disk') },
+    { k: 'state', cls: 'c-state', label: () => t('rows.state') }, { k: 'uptime', cls: 'c-up', label: () => 'Uptime' },
   ];
 </script>
 
-<table class="tbl rows">
+<table class="tbl dlist" class:editing={!!edit}>
   <thead><tr>
     {#each COLS as c (c.k)}
-      <th class="sortable" aria-sort={sort.key === c.k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <th class="sortable {c.cls}" aria-sort={sort.key === c.k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
         <button type="button" onclick={() => setSort(c.k)}>{c.label()}{#if sort.key === c.k}<Icon name={sort.dir === 1 ? 'arrow-up' : 'arrow-down'} size={12} />{/if}</button>
       </th>
-      {#if c.k === 'state'}<th>{t('rows.tags')}</th>{/if}
     {/each}
-    <th></th>{#if edit}<th></th>{/if}
+    <th class="c-acts"></th>{#if edit}<th></th>{/if}
   </tr></thead>
   <tbody>
     {#each sorted as c, i (c.id)}
@@ -92,23 +91,35 @@
         ondragstart={(e) => edit?.dragStart(e, c.id)} ondragover={(e) => edit?.dragOver(e, c.id)} ondrop={(e) => edit?.drop(e, c.id)} ondragend={() => edit?.dragEnd()}
         oncontextmenu={(e) => onmenu?.(e, c)}
         onclick={(e) => !edit && !(e.target as Element).closest('button') && openServer(c.id)}>
-        <td><span class="dot {lv}"></span><b>{c.name}</b> <span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span></td>
-        <td class="mono">{c.address}</td>
-        <td class="nw" title={c.os}>{shortOs(c.os)}</td>
+        <td class="c-name">
+          <span class="dl-who">
+            <span class="dot {lv}"></span><b>{c.name}</b>
+            <span class="dl-bdg">
+              <span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span>
+              <TagBadges tags={c.tag_items ?? []} max={4} />
+            </span>
+          </span>
+        </td>
+        <td class="c-ip mono">{c.address}</td>
+        <td class="c-os" title={c.os}>{shortOs(c.os)}</td>
         {#each [s?.cpu, s?.mem_pct, s?.disk_pct] as v, i (i)}
-          <td>
+          <td class="c-m">
             {#if c.online && v !== undefined}
               <span class="m lv-{meter(v)}"><span class="bar"><i style="width:{Math.min(100, v)}%"></i></span><b>{Math.round(v)}%</b></span>
             {:else}<span class="dim">—</span>{/if}
           </td>
         {/each}
-        <td class="nw"><span class="mchips">{#each chipsOf(c, agents[c.id] ?? null) as x (x.id)}<span class="mchip t-{x.tone}" class:txt={x.id === 'offline'} title={chipTitle(x)}>{#if CHIP_ICON[x.id]}<Icon name={CHIP_ICON[x.id]} size={11} />{/if}{#if x.id === 'offline'}{t('tag.s.offline')}{:else if x.n}{x.n}{/if}</span>{:else}<span class="mchip t-ok txt">{t('tag.clean')}</span>{/each}</span></td>
-        <td><TagBadges tags={c.tag_items ?? []} max={5} /></td>
-        <td class="mono dim nw">{c.online ? (s ? fmtUptime(s.uptime, units) : '—') : fmtAgo(c.last_seen_at, now, units)}</td>
-        <td class="r"><span class="r-btns">
-          {#if hasModule('terminal')}      <button class="btn icon sm" type="button" title={t('card.terminal')} disabled={!c.online} onclick={() => onopen(c, 'terminal')}><Icon name="terminal" size={14} /></button>{/if}
-          {#if hasModule('desktop') && rdpOffered(c)}<button class="btn icon sm" type="button" title={t('card.rdp')} disabled={!c.online} onclick={() => onopen(c, 'rdp')}><Icon name="monitor" size={14} /></button>{/if}
-          {#if canAssistant() && assistantOffered(c.os, c.sample)}<button class="btn icon sm" type="button" title={t('card.asst')} disabled={!c.online} onclick={() => onopen(c, 'asst')}><Icon name="life-buoy" size={14} /></button>{/if}
+        <td class="c-state"><span class="mchips">{#each chipsOf(c, agents[c.id] ?? null) as x (x.id)}<span class="mchip t-{x.tone}" class:txt={x.id === 'offline'} title={chipTitle(x)}>{#if CHIP_ICON[x.id]}<Icon name={CHIP_ICON[x.id]} size={11} />{/if}{#if x.id === 'offline'}{t('tag.s.offline')}{:else if x.n}{x.n}{/if}</span>{:else}<span class="mchip t-ok txt">{t('tag.clean')}</span>{/each}</span></td>
+        <td class="c-up mono dim">{c.online ? (s ? fmtUptime(s.uptime, units) : '—') : fmtAgo(c.last_seen_at, now, units)}</td>
+        <!-- a column of places in one order: a server without the desktop or the Assistant leaves its place empty -->
+        <td class="c-acts"><span class="dl-btns">
+          {#if hasModule('terminal')}<button class="btn icon sm" type="button" title={t('card.terminal')} disabled={!c.online} onclick={() => onopen(c, 'terminal')}><Icon name="terminal" size={14} /></button>{/if}
+          {#if hasModule('desktop')}
+            {#if rdpOffered(c)}<button class="btn icon sm" type="button" title={t('card.rdp')} disabled={!c.online} onclick={() => onopen(c, 'rdp')}><Icon name="monitor" size={14} /></button>{:else}<span></span>{/if}
+          {/if}
+          {#if canAssistant()}
+            {#if assistantOffered(c.os, c.sample)}<button class="btn icon sm" type="button" title={t('card.asst')} disabled={!c.online} onclick={() => onopen(c, 'asst')}><Icon name="life-buoy" size={14} /></button>{:else}<span></span>{/if}
+          {/if}
         </span></td>
         {#if edit}<td class="editcell"><EditBar card={c} index={i} count={sorted.length} groups={edit.groups} onmove={(d) => edit.move(c.id, d)} ongroup={(v) => edit.group(c.id, v)} onremove={() => edit.remove(c.id)} ondelete={() => edit.del(c.id)} /></td>{/if}
       </tr>

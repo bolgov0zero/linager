@@ -3140,7 +3140,6 @@
   "keys.state.closed": "closed",
   "ssm.tags.create": "Create the tag “{name}”",
   "ssm.tags.keys": "↑↓ choose · Enter adds · Esc closes",
-  "rows.tags": "Tags",
   "st.upd.srv.availableShort": "available",
   "st.upd.details": "Details",
   "st.upd.tab.cache": "Cache",

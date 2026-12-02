@@ -66,7 +66,9 @@ type fake struct {
 	rels  []map[string]any
 	// the list of releases: an ETag is given, a request that has it gets 304, refuse makes every request answer this status
 	listFull, list304, refuse int
-	reset                     string
+	// the "latest" address answers this release (nil: 404, as GitHub does when there is no stable release)
+	latest map[string]any
+	reset  string
 	// what the requests carried: the Authorization header of the list, and of every other request
 	listAuth, otherAuth string
 	badToken            bool
@@ -91,6 +93,14 @@ func newFake(t *testing.T) *fake {
 				return
 			}
 			_, _ = w.Write([]byte("{}"))
+			return
+		}
+		if r.URL.Path == "/releases/latest" {
+			if f.latest == nil {
+				http.NotFound(w, r)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(f.latest)
 			return
 		}
 		if r.URL.Path != "/releases" {
@@ -251,6 +261,27 @@ func TestCheckFallsBackToAnOlderGoodRelease(t *testing.T) {
 	info, err := f.updater("0.10.0-beta.3", "linux", "amd64").Check(context.Background())
 	if err != nil || info.Latest != "0.10.0-beta.4" {
 		t.Fatalf("got %+v, %v", info, err)
+	}
+}
+
+// GitHub has left a published release out of its list while the "latest" address already named it.
+func TestAReleaseThatTheListLeftOutIsFoundAsTheLatest(t *testing.T) {
+	f := newFake(t)
+	f.release("v1.10.1", relOpt{body: tarGz(t, "linager-app", []byte("old"))})
+	f.release("v1.11.0", relOpt{body: tarGz(t, "linager-app", []byte("new"))})
+	f.latest, f.rels = f.rels[1], f.rels[:1]
+	info, err := f.updater("1.10.1", "linux", "amd64").Check(context.Background())
+	if err != nil || info.Latest != "1.11.0" || !info.Newer {
+		t.Fatalf("got %+v, %v", info, err)
+	}
+	// named twice, it is taken once; an older "latest" does not hide a newer release of the list
+	f.rels = append(f.rels, f.latest)
+	if info, _ := f.updater("1.10.1", "linux", "amd64").Check(context.Background()); info.Latest != "1.11.0" {
+		t.Fatalf("got %+v", info)
+	}
+	f.latest = f.rels[0]
+	if info, _ := f.updater("1.10.1", "linux", "amd64").Check(context.Background()); info.Latest != "1.11.0" {
+		t.Fatalf("got %+v", info)
 	}
 }
 

@@ -365,7 +365,7 @@
 {:else if shown.length === 0}
   <div class="empty"><Icon name="search" size={26} /><p>{t('dash.nothing')}</p></div>
 {:else if layout === 'rows'}
-  <div class="tbl-wrap fill"><Rows cards={shown} {now} edit={rowEdit} agents={agentFlags} onmenu={showMenu} onopen={openIn} /></div>
+  <div class="tbl-wrap fill dash-list"><Rows cards={shown} {now} edit={rowEdit} agents={agentFlags} onmenu={showMenu} onopen={openIn} /></div>
 {:else}
   <div class="dash-scroll"><div class="grid mini-grid">{#each shown as c (c.id)}
     <div class="slot" class:editing class:over={editing && overId === c.id && dragId !== c.id} class:dragging={dragId === c.id} draggable={editing} role="presentation" oncontextmenu={(e) => showMenu(e, c)} ondragstart={(e) => dragStart(e, c.id)} ondragover={(e) => dragOver(e, c.id)} ondrop={(e) => drop(e, c.id)} ondragend={dragEnd}>
