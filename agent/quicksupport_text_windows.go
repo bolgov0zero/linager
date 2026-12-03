@@ -7,6 +7,7 @@ type qsText struct {
 	Connecting, ConnectingHint string
 	Ready, ReadyHint           string
 	Full, FullHint             string // the button "full access" and the line beside it
+	FullWaiting, FullFailed    string
 	Asks                       string // after the name
 	AskText                    string
 	Allow, Deny                string
@@ -24,6 +25,7 @@ func qsStrings(lang string) qsText {
 			Connecting: "Подключение к серверу…", ConnectingHint: "Проверьте интернет, если это долго.",
 			Ready: "Готово к подключению", ReadyHint: "Дождитесь запроса на подключение и нажмите «Разрешить». Закройте окно, чтобы прекратить доступ.",
 			Full: "Полный доступ", FullHint: "Полный доступ может блокироваться антивирусом.",
+			FullWaiting: "Ждём ответа Windows…", FullFailed: "Не удалось получить права (код %d). Закройте окно и запустите программу правой кнопкой: «Запуск от имени администратора».",
 			Asks:    "хочет подключиться",
 			AskText: "Сможет видеть экран, управлять мышью и клавиатурой, открывать файлы, терминал и диспетчер задач.",
 			Allow:   "Разрешить", Deny: "Отклонить",
@@ -39,6 +41,7 @@ func qsStrings(lang string) qsText {
 		Connecting: "Connecting to the server…", ConnectingHint: "Check the internet connection if it takes long.",
 		Ready: "Ready for a connection", ReadyHint: "Wait for a connection request and press \"Allow\". Close the window to end the access.",
 		Full: "Full access", FullHint: "An antivirus may block full access.",
+		FullWaiting: "Waiting for Windows…", FullFailed: "Could not get the rights (code %d). Close the window and start the program with a right click: \"Run as administrator\".",
 		Asks:    "wants to connect",
 		AskText: "They will see the screen, use the mouse and the keyboard, and open files, a terminal and the task manager.",
 		Allow:   "Allow", Deny: "Decline",

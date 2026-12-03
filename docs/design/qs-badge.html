@@ -1,0 +1,116 @@
+<!doctype html><html lang="ru" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Метка Quick Support в Консоли</title><style>@font-face{font-family:"Ubuntu";src:url("../../app/frontend/public/fonts/Ubuntu-Regular.ttf") format("truetype");font-weight:400}
+@font-face{font-family:"Ubuntu";src:url("../../app/frontend/public/fonts/Ubuntu-Medium.ttf") format("truetype");font-weight:500}
+@font-face{font-family:"Ubuntu";src:url("../../app/frontend/public/fonts/Ubuntu-Bold.ttf") format("truetype");font-weight:700}
+:root{--bg:#1e2024;--bg2:#1a1c20;--menu:#141517;--surface:#24262b;--chip:#2a2c31;--line:#2b2d32;--line2:#363940;--fg:#eceae8;--fg2:#b2b2af;--mute:#7c7f86;--hover:rgba(255,255,255,.06);
+ --accent:#6f9cff;--accent-t:#6fa8ff;--accent-soft:rgba(111,156,255,.16);--ok:#34c98b;--warn:#f0a93b;--warn-t:#f4bc63;--warn-s:rgba(240,169,59,.13);--crit:#f2615f;
+ --m-term:#86dc7f;--m-rdp:#6aa8ff;--m-asst:#f7a95c;--m-fav:#f2c34b;--m-web:#f2615f;--on-badge:#1b1206;--page:#0f1012;color-scheme:dark}
+:root[data-theme=light]{--bg:#f9f8f5;--bg2:#f2f1ec;--menu:#e8e6df;--surface:#fff;--chip:#eeece5;--line:#e6e3da;--line2:#d8d4c8;--fg:#24231f;--fg2:#5b5951;--mute:#97948a;--hover:rgba(36,35,31,.06);
+ --accent:#2f6fed;--accent-t:#1d4fd8;--accent-soft:rgba(47,111,237,.11);--ok:#139a64;--warn:#c9800a;--warn-t:#8f5600;--warn-s:rgba(201,128,10,.12);--crit:#d93f3d;
+ --m-term:#2e9e3f;--m-rdp:#2b6fdb;--m-asst:#d4710f;--m-fav:#c98f00;--m-web:#d93f3d;--on-badge:#fff;--page:#ecebe6;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font:400 13px/1.45 "Ubuntu",system-ui,sans-serif;padding:20px 16px 32px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ic{display:block;flex:none}
+h1{margin:0 0 4px;font-size:20px}
+.lead{margin:0 0 16px;color:var(--fg2);max-width:760px}
+.ctl{display:flex;flex-wrap:wrap;gap:18px;margin:0 0 18px;align-items:flex-end}
+.ctl b{display:block;margin-bottom:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:500}
+.ctl .row{display:flex;gap:4px;flex-wrap:wrap}
+.ctl button{padding:6px 11px;border-radius:10px;background:var(--chip);color:var(--fg2);border:1px solid transparent}
+.ctl button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+.note{margin-top:14px;color:var(--fg2);max-width:760px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.shield{display:grid;place-items:center;width:18px;height:18px;border-radius:4px;color:var(--warn-t);background:var(--warn-s);flex:none}
+.tag{display:grid;place-items:center;width:18px;height:18px;border-radius:4px;font:700 10px ui-monospace,Menlo,monospace;color:#4f8ef7;background:rgba(79,142,247,.18);border:1px solid rgba(79,142,247,.38);flex:none}
+/* ---- the mark of Quick Support ---- */
+.qs-badge{position:absolute;top:1px;right:1px;height:10px;padding:0 2px;border-radius:3px;background:var(--m-asst);color:var(--on-badge);
+ font:700 7.5px/10px "Ubuntu",sans-serif;letter-spacing:.02em;text-align:center;pointer-events:none}
+@keyframes qs-pulse{0%,100%{box-shadow:0 0 0 0 transparent;border-color:color-mix(in srgb,var(--pulse) 15%,transparent);background:transparent}
+ 50%{box-shadow:inset 0 0 8px color-mix(in srgb,var(--pulse) 45%,transparent);border-color:var(--pulse);background:color-mix(in srgb,var(--pulse) 14%,transparent)}}
+.blink{animation:qs-pulse 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.blink{animation:none;border-color:var(--pulse)!important}}
+
+.win{max-width:900px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 30px 70px -40px rgba(0,0,0,.6)}
+.top{display:flex;align-items:center;gap:6px;height:46px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.top .brand{font-weight:700;margin-right:14px}
+.top .tab{position:relative;overflow:hidden;display:flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:8px;color:var(--fg2);border:1px solid transparent;--ring:var(--bg);--pulse:var(--m-asst)}
+.top .tab.on{background:var(--chip);color:var(--fg)}
+.con{display:flex;height:440px}
+.rail{width:48px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-right:1px solid var(--line);background:var(--bg)}
+.rail button{position:relative;width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;border-radius:6px;color:var(--mc);--ring:var(--bg);--pulse:var(--mc)}
+.rail button[aria-pressed=true]{border-color:color-mix(in srgb,var(--mc) 55%,transparent);background:color-mix(in srgb,var(--mc) 13%,transparent)}
+.rail hr{width:22px;margin:3px 0;border:0;border-top:1px solid var(--line)}
+.side{width:236px;flex:none;border-right:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;min-height:0}
+.head{display:flex;align-items:center;gap:7px;padding:10px 12px 6px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.head svg{color:var(--mc)}
+.gh{display:flex;align-items:center;gap:5px;padding:5px 10px;color:var(--mute);font-size:11px;font-weight:500;letter-spacing:.05em;text-transform:uppercase}
+.gh span{flex:1}
+.srv{display:flex;align-items:center;gap:8px;height:28px;margin:0 6px;padding:0 8px 0 14px;font-size:12.5px;border-radius:6px}
+.main{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:20px}
+.main svg{margin:0 auto 8px}
+.top .tab .qs-badge{top:0;right:0;height:9px;font-size:7px;line-height:9px}
+</style></head><body>
+<h1>Метка Quick Support в Консоли</h1>
+<p class="lead">Пока подключён хотя бы один компьютер Quick Support, на кнопке «Помощник» стоит метка «QS». Если выбран другой режим, рамка кнопки плавно мигает.</p>
+<div class="ctl">
+ <div><b>Компьютеров Quick Support</b><div class="row"><button data-set="count" data-val="0">0</button><button data-set="count" data-val="1">1</button><button data-set="count" data-val="2">2</button><button data-set="new" data-val="">Подключился новый</button></div></div>
+ <div><b>Когда перестаёт мигать</b><div class="row"><button data-set="variant" data-val="after">После просмотра</button><button data-set="variant" data-val="always">Пока не открыт «Помощник»</button></div></div>
+ <div><b>Метка на «Консоль», когда открыты «Серверы»</b><div class="row"><button data-set="mark" data-val="true">Есть</button><button data-set="mark" data-val="false">Нет</button></div></div>
+ <div><b>Тема</b><div class="row"><button data-set="theme" data-val="dark">Графит</button><button data-set="theme" data-val="light">Молоко</button></div></div>
+</div>
+<div class="win">
+ <div class="top"><span class="brand">Linager</span>
+  <button class="tab" id="tab-console" data-set="section" data-val="console"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Консоль</button>
+  <button class="tab" id="tab-servers" data-set="section" data-val="servers"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>Серверы</button>
+  <span class="tab"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Веб</span></div>
+ <div class="con" id="con">
+  <nav class="rail"><button data-set="mode" data-val="fav" data-mode="fav" style="--mc:var(--m-fav)" title="Избранные" aria-label="Избранные"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button><hr><button data-set="mode" data-val="term" data-mode="term" style="--mc:var(--m-term)" title="Терминал" aria-label="Терминал"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></button><button data-set="mode" data-val="rdp" data-mode="rdp" style="--mc:var(--m-rdp)" title="RDP" aria-label="RDP"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></button><button data-set="mode" data-val="asst" data-mode="asst" style="--mc:var(--m-asst)" title="Помощник" aria-label="Помощник"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg></button><button data-set="mode" data-val="web" data-mode="web" style="--mc:var(--m-web)" title="Веб" aria-label="Веб"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></button></nav>
+  <aside class="side"><div class="head" id="head"></div><div id="list"></div></aside>
+  <div class="main" id="main"></div>
+ </div>
+ <div class="con" id="srv" hidden><div class="main"><div><svg class="ic" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>Дашборд серверов: боковой панели здесь нет</div></div></div>
+</div>
+<p class="note">Нажимайте режимы на узкой панели слева. «После просмотра»: рамка мигает, пока вы не заглянете в «Помощник», метка «QS» остаётся; новый компьютер включает мигание снова. Если в системе включено уменьшение движения, вместо мигания рамка постоянная.</p>
+<script>
+const S={count:1,variant:'after',mode:'term',seen:0,section:'console',theme:'dark',menu:true,mark:true};
+const NAMES=['BUH-PC','MANAGER-NB'];
+function blinking(){ if(S.count===0||S.mode==='asst') return false; return S.variant==='always' ? true : S.count>S.seen; }
+function look(){ if(S.mode==='asst') S.seen=S.count; }
+function set(k,v){
+  if(k==='count'){ S.count=v; if(S.seen>v) S.seen=v; }
+  else if(k==='new'){ if(S.count<2) S.count++; else { S.seen=Math.max(0,S.count-1); } }
+  else S[k]=v;
+  if(k==='theme') document.documentElement.dataset.theme=v;
+  look(); render();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-set]'); if(!b) return; let v=b.dataset.val; if(v==='true'||v==='false') v=v==='true'; else if(/^[0-9]+$/.test(v||'')) v=+v; set(b.dataset.set,v);});
+function pressed(){ document.querySelectorAll('.ctl [data-set]').forEach(b=>{ if(b.dataset.set!=='new') b.setAttribute('aria-pressed',String(S[b.dataset.set])===b.dataset.val); }); }
+
+const ICON={fav:`<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,term:`<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>`,rdp:`<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>`,asst:`<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg>`,web:`<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`};
+const TITLE={fav:'Избранные',term:'Терминал',rdp:'RDP',asst:'Помощник',web:'Веб'};
+const row=(n,x='')=>`<div class="srv"><span class="dot"></span><span>${n}</span>${x}</div>`;
+function render(){
+  pressed();
+  document.querySelectorAll('.rail button').forEach(b=>{
+    const m=b.dataset.mode; b.setAttribute('aria-pressed',S.mode===m);
+    b.querySelector('.qs-badge')?.remove(); b.classList.remove('blink');
+    if(m==='asst'&&S.count>0){ b.insertAdjacentHTML('beforeend','<span class="qs-badge">QS</span>'); if(blinking()) b.classList.add('blink'); }
+  });
+  const h=document.getElementById('head'); h.style.setProperty('--mc',`var(--m-${S.mode})`); h.innerHTML=ICON[S.mode]+TITLE[S.mode];
+  let list='';
+  if(S.mode==='asst'&&S.count>0) list+=`<div class="gh"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg><span>Quick Support</span><em>${S.count}</em></div>`+NAMES.slice(0,S.count).map(n=>row(n,'<span class="shield"><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span><span class="tag">К</span>')).join('');
+  list+=`<div class="gh"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>Офис</span><em>2</em></div>`+row('srv-files')+row('srv-db');
+  document.getElementById('list').innerHTML=list;
+  document.getElementById('main').innerHTML=`<div>`+ICON[S.mode].replace(/width="14" height="14"/,'width="28" height="28"')+`Выберите компьютер в списке слева</div>`;
+  const srv=S.section==='servers';
+  document.getElementById('con').style.display=srv?'none':'flex';
+  document.getElementById('srv').style.display=srv?'flex':'none';
+  document.getElementById('tab-console').classList.toggle('on',!srv);
+  document.getElementById('tab-servers').classList.toggle('on',srv);
+  const t=document.getElementById('tab-console'); t.querySelector('.qs-badge')?.remove(); t.classList.remove('blink');
+  if(srv&&S.mark&&S.count>0){ t.insertAdjacentHTML('beforeend','<span class="qs-badge">QS</span>'); if(S.variant==='always'||S.count>S.seen) t.classList.add('blink'); }
+}
+render();
+</script></body></html>

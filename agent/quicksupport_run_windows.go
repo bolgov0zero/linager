@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -142,31 +141,35 @@ func RunQSProgram(version string, args []string) error {
 	defer cancel()
 	done := make(chan struct{})
 	elevate := make(chan struct{})
-	var asking atomic.Bool
-	win.OnFullAccess = func() {
-		if elevated || !asking.CompareAndSwap(false, true) {
-			return
+	handed := false // only the thread of the window reads and writes it
+	win.OnFullAccess = func(owner uintptr) error {
+		if elevated || handed {
+			return nil
 		}
 		path, err := writeHandover(key, win.Current())
-		if err == nil {
-			// the question of Windows: it returns when the person answered, and an error is a "no"
-			params := qsElevatedArg + " " + qsHandoverArg + ` "` + path + `"`
-			err = windows.ShellExecute(0, windows.StringToUTF16Ptr("runas"), windows.StringToUTF16Ptr(exe), windows.StringToUTF16Ptr(params), nil, windows.SW_SHOWNORMAL)
-		}
 		if err != nil {
-			log.Info("full access was not given", "err", err)
-			if path != "" {
-				_ = os.Remove(path)
-			}
-			asking.Store(false)
-			return
+			log.Error("cannot hand over to a copy with more rights", "err", err)
+			return err
 		}
+		// the question of Windows: it returns when the person answered, and an error is a "no" or a reason it could not ask
+		params := qsElevatedArg + " " + qsHandoverArg + ` "` + path + `"`
+		log.Info("asking Windows for the rights of an administrator")
+		if err := windows.ShellExecute(windows.Handle(owner), windows.StringToUTF16Ptr("runas"), windows.StringToUTF16Ptr(exe),
+			windows.StringToUTF16Ptr(params), nil, windows.SW_SHOWNORMAL); err != nil {
+			log.Warn("full access was not given", "err", err)
+			_ = os.Remove(path)
+			return err
+		}
+		handed = true
 		close(elevate) // the server is told, so that the record waits for the copy
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-		}
-		win.Close()
+		go func() {
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+			}
+			win.Close()
+		}()
+		return nil
 	}
 	go func() {
 		defer close(done)

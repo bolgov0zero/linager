@@ -11,7 +11,7 @@
   import { t } from '../i18n.svelte';
   import { native } from '../native';
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from '../me.svelte';
-  import { openServer } from '../route.svelte';
+  import { nav, openServer, route as page } from '../route.svelte';
   import SearchField from '../SearchField.svelte';
   import TagBadges from '../TagBadges.svelte';
   import AssistantPane from '../assistant/AssistantPane.svelte';
@@ -25,7 +25,7 @@
   import WebForm from '../web/WebForm.svelte';
   import WebPane from '../web/WebPane.svelte';
   import { sortable } from '../sortable';
-  import { qs, qsMatches, watchQS } from '../quicksupport/store.svelte';
+  import { markQSSeen, qs, qsMatches, unseenQS, watchQS } from '../quicksupport/store.svelte';
   import QSRow from '../quicksupport/QSRow.svelte';
 
   let { nativeWindows }: { nativeWindows: boolean } = $props();
@@ -162,6 +162,10 @@
   $effect(() => {
     if (web.loaded && !web.failed) syncWeb(web.list);
   });
+  // the mark of Quick Support blinks until the person has had the mode "Assistant" on the screen
+  $effect(() => {
+    if (con.mode === 'asst' && nav.section === 'console' && page.page !== 'server') markQSSeen();
+  });
   // a computer of Quick Support whose program was closed leaves: its tab goes with it
   $effect(() => {
     if (!qs.loaded) return;
@@ -269,8 +273,10 @@
   <nav class="con-rail" aria-label={t('pult.modes')}>
     {#each RAIL as m, i (m.id)}
       {#if i === 1}<hr />{/if}
-      <button type="button" data-mode={m.id} aria-pressed={con.mode === m.id} aria-disabled={!m.ready} class:soon={!m.ready} aria-label={modeLabel(m.id)} onclick={() => m.ready && setMode(m.id)} onmouseenter={(ev) => showTip(m.id, ev.currentTarget)} onmouseleave={() => (tip = null)} onfocus={(ev) => showTip(m.id, ev.currentTarget)} onblur={() => (tip = null)}>
+      {@const marked = m.id === 'asst' && qs.computers.length > 0}
+      <button type="button" data-mode={m.id} aria-pressed={con.mode === m.id} aria-disabled={!m.ready} class:soon={!m.ready} class:qs-pulse={marked && con.mode !== 'asst' && unseenQS()} aria-label={marked ? `${modeLabel(m.id)}, Quick Support` : modeLabel(m.id)} onclick={() => m.ready && setMode(m.id)} onmouseenter={(ev) => showTip(m.id, ev.currentTarget)} onmouseleave={() => (tip = null)} onfocus={(ev) => showTip(m.id, ev.currentTarget)} onblur={() => (tip = null)}>
         <Icon name={m.icon} size={17} />
+        {#if marked}<span class="qs-badge" aria-hidden="true">QS</span>{/if}
       </button>
     {/each}
   </nav>

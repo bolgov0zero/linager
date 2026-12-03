@@ -2,7 +2,15 @@
 // at every event of the server about them (and now and then, in case an event was lost).
 import { qsApi, subscribeLive, type QSComputer } from '../api';
 
-export const qs = $state<{ computers: QSComputer[]; loaded: boolean }>({ computers: [], loaded: false });
+export const qs = $state<{ computers: QSComputer[]; loaded: boolean; /** The computers the person has looked at in the Console. */ seen: string[] }>({ computers: [], loaded: false, seen: [] });
+
+/** A computer that connected since the list of Quick Support was last on the screen: the mark blinks for it. */
+export const unseenQS = (): boolean => qs.computers.some((c) => !qs.seen.includes(c.id));
+
+/** The list is on the screen now. */
+export function markQSSeen(): void {
+  if (unseenQS()) qs.seen = qs.computers.map((c) => c.id);
+}
 
 export const qsComputer = (id: string): QSComputer | undefined => qs.computers.find((c) => c.id === id);
 
@@ -15,6 +23,9 @@ export async function loadQS(): Promise<void> {
     // by the name of the computer
     qs.computers = list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
     qs.loaded = true;
+    // one that left and comes back is new again
+    const here = qs.seen.filter((id) => list.some((c) => c.id === id));
+    if (here.length !== qs.seen.length) qs.seen = here;
   } catch {
     // the list stays as it was
   }

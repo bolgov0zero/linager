@@ -4,6 +4,8 @@ package agent
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"runtime"
 	"strconv"
 	"sync"
@@ -23,6 +25,8 @@ var (
 	procSetForegroundWindow    = modUser32.NewProc("SetForegroundWindow")
 	procMessageBeep            = modUser32.NewProc("MessageBeep")
 	procLoadIcon               = modUser32.NewProc("LoadIconW")
+	procUpdateWindow           = modUser32.NewProc("UpdateWindow")
+	procIsIconic               = modUser32.NewProc("IsIconic")
 	procCreateCompatibleBitmap = modGdi32.NewProc("CreateCompatibleBitmap")
 	modDwmapi                  = windows.NewLazySystemDLL("dwmapi.dll")
 	procDwmSetWindowAttribute  = modDwmapi.NewProc("DwmSetWindowAttribute")
@@ -36,6 +40,10 @@ const (
 	wmEraseBkgnd  = 0x0014
 	wmQSUpdate    = wmApp + 11
 	wmQSAttention = wmApp + 12
+	wmQSSession   = wmApp + 13 // a session began (wparam 1) or ended (0)
+	wmQSFull      = wmApp + 14 // the person asked for full access
+	wmSize        = 0x0005
+	sizeRestored  = 0
 	swRestore     = 9
 	swShow        = 5
 	swMinimize    = 6
@@ -60,8 +68,10 @@ const (
 type QSWindow struct {
 	// Disconnect receives a value when the person ends the connection.
 	Disconnect chan struct{}
-	// OnFullAccess is called when the person asks for full access (a program without the rights of an administrator).
-	OnFullAccess func()
+	// OnFullAccess is called when the person asks for full access (a program without the rights of an administrator). It runs
+	// on the thread of the window, with that window as the owner of the question of Windows: a question asked from elsewhere
+	// may stay hidden behind other windows. It returns when the person has answered; nil means the rights are on the way.
+	OnFullAccess func(owner uintptr) error
 
 	mu      sync.Mutex
 	hwnd    uintptr
@@ -80,6 +90,8 @@ type QSWindow struct {
 	since   time.Time
 	shown   int // the page the window was laid out for
 	buttons [2]winRect
+	asking  bool   // the question of Windows is open
+	failed  string // why the last try to get the rights did not work
 }
 
 // NewQSWindow prepares the window. limited: the program has no administrator rights.
@@ -106,20 +118,47 @@ func (w *QSWindow) disconnect() {
 	}
 }
 
-// fullAccess passes on the other one.
-func (w *QSWindow) fullAccess() {
-	if w.OnFullAccess != nil {
-		go w.OnFullAccess()
+// fullAccess passes on the other one: to the thread of the window.
+func (w *QSWindow) fullAccess() { w.post(wmQSFull) }
+
+// askFull asks Windows for the rights, on the thread of the window.
+func (w *QSWindow) askFull(hwnd uintptr) {
+	w.mu.Lock()
+	if w.OnFullAccess == nil || !w.limited || w.asking {
+		w.mu.Unlock()
+		return
 	}
+	w.asking, w.failed = true, ""
+	w.mu.Unlock()
+	// the window comes forward first: the question belongs to it
+	_, _, _ = procShowWindow.Call(hwnd, swRestore)
+	_, _, _ = procSetForegroundWindow.Call(hwnd)
+	w.layout(hwnd)
+	_, _, _ = procUpdateWindow.Call(hwnd)
+	err := w.OnFullAccess(hwnd)
+	w.mu.Lock()
+	w.asking = false
+	var code windows.Errno
+	switch {
+	case err == nil, errors.Is(err, windows.ERROR_CANCELLED): // the person said no: nothing to explain
+	case errors.As(err, &code):
+		w.failed = fmt.Sprintf(w.text.FullFailed, uint32(code))
+	default:
+		w.failed = fmt.Sprintf(w.text.FullFailed, uint32(0))
+	}
+	w.mu.Unlock()
+	w.layout(hwnd)
 }
 
-func (w *QSWindow) post(msg uintptr) {
+func (w *QSWindow) post(msg uintptr) { w.postWith(msg, 0) }
+
+func (w *QSWindow) postWith(msg, wparam uintptr) {
 	<-w.ready
 	w.mu.Lock()
 	h := w.hwnd
 	w.mu.Unlock()
 	if h != 0 {
-		_, _, _ = procPostMessage.Call(h, msg, 0, 0)
+		_, _, _ = procPostMessage.Call(h, msg, wparam, 0)
 	}
 }
 
@@ -140,9 +179,8 @@ func (w *QSWindow) Session(op *QSOperator) {
 		w.since = time.Now()
 	}
 	w.session = op
-	limited, text, hwnd := w.limited, w.text, w.hwnd
+	limited, text := w.limited, w.text
 	w.mu.Unlock()
-	w.post(wmQSUpdate)
 	if op == nil {
 		noticeShow(assist.Notice{})
 	} else {
@@ -155,11 +193,14 @@ func (w *QSWindow) Session(op *QSOperator) {
 		noticeState.mu.Unlock()
 		noticeShow(assist.Notice{Operators: []assist.NoticeOp{{Name: op.Name}}})
 	}
+	// the window steps aside and comes back on its own thread, in this order with its own layout
 	switch {
-	case began && hwnd != 0:
-		_, _, _ = procShowWindow.Call(hwnd, swMinimize)
-	case ended && hwnd != 0:
-		_, _, _ = procShowWindow.Call(hwnd, swShowNoActiv)
+	case began:
+		w.postWith(wmQSSession, 1)
+	case ended:
+		w.postWith(wmQSSession, 0)
+	default:
+		w.post(wmQSUpdate)
 	}
 }
 
@@ -220,7 +261,10 @@ func (w *QSWindow) heightLocked(page int) int {
 	case qsPageSession:
 		return 176
 	case qsPageStatus:
-		if w.limited {
+		switch {
+		case w.limited && w.failed != "":
+			return 312
+		case w.limited:
 			return 246
 		}
 		return 176
@@ -247,6 +291,10 @@ func (w *QSWindow) Run() {
 	icon, _, _ := procLoadIcon.Call(inst, 1) // the icon of the application, in the resources of the program
 	wc := wndClassEx{Size: uint32(unsafe.Sizeof(wndClassEx{})), WndProc: qsProcCb, Instance: inst, Cursor: cur, ClassName: class, Icon: icon, IconSm: icon}
 	_, _, _ = procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
+	// the question for the rights of an administrator goes through the shell, which wants COM on the thread that asks
+	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED|windows.COINIT_DISABLE_OLE1DDE); err == nil {
+		defer windows.CoUninitialize()
+	}
 	title, _ := windows.UTF16PtrFromString("Linager_QS")
 	hwnd, _, _ := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)),
 		wsCaption|wsSysMenu|wsMinimizeBox, 0, 0, 100, 100, 0, 0, inst, 0)
@@ -290,6 +338,10 @@ func (w *QSWindow) Run() {
 // layout sizes the window for its page and places it: in the middle for a question or the state, in the corner during a
 // session so that it does not cover what is being worked on.
 func (w *QSWindow) layout(hwnd uintptr) {
+	// a minimized window keeps the size it will come back with: it is sized when it is on the screen again
+	if r, _, _ := procIsIconic.Call(hwnd); r != 0 {
+		return
+	}
 	s := noticeScale()
 	w.mu.Lock()
 	page := w.pageLocked()
@@ -327,6 +379,27 @@ func qsWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	case wmQSUpdate:
 		w.layout(hwnd)
 		return 0
+	case wmQSSession:
+		if wparam == 1 {
+			w.layout(hwnd)
+			_, _, _ = procShowWindow.Call(hwnd, swMinimize)
+		} else {
+			_, _, _ = procShowWindow.Call(hwnd, swShowNoActiv)
+			w.layout(hwnd)
+		}
+		return 0
+	case wmQSFull:
+		w.askFull(hwnd)
+		return 0
+	case wmSize:
+		if wparam == sizeRestored {
+			w.mu.Lock()
+			stale := w.shown >= 0 && w.shown != w.pageLocked() // brought back from the taskbar on another page
+			w.mu.Unlock()
+			if stale {
+				_, _, _ = procPostMessage.Call(hwnd, wmQSUpdate, 0, 0)
+			}
+		}
 	case wmQSAttention:
 		_, _, _ = procShowWindow.Call(hwnd, swRestore)
 		w.layout(hwnd)
@@ -474,7 +547,14 @@ func (w *QSWindow) paint(hwnd uintptr) {
 		}
 		if w.limited {
 			para(t.FullHint, 160, 192, colWarn)
-			button(1, t.Full, px(16), width-px(32), colBorder, colText)
+			if w.failed != "" {
+				para(w.failed, 196, 262, colWarn)
+			}
+			label := t.Full
+			if w.asking {
+				label = t.FullWaiting
+			}
+			button(1, label, px(16), width-px(32), colBlue, rgb(255, 255, 255))
 		}
 	case qsPageAsk:
 		head(w.ask.Name+" "+t.Asks, colWarn, true)

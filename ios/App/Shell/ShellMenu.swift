@@ -57,6 +57,10 @@ struct ShellMenu: View {
                                 .foregroundStyle(m == mode ? Theme.accentT : Theme.fg2)
                                 .frame(maxWidth: .infinity).frame(height: 46)
                                 .background(RoundedRectangle(cornerRadius: Theme.rSeg, style: .continuous).fill(m == mode ? Theme.accentSoft : .clear))
+                                .modifier(QSPulse(on: m == .assistant && m != mode && model.quickSupportUnseen, radius: Theme.rSeg))
+                                .overlay(alignment: .topTrailing) {
+                                    if m == .assistant && !model.quickSupport.isEmpty { QSMark().padding(3) }
+                                }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(SoftPress(radius: Theme.rSeg))
@@ -221,6 +225,7 @@ extension ShellMenu {
 
 /// The part of the application: the console, the servers, the settings.
 struct SectionPicker: View {
+    @Environment(AppModel.self) private var model
     @Environment(ShellModel.self) private var shell
 
     var body: some View {
@@ -229,6 +234,8 @@ struct SectionPicker: View {
             HStack(spacing: 4) {
                 ForEach(ShellSection.allCases, id: \.self) { s in
                     let on = shell.pageID == nil && shell.section == s
+                    // the console is not on the screen: its button says that a computer of Quick Support is connected
+                    let marked = s == .console && !on && !model.quickSupport.isEmpty
                     Button {
                         if !on { Haptics.choose() }
                         shell.go(s)
@@ -240,6 +247,8 @@ struct SectionPicker: View {
                         .foregroundStyle(on ? Theme.accentT : Theme.fg2)
                         .frame(maxWidth: .infinity).padding(.vertical, 9)
                         .background(RoundedRectangle(cornerRadius: Theme.rSeg, style: .continuous).fill(on ? Theme.accentSoft : .clear))
+                        .modifier(QSPulse(on: marked && model.quickSupportUnseen, radius: Theme.rSeg))
+                        .overlay(alignment: .topTrailing) { if marked { QSMark().padding(3) } }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(SoftPress(radius: Theme.rSeg))

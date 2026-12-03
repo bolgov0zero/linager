@@ -33,6 +33,8 @@ The computers stand in the mode **Assistant** as the very first group, "Quick Su
 
 While the program has no administrator rights, the toolbar of the Assistant says **"No administrator rights"**.
 
+While at least one such computer is connected there is a mark **"QS"**: on the "Assistant" button of the rail and, when the Console is not on the screen, on the "Console" button (on the iPhone also on the menu button). The frame inside the button blinks until you look at the list; a new computer starts it again. With reduced motion the frame does not blink.
+
 The toolbar of the Assistant opens the **Terminal**, **Files** and the **task manager**: they appear once the person allowed the connection and work for that operator only. The iPhone has the Assistant only.
 
 One operator at a time per computer.

@@ -527,7 +527,7 @@ func noticePaint(hwnd uintptr) {
 		top := y + px(26)
 		button(0, qs.text.Disconnect, top, rgb(190, 60, 60), rgb(255, 255, 255))
 		if qs.full != nil {
-			button(1, qs.text.Full, top+px(38), colBorder, colText)
+			button(1, qs.text.Full, top+px(38), colBlue, rgb(255, 255, 255))
 			_, _, _ = procSelectObject.Call(dc, small)
 			drawText(dc, qs.text.FullHint, winRect{px(12), top + px(74), w - px(12), top + px(92)}, dtVCenter|0x0001|dtEndEllipsis, colWarn)
 		}

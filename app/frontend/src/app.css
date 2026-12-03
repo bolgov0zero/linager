@@ -1491,3 +1491,12 @@ body.side-dragging iframe{pointer-events:none}
 .qs-li.off b,.qs-li.off small{color:var(--text3)}
 .qs-li .row{flex-wrap:wrap;gap:8px}
 .set-sec + .set-sec{margin-top:22px}
+/* Quick Support: the mark stands inside its button (absolute, so neither the button nor its neighbours change) and the frame inside the button breathes */
+.nav-tabs button,.con-rail button{position:relative}
+.qs-badge{position:absolute;top:1px;right:1px;height:10px;padding:0 2px;border-radius:3px;background:var(--m-asst);color:#1b1206;font:700 7.5px/10px var(--sans);letter-spacing:.02em;pointer-events:none}
+.nav-tabs .qs-badge{top:0;right:0;height:9px;font-size:7px;line-height:9px}
+:root[data-theme=light] .qs-badge{color:#fff}
+@keyframes qs-pulse{0%,100%{box-shadow:inset 0 0 0 1px transparent,inset 0 0 0 0 transparent}
+  50%{box-shadow:inset 0 0 0 1px var(--m-asst),inset 0 0 8px color-mix(in srgb,var(--m-asst) 45%,transparent)}}
+.nav-tabs button.qs-pulse,.con-rail button.qs-pulse{animation:qs-pulse 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.nav-tabs button.qs-pulse,.con-rail button.qs-pulse{animation:none;box-shadow:inset 0 0 0 1px var(--m-asst)}}

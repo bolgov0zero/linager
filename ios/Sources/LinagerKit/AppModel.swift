@@ -54,6 +54,16 @@ public final class AppModel {
     public private(set) var webResources: [WebResource] = []
     /// The computers of Quick Support that are connected now, by name.
     public private(set) var quickSupport: [QSComputer] = []
+    /// The computers of Quick Support the person has looked at in the console: the mark blinks for the others.
+    public private(set) var quickSupportSeen: Set<String> = []
+
+    /// A computer connected since the list was last on the screen.
+    public var quickSupportUnseen: Bool { quickSupport.contains { !quickSupportSeen.contains($0.id) } }
+
+    /// The list of Quick Support is on the screen now.
+    public func markQuickSupportSeen() {
+        if quickSupportUnseen { quickSupportSeen = Set(quickSupport.map(\.id)) }
+    }
     /// The extra keyboard of the account: what the server keeps, or its last copy while the server is out of reach.
     public private(set) var keyboard: KeyboardDoc = .empty
     private var keyboardLoaded = false
@@ -276,6 +286,8 @@ public final class AppModel {
             favorites = await fav
             webResources = await web
             quickSupport = await qs
+            // one that left and comes back is new again
+            quickSupportSeen.formIntersection(quickSupport.map(\.id))
             if !keyboardLoaded {
                 keyboardLoaded = true
                 Task { await self.loadKeyboard() }
@@ -664,6 +676,7 @@ public final class AppModel {
         await client?.logout()
         endSession()
         quickSupport = []
+        quickSupportSeen = []
         cards = []
         folders = []
         snapshots.clear()
@@ -728,6 +741,7 @@ public final class AppModel {
 
     private func resetState() {
         quickSupport = []
+        quickSupportSeen = []
         cards = []
         folders = []
         agentFlags = [:]

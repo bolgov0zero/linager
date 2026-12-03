@@ -63,6 +63,10 @@ struct ConsoleScreen: View {
         .overlay(alignment: .bottom) {
             if selection.on { panel(all) }
         }
+        // the mark of Quick Support blinks until the list of the Assistant has been on the screen
+        .onChange(of: mode == .assistant ? model.quickSupport.map(\.id) : [], initial: true) { _, ids in
+            if !ids.isEmpty { model.markQuickSupportSeen() }
+        }
     }
 
     // MARK: rows

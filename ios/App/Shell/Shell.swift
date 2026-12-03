@@ -111,17 +111,25 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
         self.trailing = trailing()
     }
 
+    /// A computer of Quick Support is connected and the list of the Assistant is not on the screen.
+    private var quickSupportMarked: Bool {
+        !model.quickSupport.isEmpty && !(shell.section == .console && shell.pageID == nil && shell.mode == .assistant)
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             Button { shell.openMenu() } label: {
                 Icon("menu", 22)
                     .foregroundStyle(Theme.fg2)
                     .frame(width: 44, height: 44)
+                    .modifier(QSPulse(on: quickSupportMarked && model.quickSupportUnseen, radius: 22))
                     .overlay(alignment: .topTrailing) {
                         if summarize(model.cards).problems > 0 {
                             Circle().fill(Theme.crit).frame(width: 8, height: 8).overlay(Circle().stroke(Theme.bg, lineWidth: 2)).padding(.top, 9).padding(.trailing, 9)
                         }
                     }
+                    // at the bottom: the top corner belongs to the dot of the problems
+                    .overlay(alignment: .bottomTrailing) { if quickSupportMarked { QSMark().padding(.bottom, 5).padding(.trailing, 2) } }
                     .contentShape(Circle())
             }
             .buttonStyle(SoftPress(radius: 22))

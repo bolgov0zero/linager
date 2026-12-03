@@ -241,6 +241,46 @@ struct TagMark: View {
     }
 }
 
+/// The mark of Quick Support. It stands inside its button, over it, so neither the button nor its neighbours change.
+struct QSMark: View {
+    var body: some View {
+        Text(verbatim: "QS")
+            .font(.custom("Ubuntu-Bold", fixedSize: 8.5))
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 3)
+            .frame(height: 12)
+            .background(Capsule(style: .continuous).fill(Theme.warn))
+            .allowsHitTesting(false)
+            .accessibilityLabel(Text(verbatim: "Quick Support"))
+    }
+}
+
+/// A frame inside a button that breathes while a computer of Quick Support waits to be noticed; steady when motion is reduced.
+struct QSPulse: ViewModifier {
+    let on: Bool
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if on {
+                if still {
+                    frame(1)
+                } else {
+                    PhaseAnimator([0.1, 1.0]) { frame($0) } animation: { _ in .easeInOut(duration: 1) }
+                }
+            }
+        }
+    }
+
+    private func frame(_ strength: Double) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return shape.fill(Theme.warn.opacity(0.16 * strength))
+            .overlay(shape.strokeBorder(Theme.warn.opacity(strength), lineWidth: 1))
+            .allowsHitTesting(false)
+    }
+}
+
 /// The shield of a computer where Quick Support has the rights of an administrator: the size of a tag mark, the colour of a warning.
 struct ElevatedMark: View {
     var body: some View {

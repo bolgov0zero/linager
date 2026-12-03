@@ -4,13 +4,14 @@
   import { i18n, setLocale, t } from './i18n.svelte';
   import KeysModal from './keys/KeysModal.svelte';
   import { checkVaultKnown, keyState, keysOpen } from './keys/store';
-  import { nav, setSection } from './route.svelte';
+  import { nav, route as page, setSection } from './route.svelte';
+  import { qs, unseenQS, watchQS } from './quicksupport/store.svelte';
   import { native } from './native';
   import { startAutoCheck, upd } from './update.svelte';
   import { onMount } from 'svelte';
   import { api, subscribeLive } from './api';
   import { showToast } from './toast';
-  import { devs, isAdmin } from './me.svelte';
+  import { devs, hasModule, isAdmin } from './me.svelte';
   import { currentTheme, setTheme } from './theme';
 
   let { server, onlogout, flush = false, nativeWindows = false, children }: { server: string; onlogout: () => void; flush?: boolean; nativeWindows?: boolean; children: Snippet } = $props();
@@ -41,6 +42,8 @@
       // optional
     }
   }
+  // computers of Quick Support are marked on the button "Console" while the Console is not on the screen
+  const qsMark = $derived(qs.computers.length > 0 && (nav.section !== 'console' || page.page === 'server'));
   const keyTitle = (base: string, state: string): string => (state === 'none' ? base : `${base} (${t('keys.state.' + state)})`);
   onMount(() => {
     void checkVaultKnown();
@@ -49,7 +52,9 @@
     const timer = setInterval(() => void checkServer(), 10 * 60_000);
     void checkDevices();
     const stopDevices = subscribeLive(() => void checkDevices(), ['devices']);
+    const stopQS = hasModule('quicksupport') ? watchQS() : undefined;
     return () => {
+      stopQS?.();
       stop();
       stopDevices();
       clearInterval(timer);
@@ -66,7 +71,7 @@
   <header class="topbar">
     <div class="brand"><img class="logo" src="icon.svg" alt="" /><b>Linager</b></div>
     <nav class="seg nav-tabs" aria-label="Sections">
-      <button type="button" class:on={nav.section === 'console'} aria-current={nav.section === 'console' ? 'page' : undefined} onclick={() => setSection('console')}><Icon name="terminal" size={15} />{t('nav.console')}</button>
+      <button type="button" class:on={nav.section === 'console'} class:qs-pulse={qsMark && unseenQS()} aria-current={nav.section === 'console' ? 'page' : undefined} onclick={() => setSection('console')}><Icon name="terminal" size={15} />{t('nav.console')}{#if qsMark}<span class="qs-badge" role="img" aria-label="Quick Support">QS</span>{/if}</button>
       <button type="button" class:on={nav.section === 'dash'} aria-current={nav.section === 'dash' ? 'page' : undefined} onclick={() => setSection('dash')}><Icon name="server" size={15} />{t('nav.dashboard')}</button>
       <button type="button" class:on={nav.section === 'web'} aria-current={nav.section === 'web' ? 'page' : undefined} onclick={() => setSection('web')}><Icon name="globe" size={15} />{t('nav.web')}</button>
     </nav>

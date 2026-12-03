@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0-beta.4
+
+- Fix (Quick Support program): **the button "Full access" did nothing**: the question of Windows is now asked by the window itself, and a refusal of Windows is shown with its code. The button is blue, not grey.
+- Fix (Quick Support program): **the button disappeared after an operator disconnected**: the window came back at the size of another page.
+- New (desktop and iPhone applications): **a mark "QS"** inside the button of the Assistant mode and of the Console (on the iPhone also of the menu) while a Quick Support computer is connected; its frame blinks until the list is looked at.
+
 ## 1.12.0-beta.3
 
 - Change (Quick Support program): **it starts without asking for administrator rights** and has a button "Full access". The record in the Console and the open tab stay while the program starts again with the rights, and the connection comes back by itself.

@@ -48,3 +48,13 @@ test('a revoked file can be deleted, and the Assistant connects again when the c
     for (const k of ['qs.files.delete', 'qs.files.antivirus', 'qs.limited', 'qs.switching']) assert.ok(j[k], `${l} ${k}`);
   }
 });
+
+test('the mark of Quick Support stands inside its button and blinks until the list was looked at', () => {
+  const rail = read('./Console.svelte');
+  assert.match(rail, /class:qs-pulse=\{marked && con\.mode !== 'asst' && unseenQS\(\)\}/);
+  assert.match(rail, /markQSSeen\(\)/);
+  assert.match(read('../Shell.svelte'), /class:qs-pulse=\{qsMark && unseenQS\(\)\}/);
+  const css = read('../../app.css');
+  assert.match(css, /\.qs-badge\{position:absolute;top:1px;right:1px/);
+  assert.match(css, /@keyframes qs-pulse\{[^@]*inset/);
+});
