@@ -10,26 +10,45 @@ struct ShellMenu: View {
     @Environment(\.shellInsets) private var insets
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let id = shell.pageID, let card = model.cards.first(where: { $0.id == id }) {
-                ServerMenu(card: card)
-            } else if shell.section == .settings {
-                settingsHead
-                settingsGroups
-                Spacer(minLength: 0)
-                SectionPicker()
-                ToolsRow()
-            } else {
-                top
-                tree
-                SectionPicker()
-                ToolsRow()
+        // The menu of the application lies still at the bottom; on a page of a server its sections lie over it and slide away to
+        // the right, under the main block.
+        let card = shell.pageID.flatMap { id in model.cards.first { $0.id == id } }
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                panel {
+                    if shell.section == .settings {
+                        settingsHead
+                        settingsGroups
+                        Spacer(minLength: 0)
+                        SectionPicker(underPage: card != nil)
+                        ToolsRow()
+                    } else {
+                        top
+                        tree
+                        SectionPicker(underPage: card != nil)
+                        ToolsRow()
+                    }
+                }
+                .allowsHitTesting(card == nil)
+                .accessibilityHidden(card != nil)
+                if let card {
+                    panel { ServerMenu(card: card) }
+                        .background(Theme.menu)
+                        .offset(x: shell.serverSlide * geo.size.width)
+                        .transition(.opacity)
+                }
             }
+            // the menu fades as one picture while the drawer opens: the layer under must not show through the one over it
+            .compositingGroup()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, insets.top + 10)
-        .padding(.bottom, insets.bottom + 10)
-        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func panel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) { content() }
+            .padding(.horizontal, 16)
+            .padding(.top, insets.top + 10)
+            .padding(.bottom, insets.bottom + 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: top
@@ -227,13 +246,15 @@ extension ShellMenu {
 struct SectionPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(ShellModel.self) private var shell
+    /// The picker lies under the sections of a server: it shows what it will show when they have slid away.
+    var underPage = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Caption("menu.section").padding(.horizontal, 2)
             HStack(spacing: 4) {
                 ForEach(ShellSection.allCases, id: \.self) { s in
-                    let on = shell.pageID == nil && shell.section == s
+                    let on = (shell.pageID == nil || underPage) && shell.section == s
                     // the console is not on the screen: its button says that a computer of Quick Support is connected
                     let marked = s == .console && !on && !model.quickSupport.isEmpty
                     Button {

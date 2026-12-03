@@ -42,6 +42,8 @@ struct QuickSupportRow: View {
     let computer: QSComputer
     /// The space at the sides: 14 on the tile of a list.
     var inset: CGFloat = 14
+    /// In the favorites the way to connect (the Assistant) is at the right edge.
+    var wayIcon = false
     let open: () -> Void
 
     var body: some View {
@@ -60,6 +62,7 @@ struct QuickSupportRow: View {
                 Spacer(minLength: 8)
                 Text(computer.busy.isEmpty ? computer.shortUser : computer.busy)
                     .font(.ub(13, .regular, relativeTo: .footnote)).foregroundStyle(Theme.mute).lineLimit(1)
+                if wayIcon { Icon(ConnectKind.assistant.icon, 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
             }
             .padding(.horizontal, inset)
             .frame(minHeight: 46)

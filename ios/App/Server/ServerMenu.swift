@@ -27,7 +27,7 @@ struct ServerMenu: View {
             }
             .padding(.horizontal, 4).padding(.top, 4)
 
-            Button { shell.closePage(keepMenu: true) } label: {
+            Button { shell.leaveServerMenu() } label: {
                 HStack(spacing: 14) {
                     Icon("left", 20).foregroundStyle(Theme.accentT)
                     Text("srv.backToList").font(.ub(16.5)).foregroundStyle(Theme.fg)

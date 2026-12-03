@@ -79,10 +79,11 @@
   /** The web resources of a rail mode: all of them in the mode "Web", the marked ones in the favourites. */
   const webShown = $derived(web.list.filter((r) => webMatches(r, q)));
   const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
-  // the computers of Quick Support stand on top of the mode "Assistant"; they are Windows, and connected as long as they are listed
+  // the computers of Quick Support stand on top of the mode "Assistant" and of the favourites (all that are connected, nothing to
+  // mark: a program started again is another computer); they are Windows, and connected as long as they are listed
   const qsShown = $derived(con.filter.os === 'linux' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q)));
-  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' ? qsShown.length : 0)])) as Record<RailMode, number>);
-  const qsOnTop = $derived(con.mode === 'asst' ? qsShown : []);
+  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' || m.id === 'fav' ? qsShown.length : 0)])) as Record<RailMode, number>);
+  const qsOnTop = $derived(con.mode === 'asst' || con.mode === 'fav' ? qsShown : []);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds
   // as a whole; a folder with nothing to show under it is left out
   type Entry = { k: 'f'; key: string; name: string; depth: number; count: number } | { k: 'u'; key: string; name: string; depth: number; count: number } | { k: 's'; key: string; card: ServerCard; mode: ConMode; depth: number } | { k: 'w'; key: string; res: WebResource; depth: number };
@@ -164,7 +165,7 @@
   });
   // the mark of Quick Support blinks until the person has had the mode "Assistant" on the screen
   $effect(() => {
-    if (con.mode === 'asst' && nav.section === 'console' && page.page !== 'server') markQSSeen();
+    if ((con.mode === 'asst' || con.mode === 'fav') && nav.section === 'console' && page.page !== 'server') markQSSeen();
   });
   // a computer of Quick Support whose program was closed leaves: its tab goes with it
   $effect(() => {
@@ -292,7 +293,7 @@
           <button class="con-gh qs-gh" style="--d:0" type="button" aria-expanded={!con.collapsed.qs} onclick={() => toggleGroup('qs')}><Icon name={con.collapsed.qs ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="life-buoy" size={13} /><span>Quick Support</span><em>{qsOnTop.length}</em></button>
           {#if !con.collapsed.qs}
             {#each qsOnTop as c (c.id)}
-              <QSRow computer={c} on={con.tabs.some((x) => x.qs && x.serverId === c.id && x.id === con.active)} onopen={() => openQSTab(c.id, c.name)} />
+              <QSRow computer={c} mark={con.mode === 'fav'} on={con.tabs.some((x) => x.qs && x.serverId === c.id && x.id === con.active)} onopen={() => openQSTab(c.id, c.name)} />
             {/each}
           {/if}
         {/if}

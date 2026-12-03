@@ -8,9 +8,10 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the group of Quick Support is the first of the list, in the mode of the Assistant only, by the name of the computer', () => {
+test('the group of Quick Support is the first of the list, in the Assistant and the favourites, by the name of the computer', () => {
   const c = read('./Console.svelte');
-  assert.match(c, /const qsOnTop = \$derived\(con\.mode === 'asst' \? qsShown : \[\]\)/);
+  assert.match(c, /const qsOnTop = \$derived\(con\.mode === 'asst' \|\| con\.mode === 'fav' \? qsShown : \[\]\)/);
+  assert.match(c, /mark=\{con\.mode === 'fav'\}/);
   assert.ok(c.indexOf('{#if qsOnTop.length > 0}') < c.indexOf('{#each entries as e'), 'above the folders');
   assert.match(read('../quicksupport/store.svelte.ts'), /a\.name\.localeCompare\(b\.name/);
   const row = read('../quicksupport/QSRow.svelte');

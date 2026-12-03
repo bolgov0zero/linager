@@ -256,28 +256,31 @@ struct QSMark: View {
 }
 
 /// A frame inside a button that breathes while a computer of Quick Support waits to be noticed; steady when motion is reduced.
+/// The breathing is one repeating animation of the opacity. It must not be a PhaseAnimator or anything else that builds the view
+/// again and again: with that, no button on the screen took a tap while the frame breathed.
 struct QSPulse: ViewModifier {
     let on: Bool
     let radius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var still
 
     func body(content: Content) -> some View {
         content.overlay {
-            if on {
-                if still {
-                    frame(1)
-                } else {
-                    PhaseAnimator([0.1, 1.0]) { frame($0) } animation: { _ in .easeInOut(duration: 1) }
-                }
-            }
+            if on { QSBreath(radius: radius).allowsHitTesting(false) }
         }
     }
+}
 
-    private func frame(_ strength: Double) -> some View {
+private struct QSBreath: View {
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var bright = false
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return shape.fill(Theme.warn.opacity(0.16 * strength))
-            .overlay(shape.strokeBorder(Theme.warn.opacity(strength), lineWidth: 1))
-            .allowsHitTesting(false)
+        shape.fill(Theme.warn.opacity(0.16))
+            .overlay(shape.strokeBorder(Theme.warn, lineWidth: 1))
+            .opacity(still || bright ? 1 : 0.1)
+            .animation(still ? nil : .easeInOut(duration: 1).repeatForever(autoreverses: true), value: bright)
+            .onAppear { bright = true }
     }
 }
 

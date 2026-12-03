@@ -12,9 +12,9 @@ struct Shell: View {
     var body: some View {
         @Bindable var shell = shell
         @Bindable var connections = shell.connections
-        // on the page of a server one more swipe leads from its sections to the menu of the application, as the row "to the list" does
+        // on the page of a server one more swipe slides its sections away and uncovers the menu of the application that lies under them
         Drawer(open: $shell.menuOpen, swipe: !selection.on && !connections.dockOpen,
-               deeper: shell.pageID == nil ? nil : { shell.closePage(keepMenu: true) }) {
+               deeper: shell.pageID == nil ? nil : DrawerDeeper(move: { shell.serverSlide = $0 }, end: { shell.leaveServerMenu($0) })) {
             ShellMenu()
         } main: {
             // the dock of the minimized connections lies on the main block (the menu slides it aside with everything else)
@@ -111,9 +111,13 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
         self.trailing = trailing()
     }
 
-    /// A computer of Quick Support is connected and the list of the Assistant is not on the screen.
-    private var quickSupportMarked: Bool {
-        !model.quickSupport.isEmpty && !(shell.section == .console && shell.pageID == nil && shell.mode == .assistant)
+    /// A computer of Quick Support is connected: its mark takes the corner of the button of the menu, where the dot of the problems
+    /// stands otherwise.
+    private var quickSupportMarked: Bool { !model.quickSupport.isEmpty }
+
+    /// A list that shows the computers of Quick Support is on the screen (the Assistant or the favourites).
+    private var quickSupportOnScreen: Bool {
+        shell.section == .console && shell.pageID == nil && (shell.mode == .assistant || shell.mode == .favorites)
     }
 
     var body: some View {
@@ -122,14 +126,14 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
                 Icon("menu", 22)
                     .foregroundStyle(Theme.fg2)
                     .frame(width: 44, height: 44)
-                    .modifier(QSPulse(on: quickSupportMarked && model.quickSupportUnseen, radius: 22))
+                    .modifier(QSPulse(on: quickSupportMarked && !quickSupportOnScreen && model.quickSupportUnseen, radius: 22))
                     .overlay(alignment: .topTrailing) {
-                        if summarize(model.cards).problems > 0 {
+                        if quickSupportMarked {
+                            QSMark().padding(.top, 4).padding(.trailing, 2)
+                        } else if summarize(model.cards).problems > 0 {
                             Circle().fill(Theme.crit).frame(width: 8, height: 8).overlay(Circle().stroke(Theme.bg, lineWidth: 2)).padding(.top, 9).padding(.trailing, 9)
                         }
                     }
-                    // at the bottom: the top corner belongs to the dot of the problems
-                    .overlay(alignment: .bottomTrailing) { if quickSupportMarked { QSMark().padding(.bottom, 5).padding(.trailing, 2) } }
                     .contentShape(Circle())
             }
             .buttonStyle(SoftPress(radius: 22))

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.12.0
+
+- New: **Quick Support**: help for a Windows computer without installing the agent (docs/ru/quicksupport.md). A person runs `Linager_QS.exe`, the computer appears in the Console, and every connection is allowed on that computer first. Closing the program takes the record away.
+- New (desktop application, administrators): **Settings → Quick Support**: files with the address of the server inside, downloaded again at any time and revoked for good (their connections end at once); a revoked file can be deleted; tags of Quick Support of their own, with colours.
+- New: **the operator right "Quick Support"** with its own tags: the Assistant, files, terminal and task manager of those computers.
+- New (Quick Support program): it starts without administrator rights; the button **"Full access"** asks Windows for them and makes a temporary service, so that the operator sees the lock screen and UAC. A shield marks such a computer.
+- New (desktop and iPhone applications): connected computers are the first group of the mode "Assistant" and of Favorites, with a mark **"QS"** that blinks until the list is looked at. The iPhone has the Assistant only.
+- New (iPhone application): **one more swipe to the right** over the menu of a server opens the menu of the application.
+- The server has a database migration (00037). The desktop application and the iPhone application need this version to see Quick Support.
+- The exe is not signed: Windows warns about an unknown publisher, and an antivirus may block the program, especially full access.
+- **If the betas 1 to 4 of 1.12.0 were started on a computer**, its temporary folders have to be restored by hand (docs/ru/quicksupport.md, "Если запускались беты 1–4").
+- Fixed since beta.5 (iPhone application): no button responded to a tap while a Quick Support computer was connected and its list had not been looked at.
+
 ## 1.12.0-beta.5
 
 - **Fix (Quick Support program), important: the betas 1 to 4 changed the access rights of the temporary folders** of a computer where the program was started (the temporary folder of the person, and with full access `C:\Windows\Temp`): only SYSTEM and administrators were left. Because of it "Full access" failed with code 5, and other programs of that computer may fail too. The new program changes no rights; **the folders that were already changed have to be restored by hand** (docs/ru/quicksupport.md, "Если запускались беты 1–4"). Delete the old `Linager_QS.exe` files.

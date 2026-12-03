@@ -4,18 +4,27 @@ import SwiftUI
 /// round, a shadow falls on the menu, and the menu itself moves a little the other way. A drag from anywhere to the right opens it and a drag to
 /// the left (or a tap on the block that is left) closes it; at the end of a drag the spring goes on from the speed of the finger. A menu that
 /// has one above it (the sections of a server) takes one more drag to the right, which shows the one above.
+struct DrawerDeeper {
+    /// How far the layer has been dragged, 0...1 of the width of the menu.
+    var move: (CGFloat) -> Void
+    /// The finger is lifted: true when the layer goes away.
+    var end: (Bool) -> Void
+}
+
 struct Drawer<Menu: View, Main: View>: View {
     @Binding var open: Bool
     /// A drag may open and close it (off in the select mode and while a page is open over it).
     var swipe = true
-    /// What one more drag to the right does while the menu is open; nil: nothing.
-    var deeper: (() -> Void)?
+    /// What one more drag to the right moves while the menu is open (a layer of the menu over another one); nil: nothing.
+    var deeper: DrawerDeeper?
     @ViewBuilder let menu: () -> Menu
     @ViewBuilder let main: () -> Main
 
     @State private var drag: CGFloat = 0
     /// Where the menu would end if the finger were lifted now (past the middle: open); a change of it is the tick of the swipe.
     @State private var heads: Bool?
+    /// The same for the layer of the menu.
+    @State private var leaves: Bool?
     @State private var insets = ShellInsets()
 
     private let reach: CGFloat = 0.82
@@ -55,20 +64,30 @@ struct Drawer<Menu: View, Main: View>: View {
             }
             .frame(width: w, height: h)
             .gesture(HPan(direction: open ? (deeper == nil ? .left : .both) : .right, enabled: swipe, exclusive: true) { t in
+                if open, let deeper {
+                    let away = max(0, min(1, t / shift))
+                    deeper.move(away)
+                    let will = away > 0.5
+                    if let before = leaves, before != will { Haptics.threshold() }
+                    leaves = will
+                }
                 drag = open ? min(0, max(-shift, t)) : max(0, min(shift, t))
                 let will = ((open ? shift : 0) + drag) / shift > 0.5
                 if let before = heads, before != will { Haptics.threshold() }
                 heads = will
             } onEnd: { t, v in
-                // the open menu is dragged on to the right: the block stays where it is, the menu changes
-                if open, let deeper, t > 0 {
-                    heads = nil
-                    withAnimation(Theme.drawer) { drag = 0 }
-                    if t + v * 0.14 > 80 {
-                        Haptics.settle()
-                        deeper()
+                // the open menu is dragged on to the right: its upper layer goes or comes back, the block stays where it is
+                leaves = nil
+                if open, let deeper {
+                    if t > 0 {
+                        heads = nil
+                        withAnimation(Theme.drawer) { drag = 0 }
+                        let commit = (t + v * 0.14) / shift > 0.5
+                        deeper.end(commit)
+                        if commit { Haptics.settle() }
+                        return
                     }
-                    return
+                    deeper.move(0)
                 }
                 let now = max(0, min(1, ((open ? shift : 0) + (open ? min(0, max(-shift, t)) : max(0, min(shift, t)))) / shift))
                 let projected = now + (v / shift) * 0.14

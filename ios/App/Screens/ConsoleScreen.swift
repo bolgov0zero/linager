@@ -16,9 +16,12 @@ struct ConsoleScreen: View {
 
     private var records: [ListRecord] { Records.console(model, mode: mode, query: shell.query) }
 
-    /// The computers of Quick Support stand on top of the mode "Assistant"; they belong to no folder.
+    /// The mode shows the computers of Quick Support: the Assistant, and the favourites (all that are connected, nothing to mark).
+    private var listsQuickSupport: Bool { mode == .assistant || mode == .favorites }
+
+    /// The computers of Quick Support stand on top of those modes; they belong to no folder.
     private var computers: [QSComputer] {
-        mode == .assistant && shell.folder == nil ? model.quickSupport.filter { $0.matches(shell.query) } : []
+        listsQuickSupport && shell.folder == nil ? model.quickSupport.filter { $0.matches(shell.query) } : []
     }
 
     /// The key of the group of Quick Support among the folded folders (the ids of folders are positive).
@@ -44,7 +47,7 @@ struct ConsoleScreen: View {
                     if open {
                         ForEach(quick) { pc in
                             SwipeRow(id: "qs:" + pc.id, swipes: false, tile: 0) {
-                                QuickSupportRow(computer: pc) { shell.open(pc.card, .assistant, toast: toaster) }
+                                QuickSupportRow(computer: pc, wayIcon: mode == .favorites) { shell.open(pc.card, .assistant, toast: toaster) }
                             }
                         }
                     }
@@ -63,8 +66,8 @@ struct ConsoleScreen: View {
         .overlay(alignment: .bottom) {
             if selection.on { panel(all) }
         }
-        // the mark of Quick Support blinks until the list of the Assistant has been on the screen
-        .onChange(of: mode == .assistant ? model.quickSupport.map(\.id) : [], initial: true) { _, ids in
+        // the mark of Quick Support blinks until a list with its computers has been on the screen
+        .onChange(of: listsQuickSupport ? model.quickSupport.map(\.id) : [], initial: true) { _, ids in
             if !ids.isEmpty { model.markQuickSupportSeen() }
         }
     }

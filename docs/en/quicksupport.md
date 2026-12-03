@@ -29,11 +29,11 @@ The right "Quick Support" is full access to a computer whose person allowed the 
 
 ## Console
 
-The computers stand in the mode **Assistant** as the very first group, "Quick Support", by name. Next to the name are the tag badges (first letter) and a **shield** when the program has administrator rights. The dashboard and the other modes do not list them.
+The computers stand in the modes **Assistant** and **Favorites** as the very first group, "Quick Support", by name. Next to the name are the tag badges (first letter) and a **shield** when the program has administrator rights. Favorites shows them by itself while the program is open, with the icon of the Assistant at the right edge. The dashboard and the other modes do not list them.
 
 While the program has no administrator rights, the toolbar of the Assistant says **"No administrator rights"**.
 
-While at least one such computer is connected there is a mark **"QS"**: on the "Assistant" button of the rail and, when the Console is not on the screen, on the "Console" button (on the iPhone also on the menu button). The frame inside the button blinks until you look at the list; a new computer starts it again. With reduced motion the frame does not blink.
+While at least one such computer is connected there is a mark **"QS"**: on the "Assistant" button of the rail and, when the Console is not on the screen, on the "Console" button. The iPhone has the mark on the menu button too: while such a computer is connected it stands in place of the red dot of the servers with problems, and without one the dot shows as before. The frame inside the button blinks until you look at the list (Assistant or Favorites); a new computer starts it again. With reduced motion the frame does not blink.
 
 The toolbar of the Assistant opens the **Terminal**, **Files** and the **task manager**: they appear once the person allowed the connection and work for that operator only. The iPhone has the Assistant only.
 

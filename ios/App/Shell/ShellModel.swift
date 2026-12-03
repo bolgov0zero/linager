@@ -160,6 +160,8 @@ final class ShellModel {
     /// The server whose page is open (the lists are under it).
     var pageID: String?
     var pageSection: ServerSection = .overview
+    /// How far the sections of the server have slid away over the menu of the application, 0...1.
+    var serverSlide: CGFloat = 0
     /// What the open page knows (its detail, its sections).
     var page: ServerPageModel?
 
@@ -269,6 +271,7 @@ final class ShellModel {
     }
 
     func openPage(_ id: String) {
+        serverSlide = 0
         withAnimation(Theme.drawer) {
             pageSection = .overview
             page = ServerPageModel(id: id)
@@ -277,6 +280,20 @@ final class ShellModel {
     }
 
     /// Back to the list of servers. `keepMenu`: the menu stays open (the button of the menu of the page), and shows the menu of the list.
+    /// The sections of the server slide all the way out and the page closes, or they come back.
+    func leaveServerMenu(_ leave: Bool = true) {
+        guard leave else {
+            withAnimation(Theme.drawer) { serverSlide = 0 }
+            return
+        }
+        // the layer stays out until another page is opened: it is gone from sight before it is gone from the tree
+        withAnimation(Theme.drawer, completionCriteria: .logicallyComplete) {
+            serverSlide = 1
+        } completion: {
+            self.closePage(keepMenu: true)
+        }
+    }
+
     func closePage(keepMenu: Bool = false) {
         if keepMenu {
             withAnimation(Theme.quick) {
