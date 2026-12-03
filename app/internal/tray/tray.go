@@ -138,6 +138,27 @@ func (s *Store) Rename(profile, serverID, name string) {
 	}
 }
 
+// Prune takes out of the tray the servers the Linager server no longer lists: deleted, or no longer visible to this
+// account. servers is the answer of api/servers; anything that is not a list changes nothing.
+func (s *Store) Prune(profile string, servers []byte) {
+	var list []struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(servers, &list) != nil || list == nil {
+		return
+	}
+	known := make(map[string]bool, len(list))
+	for _, x := range list {
+		known[x.ID] = true
+	}
+	for _, e := range s.List(profile) {
+		if !known[e.ServerID] {
+			e.Modes = nil
+			_ = s.Set(profile, e)
+		}
+	}
+}
+
 // Status is the short state of the servers shown at the top of the menu.
 type Status struct {
 	Total     int `json:"total"`

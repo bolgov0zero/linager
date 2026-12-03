@@ -180,6 +180,11 @@ func (c *trayCtl) update() {
 			c.store.Rename(profile, it.ID, it.Name)
 		}
 	}
+	// the full list, not the dashboard: a server may be taken off a dashboard and stay. The profile is asked again: the
+	// answer of another Linager server must not empty this one's tray.
+	if raw, err := c.srv.Get(ctx, "api/servers"); err == nil && c.srv.Profile() == profile {
+		c.store.Prune(profile, raw)
+	}
 	// only an administrator may read the list of the agents that wait; for others it is an error and zero
 	if raw, err := c.srv.Get(ctx, "api/enrollments"); err == nil {
 		var list []json.RawMessage

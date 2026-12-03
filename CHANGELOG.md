@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.11.3
 
+- Fix (desktop application): **a deleted server stayed in the tray menu**: its connections are now removed, at once when it is deleted in this application and within half a minute otherwise. A server the account can no longer see is removed the same way.
 - Fix (iPhone application): **the progress of a server update showed the previous run first** (all steps ticked), then started over: the server takes a moment to begin, and the sheet now waits for the new run with all steps not started. If it does not begin in about a minute, the page says so.
 
 ## 1.11.2

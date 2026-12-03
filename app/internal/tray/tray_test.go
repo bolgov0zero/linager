@@ -42,6 +42,34 @@ func TestStoreKeepsConnectionsPerProfile(t *testing.T) {
 	}
 }
 
+func TestPruneTakesOutServersThatAreGone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tray.json")
+	s := Open(path)
+	for _, e := range []struct{ profile, id string }{{"p1", "a"}, {"p1", "b"}, {"p2", "c"}} {
+		if err := s.Set(e.profile, Entry{ServerID: e.id, Name: e.id, Modes: []string{"terminal"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []string{"x", "null", `{"error":"no"}`} {
+		s.Prune("p1", []byte(bad))
+	}
+	if len(s.List("p1")) != 2 {
+		t.Fatalf("an unreadable answer changes nothing: %+v", s.List("p1"))
+	}
+	s.Prune("p1", []byte(`[{"id":"b"}]`))
+	again := Open(path)
+	if l := again.List("p1"); len(l) != 1 || l[0].ServerID != "b" {
+		t.Fatalf("kept: %+v", l)
+	}
+	if len(again.List("p2")) != 1 {
+		t.Fatal("another profile was touched")
+	}
+	s.Prune("p1", []byte(`[]`))
+	if len(s.List("p1")) != 0 {
+		t.Fatal("no servers left")
+	}
+}
+
 func TestSummarizeUsesTheThresholdsOfTheDashboard(t *testing.T) {
 	js := `{"items":[
 	 {"online":true,"sample":{"cpu":10,"mem_pct":20,"disk_pct":30}},

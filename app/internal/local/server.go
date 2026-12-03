@@ -1072,6 +1072,10 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	rec := &statusWriter{ResponseWriter: w}
 	sess.Handler().ServeHTTP(rec, r)
+	// a server was deleted: its connections leave the tray at once, not at the next reading
+	if id, ok := strings.CutPrefix(r.URL.Path, "/api/servers/"); ok && r.Method == http.MethodDelete && !strings.Contains(id, "/") && rec.status < http.StatusMultipleChoices {
+		s.changed()
+	}
 	// the server no longer knows the kept session (it was idle for seven days, or it was ended): forget it
 	if rec.status == http.StatusUnauthorized && r.URL.Path == "/api/me" {
 		s.mu.Lock()
