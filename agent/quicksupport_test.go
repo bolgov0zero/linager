@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,5 +149,23 @@ func TestQSSeededYes(t *testing.T) {
 	time.Sleep(80 * time.Millisecond)
 	if late.allowedCtx() != nil {
 		t.Fatal("a yes that nobody used must run out")
+	}
+}
+
+// Quick Support must not touch the rights of folders that are not its own: OpenLog closes the whole folder of a log, and the
+// temporary folder of a person was taken from them this way. Checked on every system, so that it cannot come back unseen.
+func TestQSDoesNotUseOpenLog(t *testing.T) {
+	files, err := filepath.Glob("quicksupport*_windows.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no files: %v", err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f) //nolint:gosec // the sources of the package
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "OpenLog(path") || strings.Contains(string(b), "= OpenLog(") || strings.Contains(string(b), ":= OpenLog(") {
+			t.Errorf("%s uses OpenLog", f)
+		}
 	}
 }

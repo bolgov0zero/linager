@@ -1,5 +1,6 @@
 // The API of the Linager server, reached through the proxy of the application.
 // Paths are relative: the page lives under a random token path.
+import { subscribeLive } from './live';
 
 export interface Session {
   csrf: string;
@@ -507,27 +508,7 @@ export const api = {
   snippetsOrder: (ids: number[]) => request<{ ok: boolean }>('PUT', 'api/snippets/order', { ids }),
 };
 
-/** The shared stream of live events; `handler` is called for every event of the given kinds (the servers' by default) and the stream reconnects by itself. */
-export function subscribeLive(handler: () => void, types: readonly string[] = ['metrics', 'status', 'dashboard']): () => void {
-  let source: EventSource | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-  const open = (): void => {
-    source = new EventSource('api/live');
-    for (const type of types) source.addEventListener(type, handler);
-    source.onerror = () => {
-      source?.close();
-      source = null;
-      if (!stopped) retry = setTimeout(open, 3000);
-    };
-  };
-  open();
-  return () => {
-    stopped = true;
-    source?.close();
-    if (retry) clearTimeout(retry);
-  };
-}
+export { subscribeLive };
 
 /** The WebSocket of a terminal of a server. */
 export function openTerminal(id: string, cols: number, rows: number, user = ''): WebSocket {

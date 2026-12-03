@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0-beta.5
+
+- **Fix (Quick Support program), important: the betas 1 to 4 changed the access rights of the temporary folders** of a computer where the program was started (the temporary folder of the person, and with full access `C:\Windows\Temp`): only SYSTEM and administrators were left. Because of it "Full access" failed with code 5, and other programs of that computer may fail too. The new program changes no rights; **the folders that were already changed have to be restored by hand** (docs/ru/quicksupport.md, "Если запускались беты 1–4"). Delete the old `Linager_QS.exe` files.
+- Change (Quick Support program): the temporary service is removed when it ends, not marked for deletion right after its start (a behaviour antivirus programs watch for).
+- Fix (desktop application): **the settings of Quick Support did not refresh after an action**, and other requests could stall: every part of the interface held its own stream of events, and together they took all the connections of the window to the application. A window now keeps one.
+
 ## 1.12.0-beta.4
 
 - Fix (Quick Support program): **the button "Full access" did nothing**: the question of Windows is now asked by the window itself, and a refusal of Windows is shown with its code. The button is blue, not grey.

@@ -31,14 +31,25 @@ export async function loadQS(): Promise<void> {
   }
 }
 
-/** Keeps the list fresh until the returned function is called. */
+let watchers = 0;
+let unwatch: (() => void) | undefined;
+
+/** Keeps the list fresh until the returned function is called. Many parts may ask: the list is watched once for all of them. */
 export function watchQS(): () => void {
+  if (watchers++ === 0) {
+    const stop = subscribeLive(() => void loadQS(), ['quicksupport']);
+    const poll = setInterval(() => void loadQS(), 15_000);
+    unwatch = () => {
+      stop();
+      clearInterval(poll);
+    };
+  }
   void loadQS();
-  const stop = subscribeLive(() => void loadQS(), ['quicksupport']);
-  const poll = setInterval(() => void loadQS(), 15_000);
+  let done = false;
   return () => {
-    stop();
-    clearInterval(poll);
+    if (done) return;
+    done = true;
+    if (--watchers === 0) unwatch?.();
   };
 }
 

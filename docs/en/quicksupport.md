@@ -52,7 +52,19 @@ The button brings the question of Windows (UAC). Only the person at the computer
 
 After "Yes" the program starts again with the rights and makes a temporary service: the Assistant sees the lock screen and UAC windows, the terminal runs as SYSTEM, and the Console shows a shield. The record and the tab stay, the application connects again by itself, and the operator who was connected when the button was pressed is not asked about again (open terminals are opened anew). If the new copy has not connected within 90 seconds the record goes away. After "No" everything stays as it was.
 
-On exit the temporary service stops and is removed with its copy of the program in `Program Files\Linager Quick Support`.
+On exit (also when the window is killed) the temporary service stops and is removed with its copy of the program in `Program Files\Linager Quick Support`; only the log of the service, `service.log`, stays there. After a sudden power-off the record of the service is removed by the next start of the program.
+
+## If the betas 1 to 4 were started
+
+The Quick Support programs of 1.12.0-beta.1 … beta.4 changed the access rights of temporary folders. Delete the old `Linager_QS.exe` files and, on every computer where they were started, run in PowerShell **as administrator**, under the account that started them:
+
+```powershell
+icacls "$env:TEMP" /inheritance:e
+icacls "$env:TEMP" /reset /t /c /q
+icacls C:\Windows\Temp /grant "*S-1-5-32-545:(CI)(S,WD,AD,X)" "*S-1-3-0:(OI)(CI)(IO)(F)"
+```
+
+The first two give the temporary folder of the person its usual rights back, the third gives `C:\Windows\Temp` the rights of "Users" and "Creator Owner" back (needed if the program ran with administrator rights). If several people started the program, run the first two for each.
 
 ## Protection
 

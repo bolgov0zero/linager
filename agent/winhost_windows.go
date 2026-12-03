@@ -133,6 +133,8 @@ func pairHost(ctx context.Context, o HostOptions, server, fp string) error {
 const joinTokenFile = "join.token"
 
 // OpenLog opens the log file of the service for appending. A file over 5 MB is moved aside first.
+//
+// ONLY for a folder of Linager's own: the whole folder of the log is closed to everybody but SYSTEM and the administrators.
 func OpenLog(path string) (io.WriteCloser, error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

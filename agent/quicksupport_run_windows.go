@@ -89,11 +89,18 @@ type qsIPC struct {
 	Approved *QSOperator `json:"approved,omitempty"`
 }
 
+// qsLog appends to a log in a folder that is NOT ours: the temporary folder of the person, the folder of the program. It
+// must not use OpenLog, which gives the whole folder of the log to SYSTEM and the administrators: that is right for the folder
+// of the agent and ruins any other one (the betas 1 to 4 of 1.12.0 took the temporary folder from its owner this way).
 func qsLog(path string) (*slog.Logger, func()) {
-	if f, err := OpenLog(path); err == nil {
-		return slog.New(slog.NewTextHandler(f, nil)), func() { _ = f.Close() }
+	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
+		_ = os.Remove(path)
 	}
-	return slog.New(slog.DiscardHandler), func() {}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) //nolint:gosec // our own log file
+	if err != nil {
+		return slog.New(slog.DiscardHandler), func() {}
+	}
+	return slog.New(slog.NewTextHandler(f, nil)), func() { _ = f.Close() }
 }
 
 func ownSession() uint32 {
@@ -218,6 +225,46 @@ func qsBaseDir() (string, error) {
 	return filepath.Join(pf, "Linager Quick Support"), nil
 }
 
+const qsServicePrefix = "LinagerQS-"
+
+// deleteQSService takes the record of a temporary service out of Windows: at once when it has stopped, or as soon as it does.
+func deleteQSService(name string) {
+	m, err := mgr.Connect()
+	if err != nil {
+		return
+	}
+	defer func() { _ = m.Disconnect() }()
+	s, err := m.OpenService(name)
+	if err != nil {
+		return // gone already
+	}
+	defer func() { _ = s.Close() }()
+	_ = s.Delete()
+}
+
+// cleanQSServices removes the records of services whose folder under base is gone: what a power cut left behind. A service
+// of a program that is running keeps its folder, so it is not touched.
+func cleanQSServices(base string) {
+	m, err := mgr.Connect()
+	if err != nil {
+		return
+	}
+	names, err := m.ListServices()
+	_ = m.Disconnect()
+	if err != nil {
+		return
+	}
+	for _, name := range names {
+		id, ok := strings.CutPrefix(name, qsServicePrefix)
+		if !ok || id == "" || strings.ContainsAny(id, `\/.`) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(base, id)); os.IsNotExist(err) {
+			deleteQSService(name)
+		}
+	}
+}
+
 // cleanQSLeftovers removes the folders of earlier runs that could not remove themselves (a crash, a power cut). A folder in
 // use stays: its executable cannot be deleted.
 func cleanQSLeftovers(base string) {
@@ -226,6 +273,9 @@ func cleanQSLeftovers(base string) {
 		return
 	}
 	for _, e := range entries {
+		if !e.IsDir() {
+			continue // the log of the service
+		}
 		dir := filepath.Join(base, e.Name())
 		if err := os.Remove(filepath.Join(dir, qsExeName)); err != nil && !os.IsNotExist(err) {
 			continue
@@ -258,6 +308,7 @@ func runQSWithService(ctx context.Context, win *QSWindow, log *slog.Logger, key 
 		return err
 	}
 	cleanQSLeftovers(base)
+	cleanQSServices(base)
 	id, err := qsToken()
 	if err != nil {
 		return err
@@ -305,19 +356,22 @@ func runQSWithService(ctx context.Context, win *QSWindow, log *slog.Logger, key 
 		return fmt.Errorf("service manager: %w", err)
 	}
 	defer func() { _ = m.Disconnect() }()
-	s, err := m.CreateService("LinagerQS-"+id[:12], copied, mgr.Config{StartType: mgr.StartManual, DisplayName: "Linager Quick Support (temporary)",
+	name := qsServicePrefix + id[:12]
+	s, err := m.CreateService(name, copied, mgr.Config{StartType: mgr.StartManual, DisplayName: "Linager Quick Support (temporary)",
 		Description: "Exists while the Quick Support window is open."}, "service", dir)
 	if err != nil {
 		return fmt.Errorf("create the service: %w", err)
 	}
 	defer func() { _ = s.Close() }()
-	startErr := s.Start()
-	// marked for deletion at once: Windows removes it when it stops, whatever happens to this process
-	if err := s.Delete(); err != nil {
-		log.Warn("cannot mark the service for deletion", "err", err)
-	}
-	if startErr != nil {
-		return fmt.Errorf("start the service: %w", startErr)
+	// The service is removed on the way out, here and by itself (a window that was killed): a service that marks itself for
+	// deletion right after its start is what malware does, and antivirus programs watch for it.
+	defer func() {
+		if err := s.Delete(); err != nil {
+			log.Info("the service is removed already", "err", err)
+		}
+	}()
+	if err := s.Start(); err != nil {
+		return fmt.Errorf("start the service: %w", err)
 	}
 	defer func() {
 		_, _ = s.Control(svc.Stop)
@@ -367,10 +421,13 @@ func (c *qsConn) Read(p []byte) (int, error) {
 
 // RunQSService is the temporary service (`<program> service <folder>`).
 func RunQSService(version, dir string) error {
-	log, closeLog := qsLog(filepath.Join(os.Getenv("SystemRoot"), "Temp", "linager-quicksupport-service.log"))
+	// beside the folder of this run, where only administrators write: it stays when that folder is removed
+	log, closeLog := qsLog(filepath.Join(filepath.Dir(dir), "service.log"))
 	defer closeLog()
 	slog.SetDefault(log)
 	return RunService(func(ctx context.Context) error {
+		// whatever ends the service, the window closing or going away, its record goes with it
+		defer deleteQSService(qsServicePrefix + filepath.Base(dir))
 		b, err := os.ReadFile(filepath.Join(dir, qsIPCName)) //nolint:gosec // written by the window into a folder of administrators
 		if err != nil {
 			log.Error("no way to the window", "err", err)
