@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.4
+
+- New (desktop application): **the connections in the tray menu are grouped by folder**, a nested folder by its path; servers with no folder come last. Headings are native on macOS, elsewhere they are greyed rows.
+- New (desktop application): **the line of the state in the tray menu opens a submenu** with what is wrong: the servers that need a look, those with no connection and the agents that wait for approval. A click on a server opens its page, on an agent the window "Add server".
+
 ## 1.11.3
 
 - Fix (desktop application): **a deleted server stayed in the tray menu**: its connections are now removed, at once when it is deleted in this application and within half a minute otherwise. A server the account can no longer see is removed the same way.

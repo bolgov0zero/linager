@@ -26,7 +26,20 @@ export function setSection(s: Section): void {
   if (route.page === 'server') openDashboard();
 }
 
-window.addEventListener('hashchange', () => Object.assign(route, parse()));
+// What the tray menu of the application asks the main window for besides a server (it uses "#/s/…" for that):
+// "#/tray/dash" is the dashboard, "#/tray/add" the dashboard with the window "Add server".
+export const trayAsk = $state({ add: false });
+
+window.addEventListener('hashchange', () => {
+  const ask = /^#\/tray\/(dash|add)$/.exec(location.hash)?.[1];
+  if (!ask) {
+    Object.assign(route, parse());
+    return;
+  }
+  openDashboard(); // takes the fragment away, so that the same row of the menu works again
+  setSection('dash');
+  if (ask === 'add') trayAsk.add = true;
+});
 
 export function openServer(id: string, tab = 'overview'): void {
   location.hash = `#/s/${encodeURIComponent(id)}/${tab}`;

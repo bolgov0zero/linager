@@ -4,6 +4,7 @@
 tray-template.png  the logo without the background, black: macOS draws a template image in the colour of the menu bar
 tray-white.png     the logo, white: the tray of Windows and Linux on a dark taskbar
 tray-black.png     the logo, dark: the same on a light taskbar
+item-dot-*.png     the dots of the details of the state: a server with trouble, with no connection, an agent that waits
 item-*.png         the icons of the connections in the menu (terminal, remote desktop, Assistant), grey: visible on both themes;
                    32 px at 144 dpi for macOS, item16-*.png 16 px for Windows and Linux
 """
@@ -37,6 +38,13 @@ for name, icon in (("terminal", "terminal"), ("rdp", "monitor"), ("asst", "life-
     im = Image.open(io.BytesIO(lucide(icon, "#8e8e93", 32)))
     im.save(root / f"item-{name}.png", dpi=(144, 144))
     Image.open(io.BytesIO(lucide(icon, "#8e8e93", 16))).save(root / f"item16-{name}.png")
+# the dots, drawn eight times larger and scaled down for smooth edges; the colours are readable on both themes
+from PIL import ImageDraw
+for name, color in (("warn", "#e0951f"), ("off", "#8e8e93"), ("new", "#4a86f5")):
+    big = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    ImageDraw.Draw(big).ellipse((72, 72, 183, 183), fill=color)
+    big.resize((32, 32), Image.LANCZOS).save(root / f"item-dot-{name}.png", dpi=(144, 144))
+    big.resize((16, 16), Image.LANCZOS).save(root / f"item16-dot-{name}.png")
 for p in sorted(root.glob("*.png")):
     im = Image.open(p)
     print(p.name, im.size, im.mode)

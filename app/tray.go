@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"net/url"
 	"runtime"
 	"strconv"
 	"strings"
@@ -49,6 +50,24 @@ var itemRDP []byte
 
 //go:embed build/tray/item-asst.png
 var itemAsst []byte
+
+//go:embed build/tray/item-dot-warn.png
+var itemDotWarn []byte
+
+//go:embed build/tray/item16-dot-warn.png
+var item16DotWarn []byte
+
+//go:embed build/tray/item-dot-off.png
+var itemDotOff []byte
+
+//go:embed build/tray/item16-dot-off.png
+var item16DotOff []byte
+
+//go:embed build/tray/item-dot-new.png
+var itemDotNew []byte
+
+//go:embed build/tray/item16-dot-new.png
+var item16DotNew []byte
 
 // trayPoll is how often the state of the servers in the menu is read.
 const trayPoll = 30 * time.Second
@@ -127,7 +146,7 @@ func (c *trayCtl) start() {
 	// a click of either button opens the menu ("Open" in it brings the window back)
 	c.icon.OnClick(c.icon.OpenMenu)
 	c.icon.OnRightClick(c.icon.OpenMenu)
-	c.render(nil, nil)
+	c.render(nil, nil, nil)
 	go c.loop()
 }
 
@@ -157,19 +176,19 @@ type dashItem struct {
 func (c *trayCtl) update() {
 	profile := c.srv.Profile()
 	if profile == "" {
-		c.render(nil, nil)
+		c.render(nil, nil, nil)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	body, err := c.srv.Get(ctx, "api/dashboard")
 	if err != nil {
-		c.render(nil, c.store.List(profile))
+		c.render(nil, c.store.List(profile), nil)
 		return
 	}
 	st, err := tray.Summarize(body)
 	if err != nil {
-		c.render(nil, c.store.List(profile))
+		c.render(nil, c.store.List(profile), nil)
 		return
 	}
 	var d struct {
@@ -182,20 +201,24 @@ func (c *trayCtl) update() {
 	}
 	// the full list, not the dashboard: a server may be taken off a dashboard and stay. The profile is asked again: the
 	// answer of another Linager server must not empty this one's tray.
+	var folders map[string][]string
 	if raw, err := c.srv.Get(ctx, "api/servers"); err == nil && c.srv.Profile() == profile {
 		c.store.Prune(profile, raw)
+		if groups, err := c.srv.Get(ctx, "api/groups"); err == nil {
+			folders = tray.Folders(raw, groups)
+		}
 	}
 	// only an administrator may read the list of the agents that wait; for others it is an error and zero
 	if raw, err := c.srv.Get(ctx, "api/enrollments"); err == nil {
-		var list []json.RawMessage
+		var list []tray.Agent
 		if json.Unmarshal(raw, &list) == nil {
-			st.Waiting = len(list)
+			st.Waiting, st.Agents = len(list), list
 		}
 	}
-	c.render(&st, c.store.List(profile))
+	c.render(&st, c.store.List(profile), folders)
 }
 
-// modeIcon is the picture of a connection in the menu: on macOS 32 pixels at 144 dpi (16 points, sharp), elsewhere 16 pixels.
+// modeIcon is the picture of a row of the menu (a connection or a dot of the details): on macOS 32 pixels at 144 dpi (16 points, sharp), elsewhere 16 pixels.
 func modeIcon(mode string) []byte {
 	big := runtime.GOOS == "darwin"
 	pick := func(b, s []byte) []byte {
@@ -211,23 +234,27 @@ func modeIcon(mode string) []byte {
 		return pick(itemRDP, item16RDP)
 	case "asst":
 		return pick(itemAsst, item16Asst)
+	case "warn":
+		return pick(itemDotWarn, item16DotWarn)
+	case "off":
+		return pick(itemDotOff, item16DotOff)
+	case "new":
+		return pick(itemDotNew, item16DotNew)
 	}
 	return nil
 }
 
 // render sets the menu and the mark on the icon. A menu is rebuilt only when what it shows changes, so that it does not
 // flicker under the hand of the person.
-func (c *trayCtl) render(st *tray.Status, entries []tray.Entry) {
-	items := tray.Menu(c.lang(), st, entries)
+func (c *trayCtl) render(st *tray.Status, entries []tray.Entry, folders map[string][]string) {
+	items := tray.Menu(c.lang(), st, entries, folders)
 	attention := 0
 	if st != nil {
 		attention = st.Attention + st.Waiting
 	}
 	var key strings.Builder
 	key.WriteString(strconv.Itoa(attention))
-	for _, it := range items {
-		key.WriteString("|" + it.Kind + ":" + it.Label + ":" + it.Mode + ":" + it.ServerID)
-	}
+	menuKey(&key, items)
 	c.mu.Lock()
 	if c.last == key.String() {
 		c.mu.Unlock()
@@ -237,25 +264,7 @@ func (c *trayCtl) render(st *tray.Status, entries []tray.Entry) {
 	c.mu.Unlock()
 
 	menu := c.app.NewMenu()
-	for _, it := range items {
-		it := it
-		switch it.Kind {
-		case "sep":
-			menu.AddSeparator()
-		case "open":
-			menu.Add(it.Label).OnClick(func(*application.Context) { c.showMain() })
-		case "quit":
-			menu.Add(it.Label).OnClick(func(*application.Context) { c.quit() })
-		case "status":
-			menu.Add(it.Label).SetEnabled(false)
-		case "conn":
-			mi := menu.Add(it.Label)
-			if b := modeIcon(it.Mode); b != nil {
-				mi.SetBitmap(b)
-			}
-			mi.OnClick(func(*application.Context) { _ = c.wins.show(it.Mode, it.ServerID, it.Name, "") })
-		}
-	}
+	c.fill(menu, items)
 	c.icon.SetMenu(menu)
 	if runtime.GOOS == "darwin" {
 		// a template image takes no colour: the number next to the icon tells that something needs a look
@@ -273,6 +282,75 @@ func (c *trayCtl) render(st *tray.Status, entries []tray.Entry) {
 		c.icon.SetIcon(trayBlack)
 		c.icon.SetDarkModeIcon(trayWhite)
 	}
+}
+
+// menuKey writes down everything the menu shows, submenus included.
+func menuKey(key *strings.Builder, items []tray.Item) {
+	for _, it := range items {
+		key.WriteString("|" + it.Kind + ":" + it.Label + ":" + it.Mode + ":" + it.ServerID)
+		if len(it.Children) > 0 {
+			key.WriteString("[")
+			menuKey(key, it.Children)
+			key.WriteString("]")
+		}
+	}
+}
+
+// fill adds the rows to a menu or a submenu.
+func (c *trayCtl) fill(menu *application.Menu, items []tray.Item) {
+	add := func(label string, icon []byte, click func()) {
+		mi := menu.Add(label)
+		if icon != nil {
+			mi.SetBitmap(icon)
+		}
+		mi.OnClick(func(*application.Context) { click() })
+	}
+	for _, it := range items {
+		it := it
+		switch it.Kind {
+		case "sep":
+			menu.AddSeparator()
+		case "open":
+			add(it.Label, nil, c.showMain)
+		case "quit":
+			add(it.Label, nil, c.quit)
+		case "status":
+			if len(it.Children) == 0 {
+				menu.Add(it.Label).SetEnabled(false)
+				continue
+			}
+			c.fill(menu.AddSubmenu(it.Label), it.Children)
+		case "header":
+			// only macOS has headings in menus; elsewhere it is a row that cannot be chosen
+			if runtime.GOOS == "darwin" {
+				menu.AddSectionHeader(it.Label)
+			} else {
+				menu.Add(it.Label).SetEnabled(false)
+			}
+		case "conn":
+			add(it.Label, modeIcon(it.Mode), func() { _ = c.wins.show(it.Mode, it.ServerID, it.Name, "") })
+		case "server", "offline":
+			icon := "warn"
+			if it.Kind == "offline" {
+				icon = "off"
+			}
+			add(it.Label, modeIcon(icon), func() { c.openMain("#/s/" + url.PathEscape(it.ServerID) + "/overview") })
+		case "agent":
+			add(it.Label, modeIcon("new"), func() { c.openMain("#/tray/add") })
+		case "more":
+			add(it.Label, nil, func() { c.openMain("#/tray/dash") })
+		}
+	}
+}
+
+// openMain shows the main window at a page of the interface. Only the fragment of the address changes, so the page is not
+// loaded again and what is open in it stays.
+func (c *trayCtl) openMain(fragment string) {
+	if c.main == nil || c.srv == nil {
+		return
+	}
+	c.showMain()
+	c.main.SetURL(c.srv.URL() + fragment)
 }
 
 // withDot draws a red dot in the lower right corner of a PNG.

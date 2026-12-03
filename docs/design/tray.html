@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Меню трея</title>
+<style>
+@font-face{font-family:"Ubuntu";src:url(../../app/frontend/public/fonts/Ubuntu-Regular.ttf);font-weight:400}
+@font-face{font-family:"Ubuntu";src:url(../../app/frontend/public/fonts/Ubuntu-Medium.ttf);font-weight:500 700}
+:root{--bg:#f9f8f5;--surface:#fff;--border:#e6e3da;--text:#24231f;--text2:#5b5951;--text3:#97948a;--accent:#2f6fed;--accent-t:#1d4fd8;--soft:rgba(47,111,237,.11);
+ --desk:#d9d6cc;--menu:#f4f3f0;--menu-b:rgba(0,0,0,.14);--menu-t:#1f1f1f;--menu-d:#8b8b8b;--menu-l:rgba(0,0,0,.11);--menu-hl:#2f6fed;--warn:#c9800a;--crit:#d93f3d;--off:#9aa0ab}
+:root[data-theme=dark]{--bg:#1e2024;--surface:#24262b;--border:#2b2d32;--text:#eceae8;--text2:#b2b2af;--text3:#7c7f86;--accent:#6f9cff;--accent-t:#6fa8ff;--soft:rgba(111,156,255,.16);
+ --desk:#101114;--menu:#2c2e33;--menu-b:rgba(255,255,255,.14);--menu-t:#eceae8;--menu-d:#85878d;--menu-l:rgba(255,255,255,.11);--menu-hl:#3f6fd8;--warn:#f0a93b;--crit:#f2615f;--off:#6a707c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 13.5px/1.5 "Ubuntu",system-ui,sans-serif;padding:24px 16px 48px}
+main{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+header{display:flex;align-items:flex-start;gap:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15.5px;margin:0 0 4px}p{margin:0;color:var(--text2)}
+.grow{flex:1}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:8px;flex:none}
+.seg button{font:inherit;border:0;background:none;color:var(--text2);border-radius:6px;padding:4px 10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--soft);color:var(--accent-t)}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.desk{margin-top:10px;background:var(--desk);border:1px solid var(--border);border-radius:12px;padding:18px;overflow-x:auto}
+.stage{position:relative;display:flex;align-items:flex-start;width:max-content}
+.menu{background:var(--menu);color:var(--menu-t);border:1px solid var(--menu-b);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.22);
+ font:13px/1.3 -apple-system,"Segoe UI",system-ui,sans-serif;white-space:nowrap;min-width:210px;margin-right:3px}
+.row{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:5px;min-height:24px;cursor:default}
+.row.hl{background:var(--menu-hl);color:#fff}
+.row.hl svg{stroke:#fff}
+.row.dis{color:var(--menu-d)}
+.row .lab{flex:1}
+.row svg{width:15px;height:15px;fill:none;stroke:#8e8e93;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row .arr{margin-left:14px}
+.dot{width:7px;height:7px;border-radius:50%;margin:0 4px;flex:none}
+.head{padding:6px 8px 2px;font-size:11px;font-weight:600;color:var(--menu-d)}
+hr{border:0;border-top:1px solid var(--menu-l);margin:5px 8px}
+ul{margin:6px 0 0;padding-left:18px;color:var(--text2)}li{margin:3px 0}
+b{font-weight:600;color:var(--text)}
+</style></head><body><main>
+<header><div><h1>Меню значка в трее</h1><p>Меню системное (на макете вид macOS; на Windows и Linux те же пункты в стиле системы). Подменю открываются при наведении. Наведите на пункты со стрелкой.</p></div>
+<span class="grow"></span><span class="seg" id="theme"><button data-t="light">Светлая</button><button data-t="dark">Тёмная</button></span></header>
+
+<section><h2>1. Подключения по папкам</h2>
+<div class="bar"><span class="seg" id="fold"><button data-v="head">А. Заголовками</button><button data-v="sub">Б. Подменю</button></span><p id="foldnote"></p></div>
+<div class="desk"><div class="stage" id="s1"></div></div></section>
+
+<section><h2>2. Подробности о проблемах</h2>
+<div class="bar"><span class="seg" id="prob"><button data-v="server">А. По серверам</button><button data-v="kind">Б. По видам проблем</button></span><p id="probnote"></p></div>
+<div class="desk"><div class="stage" id="s2"></div></div></section>
+
+<section><h2>Как это будет работать</h2><ul>
+<li>Папки и вложенность берутся из Linager, порядок по названию. Серверы без папки идут последними. Пустые папки не показываются.</li>
+<li>Строка состояния получает стрелку, только когда есть что показать. Когда всё в порядке, она серая, как сейчас.</li>
+<li>Щелчок по серверу в подробностях открывает главное окно на странице этого сервера; по «Ждут подтверждения» открывает окно добавления серверов.</li>
+<li>Пороги те же, что на дашборде: процессор выше 75 %, память выше 85 %, диск выше 80 %, службы с ошибкой, нужна перезагрузка, обновлений 10 и больше.</li>
+<li>Названия упавших служб в меню не выводятся, только их число: дашборд названий не отдаёт.</li>
+<li>В подробностях показано не больше 15 серверов, остальные одной строкой «Ещё N, открыть дашборд».</li>
+<li>«Нет связи» в числе «внимание» не считается, как и сейчас; это видно по «В сети 12 из 15».</li>
+</ul></section>
+</main>
+<script>
+const ICONS = {"terminal": "<polyline points=\"4 17 10 11 4 5\"/><line x1=\"12\" x2=\"20\" y1=\"19\" y2=\"19\"/>", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/>", "life-buoy": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.93 4.93 4.24 4.24\"/><path d=\"m14.83 9.17 4.24-4.24\"/><path d=\"m14.83 14.83 4.24 4.24\"/><path d=\"m9.17 14.83-4.24 4.24\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/>", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>", "chevron-right": "<path d=\"m9 18 6-6-6-6\"/>"};
+const svg = n => `<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const T='terminal', R='monitor', A='life-buoy';
+const conn = (icon,label) => ({icon,label});
+const sub = (label,items,icon) => ({label,items,icon});
+const sep = {sep:1}, head = h => ({head:h});
+const dot = (c,label) => ({dot:c,label});
+const STATUS = 'В сети 12 из 15, внимание: 3, ждут: 1';
+
+const byServer = [
+  dot('var(--warn)','db-01: диск 91 %, службы с ошибкой: 2'),
+  dot('var(--warn)','web-02: память 88 %, нужна перезагрузка'),
+  dot('var(--warn)','mail: обновлений 14'),
+  sep, head('Нет связи'),
+  dot('var(--off)','nas'), dot('var(--off)','alfa-erp'), dot('var(--off)','test-vm'),
+  sep, head('Ждут подтверждения'),
+  dot('var(--accent)','srv-new (10.0.3.7)')];
+const byKind = [
+  head('Диск'), dot('var(--warn)','db-01: 91 %'),
+  head('Память'), dot('var(--warn)','web-02: 88 %'),
+  head('Службы с ошибкой'), dot('var(--warn)','db-01: 2'),
+  head('Нужна перезагрузка'), dot('var(--warn)','web-02'),
+  head('Обновления'), dot('var(--warn)','mail: 14'),
+  head('Нет связи'), dot('var(--off)','nas'), dot('var(--off)','alfa-erp'), dot('var(--off)','test-vm'),
+  head('Ждут подтверждения'), dot('var(--accent)','srv-new (10.0.3.7)')];
+
+const foldHead = [
+  head('Клиенты / Альфа'), conn(R,'alfa-dc'), conn(A,'alfa-dc'),
+  head('Офис'), conn(T,'db-01'), conn(T,'web-02'),
+  head('Без папки'), conn(T,'mail')];
+const foldSub = [
+  sub('Клиенты',[ sub('Альфа',[conn(R,'alfa-dc'),conn(A,'alfa-dc')],'folder') ],'folder'),
+  sub('Офис',[conn(T,'db-01'),conn(T,'web-02')],'folder'),
+  conn(T,'mail')];
+
+const menu = (conns, details) => [ {label:'Открыть'}, sep,
+  details ? sub(STATUS, details) : {label:STATUS, dis:1}, sep, ...conns, sep, {label:'Закрыть'} ];
+
+// draws the root menu and, next to the row under the pointer, its submenu (the first path is open from the start)
+function draw(host, items, open){
+  host.innerHTML='';
+  const levels=[];
+  const add=(list,depth,top)=>{
+    while(levels.length>depth) levels.pop().remove();
+    const m=document.createElement('div'); m.className='menu'; m.style.marginTop=top+'px';
+    list.forEach((it,i)=>{
+      if(it.sep){m.append(document.createElement('hr'));return}
+      const d=document.createElement('div');
+      if(it.head){d.className='head';d.textContent=it.head;m.append(d);return}
+      d.className='row'+(it.dis?' dis':'');
+      d.innerHTML=(it.icon?svg(it.icon):'')+(it.dot?`<span class="dot" style="background:${it.dot}"></span>`:'')+`<span class="lab">${it.label}</span>`+(it.items?`<span class="arr">${svg('chevron-right')}</span>`:'');
+      const enter=()=>{
+        if(it.dis) return;
+        while(levels.length>depth+1) levels.pop().remove();
+        m.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));
+        d.classList.add('hl');
+        if(it.items){
+          const y=d.getBoundingClientRect().top-host.getBoundingClientRect().top-6;
+          add(it.items,depth+1,Math.max(0,y));
+        }
+      };
+      d.onmouseenter=enter; d.onclick=enter; d._enter=enter; d._it=it;
+      m.append(d);
+    });
+    host.append(m); levels.push(m);
+  };
+  add(items,0,0);
+  let depth=0;
+  for(const label of open){
+    const row=[...levels[depth].querySelectorAll('.row')].find(r=>r._it.label===label);
+    if(!row) break; row._enter(); depth++;
+  }
+  // keep the height of the tallest state, so the page does not jump while hovering
+  host.style.minHeight=Math.max(host.offsetHeight, parseInt(host.style.minHeight)||0)+'px';
+}
+const NOTES={head:'Всё в одно нажатие, без лишних наведений. Подходит, пока записей немного. Вложенная папка пишется путём. Советую этот.',
+  sub:'Меню короткое при любом числе записей, но до сервера на одно-два наведения дальше.',
+  server:'Видно, что не так с каждым сервером. Советую этот.', kind:'Удобно, когда одна беда у многих серверов, но список длиннее.'};
+const state={fold:'head',prob:'server'};
+function render(){
+  const s1=document.getElementById('s1'), s2=document.getElementById('s2');
+  s1.style.minHeight=s2.style.minHeight='';
+  draw(s1, menu(state.fold==='head'?foldHead:foldSub, null), state.fold==='sub'?['Клиенты','Альфа']:[]);
+  draw(s2, menu(state.fold==='head'?foldHead:foldSub, state.prob==='server'?byServer:byKind), [STATUS]);
+  for(const k of ['fold','prob']){
+    document.querySelectorAll(`#${k} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===state[k]));
+    document.getElementById(k+'note').textContent=NOTES[state[k]];
+  }
+}
+for(const k of ['fold','prob']) document.querySelectorAll(`#${k} button`).forEach(b=>b.onclick=()=>{state[k]=b.dataset.v;render()});
+function theme(t){document.documentElement.dataset.theme=t;document.querySelectorAll('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
+document.querySelectorAll('#theme button').forEach(b=>b.onclick=()=>theme(b.dataset.t));
+theme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+render();
+</script></body></html>

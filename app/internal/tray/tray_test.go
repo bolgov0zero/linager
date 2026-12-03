@@ -89,7 +89,7 @@ func TestSummarizeUsesTheThresholdsOfTheDashboard(t *testing.T) {
 
 func TestMenuHasOpenFirstAndQuitLast(t *testing.T) {
 	es := []Entry{{ServerID: "a", Name: "web", Modes: []string{"terminal", "rdp"}}}
-	m := Menu("ru", &Status{Total: 15, Online: 12, Attention: 2, Waiting: 1}, es)
+	m := Menu("ru", &Status{Total: 15, Online: 12, Attention: 2, Waiting: 1}, es, nil)
 	if m[0].Kind != "open" || m[0].Label != "Открыть" || m[len(m)-1].Kind != "quit" || m[len(m)-1].Label != "Закрыть" {
 		t.Fatalf("first and last: %+v", m)
 	}
@@ -110,8 +110,83 @@ func TestMenuHasOpenFirstAndQuitLast(t *testing.T) {
 		t.Fatalf("status: %q", status)
 	}
 	// not signed in: no state, no connections, but Open and Quit
-	m = Menu("en", nil, nil)
+	m = Menu("en", nil, nil, nil)
 	if len(m) != 3 || m[0].Label != "Open" || m[2].Label != "Quit" {
 		t.Fatalf("empty menu: %+v", m)
+	}
+}
+
+// rows writes a menu as lines: the label of every row, "-" for a separator, "#" before a header.
+func rows(items []Item) string {
+	var out []string
+	for _, it := range items {
+		switch it.Kind {
+		case "sep":
+			out = append(out, "-")
+		case "header":
+			out = append(out, "#"+it.Label)
+		default:
+			out = append(out, it.Label)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestConnectionsAreGroupedByFolder(t *testing.T) {
+	servers := `[{"id":"a","group_id":2},{"id":"b","group_id":3},{"id":"c","group_id":null},{"id":"d","group_id":3},{"id":"e","group_id":99}]`
+	groups := `[{"id":1,"name":"Клиенты","parent_id":null},{"id":2,"name":"Альфа","parent_id":1},{"id":3,"name":"Офис","parent_id":null}]`
+	f := Folders([]byte(servers), []byte(groups))
+	if strings.Join(f["a"], "/") != "Клиенты/Альфа" || strings.Join(f["b"], "/") != "Офис" || len(f["c"]) != 0 || len(f["e"]) != 0 {
+		t.Fatalf("folders: %+v", f)
+	}
+	var es []Entry
+	for _, e := range [][2]string{{"a", "alfa-dc"}, {"c", "mail"}, {"b", "web"}, {"d", "db"}} { // not in the order of the folders
+		es = append(es, Entry{ServerID: e[0], Name: e[1], Modes: []string{"terminal"}})
+	}
+	want := "Открыть\n-\n#Клиенты / Альфа\nalfa-dc\n#Офис\nweb\ndb\n#Без папки\nmail\n-\nЗакрыть"
+	if got := rows(Menu("ru", nil, es, f)); got != want {
+		t.Fatalf("menu:\n%s", got)
+	}
+	// no folder at all: no headers
+	if got := rows(Menu("ru", nil, es[:2], nil)); got != "Открыть\n-\nalfa-dc\nmail\n-\nЗакрыть" {
+		t.Fatalf("flat menu:\n%s", got)
+	}
+	if Folders([]byte("x"), []byte(groups)) != nil {
+		t.Fatal("not json")
+	}
+}
+
+func TestStateRowTellsWhatIsWrong(t *testing.T) {
+	st, err := Summarize([]byte(`{"items":[
+	 {"id":"w","name":"web-02","online":true,"sample":{"mem_pct":88,"reboot_required":true}},
+	 {"id":"d","name":"db-01","online":true,"sample":{"disk_pct":91,"failed_services":2}},
+	 {"id":"ok","name":"ok","online":true,"sample":{"cpu":75,"mem_pct":85,"disk_pct":80,"updates":9}},
+	 {"id":"n","name":"nas","online":false}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Waiting, st.Agents = 1, []Agent{{Hostname: "srv-new", Address: "10.0.3.7"}}
+	row := Menu("ru", &st, nil, nil)[2]
+	want := "db-01: диск 91 %, службы с ошибкой: 2\nweb-02: память 88 %, нужна перезагрузка\n-\n#Нет связи\nnas\n-\n#Ждут подтверждения\nsrv-new (10.0.3.7)"
+	if row.Kind != "status" || row.Disabled || rows(row.Children) != want {
+		t.Fatalf("details:\n%s", rows(row.Children))
+	}
+	if row.Children[0].ServerID != "d" {
+		t.Fatalf("target: %+v", row.Children[0])
+	}
+	// nothing to tell: only a line of text
+	quiet := Menu("en", &Status{Total: 2, Online: 2}, nil, nil)[2]
+	if !quiet.Disabled || len(quiet.Children) != 0 {
+		t.Fatalf("quiet: %+v", quiet)
+	}
+	// a long list is cut
+	many := Status{}
+	for i := 0; i < maxDetails+3; i++ {
+		many.Offline = append(many.Offline, Trouble{Name: "s"})
+	}
+	many.Agents = []Agent{{Hostname: "x"}}
+	sub := Menu("en", &many, nil, nil)[2].Children
+	if last := sub[len(sub)-1]; last.Kind != "more" || last.Label != "4 more, open the dashboard" || len(sub) != maxDetails+3 {
+		t.Fatalf("cut: %d rows, %+v", len(sub), sub[len(sub)-1])
 	}
 }

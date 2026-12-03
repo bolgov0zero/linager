@@ -159,19 +159,43 @@ func (s *Store) Prune(profile string, servers []byte) {
 	}
 }
 
-// Status is the short state of the servers shown at the top of the menu.
+// Status is the short state of the servers shown at the top of the menu, and what its submenu tells in detail.
 type Status struct {
 	Total     int `json:"total"`
 	Online    int `json:"online"`
 	Attention int `json:"attention"` // online servers with a problem (the thresholds of the dashboard)
 	Waiting   int `json:"waiting"`   // agents that ask to be approved
+
+	Troubles []Trouble `json:"-"` // the servers counted by Attention, by name
+	Offline  []Trouble `json:"-"` // the servers with no connection, by name
+	Agents   []Agent   `json:"-"` // the agents counted by Waiting
+}
+
+// Trouble is a server that needs a look; the numbers are zero for what is in order.
+type Trouble struct {
+	ServerID       string
+	Name           string
+	CPU            float64
+	Mem            float64
+	Disk           float64
+	FailedServices int
+	Reboot         bool
+	Updates        int
+}
+
+// Agent is an agent that asks to be approved.
+type Agent struct {
+	Hostname string `json:"hostname"`
+	Address  string `json:"address"`
 }
 
 // Summarize reads the answer of api/dashboard (the same thresholds as levelOf of the interface).
 func Summarize(dashboard []byte) (Status, error) {
 	var d struct {
 		Items []struct {
-			Online bool `json:"online"`
+			ID     string `json:"id"`
+			Name   string `json:"name"`
+			Online bool   `json:"online"`
 			Sample *struct {
 				CPU            float64 `json:"cpu"`
 				MemPct         float64 `json:"mem_pct"`
@@ -187,37 +211,211 @@ func Summarize(dashboard []byte) (Status, error) {
 	}
 	st := Status{Total: len(d.Items)}
 	for _, it := range d.Items {
+		t := Trouble{ServerID: it.ID, Name: it.Name}
 		if !it.Online {
+			st.Offline = append(st.Offline, t)
 			continue
 		}
 		st.Online++
-		if s := it.Sample; s != nil {
-			if s.CPU > 75 || s.MemPct > 85 || s.DiskPct > 80 || s.FailedServices > 0 || s.RebootRequired || s.Updates >= 10 {
-				st.Attention++
-			}
+		s := it.Sample
+		if s == nil {
+			continue
 		}
+		bad := false
+		if s.CPU > 75 {
+			t.CPU, bad = s.CPU, true
+		}
+		if s.MemPct > 85 {
+			t.Mem, bad = s.MemPct, true
+		}
+		if s.DiskPct > 80 {
+			t.Disk, bad = s.DiskPct, true
+		}
+		if s.FailedServices > 0 {
+			t.FailedServices, bad = s.FailedServices, true
+		}
+		if s.RebootRequired {
+			t.Reboot, bad = true, true
+		}
+		if s.Updates >= 10 {
+			t.Updates, bad = s.Updates, true
+		}
+		if bad {
+			st.Attention++
+			st.Troubles = append(st.Troubles, t)
+		}
+	}
+	for _, l := range [][]Trouble{st.Troubles, st.Offline} {
+		sort.Slice(l, func(i, j int) bool { return strings.ToLower(l[i].Name) < strings.ToLower(l[j].Name) })
 	}
 	return st, nil
 }
 
+// Folders reads the answers of api/servers and api/groups: for every server that is in a folder, the names of the folders
+// from the top level down to its own. Anything unreadable gives no folders.
+func Folders(servers, groups []byte) map[string][]string {
+	var list []struct {
+		ID      string `json:"id"`
+		GroupID *int64 `json:"group_id"`
+	}
+	var gs []struct {
+		ID       int64  `json:"id"`
+		Name     string `json:"name"`
+		ParentID *int64 `json:"parent_id"`
+	}
+	if json.Unmarshal(servers, &list) != nil || json.Unmarshal(groups, &gs) != nil {
+		return nil
+	}
+	byID := make(map[int64]int, len(gs))
+	for i, g := range gs {
+		byID[g.ID] = i
+	}
+	out := map[string][]string{}
+	for _, s := range list {
+		var path []string
+		for id, depth := s.GroupID, 0; id != nil && depth <= len(gs); depth++ {
+			i, ok := byID[*id]
+			if !ok {
+				break // a folder this account does not see: the path starts below it
+			}
+			path = append([]string{gs[i].Name}, path...)
+			id = gs[i].ParentID
+		}
+		if len(path) > 0 {
+			out[s.ID] = path
+		}
+	}
+	return out
+}
+
 // Item is a row of the menu.
 type Item struct {
-	Kind     string // open, status, sep, conn, quit
+	Kind     string // open, status, sep, header, conn, server, offline, agent, more, quit
 	Label    string
 	Mode     string // conn: terminal, rdp, asst (the icon and the window)
 	ServerID string
 	Name     string
 	Disabled bool
+	Children []Item // status: the submenu with the details
 }
 
+// maxDetails is how many servers and agents the submenu of the state names; the rest are one row.
+const maxDetails = 15
+
 var words = map[string]map[string]string{
-	"ru": {"open": "Открыть", "quit": "Закрыть", "status": "В сети %d из %d", "attention": ", внимание: %d", "waiting": ", ждут: %d"},
-	"en": {"open": "Open", "quit": "Quit", "status": "Online %d of %d", "attention": ", attention: %d", "waiting": ", waiting: %d"},
+	"ru": {"open": "Открыть", "quit": "Закрыть", "status": "В сети %d из %d", "attention": ", внимание: %d", "waiting": ", ждут: %d",
+		"nofolder": "Без папки", "offline": "Нет связи", "agents": "Ждут подтверждения", "more": "Ещё %d, открыть дашборд",
+		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d"},
+	"en": {"open": "Open", "quit": "Quit", "status": "Online %d of %d", "attention": ", attention: %d", "waiting": ", waiting: %d",
+		"nofolder": "No folder", "offline": "Offline", "agents": "Waiting for approval", "more": "%d more, open the dashboard",
+		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d"},
+}
+
+// problems is the line of a server with trouble: its name and everything that is wrong with it.
+func problems(w map[string]string, t Trouble) string {
+	var p []string
+	if t.CPU > 0 {
+		p = append(p, sprintf(w["cpu"], t.CPU))
+	}
+	if t.Mem > 0 {
+		p = append(p, sprintf(w["mem"], t.Mem))
+	}
+	if t.Disk > 0 {
+		p = append(p, sprintf(w["disk"], t.Disk))
+	}
+	if t.FailedServices > 0 {
+		p = append(p, sprintf(w["failed"], t.FailedServices))
+	}
+	if t.Reboot {
+		p = append(p, w["reboot"])
+	}
+	if t.Updates > 0 {
+		p = append(p, sprintf(w["updates"], t.Updates))
+	}
+	return t.Name + ": " + strings.Join(p, ", ")
+}
+
+// details is the submenu of the state: the servers with trouble, those with no connection and the agents that wait.
+func details(w map[string]string, st *Status) []Item {
+	var out []Item
+	left, cut := maxDetails, 0
+	section := func(title string, rows []Item) {
+		if n := len(rows) - left; n > 0 {
+			rows, cut = rows[:left], cut+n
+		}
+		if len(rows) == 0 {
+			return
+		}
+		left -= len(rows)
+		if len(out) > 0 {
+			out = append(out, Item{Kind: "sep"})
+		}
+		if title != "" {
+			out = append(out, Item{Kind: "header", Label: title, Disabled: true})
+		}
+		out = append(out, rows...)
+	}
+	var bad, off, agents []Item
+	for _, t := range st.Troubles {
+		bad = append(bad, Item{Kind: "server", Label: problems(w, t), ServerID: t.ServerID, Name: t.Name})
+	}
+	for _, t := range st.Offline {
+		off = append(off, Item{Kind: "offline", Label: t.Name, ServerID: t.ServerID, Name: t.Name})
+	}
+	for _, a := range st.Agents {
+		label := a.Hostname
+		if a.Address != "" {
+			label += " (" + a.Address + ")"
+		}
+		agents = append(agents, Item{Kind: "agent", Label: label})
+	}
+	section("", bad)
+	section(w["offline"], off)
+	section(w["agents"], agents)
+	if cut > 0 {
+		out = append(out, Item{Kind: "sep"}, Item{Kind: "more", Label: sprintf(w["more"], cut)})
+	}
+	return out
+}
+
+// connections are the chosen connections, under a header for every folder (the path of a nested one), those with no folder
+// last. With no folder at all there are no headers.
+func connections(w map[string]string, entries []Entry, folders map[string][]string) []Item {
+	sorted := append([]Entry(nil), entries...)
+	key := func(e Entry) string { return strings.ToLower(strings.Join(folders[e.ServerID], "\x00")) }
+	sort.SliceStable(sorted, func(i, j int) bool { // the entries come sorted by name
+		a, b := key(sorted[i]), key(sorted[j])
+		if a == "" || b == "" {
+			return a != "" && b == ""
+		}
+		return a < b
+	})
+	headers := false
+	for _, e := range sorted {
+		headers = headers || len(folders[e.ServerID]) > 0
+	}
+	var out []Item
+	last := ""
+	for i, e := range sorted {
+		if headers {
+			title := strings.Join(folders[e.ServerID], " / ")
+			if title == "" {
+				title = w["nofolder"]
+			}
+			if i == 0 || title != last {
+				out, last = append(out, Item{Kind: "header", Label: title, Disabled: true}), title
+			}
+		}
+		for _, m := range e.Modes {
+			out = append(out, Item{Kind: "conn", Label: e.Name, Mode: m, ServerID: e.ServerID, Name: e.Name})
+		}
+	}
+	return out
 }
 
 // Menu builds the menu: "Open" first, then the state, the connections and "Quit" last. status is nil when it is not known
-// (not signed in).
-func Menu(lang string, status *Status, entries []Entry) []Item {
+// (not signed in); folders (may be nil) are the folders of the servers, see Folders.
+func Menu(lang string, status *Status, entries []Entry, folders map[string][]string) []Item {
 	w := words[lang]
 	if w == nil {
 		w = words["en"]
@@ -231,17 +429,12 @@ func Menu(lang string, status *Status, entries []Entry) []Item {
 		if status.Waiting > 0 {
 			label += sprintf(w["waiting"], status.Waiting)
 		}
-		items = append(items, Item{Kind: "status", Label: label, Disabled: true}, Item{Kind: "sep"})
+		// with nothing to tell the row is only a line of text
+		sub := details(w, status)
+		items = append(items, Item{Kind: "status", Label: label, Disabled: len(sub) == 0, Children: sub}, Item{Kind: "sep"})
 	}
-	n := 0
-	for _, e := range entries {
-		for _, m := range e.Modes {
-			items = append(items, Item{Kind: "conn", Label: e.Name, Mode: m, ServerID: e.ServerID, Name: e.Name})
-			n++
-		}
-	}
-	if n > 0 {
-		items = append(items, Item{Kind: "sep"})
+	if conns := connections(w, entries, folders); len(conns) > 0 {
+		items = append(append(items, conns...), Item{Kind: "sep"})
 	}
 	return append(items, Item{Kind: "quit", Label: w["quit"]})
 }

@@ -21,7 +21,7 @@
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
   import { showToast } from './toast';
-  import { openServer, setSection } from './route.svelte';
+  import { openServer, setSection, trayAsk } from './route.svelte';
   import { openTab } from './console/store.svelte';
   import { assistantOffered, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
 
@@ -133,6 +133,13 @@
     const c = cards.find((x) => x.name === name);
     if (c) openServer(c.id);
   }
+
+  // the row of an agent that waits, chosen in the tray menu
+  $effect(() => {
+    if (!trayAsk.add) return;
+    trayAsk.add = false;
+    if (isAdmin()) addOpen = true;
+  });
 
   onMount(() => {
     void load();
