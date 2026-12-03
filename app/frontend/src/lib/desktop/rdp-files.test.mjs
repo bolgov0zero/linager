@@ -93,6 +93,14 @@ test('a paste without its key (the menu, the context menu) is the same paste, an
   assert.match(read('./DesktopPane.svelte'), /hasModule\('files'\)[^\n]*pasteFilesNow\(\)/);
 });
 
+test('no blue frame around the remote screen: the line the client draws is switched off in its shadow root', () => {
+  const desk = read('./DesktopSession.svelte');
+  assert.match(desk, /await ready;\s*hideCaptureFrame\(element\);/);
+  assert.match(desk, /\.capturing-inputs,canvas:focus\{outline:none!important\}/);
+  // a new version of the client that renames the class would bring the frame back unnoticed
+  assert.match(read('../../../node_modules/@devolutions/iron-remote-desktop/iron-remote-desktop.js'), /\.capturing-inputs/);
+});
+
 test('files wait for a paste with the mouse: offered when the window gets the focus or is clicked, once, never the ones that came from the remote computer', () => {
   const desk = read('./DesktopSession.svelte');
   assert.match(desk, /async function offerWaiting\(loud: boolean\)/);

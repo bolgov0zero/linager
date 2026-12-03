@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.1
+
+- Fix (desktop application): **no blue frame around the screen of a remote desktop (RDP)**: the client drew a line of 1 px over the edge of the remote picture while it took the input.
+
 ## 1.12.0
 
 - New: **Quick Support**: help for a Windows computer without installing the agent (docs/ru/quicksupport.md). A person runs `Linager_QS.exe`, the computer appears in the Console, and every connection is allowed on that computer first. Closing the program takes the record away.

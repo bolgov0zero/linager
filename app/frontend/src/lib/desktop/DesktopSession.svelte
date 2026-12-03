@@ -430,6 +430,16 @@
     fromKey = entry.name;
   }
 
+  /**
+   * The client draws a blue line around the screen while it takes the input (and the browser may ring its focused canvas):
+   * it covers the edge of the remote picture. The styles are inside its shadow root, out of reach of the page's style sheet.
+   */
+  function hideCaptureFrame(el: HTMLElement): void {
+    const style = document.createElement('style');
+    style.textContent = '.capturing-inputs,canvas:focus{outline:none!important}';
+    el.shadowRoot?.appendChild(style);
+  }
+
   export async function connect(): Promise<void> {
     if (!login.trim() || !password) return;
     message = '';
@@ -453,6 +463,7 @@
       });
       host.appendChild(element);
       await ready;
+      hideCaptureFrame(element);
       ui.setEnableClipboard(true);
       ui.setEnableAutoClipboard(true);
       clipWarned = false;
