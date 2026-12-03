@@ -252,10 +252,43 @@ func LoadCached(key *release.Key, cacheDir, version string) (*Cached, error) {
 			}
 		}
 	}
+	if qa, ok := m.QuickSupport(); ok {
+		if _, err := os.Stat(filepath.Join(dir, qa.Name)); err == nil {
+			if _, err := checkFile(filepath.Join(dir, qa.Name), qa); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if st, err := os.Stat(c.BinaryPath()); err == nil {
 		c.Time = st.ModTime()
 	}
 	return c, nil
+}
+
+// FetchAsset returns the path of a file of a cached release, checked against its signed manifest, and downloads it when the
+// cache does not have it. A release is downloaded by the version that is doing the update, which does not know a file that
+// only the new version asks for: such a file is missing from a cache that is complete in every other way.
+func FetchAsset(ctx context.Context, rel Release, c *Cached, a release.Asset) (string, error) {
+	path := filepath.Join(c.Dir, a.Name)
+	if _, err := checkFile(path, a); err == nil {
+		return path, nil
+	}
+	f, err := os.CreateTemp(c.Dir, ".download-*")
+	if err != nil {
+		return "", err
+	}
+	tmp := f.Name()
+	defer func() { _ = os.Remove(tmp) }()
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	if _, err := downloadAsset(ctx, rel, a, tmp); err != nil {
+		return "", fmt.Errorf("%s: %w", a.Name, err)
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil { //nolint:gosec // an executable the agent port may serve
+		return "", err
+	}
+	return path, os.Rename(tmp, path)
 }
 
 // ListCached lists verified cached releases, newest first; broken ones are skipped.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0-beta.2
+
+- Fix (server): **the Quick Support program could not be downloaded after an update from an earlier version.** The release had been fetched by the version that did the update, which did not know the new file. The server now fetches a missing file of its release and checks it against the signed manifest.
+
 ## 1.12.0-beta.1
 
 - New: **Quick Support**: help for a Windows computer without installing the agent (docs/ru/quicksupport.md). A person runs `Linager_QS.exe`, the computer appears in the Console in the mode "Assistant" as the first group, and every connection is allowed on that computer first. Closing the program takes the record away.

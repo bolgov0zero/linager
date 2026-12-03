@@ -322,6 +322,32 @@ func (u *Updates) CurrentRelease(ctx context.Context) (*update.Cached, error) {
 	return c, nil
 }
 
+// ReleaseFile returns the path of a file of the cached release of this server, fetching it if the cache lacks it.
+func (u *Updates) ReleaseFile(ctx context.Context, c *update.Cached, a release.Asset) (string, error) {
+	u.mu.Lock()
+	rels := u.releases
+	u.mu.Unlock()
+	rel, err := update.Find(rels, c.Version)
+	if err != nil {
+		// not listed yet: the file may already be there, otherwise the list is read
+		if path, ferr := update.FetchAsset(ctx, update.Release{}, c, a); ferr == nil {
+			return path, nil
+		}
+		if err := u.Check(ctx); err != nil {
+			return "", err
+		}
+		u.mu.Lock()
+		rels = u.releases
+		u.mu.Unlock()
+		if rel, err = update.Find(rels, c.Version); err != nil {
+			return "", err
+		}
+	}
+	dctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	return update.FetchAsset(dctx, rel, c, a)
+}
+
 // ---- server update request ----
 
 // CanUpdateServer reports whether the privileged updater unit is installed.

@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -272,7 +271,11 @@ func (a *Admin) quickSupportProgram(ctx context.Context) ([]byte, error) {
 	if !ok {
 		return nil, errors.New("the release of this server has no Quick Support program")
 	}
-	return os.ReadFile(filepath.Join(c.Dir, qa.Name)) //nolint:gosec // a verified cache entry and a name from its manifest
+	path, err := a.Updates.ReleaseFile(ctx, c, qa)
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path) //nolint:gosec // a file checked against the signed manifest, its name from there
 }
 
 // qsFileName is the name every downloaded program gets.
@@ -290,6 +293,7 @@ func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.
 	}
 	exe, err := a.quickSupportProgram(r.Context())
 	if err != nil {
+		a.Log.Warn("quick support program is not available", "err", err)
 		jsonErr(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
