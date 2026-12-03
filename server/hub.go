@@ -42,12 +42,14 @@ func (c *conn) send(ctx context.Context, typ string, payload any) error {
 type Hub struct {
 	mu    sync.RWMutex
 	conns map[string]*conn
+	// qs are the Quick Support computers that are connected now (their connections are in conns too); they exist only here.
+	qs map[string]*QSComputer
 	// OnChange is called (without locks held) when an agent connects or disconnects.
 	OnChange func(serverID string, online bool)
 }
 
 // NewHub creates an empty hub.
-func NewHub() *Hub { return &Hub{conns: map[string]*conn{}} }
+func NewHub() *Hub { return &Hub{conns: map[string]*conn{}, qs: map[string]*QSComputer{}} }
 
 func (h *Hub) add(id string, c *conn) {
 	h.mu.Lock()
@@ -87,7 +89,9 @@ func (h *Hub) OnlineIDs() []string {
 	defer h.mu.RUnlock()
 	ids := make([]string, 0, len(h.conns))
 	for id := range h.conns {
-		ids = append(ids, id)
+		if h.qs[id] == nil { // a Quick Support computer is not a server: no updates, no metrics, no change of port
+			ids = append(ids, id)
+		}
 	}
 	return ids
 }

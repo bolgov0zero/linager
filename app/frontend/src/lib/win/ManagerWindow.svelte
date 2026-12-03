@@ -23,7 +23,7 @@
   <div class="tbar">
     <button class="btn sm" type="button" aria-pressed={tab === 'processes'} onclick={() => (tab = 'processes')}><Icon name="cpu" size={14} />{t('sp.processes')}</button>
     <button class="btn sm" type="button" aria-pressed={tab === 'services'} onclick={() => (tab = 'services')}><Icon name="list-checks" size={14} />{t('sp.services')}</button>
-    <button class="btn sm" type="button" aria-pressed={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={14} />{t('mgr.users')}</button>
+    {#if s && !s.quick_support}<button class="btn sm" type="button" aria-pressed={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={14} />{t('mgr.users')}</button>{/if}
   </div>
   <div class="mgr-body">
     {#if s}{#key tab}{#if tab === 'processes'}<ProcessesTab {s} />{:else if tab === 'services'}<ServicesTab {s} />{:else if isWindows(s.os)}<WinSessionsTab {s} />{:else}<SessionsTab {s} />{/if}{/key}{/if}

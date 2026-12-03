@@ -33,6 +33,7 @@
     MSG_TYPED,
     MSG_WAKING,
     MSG_PEERS,
+    MSG_CONSENT,
     cleanPeers,
     MSG_END,
     MSG_HELLO,
@@ -85,6 +86,8 @@
   let message = $state('');
   /** The computer's screen is dark and is being woken: a plain "connecting" stub, with no technical hint. */
   let waking = $state(false);
+  /** A computer of Quick Support: its person is being asked to allow the connection. */
+  let asking = $state(false);
   let mode = $state<AssistScale>('fit');
   let box = $state({ w: 0, h: 0 });
   let size = $state({ w: 0, h: 0 });
@@ -116,6 +119,9 @@
   const cssW = $derived(fill ? box.w : Math.max(1, Math.floor(size.w * factor)));
   const cssH = $derived(fill ? box.h : Math.max(1, Math.floor(size.h * factor)));
 
+  /** Why a computer of Quick Support ended the connection, as a key of the texts. */
+  const QS_REASONS: Record<string, string> = { qs_denied: 'qs.end.denied', qs_disconnected: 'qs.end.disconnected', qs_revoked: 'qs.end.revoked', busy: 'qs.end.busy' };
+
   // ---- the connection ----
 
   function connect(): void {
@@ -123,6 +129,7 @@
     const mine = ++generation;
     message = '';
     waking = false;
+    asking = false;
     clipWanted = 0;
     if (!quiet) {
       info = null; // a silent reconnection keeps the last picture and its size until the new screen has come
@@ -212,6 +219,7 @@
   function end(reason: string): void {
     message = reason;
     waking = false;
+    asking = false;
     phase = 'closed';
     if (!quiet) info = null;
     peers = [];
@@ -246,6 +254,10 @@
         waking = false;
         return;
       }
+      case MSG_CONSENT:
+        asking = json<{ state?: string }>(body)?.state === 'waiting';
+        if (asking) quiet = false; // a question on the other side must be seen on this one
+        return;
       case MSG_PEERS:
         peers = cleanPeers(json<unknown>(body));
         return;
@@ -274,6 +286,15 @@
       }
       case MSG_END: {
         const e = json<{ reason?: string; reconnect?: boolean }>(body);
+        // what the person at a computer of Quick Support decided is not undone by connecting again
+        const refused = QS_REASONS[e?.reason ?? ''];
+        if (refused) {
+          quiet = false;
+          autoUntil = 0;
+          signInSeen = 0;
+          end(t(refused));
+          return;
+        }
         quiet = (e?.reconnect === true && autoReconnect(mine)) || (signedInLately() && autoReconnect(mine, true));
         end(e?.reason || t('assist.ended'));
         return;
@@ -678,8 +699,8 @@
     <div class="veil" role={phase === 'closed' ? 'alert' : 'status'}>
       {#if phase === 'connecting' || waking}
         <div class="spin" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <p>{t('assist.connecting', { name: label })}</p>
-        <p class="small hint">{t(waking ? 'assist.wakingHint' : 'assist.connectingHint')}</p>
+        <p>{asking ? t('qs.waiting') : t('assist.connecting', { name: label })}</p>
+        <p class="small hint">{t(asking ? 'qs.waitingHint' : waking ? 'assist.wakingHint' : 'assist.connectingHint')}</p>
       {:else}
         <h3>{t('assist.closedTitle')}</h3>
         <p class="reason">{message}</p>

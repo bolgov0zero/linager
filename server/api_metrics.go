@@ -193,6 +193,10 @@ func (a *Admin) dashboardOrder(w http.ResponseWriter, r *http.Request, u *store.
 }
 
 func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, u *store.User) {
+	if c := qsOf(r); c != nil {
+		writeJSON(w, http.StatusOK, c.detail())
+		return
+	}
 	s, err := a.DB.ServerByID(r.Context(), r.PathValue("id"))
 	if err != nil {
 		jsonErr(w, http.StatusNotFound, "server not found")

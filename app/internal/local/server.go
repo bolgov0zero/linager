@@ -666,8 +666,9 @@ func (s *Server) vaultWrite(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"name": filepath.Base(path), "sum": sumOf(b)})
 }
 
-// downloadPath is what a download may fetch: the file or the zip of the file manager of a server, or the CSV of its metrics.
-var downloadPath = regexp.MustCompile(`^api/servers/[A-Za-z0-9-]+/(files/(download|zip)|metrics\.csv)\?`)
+// downloadPath is what a download may fetch: the file or the zip of the file manager of a server, the CSV of its metrics, or
+// a Quick Support program.
+var downloadPath = regexp.MustCompile(`^api/(servers/[A-Za-z0-9-]+/(files/(download|zip)|metrics\.csv)\?|quicksupport/files/[0-9]+/download$)`)
 
 // download saves a file of the server to the disk: the web view of the application does not handle a download by
 // itself, so the application asks where (a native dialog) and writes the file.

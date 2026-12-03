@@ -27,6 +27,12 @@ if [ -f "$WIN" ]; then
   ASSETS=$(printf '%s' "$ASSETS" | jq -c --arg n "linager-agent_windows_amd64.exe" --arg sha "$(sha256 "$WIN")" --argjson size "$WSIZE" \
     '. + {windows_amd64: {name: $n, sha256: $sha, size: $size}}')
 fi
+QS=bin/linager-quicksupport_windows_amd64.exe
+if [ -f "$QS" ]; then
+  QSIZE=$(wc -c < "$QS" | tr -d ' ')
+  ASSETS=$(printf '%s' "$ASSETS" | jq -c --arg n "linager-quicksupport_windows_amd64.exe" --arg sha "$(sha256 "$QS")" --argjson size "$QSIZE" \
+    '. + {windows_quicksupport: {name: $n, sha256: $sha, size: $size}}')
+fi
 MSI=bin/linager-agent_windows_amd64.msi
 if [ -f "$MSI" ]; then
   MSIZE=$(wc -c < "$MSI" | tr -d ' ')

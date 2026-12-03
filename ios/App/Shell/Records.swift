@@ -29,7 +29,7 @@ enum Records {
             case .favorites: true
             case .terminal: model.session == nil || model.canUseTerminal
             case .rdp: model.session == nil || model.canUseDesktop
-            case .assistant: model.session == nil || model.canUseAssistant
+            case .assistant: model.session == nil || model.canUseAssistant || model.canUseQuickSupport
             case .web: true
             }
         }
@@ -50,6 +50,8 @@ enum Records {
             } + model.webResources.filter { $0.favorite && hit($0.name, $0.address, $0.serverName, $0.folderId.flatMap { folders[$0] } ?? "") }.map { .resource($0) }
         case .terminal, .rdp, .assistant:
             guard let kind = mode.kind else { return [] }
+            // an operator of Quick Support only has no servers to open this way
+            if kind == .assistant, model.session != nil, !model.canUseAssistant { return [] }
             return model.cards.filter { kind.offers($0) && hit($0.name, $0.address, $0.os, $0.folderId.flatMap { folders[$0] } ?? "") }.map { .server($0) }
         case .web:
             return model.webResources.filter { hit($0.name, $0.address, $0.serverName, $0.folderId.flatMap { folders[$0] } ?? "") }.map { .resource($0) }

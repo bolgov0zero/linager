@@ -20,6 +20,8 @@ export interface ConTab {
   icon?: string;
   /** An Assistant tab that only watches (no mouse, keys or clipboard reach the computer). */
   watch?: boolean;
+  /** The tab of a computer of Quick Support: it lives as long as the computer is connected and is not kept between starts. */
+  qs?: boolean;
   /** The page the tab opens first (a tab that a link of another page asked for); the first page of the resource when missing. */
   path?: string;
 }
@@ -68,7 +70,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 function save(): void {
   clearTimeout(timer);
-  timer = setTimeout(() => setPref(KEY, JSON.stringify({ mode: con.mode, tabs: con.tabs, active: con.active, collapsed: con.collapsed, filter: con.filter })), 300);
+  timer = setTimeout(() => setPref(KEY, JSON.stringify({ mode: con.mode, tabs: con.tabs.filter((x) => !x.qs), active: con.active, collapsed: con.collapsed, filter: con.filter })), 300);
 }
 
 export function setMode(m: RailMode): void {
@@ -86,6 +88,25 @@ export function openTab(serverId: string, name: string, mode: ConMode, watch = f
     con.active = tab.id;
   }
   save();
+}
+
+/** Opens the Assistant of a computer of Quick Support (one tab per computer). */
+export function openQSTab(computerId: string, name: string): void {
+  const have = con.tabs.find((x) => x.serverId === computerId && x.qs);
+  if (have) con.active = have.id;
+  else {
+    const tab: ConTab = { id: ++seq, serverId: computerId, name, mode: 'asst', qs: true };
+    con.tabs.push(tab);
+    con.active = tab.id;
+  }
+  save();
+}
+
+/** The tabs of the computers that are gone close; their names are returned. */
+export function dropGoneQS(connected: ReadonlySet<string>): string[] {
+  const gone = con.tabs.filter((x) => x.qs && !connected.has(x.serverId));
+  for (const tab of gone) closeTab(tab.id);
+  return gone.map((x) => x.name);
 }
 
 /** Opens a web resource in a tab, or brings the open one forward (one tab per resource). */

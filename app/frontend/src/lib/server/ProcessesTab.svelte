@@ -23,7 +23,7 @@
   let force = $state(false);
   let killing = $state(false);
   const win = $derived(isWindows(s.os));
-  const canKill = hasModule('processes');
+  const canKill = $derived(s.quick_support === true || hasModule('processes'));
   let q = $state('');
   let error = $state('');
 

@@ -11,6 +11,8 @@ public enum AssistFrameType {
     public static let clip: UInt8 = 5
     public static let waking: UInt8 = 6
     public static let typed: UInt8 = 7
+    /// A computer of Quick Support asks its person to allow the connection, or was answered.
+    public static let consent: UInt8 = 9
     public static let input: UInt8 = 16
     public static let clipSet: UInt8 = 18
     public static let clipGet: UInt8 = 19
@@ -138,6 +140,7 @@ public enum AssistantEvent: Sendable, Equatable {
     case clip(String)
     /// The screen of the computer is off and is being woken (`true`), or it is awake again.
     case waking(Bool)
+    case consent(waiting: Bool)
     /// The answer to a typing: it was typed, or why it was not ("desktop": the screen is not a sign-in or a UAC prompt now; "unsupported"; "failed").
     case typed(ok: Bool, reason: String?)
     /// The connection is closed. `code` is 4031 when the session is already open in another Assistant.
@@ -182,6 +185,9 @@ public enum AssistProtocol {
         case AssistFrameType.clip:
             struct C: Decodable { let text: String? }
             return (try? dec.decode(C.self, from: body)).map { .clip($0.text ?? "") }
+        case AssistFrameType.consent:
+            struct Q: Decodable { let state: String? }
+            return (try? dec.decode(Q.self, from: body)).map { .consent(waiting: $0.state == "waiting") }
         case AssistFrameType.waking:
             struct W: Decodable { let on: Bool? }
             return (try? dec.decode(W.self, from: body)).map { .waking($0.on ?? false) }

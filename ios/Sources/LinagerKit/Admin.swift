@@ -18,13 +18,18 @@ public struct UserAccess: Codable, Hashable, Sendable {
     public var tags: [Int64]
     public var modules: [String]
     public var web: [Int64]
+    /// The tags of Quick Support of an operator who has the right "quicksupport" (kept among the modules).
+    public var qsTags: [Int64]
 
-    public init(servers: [String] = [], groups: [Int64] = [], tags: [Int64] = [], modules: [String] = [], web: [Int64] = []) {
+    public static let quickSupportModule = "quicksupport"
+
+    public init(servers: [String] = [], groups: [Int64] = [], tags: [Int64] = [], modules: [String] = [], web: [Int64] = [], qsTags: [Int64] = []) {
         self.servers = servers
         self.groups = groups
         self.tags = tags
         self.modules = modules
         self.web = web
+        self.qsTags = qsTags
     }
 
     public init(from decoder: Decoder) throws {
@@ -34,9 +39,32 @@ public struct UserAccess: Codable, Hashable, Sendable {
         tags = try c.decodeIfPresent([Int64].self, forKey: .tags) ?? []
         modules = try c.decodeIfPresent([String].self, forKey: .modules) ?? []
         web = try c.decodeIfPresent([Int64].self, forKey: .web) ?? []
+        qsTags = try c.decodeIfPresent([Int64].self, forKey: .qsTags) ?? []
     }
 
-    enum Keys: String, CodingKey { case servers, groups, tags, modules, web }
+    enum Keys: String, CodingKey { case servers, groups, tags, modules, web, qsTags = "qs_tags" }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(servers, forKey: .servers)
+        try c.encode(groups, forKey: .groups)
+        try c.encode(tags, forKey: .tags)
+        try c.encode(modules, forKey: .modules)
+        try c.encode(web, forKey: .web)
+        try c.encode(qsTags, forKey: .qsTags)
+    }
+
+    /// The right "Quick Support".
+    public var quickSupport: Bool {
+        get { modules.contains(Self.quickSupportModule) }
+        set {
+            modules.removeAll { $0 == Self.quickSupportModule }
+            if newValue { modules.append(Self.quickSupportModule) } else { qsTags = [] }
+        }
+    }
+
+    /// The modules of the agent, without the right "Quick Support".
+    public var agentModules: [String] { modules.filter { $0 != Self.quickSupportModule } }
 
     /// Servers, folders and tags together: the number the list shows.
     public var reach: Int { servers.count + groups.count + tags.count }

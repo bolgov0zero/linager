@@ -138,7 +138,7 @@ export interface WebInput { /** A folder id; null: the folder of the server; lef
 /** The certificate an https resource showed to the agent. */
 export interface WebCert { pin: string; subject: string; issuer: string; not_after: string; valid: boolean }
 export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null; cert: WebCert | null }
-export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[] }
+export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[]; /** The tags of Quick Support of an operator (ids). */ qs_tags: number[] }
 export interface UserRow {
   id: number; login: string; /** The name of the person; empty for a user made before names existed. */ name?: string; /** The account cannot sign in. */ disabled?: boolean; /** A Windows computer shows a notice while the user is connected through the Assistant. */ notify?: boolean; role: string; totp_enabled: boolean; recovery_left: number;
   created_at: string; current: boolean;
@@ -543,6 +543,8 @@ export function openTerminal(id: string, cols: number, rows: number, user = ''):
 }
 
 export interface ServerDetail {
+  /** A computer of Quick Support: connected for now, with the Assistant, the files, the terminal and the task manager only. */
+  quick_support?: boolean;
   /** The enabled agent modules; empty means unknown (an old agent). */
   modules: string[];
   id: string;
@@ -998,4 +1000,25 @@ export const serverApi2 = {
   /** Starts the change; the progress comes over the `docker-edit` stream opened with the returned token. */
   dockerEdit: (id: string, cid: string, spec: DockerEditSpec) => request<{ token: string }>('POST', `api/servers/${enc(id)}/docker/containers/${enc(cid)}/edit`, { spec, confirm: true }),
   dockerRemoveImage: (id: string, imageId: string) => request<{ ok: boolean }>('DELETE', `api/servers/${enc(id)}/docker/images/${enc(imageId)}`),
+};
+
+/** A computer that runs a Quick Support program now; it is gone from the list when the program closes. */
+export interface QSComputer { id: string; name: string; user: string; os: string; version: string; address: string; /** The program has the rights of an administrator. */ elevated: boolean; since: number; label: string; tags: TagItem[]; /** The login of the operator whose Assistant is open, or empty. */ busy: string }
+/** An issued Quick Support program (administrators). */
+export interface QSFile { id: number; label: string; server: string; created_by: string; created_at: string; revoked_at: string | null; revoked_by?: string; tags: TagItem[]; connected: number }
+export interface QSAddress { kind: 'external' | 'local'; address: string }
+export interface QSTagRow extends TagItem { files: number; users: number }
+
+export const qsApi = {
+  computers: () => request<{ computers: QSComputer[] }>('GET', 'api/quicksupport/computers'),
+  files: () => request<{ files: QSFile[]; addresses: QSAddress[] }>('GET', 'api/quicksupport/files'),
+  fileCreate: (label: string, tags: number[], address: string) => request<QSFile>('POST', 'api/quicksupport/files', { label, tags, address }),
+  fileUpdate: (id: number, label: string, tags: number[]) => request<{ ok: boolean }>('PUT', `api/quicksupport/files/${id}`, { label, tags }),
+  /** Final: every connection of the computers of the file ends at once and the program connects no more. */
+  fileRevoke: (id: number) => request<{ ok: boolean; disconnected: number }>('POST', `api/quicksupport/files/${id}/revoke`, { confirm: true }),
+  fileDownloadPath: (id: number) => `api/quicksupport/files/${id}/download`,
+  tags: () => request<{ tags: QSTagRow[] }>('GET', 'api/quicksupport/tags'),
+  tagCreate: (name: string, color: string) => request<QSTagRow>('POST', 'api/quicksupport/tags', { name, color }),
+  tagUpdate: (id: number, name: string, color: string) => request<{ ok: boolean }>('PUT', `api/quicksupport/tags/${id}`, { name, color }),
+  tagDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/quicksupport/tags/${id}`),
 };

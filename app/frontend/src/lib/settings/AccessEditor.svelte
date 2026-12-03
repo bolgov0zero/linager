@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { api, type Group, type Role, type ServerCard, type TagRow, type UserAccess, type WebResource } from '../api';
+  import { api, qsApi, type Group, type QSTagRow, type Role, type ServerCard, type TagRow, type UserAccess, type WebResource } from '../api';
   import { subtreesOf } from '../folders';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import AccessModulesModal from './AccessModulesModal.svelte';
+  import AccessQSModal from './AccessQSModal.svelte';
   import AccessServersModal from './AccessServersModal.svelte';
   import AccessTagsModal from './AccessTagsModal.svelte';
   import AccessWebModal from './AccessWebModal.svelte';
@@ -21,6 +22,19 @@
   let loadError = $state(false);
 
   const ROLES: Role[] = ['admin', 'operator', 'auditor'];
+  let qsOpen = $state(false);
+  let qsTags = $state<QSTagRow[]>([]);
+  const qsOn = $derived(access.modules.includes('quicksupport'));
+  const moduleCount = $derived(access.modules.filter((m) => m !== 'quicksupport').length);
+  async function openQS(): Promise<void> {
+    loadError = false;
+    try {
+      qsTags = (await qsApi.tags()).tags;
+      qsOpen = true;
+    } catch {
+      loadError = true;
+    }
+  }
   async function openTags(): Promise<void> {
     loadError = false;
     try {
@@ -71,7 +85,12 @@
       {@render pick('tag', t('st.acc.tags.button'), access.tags.length, () => void openTags())}
       {#if role === 'operator'}
         {@render pick('globe', t('st.acc.web.button'), access.web.length, () => void openWeb())}
-        {@render pick('blocks', t('st.acc.modules.button'), access.modules.length, () => (modulesOpen = true))}
+        {@render pick('blocks', t('st.acc.modules.button'), moduleCount, () => (modulesOpen = true))}
+        <div class="pick-row">
+          <Icon name="life-buoy" size={16} />
+          <span class="two-l"><b>Quick Support</b><small>{!qsOn ? t('qs.access.off') : access.qs_tags.length > 0 ? t('qs.access.onTags', { n: access.qs_tags.length }) : t('qs.access.onNone')}</small></span>
+          <button class="btn sm" type="button" onclick={() => void openQS()}>{t('st.users.pick')}</button>
+        </div>
       {/if}
     </div>
     {#if loadError}<div class="err" role="alert">{t('common.genericError')}</div>{/if}
@@ -94,6 +113,9 @@
 {/if}
 {#if webOpen}
   <AccessWebModal resources={webList} selected={access.web} onsave={(w) => { access = { ...access, web: w }; webOpen = false; }} onclose={() => (webOpen = false)} />
+{/if}
+{#if qsOpen}
+  <AccessQSModal tags={qsTags} on={qsOn} selected={access.qs_tags} onsave={(on, v) => { access = { ...access, qs_tags: v, modules: [...access.modules.filter((m) => m !== 'quicksupport'), ...(on ? ['quicksupport'] : [])] }; qsOpen = false; }} onclose={() => (qsOpen = false)} />
 {/if}
 {#if modulesOpen}
   <AccessModulesModal selected={access.modules} onsave={(m) => { access = { ...access, modules: m }; modulesOpen = false; }} onclose={() => (modulesOpen = false)} />

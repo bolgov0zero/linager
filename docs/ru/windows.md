@@ -6,6 +6,8 @@
 
 ![Вкладка «Управление»](../screenshots/ru/assistant-manage.png)
 
+Помочь компьютеру разово, без установки агента, можно через [Quick Support](quicksupport.md).
+
 ## Что работает
 
 | Вкладка | Что делает в Windows |

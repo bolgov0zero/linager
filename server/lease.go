@@ -27,6 +27,9 @@ type lease struct {
 	// events marks the stream of events: when a device is refused or removed it ends by its own last message ("signedout", which tells the
 	// application to go to the sign-in screen), so kickDevice leaves it to say it; every other revocation closes it like the rest.
 	events bool
+	// qs marks a connection to a Quick Support computer: a change of the files or of the rights checks it at once.
+	qs     bool
+	still  func(context.Context) bool
 	user   int64
 	sess   []byte // the session the connection was opened by
 	device int64  // its device (0: none)
@@ -100,7 +103,7 @@ func (a *Admin) holdEvents(r *http.Request, u *store.User, cancel context.Cancel
 }
 
 func (a *Admin) holdAs(r *http.Request, u *store.User, cancel context.CancelFunc, still func(context.Context) bool, events bool) func() {
-	l := &lease{user: u.ID, cancel: cancel, events: events}
+	l := &lease{user: u.ID, cancel: cancel, events: events, qs: qsOf(r) != nil, still: still}
 	if se, ok := r.Context().Value(keySession).(*store.Session); ok {
 		l.sess = se.ID
 	}

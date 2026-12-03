@@ -8229,6 +8229,210 @@
         }
       }
     },
+    "qs.access.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access to Quick Support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ к Quick Support"
+          }
+        }
+      }
+    },
+    "qs.access.allowHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Their screen, files, terminal and tasks"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экран, файлы, терминал и диспетчер"
+          }
+        }
+      }
+    },
+    "qs.access.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers that run Quick Support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Компьютеры, на которых запустили Quick Support"
+          }
+        }
+      }
+    },
+    "qs.access.noTags": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Quick Support tags yet: create them in the desktop application."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тегов Quick Support пока нет: создайте их в приложении для компьютера."
+          }
+        }
+      }
+    },
+    "qs.access.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
+    "qs.access.warn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is full access to a computer whose person allowed the connection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это полный доступ к компьютеру, на котором разрешили подключение."
+          }
+        }
+      }
+    },
+    "qs.elevated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs with administrator rights"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запущен с правами администратора"
+          }
+        }
+      }
+    },
+    "qs.end.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another operator is already connected to this computer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "К этому компьютеру уже подключён другой оператор."
+          }
+        }
+      }
+    },
+    "qs.end.qs_denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection was not allowed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение не разрешили."
+          }
+        }
+      }
+    },
+    "qs.end.qs_disconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person at the computer ended the connection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Человек за компьютером завершил подключение."
+          }
+        }
+      }
+    },
+    "qs.end.qs_revoked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file was revoked."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл отозван."
+          }
+        }
+      }
+    },
+    "qs.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for permission on the computer…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждём разрешения на компьютере…"
+          }
+        }
+      }
+    },
     "rdp.connect": {
       "extractionState": "manual",
       "localizations": {
@@ -24124,23 +24328,6 @@
         }
       }
     },
-    "upd.run.open": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The update is going on"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Идёт обновление"
-          }
-        }
-      }
-    },
     "upd.run.noStart": {
       "extractionState": "manual",
       "localizations": {
@@ -24154,6 +24341,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер не начал обновление. Проверьте на сервере службу linager-updater."
+          }
+        }
+      }
+    },
+    "upd.run.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The update is going on"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт обновление"
           }
         }
       }

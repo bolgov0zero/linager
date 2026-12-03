@@ -24,6 +24,8 @@
   const LABEL: Record<string, string> = { terminal: 'sp.terminal', assistant: 'sp.assistant', services: 'sp.services', processes: 'sp.processes', logs: 'sp.logs', apt: 'sp.updates', files: 'sp.files', disk: 'sp.disk', network: 'sp.network', firewall: 'sp.firewall', security: 'sp.security', users: 'sp.users', docker: 'Docker' };
   const label = (m: string): string => (m === 'desktop' ? 'RDP' : m === 'assistant_view' ? t('st.acc.modname.assistant_view') : LABEL[m]?.startsWith('sp.') ? t(LABEL[m]) : (LABEL[m] ?? m));
   const rootPicked = $derived(picked.filter((m) => ROOT_MODULES.includes(m)));
+  // the right "Quick Support" is not a module of a server: it has its own row in the access editor and is only carried through here
+  const listed = $derived(picked.filter((m) => (MODULES as readonly string[]).includes(m)));
   const toggle = (m: string): void => {
     picked = picked.includes(m) ? picked.filter((x) => x !== m) : [...picked, m];
   };
@@ -45,9 +47,9 @@
   </div>
   {#if rootPicked.length > 0}<p class="warnbox warn" role="status">{t('st.acc.modules.rootWarn')}</p>{/if}
   {#snippet foot()}
-    <span class="dim">{t('st.acc.modules.total', { n: picked.length })}</span>
+    <span class="dim">{t('st.acc.modules.total', { n: listed.length })}</span>
     <span class="spacer"></span>
     <button class="btn" type="button" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn primary" type="button" onclick={() => onsave(MODULES.filter((m) => picked.includes(m)))}>{t('st.acc.apply')}</button>
+    <button class="btn primary" type="button" onclick={() => onsave([...MODULES.filter((m) => picked.includes(m)), ...selected.filter((m) => !(MODULES as readonly string[]).includes(m))])}>{t('st.acc.apply')}</button>
   {/snippet}
 </Modal>

@@ -16,6 +16,14 @@ struct ConsoleScreen: View {
 
     private var records: [ListRecord] { Records.console(model, mode: mode, query: shell.query) }
 
+    /// The computers of Quick Support stand on top of the mode "Assistant"; they belong to no folder.
+    private var computers: [QSComputer] {
+        mode == .assistant && shell.folder == nil ? model.quickSupport.filter { $0.matches(shell.query) } : []
+    }
+
+    /// The key of the group of Quick Support among the folded folders (the ids of folders are positive).
+    private static let quickSupportGroup: Int64 = -1
+
     var body: some View {
         @Bindable var shell = shell
         let all = records
@@ -29,7 +37,19 @@ struct ConsoleScreen: View {
             }
             RecordScroll(bottom: selection.on ? 120 : (shell.connections.minimized.isEmpty ? 40 : 100)) {
                 if model.offline && !model.cards.isEmpty { OfflineNote(since: model.updatedAt) }
-                if rows.isEmpty { empty }
+                let quick = computers
+                if !quick.isEmpty {
+                    let open = !shell.collapsed.contains(Self.quickSupportGroup)
+                    GroupHead(name: "Quick Support", count: quick.count, depth: 0, open: open) { shell.toggleFolded(Self.quickSupportGroup) }
+                    if open {
+                        ForEach(quick) { pc in
+                            SwipeRow(id: "qs:" + pc.id, swipes: false, tile: 0) {
+                                QuickSupportRow(computer: pc) { shell.open(pc.card, .assistant, toast: toaster) }
+                            }
+                        }
+                    }
+                }
+                if rows.isEmpty && quick.isEmpty { empty }
                 ForEach(rows) { row in
                     switch row {
                     case .head(let id, let name, let depth, let count, let open):

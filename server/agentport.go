@@ -51,11 +51,12 @@ type AgentPort struct {
 	Conn    *Connection
 	enrollL *ipLimiter
 	joinL   *ipLimiter
+	qsL     *ipLimiter
 }
 
 // NewAgentPort builds the handler set.
 func NewAgentPort(db *store.Store, keys *Keys, hub *Hub, metrics *Metrics, updates *Updates, log *slog.Logger) *AgentPort {
-	return &AgentPort{DB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute)}
+	return &AgentPort{DB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute)}
 }
 
 // SetListenPort sets the port the install scripts use when the request names none.
@@ -102,6 +103,7 @@ func (a *AgentPort) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/enroll", a.enroll)
 	mux.HandleFunc("GET /v1/enroll/{id}", a.enrollStatus)
 	mux.HandleFunc("GET /v1/ws", a.ws)
+	mux.HandleFunc("GET /v1/qs/ws", a.qsWS)
 	mux.HandleFunc("GET /v1/join/{token}", a.joinScript)
 	mux.HandleFunc("GET /v1/join/{token}/binary", a.joinBinary)
 	mux.HandleFunc("GET /v1/join/{token}/windows", a.joinWindowsScript)

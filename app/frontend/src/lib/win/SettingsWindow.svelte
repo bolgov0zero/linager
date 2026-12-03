@@ -6,6 +6,7 @@
   import AppSection from '../settings/AppSection.svelte';
   import FoldersSection from '../settings/FoldersSection.svelte';
   import TagsSection from '../settings/TagsSection.svelte';
+  import QuickSupportSection from '../settings/QuickSupportSection.svelte';
   import ProfileSection from '../settings/ProfileSection.svelte';
   import { isSection, SETTINGS_SECTIONS, type SettingsSection } from '../settings/sections';
   import SnippetsSection from '../settings/SnippetsSection.svelte';
@@ -63,7 +64,8 @@
       {:else if current === 'audit'}<AuditSection />
       {:else if current === 'snippets'}<SnippetsSection onauthlost={() => (lost = true)} />
       {:else if current === 'folders'}<FoldersSection onauthlost={() => (lost = true)} />
-      {:else if current === 'tags'}<TagsSection onauthlost={() => (lost = true)} />{/if}
+      {:else if current === 'tags'}<TagsSection onauthlost={() => (lost = true)} />
+      {:else if current === 'quicksupport'}<QuickSupportSection onauthlost={() => (lost = true)} />{/if}
     {/key}
   </div>
 </div>

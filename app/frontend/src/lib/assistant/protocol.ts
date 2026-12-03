@@ -11,6 +11,8 @@ export const MSG_WAKING = 6;
 /** The answer to a MSG_TYPE: `{ok: true}`, or `{ok: false, reason}` with "desktop" (the screen is not a sign-in or a UAC prompt now), "unsupported" or "failed". */
 export const MSG_TYPED = 7;
 /** Who else has this session open: `{others: [login, ...]}`. Made by the panel, sent on every arrival and departure. */
+/** A computer of Quick Support asks its person to allow the connection ('waiting'), or was answered ('granted'). */
+export const MSG_CONSENT = 9;
 export const MSG_PEERS = 8;
 /** Browser to server. */
 export const MSG_INPUT = 16;

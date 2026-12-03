@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type Role, type UserAccess, type UserRow } from '../api';
+  import { api, ApiError, qsApi, type Role, type UserAccess, type UserRow } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
   import Icon from '../Icon.svelte';
@@ -13,7 +13,7 @@
 
   let { onauthlost }: { onauthlost: () => void } = $props();
 
-  const empty = (): UserAccess => ({ servers: [], groups: [], tags: [], modules: [], web: [] });
+  const empty = (): UserAccess => ({ servers: [], groups: [], tags: [], modules: [], web: [], qs_tags: [] });
   type RoleFilter = 'all' | Role;
   const FILTERS: RoleFilter[] = ['all', 'admin', 'operator', 'auditor'];
 
@@ -43,19 +43,21 @@
   let busy = $state(false);
 
   /** The names behind the ids of the access lists, read when the first user is opened. */
-  let names = $state<{ servers: Map<string, string>; groups: Map<number, string>; tags: Map<number, string>; web: Map<number, string> } | null>(null);
+  let names = $state<{ servers: Map<string, string>; groups: Map<number, string>; tags: Map<number, string>; web: Map<number, string>; qs: Map<number, string> } | null>(null);
   async function loadNames(): Promise<void> {
-    const [d, g, tags, web] = await Promise.all([
+    const [d, g, tags, web, qsTags] = await Promise.all([
       api.dashboard().then((x) => x.items).catch(() => []),
       api.groups().catch(() => []),
       api.tags().then((x) => x.tags).catch(() => []),
       api.webList().catch(() => []),
+      qsApi.tags().then((x) => x.tags).catch(() => []),
     ]);
     names = {
       servers: new Map(d.map((x) => [x.id, x.name])),
       groups: new Map(g.map((x) => [x.id, x.name])),
       tags: new Map(tags.map((x) => [x.id, x.name])),
       web: new Map(web.map((x) => [x.id, x.name])),
+      qs: new Map(qsTags.map((x) => [x.id, x.name])),
     };
   }
 
@@ -92,13 +94,15 @@
       u.access.servers.length ? t('st.users.nServers', { n: u.access.servers.length }) : '',
       u.access.groups.length ? t('st.users.nFolders', { n: u.access.groups.length }) : '',
       u.access.tags?.length ? t('st.users.nTags', { n: u.access.tags.length }) : '',
+      u.access.modules.includes('quicksupport') ? 'Quick Support' : '',
     ].filter(Boolean);
     return parts.join(' · ') || t('st.users.scopeNone');
   }
   function rights(u: UserRow): string {
     if (u.role === 'admin') return t('st.users.allModules');
     if (u.role === 'auditor') return t('st.users.viewOnly');
-    return u.access?.modules.length ? t('st.users.nModules', { n: u.access.modules.length }) : t('st.users.noModules');
+    const n = u.access?.modules.filter((m) => m !== 'quicksupport').length ?? 0;
+    return n ? t('st.users.nModules', { n }) : t('st.users.noModules');
   }
 
   async function create(): Promise<void> {
@@ -130,7 +134,7 @@
   }
 
   function startEdit(user: UserRow): void {
-    editing = { user, name: user.name ?? '', role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules], web: [...(user.access.web ?? [])] } : empty() };
+    editing = { user, name: user.name ?? '', role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules], web: [...(user.access.web ?? [])], qs_tags: [...(user.access.qs_tags ?? [])] } : empty() };
     actionError = '';
   }
   async function saveEdit(): Promise<void> {
@@ -260,7 +264,8 @@
           {@render chips(t('st.users.folders'), 'folder', u.access.groups.map((id) => names!.groups.get(id) ?? `#${id}`))}
           {@render chips(t('st.acc.tags.button'), 'tag', (u.access.tags ?? []).map((id) => names!.tags.get(id) ?? `#${id}`))}
           {@render chips(t('st.acc.web.button'), 'globe', (u.access.web ?? []).map((id) => names!.web.get(id) ?? `#${id}`))}
-          {@render chips(t('st.acc.modules.button'), 'blocks', u.access.modules.map((m) => t(`st.users.mod.${m}`)))}
+          {@render chips(t('st.acc.modules.button'), 'blocks', u.access.modules.filter((m) => m !== 'quicksupport').map((m) => t(`st.users.mod.${m}`)))}
+          {#if u.access.modules.includes('quicksupport')}{@render chips('Quick Support', 'life-buoy', (u.access.qs_tags ?? []).length ? (u.access.qs_tags ?? []).map((id) => names!.qs.get(id) ?? `#${id}`) : [t('qs.access.onNone')])}{/if}
         </dl>
       {/if}
     </div>

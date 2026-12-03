@@ -21,10 +21,10 @@ import (
 // The auditor only reaches "any" and "srv" routes, which are reads or the own data of the user.
 
 // OperatorModules are the agent modules that can be given to an operator, in display order.
-var OperatorModules = []string{"terminal", "desktop", "assistant", "assistant_view", "files", "services", "apt", "processes", "programs", "logs", "disk", "network", "firewall", "security", "users", "docker"}
+var OperatorModules = []string{"terminal", "desktop", "assistant", "assistant_view", "files", "services", "apt", "processes", "programs", "logs", "disk", "network", "firewall", "security", "users", "docker", "quicksupport"}
 
 // RootModules give the access of root on the host, whatever the panel forbids elsewhere.
-var RootModules = []string{"terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker"}
+var RootModules = []string{"terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker", "quicksupport"}
 
 type routeInfo struct {
 	Pattern string
@@ -49,6 +49,10 @@ func (a *Admin) route(mux *http.ServeMux, pattern, spec string, h func(http.Resp
 func (a *Admin) guard(spec string, next func(http.ResponseWriter, *http.Request, *store.User)) func(http.ResponseWriter, *http.Request, *store.User) {
 	kind, mod, _ := strings.Cut(spec, ":")
 	return func(w http.ResponseWriter, r *http.Request, u *store.User) {
+		if c := a.qsOfPath(r); c != nil {
+			a.guardQS(w, r, u, c, next)
+			return
+		}
 		if u.Role == store.RoleAdmin || kind == "any" {
 			next(w, r, u)
 			return
@@ -92,6 +96,9 @@ func (a *Admin) serverVisible(r *http.Request, u *store.User) bool {
 // moduleOpen reports whether the user may use an agent module: administrators always, operators when they
 // were given it, auditors never.
 func (a *Admin) moduleOpen(r *http.Request, u *store.User, module string) bool {
+	if qsOf(r) != nil {
+		return true // the right to the computer was checked by guardQS, which lets only the routes of Quick Support through
+	}
 	switch u.Role {
 	case store.RoleAdmin:
 		return true

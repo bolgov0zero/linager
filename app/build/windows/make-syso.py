@@ -7,6 +7,9 @@ per-monitor DPI awareness, common controls v6, long paths, UTF-8.
 
 The file is a COFF object with one .rsrc section: the resource tree, the data and one relocation per data entry (the entries
 hold offsets from the start of the section; the linker turns them into addresses).
+
+The same run makes the resource of the Quick Support program (cmd/linager-quicksupport): the same icon, its own manifest and
+the version block that gives the program its name (Linager_QS) in the questions of Windows.
 """
 import io
 import struct
@@ -16,7 +19,7 @@ from PIL import Image
 
 here = Path(__file__).resolve().parent
 SIZES = [16, 24, 32, 48, 64, 128, 256]
-RT_ICON, RT_GROUP_ICON, RT_MANIFEST = 3, 14, 24
+RT_ICON, RT_GROUP_ICON, RT_VERSION, RT_MANIFEST = 3, 14, 16, 24
 LANG = 0x0409
 
 
@@ -107,13 +110,40 @@ class Tree:
         return bytes(buf), relocs
 
 
-def main():
+def block(key: str, value: bytes = b"", text: bool = False, children=()) -> bytes:
+    """One block of the version resource: length, value length, type, the key in UTF-16, the value and the blocks inside."""
+    def pad(b: bytes) -> bytes:
+        return b + bytes((-len(b)) % 4)
+
+    body = pad(bytes(6) + key.encode("utf-16le") + b"\0\0")
+    if value:
+        body += value
+    for child in children:
+        body = pad(body) + child
+    n = len(value) // 2 if text else len(value)
+    return struct.pack("<HHH", len(body), n, 1 if text or not value else 0) + body[6:]
+
+
+def version_info(name: str) -> bytes:
+    fixed = struct.pack("<13I", 0xFEEF04BD, 0x00010000, 0x00010000, 0, 0x00010000, 0, 0x3F, 0, 0x00040004, 1, 0, 0, 0)
+    strings = {"FileDescription": name, "ProductName": name, "InternalName": name, "OriginalFilename": name + ".exe",
+               "CompanyName": "Linager", "FileVersion": "1.0.0.0", "ProductVersion": "1.0.0.0"}
+    table = block("040904B0", children=[block(k, (v + "\0").encode("utf-16le"), text=True) for k, v in strings.items()])
+    return block("VS_VERSION_INFO", fixed, children=[
+        block("StringFileInfo", children=[table]),
+        block("VarFileInfo", children=[block("Translation", struct.pack("<HH", 0x0409, 0x04B0))]),
+    ])
+
+
+def make(out: Path, manifest: bytes, version: bytes = b""):
     t = Tree()
     ic = icons()
     for i, (_, data) in enumerate(ic, 1):
         t.add(RT_ICON, i, data)
     t.add(RT_GROUP_ICON, 1, group(ic))
-    t.add(RT_MANIFEST, 1, (here / "app.manifest").read_bytes())
+    if version:
+        t.add(RT_VERSION, 1, version)
+    t.add(RT_MANIFEST, 1, manifest)
     raw, relocs = t.build()
 
     hdr_size, sec_size = 20, 40
@@ -128,8 +158,17 @@ def main():
     obj += struct.pack("<8sIhHBB", b".rsrc", 0, 1, 0, 3, 1)  # the symbol of the section
     obj += struct.pack("<IHHIHBBBB", len(raw), len(relocs), 0, 0, 0, 0, 0, 0, 0)[:18]  # its auxiliary record
     obj += struct.pack("<I", 4)  # an empty string table
-    (here.parent.parent / "rsrc_windows_amd64.syso").write_bytes(obj)
-    print("rsrc_windows_amd64.syso", len(obj), "bytes,", len(ic), "icons")
+    out.write_bytes(obj)
+    print(out, len(obj), "bytes,", len(ic), "icons")
+
+
+def main():
+    app = here.parent.parent
+    manifest = (here / "app.manifest").read_bytes()
+    make(app / "rsrc_windows_amd64.syso", manifest)
+    qs = manifest.replace(b"io.github.bolgov0zero.linager", b"io.github.bolgov0zero.linager.qs").replace(
+        b"<description>Linager</description>", b"<description>Linager_QS</description>")
+    make(app.parent / "cmd" / "linager-quicksupport" / "rsrc_windows_amd64.syso", qs, version_info("Linager_QS"))
 
 
 main()

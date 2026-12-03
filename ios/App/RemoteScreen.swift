@@ -177,7 +177,7 @@ private struct RemoteScreenBody: View {
             VStack(spacing: 14) {
                 ProgressView().controlSize(.large).tint(.white)
                 Text(card.name).font(.headline).foregroundStyle(.white)
-                Text("remote.connecting").font(.subheadline).foregroundStyle(.white.opacity(0.6))
+                Text(remote.asking ? "qs.waiting" : "remote.connecting").font(.subheadline).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center)
             }
             // coming back from the dock there is a picture already: only the black while the phone turns
             .opacity(remote.hasPicture ? 0 : 1)

@@ -30,6 +30,9 @@ type Access struct {
 	// Web is the web resources an operator may open (the access of a resource is its own, not implied by its server). Nil in
 	// SetUserAccess keeps what the user has (a client that does not know the list leaves it out); an empty list takes it all off.
 	Web []int64 `json:"web"`
+	// QSTags are the tags of Quick Support an operator was given (the computers seen with the module "quicksupport"). Nil keeps
+	// what the user has, like Web.
+	QSTags []int64 `json:"qs_tags"`
 }
 
 // RoleOf returns the role of a user ("admin" when none is recorded: the accounts of earlier versions).
@@ -47,7 +50,7 @@ func (s *Store) RoleOf(ctx context.Context, userID int64) (string, error) {
 
 // UserAccess returns the servers, groups, tags and modules given to a user.
 func (s *Store) UserAccess(ctx context.Context, userID int64) (Access, error) {
-	a := Access{Servers: []string{}, Groups: []int64{}, Tags: []int64{}, Modules: []string{}, Web: []int64{}}
+	a := Access{Servers: []string{}, Groups: []int64{}, Tags: []int64{}, Modules: []string{}, Web: []int64{}, QSTags: []int64{}}
 	rows, err := s.Pool.Query(ctx, `SELECT server_id::text FROM user_servers WHERE user_id=$1 ORDER BY 1`, userID)
 	if err != nil {
 		return a, err
@@ -98,6 +101,19 @@ func (s *Store) UserAccess(ctx context.Context, userID int64) (Access, error) {
 			return a, err
 		}
 		a.Modules = append(a.Modules, m)
+	}
+	rows.Close()
+	rows, err = s.Pool.Query(ctx, `SELECT tag_id FROM user_qs_tags WHERE user_id=$1 ORDER BY 1`, userID)
+	if err != nil {
+		return a, err
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return a, err
+		}
+		a.QSTags = append(a.QSTags, id)
 	}
 	rows.Close()
 	rows, err = s.Pool.Query(ctx, `SELECT resource_id FROM web_resource_access WHERE user_id=$1 ORDER BY 1`, userID)
@@ -191,6 +207,23 @@ func (s *Store) SetUserAccess(ctx context.Context, userID int64, role string, a 
 				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM web_resource_access WHERE resource_id=$1 AND user_id=$2)`, id, userID).Scan(&has); err != nil || !has {
 					return errors.New("unknown web resource")
 				}
+			}
+		}
+	}
+	// the tags of Quick Support follow the same rule
+	if role != RoleOperator || a.QSTags != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM user_qs_tags WHERE user_id=$1`, userID); err != nil {
+			return err
+		}
+	}
+	if role == RoleOperator {
+		for _, id := range a.QSTags {
+			var known bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM qs_tags WHERE id=$1)`, id).Scan(&known); err != nil || !known {
+				return ErrUnknownTag
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO user_qs_tags (user_id, tag_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, userID, id); err != nil {
+				return err
 			}
 		}
 	}

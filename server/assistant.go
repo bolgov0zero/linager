@@ -236,7 +236,8 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
 	}
-	set, err := a.DB.AssistantSettings(r.Context(), s.ID)
+	qs := qsOf(r)
+	set, err := a.assistSettingsOf(r, s.ID)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
@@ -247,17 +248,23 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	// one person at a time on Linux and where the limit is not raised; on Windows the administrator may let up to
 	// assist.MaxOperators operators into one session (Settings, Connection: one number for the whole system)
 	limit := 1
-	if isWindowsOS(s.OS) {
+	// a Quick Support computer takes one operator: its person allowed one, and a second must not answer for them
+	if isWindowsOS(s.OS) && qs == nil {
 		limit = a.DB.AssistantOperators(r.Context())
 	}
-	me := a.assistJoin(s.ID, session, u.Login, limit, withNotice(a.DB.UserName(r.Context(), u.ID), u.NotifyConnect, watch))
+	// the places of a Quick Support computer are counted for the whole computer, not for each of its sessions of Windows
+	place := session
+	if qs != nil {
+		place = "quicksupport"
+	}
+	me := a.assistJoin(s.ID, place, u.Login, limit, withNotice(a.DB.UserName(r.Context(), u.ID), u.NotifyConnect, watch))
 	if me == nil {
 		if ws, err := websocket.Accept(w, r, nil); err == nil {
 			_ = ws.Close(assistLimitCode, "this session is already open in the Assistant")
 		}
 		return
 	}
-	defer a.assistLeave(s.ID, session, me)
+	defer a.assistLeave(s.ID, place, me)
 	ws, err := websocket.Accept(w, r, nil) // same-origin check is on by default
 	if err != nil {
 		return
@@ -270,8 +277,18 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	if watch {
 		mode = "assistant_view"
 	}
-	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, mode))()
-	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant", map[string]any{"session": session})
+	params := map[string]any{"session": session}
+	denied := false
+	if qs != nil {
+		// the person at the computer is told who asks, and the files and the terminal belong to this operator from now on
+		params["operator"] = map[string]any{"id": u.ID, "name": me.name, "watch": watch}
+		if !watch { // who only watches gets neither the files nor the terminal
+			a.qsHoldStart(qs.ID, u.ID)
+			defer func() { a.qsHoldEnd(qs.ID, u.ID, denied) }()
+		}
+	}
+	defer a.hold(r, u, cancel, a.mayOpen(r, u.ID, s.ID, mode))()
+	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant", params)
 	if err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the Assistant")
 		return
@@ -285,7 +302,7 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	}
 	start := time.Now()
 	a.audit(r, u, "assistant.open", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
-		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, session, me)), "watch": watch})
+		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, place, me)), "watch": watch})
 	var bytesOut int64
 	var clipSet, clipGet, typed atomic.Int32
 
@@ -375,18 +392,19 @@ loop:
 			}
 			break loop
 		case <-me.nudge: // somebody came into the session or left it
-			b, _ := json.Marshal(assist.Peers{Others: a.assistOthers(s.ID, session, me)})
+			b, _ := json.Marshal(assist.Peers{Others: a.assistOthers(s.ID, place, me)})
 			if loopErr = ws.Write(ctx, websocket.MessageBinary, append([]byte{assist.TypePeers}, b...)); loopErr != nil {
 				break loop
 			}
-			if isWindowsOS(s.OS) { // the person at the computer is told who is connected (an empty list takes the notice away)
-				_ = sendAssistJSON(ctx, sh, assist.TypeNotice, a.assistNotice(s.ID, session))
+			if isWindowsOS(s.OS) && qs == nil { // the person at the computer is told who is connected (an empty list takes the notice away)
+				_ = sendAssistJSON(ctx, sh, assist.TypeNotice, a.assistNotice(s.ID, place))
 			}
 		case <-ctx.Done():
 			break loop
 		}
 	}
 	reason := sh.Reason()
+	denied = reason == assist.ReasonDenied || reason == assist.ReasonDisconnected || reason == assist.ReasonRevoked
 	result := "ok"
 	if reason != "" || (loopErr != nil && !errors.Is(loopErr, context.Canceled)) {
 		result = "failed"
@@ -417,7 +435,7 @@ func (a *Admin) assistantSettingsGet(w http.ResponseWriter, r *http.Request, _ *
 	if s == nil {
 		return
 	}
-	set, err := a.DB.AssistantSettings(r.Context(), s.ID)
+	set, err := a.assistSettingsOf(r, s.ID)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
@@ -439,7 +457,7 @@ func (a *Admin) assistantSettingsSet(w http.ResponseWriter, r *http.Request, u *
 		jsonErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if err := a.DB.SetAssistantSettings(r.Context(), s.ID, set); err != nil {
+	if err := a.setAssistSettingsOf(r, s.ID, set); err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}

@@ -72,7 +72,22 @@ type Hello struct {
 	Hostname     string   `json:"hostname,omitempty"`
 	Modules      []string `json:"modules,omitempty"`
 	MinProtocol  int      `json:"min_protocol,omitempty"`
+	// Elevated, User and Session are sent by a Quick Support program only: whether it has the rights of an administrator, who
+	// started it and in which session of Windows its window is.
+	Elevated bool   `json:"elevated,omitempty"`
+	User     string `json:"user,omitempty"`
+	Session  uint32 `json:"session,omitempty"`
 }
+
+// A Quick Support program connects to /v1/qs/ws of the agent port with the secret of its file and the public key it made for this
+// run (base64) in these headers; it has no certificate and is never stored.
+const (
+	HeaderQSToken = "X-Linager-Quick-Token" //nolint:gosec // the name of a header, not a secret
+	HeaderQSKey   = "X-Linager-Quick-Key"
+)
+
+// TypeQSRevoked tells a Quick Support program that its file was revoked: it ends and never connects again.
+const TypeQSRevoked = "qs_revoked"
 
 // Uninstall asks the agent to remove itself from the host.
 type Uninstall struct {

@@ -57,6 +57,9 @@ func dockerConflict(m string) bool {
 }
 
 func (a *Admin) serverOr404(w http.ResponseWriter, r *http.Request) *store.Server {
+	if c := qsOf(r); c != nil {
+		return c.asServer()
+	}
 	s, err := a.DB.ServerByID(r.Context(), r.PathValue("id"))
 	if err != nil {
 		jsonErr(w, http.StatusNotFound, "server not found")
@@ -764,6 +767,10 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 		return
 	}
 	module, params, ok := a.streamParams(r)
+	if ok && qsOf(r) != nil && (module != "terminal" || params["user"] != nil) {
+		jsonErr(w, http.StatusNotFound, "not available on a Quick Support computer")
+		return
+	}
 	if !ok {
 		jsonErr(w, http.StatusBadRequest, "invalid stream parameters")
 		return
@@ -799,7 +806,7 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 	ws.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
-	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, streamModule(r.URL.Query().Get("kind"))))()
+	defer a.hold(r, u, cancel, a.mayOpen(r, u.ID, s.ID, streamModule(r.URL.Query().Get("kind"))))()
 
 	sh, err := a.Hub.OpenStream(ctx, s.ID, module, params)
 	if err != nil {

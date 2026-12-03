@@ -1484,3 +1484,10 @@ body.side-dragging iframe{pointer-events:none}
   /* arranging the servers needs the room for the buttons of a row: the loads, the uptime and the connections step aside */
   .tbl.dlist.editing .c-m,.tbl.dlist.editing .c-up,.tbl.dlist.editing .c-acts{display:none}
 }
+/* Quick Support: the shield of a computer where the program has the rights of an administrator (the size of a tag badge, the colour of a warning) */
+.elev{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;box-sizing:border-box;border-radius:4px;color:var(--warn-t);background:var(--warn-s)}
+.elev .ic,.con-srv .elev svg{color:inherit}
+.con-gh.qs-gh span{flex:1}
+.qs-li.off b,.qs-li.off small{color:var(--text3)}
+.qs-li .row{flex-wrap:wrap;gap:8px}
+.set-sec + .set-sec{margin-top:22px}

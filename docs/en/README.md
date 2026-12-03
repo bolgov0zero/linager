@@ -12,6 +12,7 @@
 - [Web resources (the intermediary)](web.md)
 - [Keys](keys.md)
 - [Windows agent](windows.md)
+- [Quick Support](quicksupport.md)
 - [The terminal menu](menu.md)
 - [Security](security.md)
 - [Architecture](architecture.md)

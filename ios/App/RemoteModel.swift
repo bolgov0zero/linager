@@ -34,6 +34,8 @@ final class RemoteModel {
     }
 
     private(set) var state: State = .connecting
+    /// A computer of Quick Support: its person is being asked to allow the connection.
+    private(set) var asking = false
 
     /// The connection is no longer there.
     var isOver: Bool {
@@ -245,6 +247,8 @@ final class RemoteModel {
             if s.isSignInDesktop { signInSeen = Date() }
         case .waking(let on):
             state = on ? .waking : .open
+        case .consent(let waiting):
+            asking = waiting
         case .clip(let text):
             if awaitingClip {
                 awaitingClip = false
@@ -255,7 +259,12 @@ final class RemoteModel {
             show(ok ? L("remote.type.ok") : (reason == "desktop" ? L("remote.type.desktop") : L("remote.type.failed")))
         case .end(let reason, let reconnect):
             endConnection()
-            if (reconnect || signInIsRecent()) && quietReconnectAllowed() {
+            asking = false
+            if let quick = QSEndReason(rawValue: reason) {
+                // what the person at the computer decided is not undone by connecting again
+                reconnecting = false
+                state = .closed(L("qs.end.\(quick.rawValue)"))
+            } else if (reconnect || signInIsRecent()) && quietReconnectAllowed() {
                 // the helper asks to connect again (the screen changed: the desktop opened after the sign-in, the screen was locked), or the
                 // sign-in just ended the session: no question, the picture stays
                 scheduleQuietReconnect()
@@ -265,6 +274,7 @@ final class RemoteModel {
             }
         case .closed(let reason, let code):
             endConnection()
+            asking = false
             if code != AssistantConnection.busyCode, signInIsRecent(), quietReconnectAllowed() {
                 scheduleQuietReconnect()
             } else {

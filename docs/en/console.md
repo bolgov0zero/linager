@@ -12,6 +12,7 @@ The dashboard has three views, picked in the top bar: **Cards** (the compact one
 - **Servers** by folder (a tree: every folder folds and shows the number of servers under it, empty folders are left out), each with a status dot, the name, and beside it the badge **L** (Linux) or **W** (Windows; the full name is in its tooltip) and the letter badges of the tags (as on the iPhone); an offline server is grey. A folder has the icon of a folder before its name. A web resource in the list shows its icon and name only: the server it goes through is in the tooltip with the address. **The width of the sidebar is yours:** drag its right edge with the mouse (the area to the right changes with it at once), the arrows move it by 16 pixels, a double click puts it back. The Servers and the Web sections of the application have the same sidebar and share the width, which is remembered.
 - **Filters** at the bottom of the list (a panel that slides up; a number shows how many are on): **OS** (all, Linux, Windows) and **Status** (all, online, offline). They apply to the list and to the numbers on the mode buttons and are remembered in the application.
 - **Windows · N** at the bottom: the list of the floating windows (terminals, Files, Dispatcher). A click folds or unfolds a window, the cross closes it.
+- **Quick Support.** In the mode "Assistant" the computers that run [Quick Support](quicksupport.md) now stand as the very first group.
 
 ## Favorites
 

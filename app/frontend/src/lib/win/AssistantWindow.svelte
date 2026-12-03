@@ -22,5 +22,5 @@
 </script>
 
 <div class="win-full win-pane">
-  {#if s}<AssistantPane serverId={id} name={s.name} online={s.online} {nativeWindows} watch={arg === 'watch'} />{:else}<p class="dim pad">{t('dash.loading')}</p>{/if}
+  {#if s}<AssistantPane serverId={id} name={s.name} online={s.online} {nativeWindows} watch={arg === 'watch'} quickSupport={s.quick_support === true} />{:else}<p class="dim pad">{t('dash.loading')}</p>{/if}
 </div>

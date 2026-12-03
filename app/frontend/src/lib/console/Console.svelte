@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import SideGrip from '../SideGrip.svelte';
   import { side } from '../side-width.svelte';
   import { api, subscribeLive, type Group, type ServerCard, type WebResource } from '../api';
@@ -18,13 +18,15 @@
   import DesktopPane from '../desktop/DesktopPane.svelte';
   import { assistantOffered, isWindows, levelOf } from '../status';
   import Terminal from '../Terminal.svelte';
-  import { activate, closeTab, con, favKey, moveTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type RailMode, type TabMode } from './store.svelte';
+  import { activate, closeTab, con, dropGoneQS, favKey, moveTab, openQSTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type RailMode, type TabMode } from './store.svelte';
   import { showToast } from '../toast';
   import { dropWeb, loadWeb, putWeb, resource, web } from '../web/store.svelte';
   import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
   import WebForm from '../web/WebForm.svelte';
   import WebPane from '../web/WebPane.svelte';
   import { sortable } from '../sortable';
+  import { qs, qsMatches, watchQS } from '../quicksupport/store.svelte';
+  import QSRow from '../quicksupport/QSRow.svelte';
 
   let { nativeWindows }: { nativeWindows: boolean } = $props();
 
@@ -77,7 +79,10 @@
   /** The web resources of a rail mode: all of them in the mode "Web", the marked ones in the favourites. */
   const webShown = $derived(web.list.filter((r) => webMatches(r, q)));
   const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
-  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length])) as Record<RailMode, number>);
+  // the computers of Quick Support stand on top of the mode "Assistant"; they are Windows, and connected as long as they are listed
+  const qsShown = $derived(con.filter.os === 'linux' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q)));
+  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' ? qsShown.length : 0)])) as Record<RailMode, number>);
+  const qsOnTop = $derived(con.mode === 'asst' ? qsShown : []);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds
   // as a whole; a folder with nothing to show under it is left out
   type Entry = { k: 'f'; key: string; name: string; depth: number; count: number } | { k: 'u'; key: string; name: string; depth: number; count: number } | { k: 's'; key: string; card: ServerCard; mode: ConMode; depth: number } | { k: 'w'; key: string; res: WebResource; depth: number };
@@ -134,6 +139,7 @@
   onMount(() => {
     void load();
     void loadWeb();
+    const stopQS = watchQS();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = subscribeLive(() => {
       timer ??= setTimeout(() => {
@@ -146,6 +152,7 @@
       void loadWeb();
     }, 60_000);
     return () => {
+      stopQS();
       stop();
       clearInterval(poll);
     };
@@ -154,6 +161,14 @@
   // a resource was renamed or removed: its tab follows (only once the list is really there)
   $effect(() => {
     if (web.loaded && !web.failed) syncWeb(web.list);
+  });
+  // a computer of Quick Support whose program was closed leaves: its tab goes with it
+  $effect(() => {
+    if (!qs.loaded) return;
+    const connected = new Set(qs.computers.map((c) => c.id));
+    untrack(() => {
+      for (const name of dropGoneQS(connected)) showToast(t('qs.gone', { name }));
+    });
   });
   // the tab on the screen is built
   $effect(() => {
@@ -265,8 +280,16 @@
     <div class="con-list">
       {#if !loaded}<p class="dim pad">{t('dash.loading')}</p>
       {:else if failed && cards.length === 0}<p class="dim pad">{t('pult.loadFailed')}</p>
-      {:else if entries.length === 0}<p class="dim pad">{con.mode === 'web' ? (web.list.length > 0 ? t('pult.emptyFiltered') : isAdmin() ? t('web.con.empty') : t('web.con.emptyOp')) : filterCount > 0 || q ? t('pult.emptyFiltered') : con.mode === 'fav' ? t('pult.favEmpty') : t('pult.empty')}</p>
+      {:else if entries.length === 0 && qsOnTop.length === 0}<p class="dim pad">{con.mode === 'web' ? (web.list.length > 0 ? t('pult.emptyFiltered') : isAdmin() ? t('web.con.empty') : t('web.con.emptyOp')) : filterCount > 0 || q ? t('pult.emptyFiltered') : con.mode === 'fav' ? t('pult.favEmpty') : t('pult.empty')}</p>
       {:else}
+        {#if qsOnTop.length > 0}
+          <button class="con-gh qs-gh" style="--d:0" type="button" aria-expanded={!con.collapsed.qs} onclick={() => toggleGroup('qs')}><Icon name={con.collapsed.qs ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="life-buoy" size={13} /><span>Quick Support</span><em>{qsOnTop.length}</em></button>
+          {#if !con.collapsed.qs}
+            {#each qsOnTop as c (c.id)}
+              <QSRow computer={c} on={con.tabs.some((x) => x.qs && x.serverId === c.id && x.id === con.active)} onopen={() => openQSTab(c.id, c.name)} />
+            {/each}
+          {/if}
+        {/if}
         {#each entries as e (e.k + e.key)}
           {#if e.k === 's'}
             {@const c = e.card}
@@ -305,7 +328,7 @@
         {#each con.tabs as tab (tab.id)}
           <div class="ctab" class:on={tab.id === con.active} data-tab={tab.id} data-mode={tab.mode} role="tab" aria-selected={tab.id === con.active}>
             <button class="ctab-b" type="button" onclick={() => activate(tab.id)}>
-              <span class="dot {tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{tab.name}</span>
+              <span class="dot {tab.qs ? 'ok' : tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{tab.name}</span>
             </button>
             <button class="ctab-x" type="button" aria-label={t('pult.closeTab')} title={t('pult.closeTab')} onclick={() => closeTab(tab.id)}><Icon name="x" size={12} /></button>
           </div>
@@ -319,6 +342,7 @@
           {#if visited[tab.id]}
             {#if tab.mode === 'term'}<Terminal id={tab.serverId} title={tab.name} embedded {nativeWindows} onwindow={() => inWindow(tab, 'terminal')} />
             {:else if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
+            {:else if tab.qs}<AssistantPane serverId={tab.serverId} name={tab.name} online={qs.computers.some((c) => c.id === tab.serverId)} paused={tab.id !== con.active} {nativeWindows} quickSupport onwindow={() => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}

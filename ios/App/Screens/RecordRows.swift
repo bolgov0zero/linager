@@ -37,6 +37,39 @@ struct ConsoleServerRow: View {
     }
 }
 
+/// A computer of Quick Support: the dot (amber while an operator is on it), the name of the computer, the shield of an administrator, the tags.
+struct QuickSupportRow: View {
+    let computer: QSComputer
+    /// The space at the sides: 14 on the tile of a list.
+    var inset: CGFloat = 14
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                LevelDot(level: computer.busy.isEmpty ? .ok : .warn)
+                Text(computer.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
+                HStack(spacing: 4) {
+                    if computer.elevated { ElevatedMark() }
+                    ForEach(computer.tags.prefix(3)) { TagMark(tag: $0) }
+                    if computer.tags.count > 3 {
+                        Text("+\(computer.tags.count - 3)").font(.ub(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.mute)
+                    }
+                }
+                .fixedSize()
+                Spacer(minLength: 8)
+                Text(computer.busy.isEmpty ? computer.shortUser : computer.busy)
+                    .font(.ub(13, .regular, relativeTo: .footnote)).foregroundStyle(Theme.mute).lineLimit(1)
+            }
+            .padding(.horizontal, inset)
+            .frame(minHeight: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A web resource: a tile with the icon it was given, the name, the address and the server, the time of the answer.
 struct WebRecordRow: View {
     let resource: WebResource

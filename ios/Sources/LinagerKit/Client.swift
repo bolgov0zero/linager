@@ -119,6 +119,10 @@ public protocol LinagerAPI: Sendable {
     func userReset2fa(id: Int64) async throws
     /// The registry of tags (for the access of a user).
     func tags() async throws -> [TagItem]
+    /// The tags of Quick Support (for the access of a user).
+    func qsTags() async throws -> [TagItem]
+    /// The computers of Quick Support the person may reach; empty for a server that does not know them.
+    func quickSupport() async -> [QSComputer]
     func snippetCreate(name: String, command: String) async throws -> Snippet
     func snippetUpdate(id: Int64, name: String, command: String) async throws
     func snippetDelete(id: Int64) async throws
@@ -165,6 +169,8 @@ public extension LinagerAPI {
     func userSetPassword(id: Int64, password: String) async throws { throw LinagerError.notFound }
     func userReset2fa(id: Int64) async throws { throw LinagerError.notFound }
     func tags() async throws -> [TagItem] { throw LinagerError.notFound }
+    func qsTags() async throws -> [TagItem] { throw LinagerError.notFound }
+    func quickSupport() async -> [QSComputer] { [] }
     func snippetCreate(name: String, command: String) async throws -> Snippet { throw LinagerError.notFound }
     func snippetUpdate(id: Int64, name: String, command: String) async throws { throw LinagerError.notFound }
     func snippetDelete(id: Int64) async throws { throw LinagerError.notFound }
@@ -664,8 +670,9 @@ public actor LinagerClient: LinagerAPI {
                 try c.encode(access.tags, forKey: .tags)
                 try c.encode(access.modules, forKey: .modules)
                 try c.encode(access.web, forKey: .web)
+                try c.encode(access.qsTags, forKey: .qsTags)
             }
-            enum Keys: String, CodingKey { case login, name, password, role, notify, servers, groups, tags, modules, web }
+            enum Keys: String, CodingKey { case login, name, password, role, notify, servers, groups, tags, modules, web, qsTags = "qs_tags" }
         }
         _ = try await send("POST", "api/users", body: Body(login: login, name: name, password: password, role: role.rawValue, notify: notify, access: access)) as Done
     }
@@ -695,8 +702,9 @@ public actor LinagerClient: LinagerAPI {
                 try c.encode(access.tags, forKey: .tags)
                 try c.encode(access.modules, forKey: .modules)
                 try c.encode(access.web, forKey: .web)
+                try c.encode(access.qsTags, forKey: .qsTags)
             }
-            enum Keys: String, CodingKey { case role, servers, groups, tags, modules, web }
+            enum Keys: String, CodingKey { case role, servers, groups, tags, modules, web, qsTags = "qs_tags" }
         }
         _ = try await send("PUT", "api/users/\(id)/access", body: Body(role: role.rawValue, access: access)) as Done
     }
@@ -720,6 +728,18 @@ public actor LinagerClient: LinagerAPI {
         struct Reply: Decodable { let tags: [TagItem]? }
         let r: Reply = try await send("GET", "api/tags")
         return r.tags ?? []
+    }
+
+    public func qsTags() async throws -> [TagItem] {
+        struct Reply: Decodable { let tags: [TagItem]? }
+        let r: Reply = try await send("GET", "api/quicksupport/tags")
+        return r.tags ?? []
+    }
+
+    public func quickSupport() async -> [QSComputer] {
+        struct Reply: Decodable { let computers: [QSComputer]? }
+        let r: Reply? = try? await send("GET", "api/quicksupport/computers")
+        return QSComputer.sorted(r?.computers ?? [])
     }
 
     public func snippetCreate(name: String, command: String) async throws -> Snippet {

@@ -65,11 +65,13 @@ type userReq struct {
 	Modules []string `json:"modules"`
 	// Web is the web resources an operator may open; left out (an older application) it keeps what the user has.
 	Web *[]int64 `json:"web"`
+	// QSTags are the tags of Quick Support of an operator; left out they stay as they are.
+	QSTags *[]int64 `json:"qs_tags"`
 }
 
 // accessOf checks a role with its access and returns what is to be stored: an administrator has no list,
 // an auditor has no modules, and a module that cannot be given is refused.
-func accessOf(role string, servers []string, groups, tags []int64, modules []string, web *[]int64) (store.Access, string) {
+func accessOf(role string, servers []string, groups, tags []int64, modules []string, web, qsTags *[]int64) (store.Access, string) {
 	acc := store.Access{Servers: []string{}, Groups: []int64{}, Tags: []int64{}, Modules: []string{}, Web: []int64{}}
 	switch role {
 	case store.RoleAdmin:
@@ -88,6 +90,13 @@ func accessOf(role string, servers []string, groups, tags []int64, modules []str
 				return acc, "too many web resources"
 			}
 			acc.Web = append([]int64{}, *web...)
+		}
+		acc.QSTags = nil
+		if qsTags != nil {
+			if len(*qsTags) > store.MaxTagsTotal {
+				return acc, "too many tags"
+			}
+			acc.QSTags = append([]int64{}, *qsTags...)
 		}
 	}
 	acc.Servers = append(acc.Servers, servers...)
@@ -132,7 +141,7 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 	if role == "" {
 		role = store.RoleAdmin
 	}
-	acc, msg := accessOf(role, req.Servers, req.Groups, req.Tags, req.Modules, req.Web)
+	acc, msg := accessOf(role, req.Servers, req.Groups, req.Tags, req.Modules, req.Web, req.QSTags)
 	if msg != "" {
 		jsonErr(w, http.StatusUnprocessableEntity, msg)
 		return
@@ -272,7 +281,7 @@ func (a *Admin) userDisable(w http.ResponseWriter, r *http.Request, u *store.Use
 }
 
 func accessDetails(role string, acc store.Access) map[string]any {
-	return map[string]any{"role": role, "servers": len(acc.Servers), "groups": len(acc.Groups), "tags": len(acc.Tags), "modules": acc.Modules, "web": len(acc.Web)}
+	return map[string]any{"role": role, "servers": len(acc.Servers), "groups": len(acc.Groups), "tags": len(acc.Tags), "modules": acc.Modules, "web": len(acc.Web), "qs_tags": len(acc.QSTags)}
 }
 
 // userAccess changes the role and the access of another user. The rights are read from the database at every
@@ -291,7 +300,7 @@ func (a *Admin) userAccess(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusConflict, "you cannot change your own role")
 		return
 	}
-	acc, msg := accessOf(req.Role, req.Servers, req.Groups, req.Tags, req.Modules, req.Web)
+	acc, msg := accessOf(req.Role, req.Servers, req.Groups, req.Tags, req.Modules, req.Web, req.QSTags)
 	if msg != "" {
 		jsonErr(w, http.StatusUnprocessableEntity, msg)
 		return
@@ -312,10 +321,12 @@ func (a *Admin) userAccess(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group, tag or web resource")
 		return
 	}
+	a.recheckQS() // a right or a tag taken away ends the open sessions at once
 	d := accessDetails(req.Role, acc)
 	d["was"] = cur
 	a.audit(r, u, "user.access", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", d)
 	a.Live.Publish("dashboard", map[string]any{})
+	a.Live.Publish("quicksupport", map[string]any{})
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

@@ -31,6 +31,8 @@ func TestRouteTableIsComplete(t *testing.T) {
 		"GET /api/web/resources": true, "POST /api/web/resources/{id}/open": true, "POST /api/web/resources/{id}/check": true,
 		"GET /api/web/resources/{id}/tunnel": true, "PUT /api/web/resources/{id}/favorite": true, "DELETE /api/web/resources/{id}/favorite": true,
 		"POST /api/web/check": true,
+		// the Quick Support computers: the handler lists the ones the user may reach (an auditor none)
+		"GET /api/quicksupport/computers": true,
 	}
 	srvOK := map[string]bool{
 		"GET /api/servers/{id}": true, "GET /api/servers/{id}/tags": true, "GET /api/servers/{id}/metrics": true, "GET /api/servers/{id}/metrics.csv": true,

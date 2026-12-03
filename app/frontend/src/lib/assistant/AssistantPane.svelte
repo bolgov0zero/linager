@@ -22,10 +22,11 @@
 
   // The Assistant of a computer: the bar (the session, the display, Ctrl+Alt+Del, the menu), the screen and the line under it.
   // Used in a Console tab and on the server page. A hidden pane stops the pictures (paused).
-  let { serverId, name, online, paused = false, nativeWindows = false, onwindow, watch = false }: { serverId: string; name: string; online: boolean; paused?: boolean; nativeWindows?: boolean; onwindow?: () => void; /** Opened to watch only (the window of the menu item for watching). */ watch?: boolean } = $props();
+  let { serverId, name, online, paused = false, nativeWindows = false, onwindow, watch = false, quickSupport = false }: { serverId: string; name: string; online: boolean; paused?: boolean; nativeWindows?: boolean; onwindow?: () => void; /** Opened to watch only (the window of the menu item for watching). */ watch?: boolean; /** A computer of Quick Support: the files, the terminal and the task manager open once its person allowed the connection. */ quickSupport?: boolean } = $props();
 
   /** Only the picture: asked for, or the person was not given the control. */
-  const watching = $derived(watch || !canControlAssistant());
+  // the right "Quick Support" gives the control of its computers, whatever the modules of the person
+  const watching = $derived(watch || (!quickSupport && !canControlAssistant()));
   let phase = $state<AssistPhase>('connecting');
   let info = $state<AssistInfo | null>(null);
   let peers = $state<string[]>([]);
@@ -164,15 +165,18 @@
         <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
       {/if}
     {/if}
-    <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>
+    {#if !quickSupport || (live && !watching)}
+      {#if quickSupport}<button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} onclick={() => native.openWindow('terminal', serverId, name, nativeWindows)}><Icon name="terminal" size={14} /></button>{/if}
+      <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
+      <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>
+    {/if}
     {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
     {:else if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={onwindow}><Icon name="external-link" size={14} /></button>{/if}
 {/snippet}
 
 <div class="asst-pane" class:fs={full.on} bind:this={root}>
   {#if full.on}<FloatingBar>{@render bar()}</FloatingBar>{:else}<div class="asst-bar">{@render bar()}</div>{/if}
-  {#if !online}<p class="dim pad">{t('assist.offline')}</p>
+  {#if !online}<p class="dim pad">{t(quickSupport ? 'qs.offline' : 'assist.offline')}</p>
   {:else}
     <div class="asst-box">
       <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} /></div>

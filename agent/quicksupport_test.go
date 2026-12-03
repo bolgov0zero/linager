@@ -1,0 +1,134 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"sync"
+	"testing"
+	"time"
+)
+
+type testQSUI struct {
+	mu    sync.Mutex
+	allow bool
+	asks  int
+	now   *QSOperator
+}
+
+func (u *testQSUI) Status(string) {}
+func (u *testQSUI) Ask(context.Context, QSOperator) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.asks++
+	return u.allow
+}
+func (u *testQSUI) Session(op *QSOperator) { u.mu.Lock(); u.now = op; u.mu.Unlock() }
+func (u *testQSUI) count() int             { u.mu.Lock(); defer u.mu.Unlock(); return u.asks }
+
+// What the person allowed: nothing before a yes; a yes to one operator is not a yes to another, a yes to watch opens neither
+// the files nor control; the yes outlives a short gap and then ends.
+func TestQSGate(t *testing.T) {
+	ui := &testQSUI{allow: true}
+	g := &qsGate{o: QSOptions{UI: ui, AskTimeout: time.Second, Grace: 80 * time.Millisecond}}
+	ctx := context.Background()
+	enter := func(id int64, watch bool) (context.Context, func()) {
+		t.Helper()
+		sctx, leave, err := g.enter(ctx, QSOperator{ID: id, Name: "a", Watch: watch}, func() {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sctx, leave
+	}
+	if g.allowedCtx() != nil {
+		t.Fatal("allowed before any question")
+	}
+	_, leave := enter(1, true)
+	if g.allowedCtx() != nil {
+		t.Fatal("watching opens the files")
+	}
+	leave()
+	sctx, leave := enter(1, false) // from watching to control: asked again
+	if ui.count() != 2 || g.allowedCtx() == nil {
+		t.Fatalf("control after watching: %d questions", ui.count())
+	}
+	if _, _, err := g.enter(ctx, QSOperator{ID: 2}, func() {}); !errors.Is(err, errBusy) {
+		t.Fatalf("a second operator: %v", err)
+	}
+	leave()
+	_, leave = enter(1, false) // a reconnect within the grace: no question
+	if ui.count() != 2 {
+		t.Fatalf("a reconnect asked again")
+	}
+	leave()
+	select {
+	case <-sctx.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("the yes did not run out")
+	}
+	if g.allowedCtx() != nil {
+		t.Fatal("allowed after the grace")
+	}
+	ui.allow = false
+	if _, _, err := g.enter(ctx, QSOperator{ID: 1}, func() {}); err == nil {
+		t.Fatal("a refusal must refuse")
+	}
+	// the commands and the streams of the registry follow the yes
+	g.o.Cmds = map[string]CmdFunc{"files.list": func(context.Context, json.RawMessage, bool) (any, error) { return "ok", nil }}
+	reg := g.registry()
+	if _, err := reg.cmds["files.list"](ctx, nil, false); !errors.Is(err, errNotAllowed) {
+		t.Fatalf("a command without a yes: %v", err)
+	}
+	ui.allow = true
+	_, leave = enter(3, false)
+	if _, err := reg.cmds["files.list"](ctx, nil, false); err != nil {
+		t.Fatalf("a command with a yes: %v", err)
+	}
+	g.drop() // the person presses "Disconnect"
+	leave()
+	if _, err := reg.cmds["files.list"](ctx, nil, false); !errors.Is(err, errNotAllowed) {
+		t.Fatalf("a command after the end: %v", err)
+	}
+}
+
+// The talk between the window and the service: the token is checked, a question gets its answer.
+func TestQSWindowTalk(t *testing.T) {
+	a, b := net.Pipe()
+	defer func() { _ = a.Close(); _ = b.Close() }()
+	service := &qsRemoteUI{wire: qsWire{w: a}, asked: map[int]chan bool{}}
+	go func() {
+		s := qsLines(a)
+		for s.Scan() {
+			var m qsMsg
+			_ = json.Unmarshal(s.Bytes(), &m)
+			if m.T == "answer" {
+				service.mu.Lock()
+				ch := service.asked[m.ID]
+				service.mu.Unlock()
+				if ch != nil {
+					ch <- m.OK
+				}
+			}
+		}
+	}()
+	ui := &testQSUI{allow: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = RelayQSWindow(ctx, b, "secret", ui, nil) }()
+	// the greeting goes first, as in ServeQSOverPipe: the pipe hands it over before anything else is written
+	if err := service.wire.send(qsMsg{T: "hello", Token: "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	actx, done := context.WithTimeout(ctx, 2*time.Second)
+	defer done()
+	if !service.Ask(actx, QSOperator{ID: 1, Name: "a"}) {
+		t.Fatal("the yes did not arrive")
+	}
+	c, d := net.Pipe()
+	defer func() { _ = c.Close(); _ = d.Close() }()
+	go func() { _ = (&qsWire{w: c}).send(qsMsg{T: "hello", Token: "other"}) }()
+	if err := RelayQSWindow(ctx, d, "secret", ui, nil); !errors.Is(err, ErrQSToken) {
+		t.Fatalf("a wrong token: %v", err)
+	}
+}

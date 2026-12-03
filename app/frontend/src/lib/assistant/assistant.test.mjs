@@ -217,7 +217,7 @@ test('the Assistant that only watches sends nothing to the computer, and the men
   const api = readFileSync(new URL('../api.ts', import.meta.url), 'utf8');
   assert.match(api, /searchParams\.set\('mode', 'watch'\)/);
   const pane = readFileSync(new URL('./AssistantPane.svelte', import.meta.url), 'utf8');
-  assert.match(pane, /watching = \$derived\(watch \|\| !canControlAssistant\(\)\)/);
+  assert.match(pane, /watching = \$derived\(watch \|\| \(!quickSupport && !canControlAssistant\(\)\)\)/);
   const dash = readFileSync(new URL('../Dashboard.svelte', import.meta.url), 'utf8');
   assert.match(dash, /canControlAssistant\(\) && canWatchAssistant\(\)[^\n]*openTab\(card\.id, card\.name, 'asst', true\)/);
   const mods = readFileSync(new URL('../settings/AccessModulesModal.svelte', import.meta.url), 'utf8');

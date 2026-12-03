@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.0-beta.1
+
+- New: **Quick Support**: help for a Windows computer without installing the agent (docs/ru/quicksupport.md). A person runs `Linager_QS.exe`, the computer appears in the Console in the mode "Assistant" as the first group, and every connection is allowed on that computer first. Closing the program takes the record away.
+- New (desktop application, administrators): **Settings → Quick Support**: files with the address of the server inside, downloaded again at any time, and revoked for good (their connections end at once); tags of Quick Support of their own, with colours.
+- New: **the operator right "Quick Support"** with its own tags: the Assistant, files, terminal and task manager of those computers. A shield marks a computer where the program has administrator rights.
+- New (iPhone application): the Quick Support computers in the Console (the Assistant only), and the right with its tags in "Role and access".
+- The server has a database migration (00037). The desktop application and the iPhone application need this version to see Quick Support.
+- Not checked on a real Windows computer yet: the window, the elevation, the temporary service. The exe is not signed.
+
 ## 1.11.4
 
 - New (desktop application): **the connections in the tray menu are grouped by folder**, a nested folder by its path; servers with no folder come last. Headings are native on macOS, elsewhere they are greyed rows.

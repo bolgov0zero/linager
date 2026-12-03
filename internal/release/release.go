@@ -256,6 +256,19 @@ const WindowsMSIKey = "windows_msi"
 // WindowsMSIAsset is the release asset name of the Windows installer package.
 const WindowsMSIAsset = "linager-agent_windows_amd64.msi"
 
+// QuickSupportKey and QuickSupportAsset are the Quick Support program: the agent for Windows built without a console. The server
+// writes the connection of an issued file after its end when an administrator downloads it.
+const (
+	QuickSupportKey   = "windows_quicksupport"
+	QuickSupportAsset = "linager-quicksupport_windows_amd64.exe"
+)
+
+// QuickSupport returns the Quick Support program of the release, when it has one.
+func (m Manifest) QuickSupport() (Asset, bool) {
+	a, ok := m.Assets[QuickSupportKey]
+	return a, ok && a.SHA256 != ""
+}
+
 // WindowsMSI returns the installer package of the release, when it has one.
 func (m Manifest) WindowsMSI() (Asset, bool) {
 	a, ok := m.Assets[WindowsMSIKey]

@@ -6,6 +6,8 @@ The agent runs on Windows 10 / 11 and Windows Server 2016 and newer (x64) and co
 
 ![The Management tab](../screenshots/en/assistant-manage.png)
 
+To help a computer once, without installing the agent, use [Quick Support](quicksupport.md).
+
 ## What works
 
 | Tab | What it does on Windows |

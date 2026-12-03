@@ -26,6 +26,7 @@ const (
 	TypeWaking   byte = 6  // JSON Waking: the screen of the computer is off and is being woken, or it is awake again
 	TypeTyped    byte = 7  // JSON Typed: the answer to TypeType (it was typed, or why it was refused)
 	TypePeers    byte = 8  // JSON Peers: who else has this session open (made by the panel, never by the agent)
+	TypeConsent  byte = 9  // JSON Consent: a Quick Support computer asks its person to allow the connection, or was answered
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
@@ -149,6 +150,22 @@ type Stats struct {
 type Peers struct {
 	Others []string `json:"others"`
 }
+
+// Consent is where the question a Quick Support computer asks its person stands: "waiting" or "granted". A refusal ends the stream
+// with the reason ReasonDenied.
+type Consent struct {
+	State string `json:"state"`
+}
+
+// The states of Consent and the reasons a Quick Support computer ends a stream with.
+const (
+	ConsentWaiting = "waiting"
+	ConsentGranted = "granted"
+
+	ReasonDenied       = "qs_denied"       // the person did not allow the connection
+	ReasonDisconnected = "qs_disconnected" // the person ended the connection
+	ReasonRevoked      = "qs_revoked"      // the file of the computer was revoked
+)
 
 // NoticeOp is one operator in the notice that the computer shows to the person at it.
 type NoticeOp struct {

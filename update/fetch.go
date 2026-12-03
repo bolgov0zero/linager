@@ -131,6 +131,11 @@ func Download(ctx context.Context, rel Release, key *release.Key, cacheDir strin
 			return nil, fmt.Errorf("%s: %w", ma.Name, err)
 		}
 	}
+	if qa, ok := m.QuickSupport(); ok && rel.Assets[qa.Name] != "" {
+		if _, err := downloadAsset(ctx, rel, qa, filepath.Join(tmp, qa.Name)); err != nil {
+			return nil, fmt.Errorf("%s: %w", qa.Name, err)
+		}
+	}
 	for arch, a := range assets {
 		n, err := downloadAsset(ctx, rel, a, filepath.Join(tmp, a.Name))
 		if err != nil {

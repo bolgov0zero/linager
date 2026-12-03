@@ -33,7 +33,7 @@ jobs:
       - name: Vet and test
         shell: pwsh
         run: |
-          go vet ./agent ./cmd/linager ./internal/...
+          go vet ./agent ./cmd/linager ./cmd/linager-quicksupport ./internal/...
           go test -v -run 'TestWindows' ./agent
           go test ./agent ./internal/...
       - name: Build linager-agent_windows_amd64.exe
@@ -46,6 +46,8 @@ jobs:
           $sha = (git rev-parse --short HEAD)
           go build -trimpath -ldflags "-s -w -X $pkg.Version=$env:VERSION -X $pkg.Commit=$sha -X $pkg.Date=$date" -o bin/linager-agent_windows_amd64.exe ./cmd/linager
           ./bin/linager-agent_windows_amd64.exe version
+          # the Quick Support program: the same code, no console window; the server writes the connection after its end
+          go build -trimpath -ldflags "-H=windowsgui -s -w -X $pkg.Version=$env:VERSION -X $pkg.Commit=$sha -X $pkg.Date=$date" -o bin/linager-quicksupport_windows_amd64.exe ./cmd/linager-quicksupport
       - name: Install WiX
         shell: pwsh
         run: |
@@ -90,5 +92,6 @@ jobs:
           path: |
             bin/linager-agent_windows_amd64.exe
             bin/linager-agent_windows_amd64.msi
+            bin/linager-quicksupport_windows_amd64.exe
           if-no-files-found: error
           retention-days: 7

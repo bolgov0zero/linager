@@ -52,6 +52,8 @@ public final class AppModel {
     /// The records of the console that were marked, and the web resources of this account (both are extras: a server that does not have them leaves them empty).
     public private(set) var favorites: [Favorite] = []
     public private(set) var webResources: [WebResource] = []
+    /// The computers of Quick Support that are connected now, by name.
+    public private(set) var quickSupport: [QSComputer] = []
     /// The extra keyboard of the account: what the server keeps, or its last copy while the server is out of reach.
     public private(set) var keyboard: KeyboardDoc = .empty
     private var keyboardLoaded = false
@@ -267,11 +269,13 @@ public final class AppModel {
             async let a: [String: AgentFlag]? = askFlags ? await client.agentFlags() : nil
             async let fav = client.favorites()
             async let web = client.webResources()
+            async let qs = client.quickSupport()
             let (newCards, newFolders, flags) = try await (c, f, a)
             cards = newCards
             folders = newFolders
             favorites = await fav
             webResources = await web
+            quickSupport = await qs
             if !keyboardLoaded {
                 keyboardLoaded = true
                 Task { await self.loadKeyboard() }
@@ -453,6 +457,9 @@ public final class AppModel {
     /// Whether the account may open the Assistant (an administrator, or an operator who was given that module).
     public var canUseAssistant: Bool { session?.canUseAssistant ?? false }
 
+    /// The right "Quick Support" (an administrator has it).
+    public var canUseQuickSupport: Bool { session?.can(UserAccess.quickSupportModule) ?? false }
+
     public func openAssistant(serverID: String, session: String = "console") async throws -> AssistantConnection {
         guard let client else { throw LinagerError.unauthorized }
         do {
@@ -615,6 +622,7 @@ public final class AppModel {
     public func userSetPassword(id: Int64, password: String) async throws { try await page { try await $0.userSetPassword(id: id, password: password) } }
     public func userReset2fa(id: Int64) async throws { try await page { try await $0.userReset2fa(id: id) } }
     public func tags() async throws -> [TagItem] { try await page { try await $0.tags() } }
+    public func qsTags() async throws -> [TagItem] { try await page { try await $0.qsTags() } }
     public func snippetCreate(name: String, command: String) async throws -> Snippet { try await page { try await $0.snippetCreate(name: name, command: command) } }
     public func snippetUpdate(id: Int64, name: String, command: String) async throws { try await page { try await $0.snippetUpdate(id: id, name: name, command: command) } }
     public func snippetDelete(id: Int64) async throws { try await page { try await $0.snippetDelete(id: id) } }
@@ -655,6 +663,7 @@ public final class AppModel {
         stopWaiting()
         await client?.logout()
         endSession()
+        quickSupport = []
         cards = []
         folders = []
         snapshots.clear()
@@ -718,6 +727,7 @@ public final class AppModel {
     }
 
     private func resetState() {
+        quickSupport = []
         cards = []
         folders = []
         agentFlags = [:]

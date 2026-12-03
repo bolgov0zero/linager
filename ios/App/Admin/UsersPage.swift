@@ -27,6 +27,7 @@ final class UsersModel {
     private(set) var loading = false
     private(set) var working = false
     private(set) var tags: [TagItem] = []
+    private(set) var qsTags: [TagItem] = []
     var error: String?
     var filter: UserFilter = .all
     var sheet: UsersSheet?
@@ -46,8 +47,9 @@ final class UsersModel {
     }
 
     func loadTags() async {
-        guard let app, tags.isEmpty else { return }
-        tags = (try? await app.tags()) ?? []
+        guard let app else { return }
+        if tags.isEmpty { tags = (try? await app.tags()) ?? [] }
+        if qsTags.isEmpty { qsTags = (try? await app.qsTags()) ?? [] }
     }
 
     /// Runs a change and reads the list again; returns whether the server took it.
@@ -191,7 +193,7 @@ extension UserRole {
 func accessSummary(_ u: UserRow) -> String {
     switch u.userRole {
     case .admin: L("users.full")
-    case .operator: L("users.accessOp", u.access?.reach ?? 0, u.access?.modules.count ?? 0)
+    case .operator: L("users.accessOp", u.access?.reach ?? 0, u.access?.agentModules.count ?? 0) + (u.access?.quickSupport == true ? " · Quick Support" : "")
     case .auditor: L("users.accessAud", u.access?.reach ?? 0)
     }
 }
@@ -392,7 +394,7 @@ struct UserAccessSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Toaster.self) private var toaster
 
-    private enum Step: Hashable { case main, servers, tags, web, modules }
+    private enum Step: Hashable { case main, servers, tags, web, modules, quickSupport }
     @State private var step: Step = .main
     @State private var name = ""
     @State private var role: UserRole = .operator
@@ -409,6 +411,7 @@ struct UserAccessSheet: View {
             case .tags: tagsStep
             case .web: webStep
             case .modules: modulesStep
+            case .quickSupport: quickSupportStep
             }
         }
         .task {
@@ -440,7 +443,8 @@ struct UserAccessSheet: View {
                     ActionRow(icon: "tag", title: L("users.tags"), trailing: "\(access.tags.count)") { step = .tags }
                     if role == .operator {
                         ActionRow(icon: "globe", title: L("users.web"), trailing: "\(access.web.count)") { step = .web }
-                        ActionRow(icon: "layers", title: L("users.modules"), trailing: "\(access.modules.count)") { step = .modules }
+                        ActionRow(icon: "layers", title: L("users.modules"), trailing: "\(access.agentModules.count)") { step = .modules }
+                        ActionRow(icon: "buoy", title: "Quick Support", trailing: access.quickSupport ? "\(access.qsTags.count)" : L("qs.access.off")) { step = .quickSupport }
                     }
                 }
                 if role != .auditor {
@@ -506,6 +510,18 @@ struct UserAccessSheet: View {
         }
     }
 
+    private var quickSupportStep: some View {
+        choices("Quick Support", L("qs.access.hint"), count: access.qsTags.count) {
+            PickRow(title: L("qs.access.allow"), sub: L("qs.access.allowHint"), on: access.quickSupport) { access.quickSupport.toggle() }
+            if access.quickSupport {
+                UpdateNote(tone: .warn, icon: "alert", text: L("qs.access.warn")).padding(.horizontal, 16).padding(.top, 8)
+                Caption("users.tags").padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 2)
+                if model.qsTags.isEmpty { Text("qs.access.noTags").font(.ub(14)).foregroundStyle(Theme.mute).padding(20) }
+                ForEach(model.qsTags) { t in PickRow(title: t.name, on: access.qsTags.contains(t.id)) { toggle(&access.qsTags, t.id) } }
+            }
+        }
+    }
+
     private var webStep: some View {
         choices(L("users.web"), L("users.web.hint"), count: access.web.count) {
             if app.webResources.isEmpty { Text("users.web.none").font(.ub(14)).foregroundStyle(Theme.mute).padding(20) }
@@ -514,7 +530,7 @@ struct UserAccessSheet: View {
     }
 
     private var modulesStep: some View {
-        choices(L("users.modules"), L("users.modules.hint"), count: access.modules.count) {
+        choices(L("users.modules"), L("users.modules.hint"), count: access.agentModules.count) {
             ForEach(AdminModules.groups, id: \.key) { g in
                 Caption(verbatim: L("admod.group.\(g.key)")).padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 2)
                 ForEach(g.modules, id: \.self) { m in

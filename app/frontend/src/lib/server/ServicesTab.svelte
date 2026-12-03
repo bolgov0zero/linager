@@ -22,7 +22,7 @@
   let ignored = $state<string[]>([]);
   let busy = $state('');
   // an operator who was given the module can use the unit buttons; ignoring a unit changes the status of the server
-  const canAct = hasModule('services');
+  const canAct = $derived(s.quick_support === true || hasModule('services'));
   const win = $derived(isWindows(s.os));
 
   async function load(): Promise<void> {
@@ -160,7 +160,7 @@
       {#if canAct && canSwitch(u)}<Switch checked={u.enabled === 'enabled'} label={t('svc.atBoot')} disabled={!!busy} onflip={() => void act(u, u.enabled === 'enabled' ? 'disable' : 'enable')} />
       {:else}<span class="badge b-mute">{autostart(u) || '—'}</span>{/if}
     </div>
-    {#if canAct}
+    {#if canAct && !s.quick_support}
       <div class="d-line">
         <span class="two-l"><span>{t('svc.skip')}</span><small>{t('svc.ignoreHint')}</small></span>
         <Switch checked={ignored.includes(u.name)} label={t('svc.skip')} onflip={() => void setIgnored(u, !ignored.includes(u.name))} />
