@@ -114,6 +114,10 @@ private struct RemoteScreenBody: View {
                 settings: { try await model.assistantSettings(serverID: id) },
                 setSettings: { try await model.setAssistantSettings(serverID: id, $0) }))
         }
+        // Quick Support: the person gave full access, so the program is another one now; connect to it (nothing is asked on the computer)
+        .onChange(of: model.quickSupport.first { $0.id == card.id }?.elevated) { old, new in
+            if old == false, new == true { remote.reconnect() }
+        }
         .onChange(of: folded) { _, now in if now { openMenu = nil; menuOn = false } }
         .onChange(of: remote.keyboardShown) { _, shown in
             keyboardWanted = shown

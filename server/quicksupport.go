@@ -34,6 +34,8 @@ const (
 	// qsHoldGrace is how long the files and the terminal stay with an operator whose Assistant has just closed: it connects again
 	// by itself when Windows changes the session (a sign-in, a lock).
 	qsHoldGrace = 30 * time.Second
+	// qsSwitchTime is how long the record of a computer waits for the copy of the program that has the rights of an administrator.
+	qsSwitchTime = 90 * time.Second
 )
 
 // QSComputer is a connected Quick Support program.
@@ -54,6 +56,8 @@ type QSComputer struct {
 	holder   int64     // the operator whose Assistant is open (or has just been)
 	holds    int       // open Assistants of the holder
 	holdTill time.Time // the end of the grace after the last one closed
+	// switching: the program said that a copy with more rights takes its place (guarded by Hub.mu)
+	switching bool
 }
 
 // asServer is the computer as the handlers of a server see it.
@@ -64,7 +68,7 @@ func (c *QSComputer) asServer() *store.Server {
 // detail is the computer as the windows of the application read a server: they need its name, its system and what it can do.
 func (c *QSComputer) detail() map[string]any {
 	return map[string]any{
-		"quick_support": true, "modules": []string{"assistant", "terminal", "files", "processes", "services"},
+		"quick_support": true, "elevated": c.Elevated, "modules": []string{"assistant", "terminal", "files", "processes", "services"},
 		"id": c.ID, "name": c.Host, "hostname": c.Host, "address": c.Address, "os": c.OS, "agent_version": c.Version, "online": true,
 		"last_seen_at": nil, "enrolled_at": c.Since, "system": nil, "sample": nil, "spark": []float64{}, "recent": []any{}, "tags": []string{}, "tag_items": []any{},
 	}
@@ -118,6 +122,25 @@ func (h *Hub) addQS(q *QSComputer) bool {
 		old.c.cancel()
 		_ = old.c.ws.Close(websocket.StatusPolicyViolation, "replaced by a new connection")
 	}
+	return true
+}
+
+// switchingQS marks a computer whose program is about to be replaced.
+func (h *Hub) switchingQS(q *QSComputer) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	q.switching = true
+}
+
+// parkQS keeps the record of a computer that is switching without its connection; false when it is not switching or a newer
+// connection took its place already.
+func (h *Hub) parkQS(q *QSComputer) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !q.switching || h.qs[q.ID] != q {
+		return false
+	}
+	delete(h.conns, q.ID)
 	return true
 }
 
@@ -294,11 +317,24 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 	journal("quicksupport.connect", map[string]any{"file": file.Label, "user": q.User, "os": q.OS, "elevated": q.Elevated})
 	changed()
 	a.Log.Info("quick support computer connected", "host", q.Host, "file", file.Label)
-	defer func() {
-		a.Hub.removeQS(q)
+	gone := func() {
 		journal("quicksupport.disconnect", map[string]any{"file": file.Label, "seconds": int(time.Since(q.Since).Seconds())})
 		changed()
 		a.Log.Info("quick support computer disconnected", "host", q.Host, "file", file.Label)
+	}
+	defer func() {
+		if a.Hub.parkQS(q) {
+			// the record waits for the copy with the rights of an administrator; if it never comes, the computer leaves
+			time.AfterFunc(qsSwitchTime, func() {
+				if a.Hub.removeQS(q) {
+					gone()
+				}
+			})
+			changed()
+			return
+		}
+		a.Hub.removeQS(q)
+		gone()
 	}()
 	for {
 		// the program pings every few seconds: a computer that stops answering leaves the list soon
@@ -309,6 +345,10 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 		switch env.Type {
 		case protocol.TypeCmdResult, protocol.TypeStreamData, protocol.TypeStreamClose:
 			c.deliver(ctx, env)
+		case protocol.TypeQSElevating:
+			a.Hub.switchingQS(q)
+			journal("quicksupport.elevate", map[string]any{"file": file.Label})
+			changed()
 		case protocol.TypePing:
 			if c.send(ctx, protocol.TypePong, nil) != nil {
 				return

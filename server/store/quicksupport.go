@@ -230,6 +230,18 @@ func (s *Store) RevokeQSFile(ctx context.Context, id int64, by string) error {
 	return nil
 }
 
+// DeleteQSFile takes a revoked file out of the list. A file that is not revoked is not found: it is revoked first.
+func (s *Store) DeleteQSFile(ctx context.Context, id int64) error {
+	ct, err := s.Pool.Exec(ctx, `DELETE FROM qs_files WHERE id=$1 AND revoked_at IS NOT NULL`, id)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // QSAllowed reports whether an operator may reach the computers of a file: the right "quicksupport" and one of the tags of the file.
 // A file without tags is for administrators only.
 func (s *Store) QSAllowed(ctx context.Context, userID, fileID int64) (bool, error) {

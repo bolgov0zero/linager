@@ -2,11 +2,14 @@ import SwiftUI
 
 /// The main block and the menu under it. The menu does not slide in: the main block slides aside (82% of the width) and uncovers it, its corners
 /// round, a shadow falls on the menu, and the menu itself moves a little the other way. A drag from anywhere to the right opens it and a drag to
-/// the left (or a tap on the block that is left) closes it; at the end of a drag the spring goes on from the speed of the finger.
+/// the left (or a tap on the block that is left) closes it; at the end of a drag the spring goes on from the speed of the finger. A menu that
+/// has one above it (the sections of a server) takes one more drag to the right, which shows the one above.
 struct Drawer<Menu: View, Main: View>: View {
     @Binding var open: Bool
     /// A drag may open and close it (off in the select mode and while a page is open over it).
     var swipe = true
+    /// What one more drag to the right does while the menu is open; nil: nothing.
+    var deeper: (() -> Void)?
     @ViewBuilder let menu: () -> Menu
     @ViewBuilder let main: () -> Main
 
@@ -51,12 +54,22 @@ struct Drawer<Menu: View, Main: View>: View {
                     .offset(x: shift * p)
             }
             .frame(width: w, height: h)
-            .gesture(HPan(direction: open ? .left : .right, enabled: swipe, exclusive: true) { t in
+            .gesture(HPan(direction: open ? (deeper == nil ? .left : .both) : .right, enabled: swipe, exclusive: true) { t in
                 drag = open ? min(0, max(-shift, t)) : max(0, min(shift, t))
                 let will = ((open ? shift : 0) + drag) / shift > 0.5
                 if let before = heads, before != will { Haptics.threshold() }
                 heads = will
             } onEnd: { t, v in
+                // the open menu is dragged on to the right: the block stays where it is, the menu changes
+                if open, let deeper, t > 0 {
+                    heads = nil
+                    withAnimation(Theme.drawer) { drag = 0 }
+                    if t + v * 0.14 > 80 {
+                        Haptics.settle()
+                        deeper()
+                    }
+                    return
+                }
                 let now = max(0, min(1, ((open ? shift : 0) + (open ? min(0, max(-shift, t)) : max(0, min(shift, t)))) / shift))
                 let projected = now + (v / shift) * 0.14
                 let was = open

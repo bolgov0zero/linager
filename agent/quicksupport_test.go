@@ -27,15 +27,15 @@ func (u *testQSUI) Ask(context.Context, QSOperator) bool {
 func (u *testQSUI) Session(op *QSOperator) { u.mu.Lock(); u.now = op; u.mu.Unlock() }
 func (u *testQSUI) count() int             { u.mu.Lock(); defer u.mu.Unlock(); return u.asks }
 
-// What the person allowed: nothing before a yes; a yes to one operator is not a yes to another, a yes to watch opens neither
-// the files nor control; the yes outlives a short gap and then ends.
+// What the person allowed: nothing before a yes; a yes to one operator is not a yes to another; the yes outlives a short gap
+// and then ends.
 func TestQSGate(t *testing.T) {
 	ui := &testQSUI{allow: true}
 	g := &qsGate{o: QSOptions{UI: ui, AskTimeout: time.Second, Grace: 80 * time.Millisecond}}
 	ctx := context.Background()
-	enter := func(id int64, watch bool) (context.Context, func()) {
+	enter := func(id int64) (context.Context, func()) {
 		t.Helper()
-		sctx, leave, err := g.enter(ctx, QSOperator{ID: id, Name: "a", Watch: watch}, func() {})
+		sctx, leave, err := g.enter(ctx, QSOperator{ID: id, Name: "a"}, func() {})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -44,21 +44,16 @@ func TestQSGate(t *testing.T) {
 	if g.allowedCtx() != nil {
 		t.Fatal("allowed before any question")
 	}
-	_, leave := enter(1, true)
-	if g.allowedCtx() != nil {
-		t.Fatal("watching opens the files")
-	}
-	leave()
-	sctx, leave := enter(1, false) // from watching to control: asked again
-	if ui.count() != 2 || g.allowedCtx() == nil {
-		t.Fatalf("control after watching: %d questions", ui.count())
+	sctx, leave := enter(1)
+	if ui.count() != 1 || g.allowedCtx() == nil {
+		t.Fatalf("after the yes: %d questions", ui.count())
 	}
 	if _, _, err := g.enter(ctx, QSOperator{ID: 2}, func() {}); !errors.Is(err, errBusy) {
 		t.Fatalf("a second operator: %v", err)
 	}
 	leave()
-	_, leave = enter(1, false) // a reconnect within the grace: no question
-	if ui.count() != 2 {
+	_, leave = enter(1) // a reconnect within the grace: no question
+	if ui.count() != 1 {
 		t.Fatalf("a reconnect asked again")
 	}
 	leave()
@@ -81,7 +76,7 @@ func TestQSGate(t *testing.T) {
 		t.Fatalf("a command without a yes: %v", err)
 	}
 	ui.allow = true
-	_, leave = enter(3, false)
+	_, leave = enter(3)
 	if _, err := reg.cmds["files.list"](ctx, nil, false); err != nil {
 		t.Fatalf("a command with a yes: %v", err)
 	}
@@ -130,5 +125,26 @@ func TestQSWindowTalk(t *testing.T) {
 	go func() { _ = (&qsWire{w: c}).send(qsMsg{T: "hello", Token: "other"}) }()
 	if err := RelayQSWindow(ctx, d, "secret", ui, nil); !errors.Is(err, ErrQSToken) {
 		t.Fatalf("a wrong token: %v", err)
+	}
+}
+
+// A copy of the program with more rights takes over the yes of the operator who was connected, and of nobody else.
+func TestQSSeededYes(t *testing.T) {
+	ui := &testQSUI{allow: false}
+	g := &qsGate{o: QSOptions{UI: ui, AskTimeout: time.Second, Grace: time.Second}}
+	g.seed(QSOperator{ID: 5, Name: "a"}, time.Second)
+	_, leave, err := g.enter(context.Background(), QSOperator{ID: 5, Name: "a"}, func() {})
+	if err != nil || ui.count() != 0 {
+		t.Fatalf("the same operator: %v, %d questions", err, ui.count())
+	}
+	leave()
+	if _, _, err := g.enter(context.Background(), QSOperator{ID: 6, Name: "b"}, func() {}); err == nil || ui.count() != 1 {
+		t.Fatalf("another operator must be asked about: %v, %d questions", err, ui.count())
+	}
+	late := &qsGate{o: QSOptions{UI: ui}}
+	late.seed(QSOperator{ID: 5}, 20*time.Millisecond)
+	time.Sleep(80 * time.Millisecond)
+	if late.allowedCtx() != nil {
+		t.Fatal("a yes that nobody used must run out")
 	}
 }

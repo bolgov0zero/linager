@@ -13,6 +13,8 @@ It needs Windows 10 1809 or newer (x64) and a way from that computer to the agen
 - **Edit**: the name and the tags can be changed without downloading again.
 - **Revoke**: every connection and session of the file ends at once, the program says that access was revoked, and the file never connects again. It cannot be undone.
 
+- **Delete**: a revoked file only, so that it does not stay in the list. It still cannot connect, and the journal keeps its records.
+
 A file does not expire. If the address or the agent port of the server changes, issue the files again.
 
 **Quick Support tags** are a list of their own, apart from the tags of servers; they are created on the same page, with a colour. A file gets tags, and an operator gets access by tags. A file without a tag is seen by administrators only.
@@ -29,18 +31,26 @@ The right "Quick Support" is full access to a computer whose person allowed the 
 
 The computers stand in the mode **Assistant** as the very first group, "Quick Support", by name. Next to the name are the tag badges (first letter) and a **shield** when the program has administrator rights. The dashboard and the other modes do not list them.
 
+While the program has no administrator rights, the toolbar of the Assistant says **"No administrator rights"**.
+
 The toolbar of the Assistant opens the **Terminal**, **Files** and the **task manager**: they appear once the person allowed the connection and work for that operator only. The iPhone has the Assistant only.
 
 One operator at a time per computer.
 
 ## What the person at the computer sees
 
-1. The Windows question for administrator rights. "Yes": the program makes a temporary service (the Assistant sees the lock screen and UAC windows, the terminal runs as SYSTEM). "No": it runs with their rights, and UAC windows and programs of an administrator are out of reach.
-2. The window `Linager_QS`: "Ready for a connection".
-3. Before each connection a question "<name> wants to connect" with "Allow" and "Decline". No answer within a minute is a refusal.
-4. During a session a window in the corner of the screen: who is connected, since when, and a button **Disconnect**.
+1. The program starts at once, without asking for rights. The window `Linager_QS`: "Ready for a connection" and a button **Full access** (beside it: "An antivirus may block full access").
+2. Before a connection a question "<name> wants to connect" with "Allow" and "Decline". No answer within a minute is a refusal.
+3. During a session the window is minimized and a panel "Connected to you" stands in the lower right corner: who is connected and since when, **Disconnect** and, without administrator rights, **Full access**. The "–" button folds the panel into an icon.
+4. The permission lasts while the Assistant is open and 30 seconds after (a reconnect when Windows signs in). Closing the window of the program ends everything.
 
-The permission lasts while the Assistant is open and 30 seconds after (a reconnect when Windows signs in). Closing the window ends everything: the temporary service stops and is removed with its copy of the program in `Program Files\Linager Quick Support`.
+### Full access
+
+The button brings the question of Windows (UAC). Only the person at the computer can answer it: an operator in limited mode neither sees it nor can press anything in it. If the account is not an administrator, the administrator password is typed at that computer.
+
+After "Yes" the program starts again with the rights and makes a temporary service: the Assistant sees the lock screen and UAC windows, the terminal runs as SYSTEM, and the Console shows a shield. The record and the tab stay, the application connects again by itself, and the operator who was connected when the button was pressed is not asked about again (open terminals are opened anew). If the new copy has not connected within 90 seconds the record goes away. After "No" everything stays as it was.
+
+On exit the temporary service stops and is removed with its copy of the program in `Program Files\Linager Quick Support`.
 
 ## Protection
 
@@ -54,7 +64,7 @@ The permission lasts while the Assistant is open and 30 seconds after (a reconne
 
 ## Limitations
 
-- **The exe is not signed** with a developer certificate: SmartScreen shows "unknown publisher", and an antivirus or EDR may block a program that captures the screen and types keys.
+- **The exe is not signed** with a developer certificate: SmartScreen shows "unknown publisher", and an antivirus or EDR may block the program, especially in full access mode.
 - Ctrl+Alt+Del arrives only if the policy "Software SAS generation" is already allowed on the computer.
-- No sound, and no separate "watch only" right.
+- No sound. There is no "watch only" mode: a connection always controls.
 - Files cannot be copied directly between such a computer and a server (between it and your computer they can).

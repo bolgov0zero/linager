@@ -104,6 +104,11 @@
     if (ok) await run(() => qsApi.fileRevoke(f.id));
   }
 
+  async function removeFile(f: QSFile): Promise<void> {
+    const ok = await confirmAsk({ title: t('qs.files.delete'), text: t('qs.files.deleteText', { name: f.label }), ok: t('qs.files.delete'), danger: true });
+    if (ok) await run(() => qsApi.fileDelete(f.id));
+  }
+
   const clean = (v: string): string => v.split(/\s+/).filter(Boolean).join(' ');
   async function addTag(): Promise<void> {
     const name = clean(newName);
@@ -133,6 +138,7 @@
 <div class="set-sec">
   <h3>{t('qs.files.title')}</h3>
   <p class="dim">{t('qs.files.hint')}</p>
+  <p class="warnbox warn" role="note">{t('qs.files.antivirus')}</p>
   <div class="row"><span class="grow"></span><button class="btn primary" type="button" disabled={!loaded} onclick={() => { editError = ''; editing = { file: null }; }}><Icon name="plus" size={14} />{t('qs.files.new')}</button></div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   {#if !loaded}<p class="dim">{t('dash.loading')}</p>
@@ -149,6 +155,7 @@
             {#each f.tags as tag (tag.id)}<TagChip name={tag.name} color={tag.color} />{/each}
             {#if f.revoked_at}
               <span class="badge b-mute">{t('qs.files.revoked', { date: day(f.revoked_at) })}</span>
+              <button class="btn sm danger" type="button" disabled={busy} onclick={() => void removeFile(f)}><Icon name="trash-2" size={13} />{t('qs.files.delete')}</button>
             {:else}
               {#if f.connected > 0}<span class="badge b-ok">{t('qs.files.connected', { n: f.connected })}</span>{/if}
               <button class="btn sm" type="button" disabled={busy} onclick={() => void download(f)}><Icon name="download" size={13} />{t('qs.files.download')}</button>

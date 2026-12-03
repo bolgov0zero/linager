@@ -145,6 +145,29 @@ var noticeState struct {
 	started time.Time
 	folded  bool
 	lang    string
+	// qs: the panel of Quick Support. It has its own words and buttons, and no mode beside the names (it is always control).
+	qs      *noticeQS
+	buttons [2]winRect // disconnect, full access
+}
+
+// noticeQS is what the panel of Quick Support has that the notice of the Assistant has not.
+type noticeQS struct {
+	text       qsText
+	disconnect func()
+	full       func() // nil: the program has the rights of an administrator already
+}
+
+const noticeMutexQS = `Local\LinagerQuickSupportPanel`
+
+// noticeExtra is the height the buttons of Quick Support add under the list.
+func noticeExtra(q *noticeQS) float64 {
+	switch {
+	case q == nil:
+		return 0
+	case q.full == nil:
+		return 40
+	}
+	return 104
 }
 
 var (
@@ -173,7 +196,11 @@ func noticeShow(n assist.Notice) {
 		return
 	}
 	if noticeState.mutex == 0 {
-		name, err := windows.UTF16PtrFromString(noticeMutexName)
+		mutex := noticeMutexName
+		if noticeState.qs != nil {
+			mutex = noticeMutexQS // an agent on the same computer keeps its own notice
+		}
+		name, err := windows.UTF16PtrFromString(mutex)
 		if err != nil {
 			noticeState.mu.Unlock()
 			return
@@ -242,11 +269,11 @@ var (
 )
 
 // noticeLayout is the size of the window for the list that is shown.
-func noticeSize(s float64, rows int, folded bool) (w, h int32) {
+func noticeSize(s float64, rows int, folded bool, extra float64) (w, h int32) {
 	if folded {
 		return int32(48 * s), int32(48 * s)
 	}
-	return int32(292 * s), int32((12 + 34 + 10 + 9 + float64(rows)*25 + 10 + 18 + 10) * s)
+	return int32(292 * s), int32((12 + 34 + 10 + 9 + float64(rows)*25 + 10 + 18 + 10 + extra) * s)
 }
 
 func noticeThread(ready chan struct{}) {
@@ -260,7 +287,7 @@ func noticeThread(ready chan struct{}) {
 	_, _, _ = procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))) // already registered by an earlier window: fine
 	noticeState.mu.Lock()
 	s := noticeScale()
-	w, h := noticeSize(s, len(noticeState.ops), false)
+	w, h := noticeSize(s, len(noticeState.ops), false, noticeExtra(noticeState.qs))
 	noticeState.mu.Unlock()
 	title, _ := windows.UTF16PtrFromString("Linager")
 	hwnd, _, _ := procCreateWindowEx.Call(wsExTopmost|wsExToolWindow|wsExNoActivate, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)),
@@ -298,7 +325,7 @@ func noticeThread(ready chan struct{}) {
 func noticeLayout(hwnd uintptr) {
 	noticeState.mu.Lock()
 	s := noticeScale()
-	w, h := noticeSize(s, len(noticeState.ops), noticeState.folded)
+	w, h := noticeSize(s, len(noticeState.ops), noticeState.folded, noticeExtra(noticeState.qs))
 	noticeState.mu.Unlock()
 	var wa winRect
 	_, _, _ = procSystemParamsInfo.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0)
@@ -351,9 +378,21 @@ func noticeWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		if hit {
 			noticeState.folded = !fold
 		}
+		var act func()
+		if q := noticeState.qs; q != nil && !fold && !hit {
+			switch {
+			case inRect(noticeState.buttons[0], x, y):
+				act = q.disconnect
+			case inRect(noticeState.buttons[1], x, y):
+				act = q.full
+			}
+		}
 		noticeState.mu.Unlock()
 		if hit {
 			noticeLayout(hwnd)
+		}
+		if act != nil {
+			go act()
 		}
 		return 0
 	case wmDestroy:
@@ -403,11 +442,14 @@ func noticePaint(hwnd uintptr) {
 	defer func() { _, _, _ = procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps))) }()
 	noticeState.mu.Lock()
 	ops := append([]assist.NoticeOp(nil), noticeState.ops...)
-	folded, started, lang := noticeState.folded, noticeState.started, noticeState.lang
+	folded, started, lang, qs := noticeState.folded, noticeState.started, noticeState.lang, noticeState.qs
 	noticeState.mu.Unlock()
 	s := noticeScale()
 	words := noticeStrings(lang)
-	w, h := noticeSize(s, len(ops), folded)
+	if qs != nil {
+		words.Title, words.Via = qs.text.PanelTitle, qs.text.PanelVia
+	}
+	w, h := noticeSize(s, len(ops), folded, noticeExtra(qs))
 	px := func(v float64) int32 { return int32(v * s) }
 	_, _, _ = procSetBkMode.Call(dc, bkTransparent)
 	// the card: the graphite surface with the border of the application
@@ -456,11 +498,14 @@ func noticePaint(hwnd uintptr) {
 		if o.Watch {
 			chip, chipFg, chipBg = words.Watch, colAccent, colAccentS
 		}
-		_, _, _ = procSelectObject.Call(dc, small)
-		cw := px(float64(len([]rune(chip)))*6.4 + 16)
-		cx := w - px(12) - cw
-		fillRound(dc, chipBg, chipBg, cx, y+px(2), cw, px(18), px(5))
-		drawText(dc, chip, winRect{cx, y + px(2), cx + cw, y + px(20)}, dtVCenter|0x0001, chipFg)
+		cx := w - px(4)
+		if qs == nil {
+			_, _, _ = procSelectObject.Call(dc, small)
+			cw := px(float64(len([]rune(chip)))*6.4 + 16)
+			cx = w - px(12) - cw
+			fillRound(dc, chipBg, chipBg, cx, y+px(2), cw, px(18), px(5))
+			drawText(dc, chip, winRect{cx, y + px(2), cx + cw, y + px(20)}, dtVCenter|0x0001, chipFg)
+		}
 		_, _, _ = procSelectObject.Call(dc, bold)
 		drawText(dc, o.Name, winRect{px(12), y, cx - px(8), y + px(22)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
 		y += px(25)
@@ -470,6 +515,26 @@ func noticePaint(hwnd uintptr) {
 	y += px(10)
 	drawText(dc, noticeSince(lang, started, time.Now()), winRect{px(12), y, w / 2, y + px(18)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
 	drawText(dc, words.Journal, winRect{w / 2, y, w - px(12), y + px(18)}, dtVCenter|dtRight, colDim)
+	if qs != nil {
+		var rects [2]winRect
+		button := func(i int, text string, top int32, fill, fg uintptr) {
+			r := winRect{px(12), top, w - px(12), top + px(30)}
+			fillRound(dc, fill, fill, r.Left, r.Top, r.Right-r.Left, px(30), px(8))
+			_, _, _ = procSelectObject.Call(dc, bold)
+			drawText(dc, text, r, dtVCenter|0x0001, fg)
+			rects[i] = r
+		}
+		top := y + px(26)
+		button(0, qs.text.Disconnect, top, rgb(190, 60, 60), rgb(255, 255, 255))
+		if qs.full != nil {
+			button(1, qs.text.Full, top+px(38), colBorder, colText)
+			_, _, _ = procSelectObject.Call(dc, small)
+			drawText(dc, qs.text.FullHint, winRect{px(12), top + px(74), w - px(12), top + px(92)}, dtVCenter|0x0001|dtEndEllipsis, colWarn)
+		}
+		noticeState.mu.Lock()
+		noticeState.buttons = rects
+		noticeState.mu.Unlock()
+	}
 	_, _, _ = procSelectObject.Call(dc, of)
 	for _, f := range []uintptr{bold, small, body} {
 		_, _, _ = procDeleteObject.Call(f)

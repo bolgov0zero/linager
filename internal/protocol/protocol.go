@@ -89,6 +89,10 @@ const (
 // TypeQSRevoked tells a Quick Support program that its file was revoked: it ends and never connects again.
 const TypeQSRevoked = "qs_revoked"
 
+// TypeQSElevating tells the server that a Quick Support program is about to be replaced by a copy of itself with the rights of an
+// administrator: its record stays until that copy connects.
+const TypeQSElevating = "qs_elevating"
+
 // Uninstall asks the agent to remove itself from the host.
 type Uninstall struct {
 	Purge bool `json:"purge"` // also delete configuration and keys

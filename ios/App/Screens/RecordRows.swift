@@ -47,7 +47,7 @@ struct QuickSupportRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                LevelDot(level: computer.busy.isEmpty ? .ok : .warn)
+                LevelDot(level: computer.busy.isEmpty && !computer.switching ? .ok : .warn)
                 Text(computer.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
                 HStack(spacing: 4) {
                     if computer.elevated { ElevatedMark() }

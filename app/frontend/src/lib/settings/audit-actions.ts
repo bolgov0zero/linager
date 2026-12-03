@@ -24,7 +24,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'connection.update', 'connection.close_old',
   'device.request', 'device.approve', 'device.deny', 'device.remove', 'device.label', 'device.gate.on', 'device.gate.off',
   'assistant.type', 'disk.scan', 'disk.clean', 'docker.check', 'group.reorder', 'join.create', 'join.revoke', 'network.dns', 'server.note', 'server.tags', 'tag.create', 'tag.rename', 'tag.color', 'tag.delete', 'appaccess.update', 'user.access', 'user.password_reset', 'security.fail2ban.ban', 'security.fail2ban.unban', 'security.fail2ban.settings', 'security.key.remove', 'ssh.check', 'ssh.install', 'enroll.join', 'win.users.add', 'win.users.update', 'win.users.passwd', 'win.users.delete', 'win.users.logoff', 'win.network.apply', 'win.network.rollback',
-  'quicksupport.connect', 'quicksupport.disconnect', 'quicksupport.file.create', 'quicksupport.file.update', 'quicksupport.file.download', 'quicksupport.file.revoke', 'quicksupport.tag.create', 'quicksupport.tag.update', 'quicksupport.tag.delete',
+  'quicksupport.connect', 'quicksupport.disconnect', 'quicksupport.file.create', 'quicksupport.file.update', 'quicksupport.file.download', 'quicksupport.file.revoke', 'quicksupport.file.delete', 'quicksupport.elevate', 'quicksupport.tag.create', 'quicksupport.tag.update', 'quicksupport.tag.delete',
   'web.create', 'web.update', 'web.delete', 'web.move', 'web.open', 'server.proxy', 'server.autorun',
 ]);
 

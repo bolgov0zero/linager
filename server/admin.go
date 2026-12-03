@@ -158,6 +158,7 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/quicksupport/files", "admin", a.qsFiles)
 	a.route(mux, "POST /api/quicksupport/files", "admin", a.qsFileCreate)
 	a.route(mux, "PUT /api/quicksupport/files/{id}", "admin", a.qsFileUpdate)
+	a.route(mux, "DELETE /api/quicksupport/files/{id}", "admin", a.qsFileDelete)
 	a.route(mux, "GET /api/quicksupport/files/{id}/download", "admin", a.qsFileDownload)
 	a.route(mux, "POST /api/quicksupport/files/{id}/revoke", "admin", a.qsFileRevoke)
 	a.route(mux, "GET /api/quicksupport/tags", "admin", a.qsTagsList)

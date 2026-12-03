@@ -12,7 +12,9 @@ struct Shell: View {
     var body: some View {
         @Bindable var shell = shell
         @Bindable var connections = shell.connections
-        Drawer(open: $shell.menuOpen, swipe: !selection.on && !connections.dockOpen) {
+        // on the page of a server one more swipe leads from its sections to the menu of the application, as the row "to the list" does
+        Drawer(open: $shell.menuOpen, swipe: !selection.on && !connections.dockOpen,
+               deeper: shell.pageID == nil ? nil : { shell.closePage(keepMenu: true) }) {
             ShellMenu()
         } main: {
             // the dock of the minimized connections lies on the main block (the menu slides it aside with everything else)

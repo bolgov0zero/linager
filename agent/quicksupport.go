@@ -27,9 +27,8 @@ import (
 
 // QSOperator is the person who asks to connect.
 type QSOperator struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Watch bool   `json:"watch"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 // States of the connection to the server, for QSUI.Status.
@@ -67,7 +66,20 @@ type QSOptions struct {
 	AskTimeout time.Duration // default 60 s
 	Grace      time.Duration // how long a yes stays after the Assistant closed, default 30 s
 	PingEvery  time.Duration // default 10 s
+
+	// Key is the identity of the computer; nil makes one for this run. A copy of the program with the rights of an
+	// administrator takes the key of the one it replaces, so the server sees the same computer.
+	Key ed25519.PrivateKey
+	// Approved is an operator the person has allowed already, in the program this one replaces: for ApprovedFor (default
+	// 90 s) the Assistant of that operator opens without another question.
+	Approved    *QSOperator
+	ApprovedFor time.Duration
+	// Elevate is closed when a copy of the program takes over: the server is told, and RunQS returns ErrQSHandover.
+	Elevate <-chan struct{}
 }
+
+// ErrQSHandover is the end of a program that a copy with more rights replaces.
+var ErrQSHandover = errors.New("handed over to a copy with the rights of an administrator")
 
 // The modules of a stream or a command that need no yes of the person: the list of the sessions of Windows is asked before the
 // Assistant opens.
@@ -93,7 +105,7 @@ type qsGate struct {
 func (g *qsGate) allowedCtx() context.Context {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.op == nil || g.op.Watch { // who was allowed to watch gets nothing but the picture
+	if g.op == nil {
 		return nil
 	}
 	return g.ctx
@@ -135,8 +147,7 @@ func (g *qsGate) enter(ctx context.Context, op QSOperator, waiting func()) (cont
 		g.dropLocked()
 		g.mu.Lock()
 	}
-	// a yes to watch is not a yes to control
-	ask := g.op == nil || (g.op.Watch && !op.Watch)
+	ask := g.op == nil
 	if ask {
 		g.asking = true
 	}
@@ -191,6 +202,23 @@ func (g *qsGate) enter(ctx context.Context, op QSOperator, waiting func()) (cont
 		}
 	}
 	return sctx, leave, nil
+}
+
+// seed takes over a yes given to the program this one replaces: it waits for the Assistant of that operator for a while.
+func (g *qsGate) seed(op QSOperator, wait time.Duration) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.ctx, g.cancel = context.WithCancel(context.Background())
+	g.op = &op
+	sctx := g.ctx
+	g.timer = time.AfterFunc(wait, func() {
+		g.mu.Lock()
+		if g.ctx != sctx || g.active > 0 {
+			g.mu.Unlock()
+			return
+		}
+		g.dropLocked()
+	})
 }
 
 // assistant is the stream of the Assistant behind the question to the person.
@@ -330,11 +358,20 @@ func RunQS(ctx context.Context, o QSOptions) error {
 	if !o.Config.Valid() {
 		return errors.New("the configuration of the program is not complete")
 	}
-	_, key, err := ed25519.GenerateKey(rand.Reader) // the identity of this run
-	if err != nil {
-		return err
+	key := o.Key
+	if key == nil {
+		var err error
+		if _, key, err = ed25519.GenerateKey(rand.Reader); err != nil { // the identity of this run
+			return err
+		}
+	}
+	if o.ApprovedFor == 0 {
+		o.ApprovedFor = 90 * time.Second
 	}
 	gate := &qsGate{o: o}
+	if o.Approved != nil {
+		gate.seed(*o.Approved, o.ApprovedFor)
+	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	go func() {
@@ -355,6 +392,8 @@ func RunQS(ctx context.Context, o QSOptions) error {
 		err := qsSession(ctx, o, key, gate)
 		gate.drop() // a connection that broke ends what was allowed through it
 		switch {
+		case errors.Is(err, ErrQSHandover):
+			return ErrQSHandover
 		case errors.Is(err, ErrRevoked):
 			return ErrRevoked
 		case ctx.Err() != nil:
@@ -365,6 +404,8 @@ func RunQS(ctx context.Context, o QSOptions) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-o.Elevate:
+			return ErrQSHandover
 		case <-time.After(wait):
 		}
 		backoff = wait * 2
@@ -473,6 +514,11 @@ func qsSession(ctx context.Context, o QSOptions, key ed25519.PrivateKey, gate *q
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-o.Elevate:
+			if err := send(protocol.TypeQSElevating, nil); err != nil {
+				o.Log.Warn("the server was not told about the switch", "err", err)
+			}
+			return ErrQSHandover
 		case err := <-errc:
 			return err
 		case env := <-msgs:

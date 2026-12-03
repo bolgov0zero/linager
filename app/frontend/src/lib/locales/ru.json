@@ -3508,5 +3508,14 @@
   "st.audit.action.quicksupport.file.revoke": "Quick Support: файл отозван",
   "st.audit.action.quicksupport.tag.create": "Quick Support: тег добавлен",
   "st.audit.action.quicksupport.tag.update": "Quick Support: тег изменён",
-  "st.audit.action.quicksupport.tag.delete": "Quick Support: тег удалён"
+  "st.audit.action.quicksupport.tag.delete": "Quick Support: тег удалён",
+  "qs.files.delete": "Удалить",
+  "qs.files.deleteText": "Удалить отозванный файл «{name}» из списка? Записи в журнале останутся.",
+  "qs.files.antivirus": "Антивирусы могут блокировать Quick Support в режиме полного доступа.",
+  "qs.limited": "Без прав администратора",
+  "qs.limitedHint": "Окна UAC и программы администратора недоступны. Человек за компьютером может нажать «Полный доступ».",
+  "qs.switching": "Переход в режим полного доступа…",
+  "qs.switchingHint": "Программа на компьютере запускается заново, подключение восстановится само.",
+  "st.audit.action.quicksupport.file.delete": "Quick Support: файл удалён",
+  "st.audit.action.quicksupport.elevate": "Quick Support: компьютер переходит на полный доступ"
 }

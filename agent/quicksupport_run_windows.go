@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -24,22 +26,68 @@ import (
 	"github.com/bolgov0zero/linager/internal/qsfile"
 )
 
-// How the program of Quick Support runs. It asks for the rights of an administrator. With them it puts a copy of itself into
-// a folder of Program Files that only administrators open, starts it as a temporary service (SYSTEM, which can show the lock
-// screen and the questions of UAC to an operator) and stays as the window. Without them (the person said no) it does all in
-// one process with the rights of the person. Closing the window ends the service and removes the copy.
+// How the program of Quick Support runs. It starts with the rights of the person, in one process, and offers "full access".
+// That button asks Windows for the rights of an administrator and starts the program again with them; the new copy takes
+// the identity of the old one (and the yes of the person to the operator who is connected), so for the server it is the same
+// computer. With the rights it puts a copy of itself into a folder of Program Files that only administrators open, starts it
+// as a temporary service (SYSTEM, which can show the lock screen and the questions of UAC to an operator) and stays as the
+// window. Closing the window ends the service and removes the copy.
+
+// qsHandover is what the program leaves for its copy with the rights of an administrator, in a file the copy removes.
+type qsHandover struct {
+	Seed     []byte      `json:"seed"`
+	Approved *QSOperator `json:"approved,omitempty"`
+	Expires  int64       `json:"expires"`
+}
+
+func writeHandover(key ed25519.PrivateKey, approved *QSOperator) (string, error) {
+	b, err := json.Marshal(qsHandover{Seed: key.Seed(), Approved: approved, Expires: time.Now().Add(2 * time.Minute).Unix()})
+	if err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp("", "linager-qs-*.json")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+// readHandover takes what the program left and removes the file; ok is false when there is nothing of use.
+func readHandover(path string) (qsHandover, bool) {
+	var h qsHandover
+	b, err := os.ReadFile(path) //nolint:gosec // the path the program before this one gave
+	if err != nil {
+		return h, false
+	}
+	_ = os.Remove(path)
+	if json.Unmarshal(b, &h) != nil || len(h.Seed) != ed25519.SeedSize || time.Now().Unix() > h.Expires {
+		return qsHandover{}, false
+	}
+	return h, true
+}
 
 const (
 	qsElevatedArg = "--elevated"
+	qsHandoverArg = "--handover"
 	qsIPCName     = "ipc.json"
 	qsExeName     = "Linager_QS.exe"
 )
 
 type qsIPC struct {
-	Addr    string `json:"addr"`
-	Token   string `json:"token"`
-	Session uint32 `json:"session"`
-	User    string `json:"user"`
+	Addr     string      `json:"addr"`
+	Token    string      `json:"token"`
+	Session  uint32      `json:"session"`
+	User     string      `json:"user"`
+	Seed     []byte      `json:"seed"`
+	Approved *QSOperator `json:"approved,omitempty"`
 }
 
 func qsLog(path string) (*slog.Logger, func()) {
@@ -68,25 +116,62 @@ func RunQSProgram(version string, args []string) error {
 		return err
 	}
 	elevated := windows.GetCurrentProcessToken().IsElevated()
-	asked := len(args) > 0 && args[0] == qsElevatedArg
-	if !elevated && !asked {
-		// the question of Windows; a "no" leaves the program running with the rights of the person
-		err := windows.ShellExecute(0, windows.StringToUTF16Ptr("runas"), windows.StringToUTF16Ptr(exe), windows.StringToUTF16Ptr(qsElevatedArg), nil, windows.SW_SHOWNORMAL)
-		if err == nil {
-			return nil
-		}
-	}
 	log, closeLog := qsLog(filepath.Join(os.TempDir(), "linager-quicksupport.log"))
 	defer closeLog()
 	slog.SetDefault(log)
 
+	var key ed25519.PrivateKey
+	var approved *QSOperator
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == qsHandoverArg {
+			if h, ok := readHandover(args[i+1]); ok {
+				key, approved = ed25519.NewKeyFromSeed(h.Seed), h.Approved
+			} else {
+				log.Warn("nothing to take over from the program before this one")
+			}
+		}
+	}
+	if key == nil {
+		if _, key, err = ed25519.GenerateKey(rand.Reader); err != nil {
+			return err
+		}
+	}
+
 	win := NewQSWindow(!elevated)
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	done := make(chan struct{})
+	elevate := make(chan struct{})
+	var asking atomic.Bool
+	win.OnFullAccess = func() {
+		if elevated || !asking.CompareAndSwap(false, true) {
+			return
+		}
+		path, err := writeHandover(key, win.Current())
+		if err == nil {
+			// the question of Windows: it returns when the person answered, and an error is a "no"
+			params := qsElevatedArg + " " + qsHandoverArg + ` "` + path + `"`
+			err = windows.ShellExecute(0, windows.StringToUTF16Ptr("runas"), windows.StringToUTF16Ptr(exe), windows.StringToUTF16Ptr(params), nil, windows.SW_SHOWNORMAL)
+		}
+		if err != nil {
+			log.Info("full access was not given", "err", err)
+			if path != "" {
+				_ = os.Remove(path)
+			}
+			asking.Store(false)
+			return
+		}
+		close(elevate) // the server is told, so that the record waits for the copy
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+		}
+		win.Close()
+	}
 	go func() {
 		defer close(done)
 		if elevated {
-			err := runQSWithService(ctx, win, log)
+			err := runQSWithService(ctx, win, log, key, approved)
 			if err == nil || errors.Is(err, ErrRevoked) {
 				if errors.Is(err, ErrRevoked) {
 					win.Revoked()
@@ -97,10 +182,11 @@ func RunQSProgram(version string, args []string) error {
 		}
 		cmds, streams := QSPlatform(false)
 		err := RunQS(ctx, QSOptions{Config: cfg, Version: version, User: sessionUser(ownSession()), Elevated: elevated, Session: ownSession(),
-			UI: win, Disconnect: win.Disconnect, Cmds: cmds, Streams: streams, Log: log})
-		if errors.Is(err, ErrRevoked) {
+			UI: win, Disconnect: win.Disconnect, Cmds: cmds, Streams: streams, Log: log, Key: key, Approved: approved, Elevate: elevate})
+		switch {
+		case errors.Is(err, ErrRevoked):
 			win.Revoked()
-		} else if err != nil {
+		case err != nil && !errors.Is(err, ErrQSHandover):
 			log.Error("quick support stopped", "err", err)
 		}
 	}()
@@ -163,7 +249,7 @@ func qsCopyProgram(from, to string) error {
 }
 
 // runQSWithService runs the window side: it makes the temporary service and relays what it says. nil: the program is closing.
-func runQSWithService(ctx context.Context, win *QSWindow, log *slog.Logger) error {
+func runQSWithService(ctx context.Context, win *QSWindow, log *slog.Logger, key ed25519.PrivateKey, approved *QSOperator) error {
 	base, err := qsBaseDir()
 	if err != nil {
 		return err
@@ -206,7 +292,8 @@ func runQSWithService(ctx context.Context, win *QSWindow, log *slog.Logger) erro
 	if err != nil {
 		return err
 	}
-	ipc, _ := json.Marshal(qsIPC{Addr: ln.Addr().String(), Token: token, Session: ownSession(), User: sessionUser(ownSession())})
+	ipc, _ := json.Marshal(qsIPC{Addr: ln.Addr().String(), Token: token, Session: ownSession(), User: sessionUser(ownSession()),
+		Seed: key.Seed(), Approved: approved})
 	if err := os.WriteFile(filepath.Join(dir, qsIPCName), ipc, 0o600); err != nil {
 		return err
 	}
@@ -311,8 +398,12 @@ func RunQSService(version, dir string) error {
 			}
 		}
 		cmds, streams := QSPlatform(true)
-		err = ServeQSOverPipe(ctx, conn, ipc.Token, QSOptions{Config: cfg, Version: version, User: ipc.User, Elevated: true, Session: ipc.Session,
-			Cmds: cmds, Streams: streams, Log: log})
+		o := QSOptions{Config: cfg, Version: version, User: ipc.User, Elevated: true, Session: ipc.Session, Cmds: cmds, Streams: streams, Log: log,
+			Approved: ipc.Approved}
+		if len(ipc.Seed) == ed25519.SeedSize {
+			o.Key = ed25519.NewKeyFromSeed(ipc.Seed)
+		}
+		err = ServeQSOverPipe(ctx, conn, ipc.Token, o)
 		if err != nil && !errors.Is(err, ErrRevoked) {
 			log.Error("quick support stopped", "err", err)
 		}

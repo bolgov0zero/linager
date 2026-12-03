@@ -232,6 +232,10 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		jsonErr(w, http.StatusForbidden, "forbidden")
 		return
 	}
+	if watch && qsOf(r) != nil {
+		jsonErr(w, http.StatusNotFound, "a Quick Support computer is only controlled, not watched")
+		return
+	}
 	if !a.Hub.Online(s.ID) {
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
@@ -281,11 +285,9 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	denied := false
 	if qs != nil {
 		// the person at the computer is told who asks, and the files and the terminal belong to this operator from now on
-		params["operator"] = map[string]any{"id": u.ID, "name": me.name, "watch": watch}
-		if !watch { // who only watches gets neither the files nor the terminal
-			a.qsHoldStart(qs.ID, u.ID)
-			defer func() { a.qsHoldEnd(qs.ID, u.ID, denied) }()
-		}
+		params["operator"] = map[string]any{"id": u.ID, "name": me.name}
+		a.qsHoldStart(qs.ID, u.ID)
+		defer func() { a.qsHoldEnd(qs.ID, u.ID, denied) }()
 	}
 	defer a.hold(r, u, cancel, a.mayOpen(r, u.ID, s.ID, mode))()
 	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant", params)

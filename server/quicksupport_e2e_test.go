@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"io"
@@ -42,16 +43,18 @@ func (p *qsPerson) Session(op *agent.QSOperator) {
 	defer p.mu.Unlock()
 	p.now = op
 }
+func (p *qsPerson) questions() int             { p.mu.Lock(); defer p.mu.Unlock(); return len(p.asked) }
 func (p *qsPerson) current() *agent.QSOperator { p.mu.Lock(); defer p.mu.Unlock(); return p.now }
 func (p *qsPerson) set(allow bool)             { p.mu.Lock(); p.allow = allow; p.mu.Unlock() }
 
 type qsRow struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	User     string `json:"user"`
-	Elevated bool   `json:"elevated"`
-	Busy     string `json:"busy"`
-	Tags     []struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	User      string `json:"user"`
+	Elevated  bool   `json:"elevated"`
+	Switching bool   `json:"switching"`
+	Busy      string `json:"busy"`
+	Tags      []struct {
 		Name string `json:"name"`
 	} `json:"tags"`
 }
@@ -298,8 +301,60 @@ func TestQuickSupport(t *testing.T) {
 	}
 	waitFor(t, "files closed", func() bool { return admin.do("GET", files, nil, nil) == 403 })
 
+	// the person gives full access: the record stays while the program is replaced, and the new copy is the same computer
+	stop()
+	if err := <-ran; err != nil {
+		t.Fatalf("the program that was closed: %v", err)
+	}
+	waitFor(t, "the first program gone", func() bool { return len(qsList(admin)) == 0 })
+	_, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop = context.WithCancel(context.Background())
+	defer stop()
+	elevate := make(chan struct{})
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	handed := make(chan error, 1)
+	go func() {
+		handed <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, Key: key, Elevate: elevate, UI: person, Log: quiet, PingEvery: 100 * time.Millisecond})
+	}()
+	waitFor(t, "the limited program", func() bool { l := qsList(admin); return len(l) == 1 && !l[0].Elevated })
+	limited := qsList(admin)[0]
+	close(elevate)
+	if err := <-handed; !errors.Is(err, agent.ErrQSHandover) {
+		t.Fatalf("the program that hands over: %v", err)
+	}
+	waitFor(t, "switching", func() bool { l := qsList(admin); return len(l) == 1 && l[0].Switching && l[0].ID == limited.ID })
+	asked := person.questions()
+	var meUser struct {
+		ID int64 `json:"id"`
+	}
+	admin.do("GET", "/api/me", nil, &meUser)
+	go func() {
+		ran <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, Key: key, Elevated: true, UI: person, Log: quiet, PingEvery: 100 * time.Millisecond,
+			Approved: &agent.QSOperator{ID: meUser.ID, Name: "admin"}, Streams: map[string]agent.StreamFunc{"assistant": agent.FakeAssistStream()}})
+	}()
+	waitFor(t, "the elevated program", func() bool {
+		l := qsList(admin)
+		return len(l) == 1 && l[0].Elevated && !l[0].Switching && l[0].ID == limited.ID
+	})
+	person.set(false)
+	ws3, seen := openQS(t, admin, limited.ID)
+	if len(seen) != 1 || seen[0] != assist.ConsentGranted || person.questions() != asked {
+		t.Fatalf("the operator who was allowed is not asked about again: %v, %d new questions", seen, person.questions()-asked)
+	}
+	_ = ws3.CloseNow()
+	// watching is not offered on these computers
+	if c := admin.do("GET", "/api/servers/"+limited.ID+"/assistant?session=console&mode=watch", nil, nil); c != 404 {
+		t.Errorf("watching a Quick Support computer: %d, want 404", c)
+	}
+
 	// revoked: the computer is gone at once, the program ends, and the file connects no more
 	path := "/api/quicksupport/files/" + strconv.FormatInt(file.ID, 10)
+	if c := admin.do("DELETE", path, map[string]any{"confirm": true}, nil); c != 409 {
+		t.Errorf("a file that is not revoked is deleted: %d", c)
+	}
 	if c := admin.do("POST", path+"/revoke", map[string]any{}, nil); c != 409 {
 		t.Errorf("a revocation without confirmation: %d", c)
 	}
@@ -324,7 +379,26 @@ func TestQuickSupport(t *testing.T) {
 	if resp, err := admin.hc.Do(req); err != nil || resp.StatusCode != 409 {
 		t.Errorf("a revoked file is downloaded: %v", err)
 	}
-	for _, action := range []string{"quicksupport.file.create", "quicksupport.file.download", "quicksupport.file.revoke", "quicksupport.connect", "quicksupport.disconnect"} {
+	// deleted: out of the list, and the secret stays useless
+	if c := clients["helper"].do("DELETE", path, map[string]any{"confirm": true}, nil); c != 403 {
+		t.Errorf("an operator deletes a file: %d", c)
+	}
+	if c := admin.do("DELETE", path, map[string]any{}, nil); c != 409 {
+		t.Errorf("a deletion without confirmation: %d", c)
+	}
+	if c := admin.do("DELETE", path, map[string]any{"confirm": true}, nil); c != 200 {
+		t.Fatalf("delete: %d", c)
+	}
+	var left struct {
+		Files []any `json:"files"`
+	}
+	if admin.do("GET", "/api/quicksupport/files", nil, &left); len(left.Files) != 0 {
+		t.Errorf("the deleted file is listed: %v", left.Files)
+	}
+	if err := agent.RunQS(context.Background(), agent.QSOptions{Config: cfg, UI: person, Log: quiet}); !errors.Is(err, agent.ErrRevoked) {
+		t.Errorf("a deleted file connects: %v", err)
+	}
+	for _, action := range []string{"quicksupport.file.delete", "quicksupport.elevate", "quicksupport.file.create", "quicksupport.file.download", "quicksupport.file.revoke", "quicksupport.connect", "quicksupport.disconnect"} {
 		var n int
 		if err := db.Pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log WHERE action=$1`, action).Scan(&n); err != nil || n == 0 {
 			t.Errorf("the journal has no %s: %v", action, err)

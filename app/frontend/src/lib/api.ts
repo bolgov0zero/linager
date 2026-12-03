@@ -1003,7 +1003,7 @@ export const serverApi2 = {
 };
 
 /** A computer that runs a Quick Support program now; it is gone from the list when the program closes. */
-export interface QSComputer { id: string; name: string; user: string; os: string; version: string; address: string; /** The program has the rights of an administrator. */ elevated: boolean; since: number; label: string; tags: TagItem[]; /** The login of the operator whose Assistant is open, or empty. */ busy: string }
+export interface QSComputer { id: string; name: string; user: string; os: string; version: string; address: string; /** The program has the rights of an administrator. */ elevated: boolean; since: number; label: string; tags: TagItem[]; /** The program is being replaced by a copy with the rights of an administrator. */ switching: boolean; /** The login of the operator whose Assistant is open, or empty. */ busy: string }
 /** An issued Quick Support program (administrators). */
 export interface QSFile { id: number; label: string; server: string; created_by: string; created_at: string; revoked_at: string | null; revoked_by?: string; tags: TagItem[]; connected: number }
 export interface QSAddress { kind: 'external' | 'local'; address: string }
@@ -1016,6 +1016,8 @@ export const qsApi = {
   fileUpdate: (id: number, label: string, tags: number[]) => request<{ ok: boolean }>('PUT', `api/quicksupport/files/${id}`, { label, tags }),
   /** Final: every connection of the computers of the file ends at once and the program connects no more. */
   fileRevoke: (id: number) => request<{ ok: boolean; disconnected: number }>('POST', `api/quicksupport/files/${id}/revoke`, { confirm: true }),
+  /** Takes a revoked file out of the list. */
+  fileDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/quicksupport/files/${id}`, { confirm: true }),
   fileDownloadPath: (id: number) => `api/quicksupport/files/${id}/download`,
   tags: () => request<{ tags: QSTagRow[] }>('GET', 'api/quicksupport/tags'),
   tagCreate: (name: string, color: string) => request<QSTagRow>('POST', 'api/quicksupport/tags', { name, color }),

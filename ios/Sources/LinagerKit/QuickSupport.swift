@@ -13,8 +13,10 @@ public struct QSComputer: Decodable, Hashable, Sendable, Identifiable {
     public var tags: [TagItem]
     /// The login of the operator whose Assistant is open, or empty.
     public var busy: String
+    /// The program is being replaced by a copy with the rights of an administrator.
+    public var switching: Bool
 
-    public init(id: String, name: String, user: String = "", os: String = "Windows", address: String = "", elevated: Bool = false, tags: [TagItem] = [], busy: String = "") {
+    public init(id: String, name: String, user: String = "", os: String = "Windows", address: String = "", elevated: Bool = false, tags: [TagItem] = [], busy: String = "", switching: Bool = false) {
         self.id = id
         self.name = name
         self.user = user
@@ -23,9 +25,10 @@ public struct QSComputer: Decodable, Hashable, Sendable, Identifiable {
         self.elevated = elevated
         self.tags = tags
         self.busy = busy
+        self.switching = switching
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, user, os, address, elevated, tags, busy }
+    enum CodingKeys: String, CodingKey { case id, name, user, os, address, elevated, tags, busy, switching }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -37,6 +40,7 @@ public struct QSComputer: Decodable, Hashable, Sendable, Identifiable {
         elevated = try c.decodeIfPresent(Bool.self, forKey: .elevated) ?? false
         tags = try c.decodeIfPresent([TagItem].self, forKey: .tags) ?? []
         busy = try c.decodeIfPresent(String.self, forKey: .busy) ?? ""
+        switching = try c.decodeIfPresent(Bool.self, forKey: .switching) ?? false
     }
 
     /// The computer as the screens of a connection take a server.

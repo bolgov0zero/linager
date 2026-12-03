@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.0-beta.3
+
+- Change (Quick Support program): **it starts without asking for administrator rights** and has a button "Full access". The record in the Console and the open tab stay while the program starts again with the rights, and the connection comes back by itself.
+- Change (Quick Support program): **the panel of a connection is the one of the agent**: in the corner, folds into an icon, with "Disconnect" (and "Full access" without the rights). Shorter texts, easier to read.
+- New (desktop application): **a revoked Quick Support file can be deleted**; the Assistant says when a computer has no administrator rights; Settings warn that antivirus programs may block full access.
+- Change: Quick Support computers are controlled only; the unused "watch" mode is gone.
+- New (iPhone application): **one more swipe to the right** over the menu of a server opens the menu of the application.
+
 ## 1.12.0-beta.2
 
 - Fix (server): **the Quick Support program could not be downloaded after an update from an earlier version.** The release had been fetched by the version that did the update, which did not know the new file. The server now fetches a missing file of its release and checks it against the signed manifest.

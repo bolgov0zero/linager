@@ -12,5 +12,5 @@
 </script>
 
 <button class="con-srv" data-mode="asst" style="--d:1" class:on type="button" title={hint} onclick={onopen}>
-  <span class="dot {computer.busy ? 'warn' : 'ok'}"></span><span class="nm sn">{computer.name}</span>{#if computer.elevated}<ElevatedBadge />{/if}<TagBadges tags={computer.tags} max={3} /><span class="sp"></span>
+  <span class="dot {computer.busy || computer.switching ? 'warn' : 'ok'}"></span><span class="nm sn">{computer.name}</span>{#if computer.elevated}<ElevatedBadge />{/if}<TagBadges tags={computer.tags} max={3} /><span class="sp"></span>
 </button>

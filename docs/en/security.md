@@ -33,7 +33,7 @@ The intermediary lets the Linager server and an agent carry a connection to an a
 
 ## Quick Support
 
-A [Quick Support](quicksupport.md) program connects without an approval of the administrator, by the secret inside its file: a leaked file lets a stranger's computer appear in the Console (revoke it). Access to the computer itself is given only by the person at it, and the program enforces that. Such a computer is not a server: it has the Assistant, files, the terminal and the task manager only, gets no updates and learns nothing about other servers. With administrator rights the program makes a temporary SYSTEM service from a folder only administrators can write to.
+A [Quick Support](quicksupport.md) program connects without an approval of the administrator, by the secret inside its file: a leaked file lets a stranger's computer appear in the Console (revoke it). Access to the computer itself is given only by the person at it, and the program enforces that. Such a computer is not a server: it has the Assistant, files, the terminal and the task manager only, gets no updates and learns nothing about other servers. With administrator rights (given only by the person at the computer with "Full access") the program makes a temporary SYSTEM service from a folder only administrators can write to.
 
 ## What the administrator should do
 1. **Enable 2FA** and, if possible, set `admin.require_totp: true`.

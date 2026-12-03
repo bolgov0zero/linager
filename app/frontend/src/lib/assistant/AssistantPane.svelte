@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { assistantApi, type AssistSession } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { t } from '../i18n.svelte';
@@ -7,6 +8,7 @@
   import Icon from '../Icon.svelte';
   import { asstDisplayKey, parseAsstDisplay, type AsstDisplay } from '../display-pref';
   import { canControlAssistant } from '../me.svelte';
+  import { qsComputer, watchQS } from '../quicksupport/store.svelte';
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
   import AssistantBadge from './AssistantBadge.svelte';
@@ -47,6 +49,20 @@
   let quality = $state(false);
   let root = $state<HTMLDivElement | null>(null);
   const full = createFullscreen({ native: () => nativeWindows, root: () => root });
+
+  // a computer of Quick Support: whether it has the rights of an administrator, and whether it is getting them now
+  $effect(() => (quickSupport ? watchQS() : undefined));
+  const pc = $derived(quickSupport ? qsComputer(serverId) : undefined);
+  const limited = $derived(pc?.elevated === false && !pc.switching);
+  const switching = $derived(pc?.switching === true);
+  let wasElevated: boolean | undefined;
+  $effect(() => {
+    const now = pc?.elevated;
+    if (now === undefined) return;
+    // the person gave full access: the program is another one now, connect to it (nothing is asked on the computer)
+    if (wasElevated === false && now) untrack(() => screen?.reconnect());
+    wasElevated = now;
+  });
 
   $effect(() => screen?.setPaused(paused));
   $effect(() => screen?.setScale(display));
@@ -155,6 +171,7 @@
     <span class="dot" class:ok={online && phase === 'open'}></span>
     <b>{t('assist.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
     {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} />{t('assist.watch')}</span>{/if}{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
+    {#if limited}<span class="badge b-warn" role="status" title={t('qs.limitedHint')}>{t('qs.limited')}</span>{/if}
     <span class="grow"></span>
     {#if online}
       <button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>
@@ -179,7 +196,7 @@
   {#if !online}<p class="dim pad">{t(quickSupport ? 'qs.offline' : 'assist.offline')}</p>
   {:else}
     <div class="asst-box">
-      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} /></div>
+      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} {switching} bind:phase bind:info bind:peers bind:this={screen} /></div>
       {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={watching ? undefined : () => (quality = true)} />{/if}
     </div>
   {/if}

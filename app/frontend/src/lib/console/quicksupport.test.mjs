@@ -37,3 +37,14 @@ test('editing the modules keeps the right of Quick Support, which has a row of i
     for (const k of ['st.settings.section.quicksupport', 'qs.elevated', 'qs.waiting', 'qs.files.revokeText', 'qs.access.warn']) assert.ok(j[k], `${l} ${k}`);
   }
 });
+
+test('a revoked file can be deleted, and the Assistant connects again when the computer gets full access', () => {
+  assert.match(read('../settings/QuickSupportSection.svelte'), /qsApi\.fileDelete\(f\.id\)/);
+  const pane = read('../assistant/AssistantPane.svelte');
+  assert.match(pane, /wasElevated === false && now/);
+  assert.match(pane, /qs\.limited/);
+  for (const l of ['ru', 'en']) {
+    const j = JSON.parse(read(`../locales/${l}.json`));
+    for (const k of ['qs.files.delete', 'qs.files.antivirus', 'qs.limited', 'qs.switching']) assert.ok(j[k], `${l} ${k}`);
+  }
+});

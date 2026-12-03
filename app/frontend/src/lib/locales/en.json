@@ -3507,5 +3507,14 @@
   "st.audit.action.quicksupport.file.revoke": "Quick Support: file revoked",
   "st.audit.action.quicksupport.tag.create": "Quick Support: tag added",
   "st.audit.action.quicksupport.tag.update": "Quick Support: tag changed",
-  "st.audit.action.quicksupport.tag.delete": "Quick Support: tag deleted"
+  "st.audit.action.quicksupport.tag.delete": "Quick Support: tag deleted",
+  "qs.files.delete": "Delete",
+  "qs.files.deleteText": "Delete the revoked file \"{name}\" from the list? The records of the journal stay.",
+  "qs.files.antivirus": "Antivirus programs may block Quick Support in full access mode.",
+  "qs.limited": "No administrator rights",
+  "qs.limitedHint": "UAC windows and programs of an administrator are out of reach. The person at the computer can press \"Full access\".",
+  "qs.switching": "Switching to full access…",
+  "qs.switchingHint": "The program on the computer is starting again; the connection comes back by itself.",
+  "st.audit.action.quicksupport.file.delete": "Quick Support: file deleted",
+  "st.audit.action.quicksupport.elevate": "Quick Support: computer switching to full access"
 }

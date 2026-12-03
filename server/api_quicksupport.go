@@ -29,16 +29,18 @@ func SetQuickSupportProgram(f func() ([]byte, error)) { qsProgramForTests = f }
 
 // qsComputerView is a connected computer as the Console lists it.
 type qsComputerView struct {
-	ID       string         `json:"id"`
-	Name     string         `json:"name"`
-	User     string         `json:"user"`
-	OS       string         `json:"os"`
-	Version  string         `json:"version"`
-	Address  string         `json:"address"`
-	Elevated bool           `json:"elevated"`
-	Since    int64          `json:"since"`
-	Label    string         `json:"label"`
-	Tags     []store.TagRef `json:"tags"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	User     string `json:"user"`
+	OS       string `json:"os"`
+	Version  string `json:"version"`
+	Address  string `json:"address"`
+	Elevated bool   `json:"elevated"`
+	// Switching: the program is being replaced by a copy with the rights of an administrator.
+	Switching bool           `json:"switching"`
+	Since     int64          `json:"since"`
+	Label     string         `json:"label"`
+	Tags      []store.TagRef `json:"tags"`
 	// Busy is the login of the operator whose Assistant is open, or empty.
 	Busy string `json:"busy"`
 }
@@ -63,6 +65,7 @@ func (a *Admin) qsComputers(w http.ResponseWriter, r *http.Request, u *store.Use
 		v := qsComputerView{ID: c.ID, Name: c.Host, User: c.User, OS: c.OS, Version: c.Version, Address: c.Address, Elevated: c.Elevated,
 			Since: c.Since.Unix(), Label: f.Label, Tags: f.Tags}
 		a.Hub.mu.RLock()
+		v.Switching = c.switching
 		holder := int64(0)
 		if c.holds > 0 {
 			holder = c.holder
@@ -276,6 +279,33 @@ func (a *Admin) quickSupportProgram(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	return os.ReadFile(path) //nolint:gosec // a file checked against the signed manifest, its name from there
+}
+
+// qsFileDelete takes a revoked file out of the list. Its secret stays useless: the file it was made for no longer exists, and the
+// journal keeps what happened to it.
+func (a *Admin) qsFileDelete(w http.ResponseWriter, r *http.Request, u *store.User) {
+	f := a.qsFileOr404(w, r)
+	if f == nil {
+		return
+	}
+	var req confirmReq
+	if !decode(w, r, &req) {
+		return
+	}
+	if f.RevokedAt == nil {
+		jsonErr(w, http.StatusConflict, "revoke the file first")
+		return
+	}
+	if !req.Confirm {
+		needConfirm(w)
+		return
+	}
+	if err := a.DB.DeleteQSFile(r.Context(), f.ID); err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	a.audit(r, u, "quicksupport.file.delete", "quicksupport_file", strconv.FormatInt(f.ID, 10), f.Label, "ok", nil)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // qsFileName is the name every downloaded program gets.
