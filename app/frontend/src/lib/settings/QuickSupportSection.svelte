@@ -155,12 +155,12 @@
               <small class="dim">{t('qs.files.meta', { date: day(f.created_at), login: f.created_by })} · <span class="mono">{f.server}</span></small>
             </span>
             {#each f.tags as tag (tag.id)}<TagChip name={tag.name} color={tag.color} />{/each}
+            {#if f.revoked_at}<span class="badge b-mute">{t('qs.files.revoked', { date: day(f.revoked_at) })}</span>
+            {:else if f.connected > 0}<span class="badge b-ok">{t('qs.files.connected', { n: f.connected })}</span>{/if}
             <button class="btn sm icon" type="button" title={t('qs.log.open')} aria-label={t('qs.log.open')} onclick={() => (logOf = f)}><Icon name="scroll-text" size={13} /></button>
             {#if f.revoked_at}
-              <span class="badge b-mute">{t('qs.files.revoked', { date: day(f.revoked_at) })}</span>
               <button class="btn sm danger" type="button" disabled={busy} onclick={() => void removeFile(f)}><Icon name="trash-2" size={13} />{t('qs.files.delete')}</button>
             {:else}
-              {#if f.connected > 0}<span class="badge b-ok">{t('qs.files.connected', { n: f.connected })}</span>{/if}
               <button class="btn sm" type="button" disabled={busy} onclick={() => void download(f)}><Icon name="download" size={13} />{t('qs.files.download')}</button>
               <button class="btn sm icon" type="button" title={t('qs.files.edit')} aria-label={t('qs.files.edit')} disabled={busy} onclick={() => { editError = ''; editing = { file: f }; }}><Icon name="pencil" size={13} /></button>
               <button class="btn sm danger" type="button" disabled={busy} onclick={() => void revoke(f)}>{t('qs.files.revoke')}</button>

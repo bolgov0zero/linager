@@ -130,6 +130,8 @@
 
   const shown = $derived(apt ? (filter === 'security' ? apt.packages.filter((p) => p.security) : apt.packages) : []);
   const chosen = $derived((apt?.packages ?? []).filter((p) => sel[p.name]).map((p) => p.name));
+  // a kind of mark that some row of the list has takes its place in every row, so that the marks stand in columns
+  const has = $derived({ security: shown.some((p) => p.security), reboot: shown.some((p) => p.reboot), ignored: shown.some((p) => p.ignored), state: shown.some((p) => states[p.name]) });
   const allOn = $derived(shown.length > 0 && shown.every((p) => sel[p.name]));
   function toggleAll(): void {
     const on = !allOn;
@@ -141,7 +143,8 @@
     if (!(await confirmAsk({ title: t('sp.upd.install'), text: t('sp.upd.install.text', { n: chosen.length, server: s.name }), ok: t('sp.upd.install') }))) return;
     run('packages', chosen);
   }
-  const stateTone = (v: string): string => (v === 'done' ? 'b-ok' : v === 'error' ? 'b-crit' : v === 'running' ? 'b-warn' : 'b-mute');
+  const stateTone = (v: string): string => (v === 'done' ? 'b-ok' : v === 'error' ? 'b-crit' : v === 'running' ? 'b-info' : 'b-mute');
+  const stateIcon = (v: string): string => (v === 'done' ? 'circle-check' : v === 'error' ? 'circle-x' : v === 'running' ? 'refresh-cw' : 'clock');
 </script>
 
 {#if error}<div class="err">{error}</div>{:else if !apt}<p class="dim">{t('dash.loading')}</p>{:else}
@@ -166,7 +169,12 @@
           <tr class:dimrow={p.ignored}>
             <td class="ck-c"><input type="checkbox" aria-label={p.name} bind:checked={sel[p.name]} disabled={!!running} /></td>
             <td class="mono"><b>{p.name}</b></td><td class="mono dim" title="{p.current} → {p.candidate}">{p.current} → {p.candidate}</td>
-            <td class="r">{#if states[p.name]}<span class="badge {stateTone(states[p.name])}">{t(`sp.upd.st.${states[p.name]}`)}</span> {/if}{#if p.security}<span class="badge b-warn">security</span>{/if}{#if p.reboot} <span class="badge b-mute">reboot</span>{/if}{#if p.ignored} <span class="badge b-mute">{t('sp.upd.ignored')}</span>{/if}{#if hasModule('apt')} <button class="btn icon xs" type="button" title={t(p.ignored ? 'apt.act.unignore' : 'apt.act.ignore')} aria-label={t(p.ignored ? 'apt.act.unignore' : 'apt.act.ignore')} onclick={() => void toggleIgnore(p)}><Icon name={p.ignored ? 'eye' : 'eye-off'} size={13} /></button>{/if}</td></tr>
+            <td class="r"><span class="pk-marks">
+              {#if p.security}<span class="badge b-warn" role="img" title={t('sp.upd.mark.security')} aria-label={t('sp.upd.mark.security')}><Icon name="shield" size={13} /></span>{:else if has.security}<span class="pk-gap"></span>{/if}
+              {#if p.reboot}<span class="badge b-mute" role="img" title={t('sp.upd.mark.reboot')} aria-label={t('sp.upd.mark.reboot')}><Icon name="power" size={13} /></span>{:else if has.reboot}<span class="pk-gap"></span>{/if}
+              {#if p.ignored}<span class="badge b-mute" role="img" title={t('sp.upd.ignored')} aria-label={t('sp.upd.ignored')}><Icon name="eye-off" size={13} /></span>{:else if has.ignored}<span class="pk-gap"></span>{/if}
+              {#if states[p.name]}<span class="badge {stateTone(states[p.name])}" role="img" title={t(`sp.upd.st.${states[p.name]}`)} aria-label={t(`sp.upd.st.${states[p.name]}`)}><span class:spin={states[p.name] === 'running'}><Icon name={stateIcon(states[p.name])} size={13} /></span></span>{:else if has.state}<span class="pk-gap"></span>{/if}
+            </span>{#if hasModule('apt')} <button class="btn icon xs" type="button" title={t(p.ignored ? 'apt.act.unignore' : 'apt.act.ignore')} aria-label={t(p.ignored ? 'apt.act.unignore' : 'apt.act.ignore')} onclick={() => void toggleIgnore(p)}><Icon name={p.ignored ? 'eye' : 'eye-off'} size={13} /></button>{/if}</td></tr>
         {:else}
           <tr><td colspan="4" class="dim">{t('sp.upd.none')}</td></tr>
         {/each}

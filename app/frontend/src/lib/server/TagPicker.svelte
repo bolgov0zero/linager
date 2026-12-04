@@ -21,11 +21,13 @@
 
   const options = $derived(pickerOptions(items, value, taken));
   const cur = $derived(Math.min(active, Math.max(0, options.length - 1)));
-  const shown = $derived(open && options.length > 0);
+  // with nothing typed and nothing left to add the list says so, instead of not opening at all
+  const none = $derived(options.length === 0 && value.trim() === '');
+  const shown = $derived(open && (options.length > 0 || none));
 
   function place(): void {
     if (!input) return;
-    const r = input.getBoundingClientRect();
+    const r = (input.closest('.field') ?? input).getBoundingClientRect(); // the list is as wide as the box of the field
     const below = window.innerHeight - r.bottom - 12;
     const above = r.top - 12;
     const up = below < 170 && above > below;
@@ -58,7 +60,7 @@
 <svelte:window onresize={() => open && place()} />
 
 <label class="fl"><span class="field">
-  <input bind:this={input} autocomplete="off" spellcheck="false" {maxlength} {placeholder} role="combobox" aria-expanded={shown} aria-controls="tp-{uid}" aria-autocomplete="list" aria-activedescendant={shown ? `tp-${uid}-${cur}` : undefined}
+  <input bind:this={input} autocomplete="off" spellcheck="false" {maxlength} {placeholder} role="combobox" aria-expanded={shown} aria-controls="tp-{uid}" aria-autocomplete="list" aria-activedescendant={shown && !none ? `tp-${uid}-${cur}` : undefined}
     bind:value onfocus={() => { open = true; place(); }} onblur={() => (open = false)} oninput={() => { open = true; active = 0; place(); }} onkeydown={key} />
 </span></label>
 
@@ -77,6 +79,6 @@
         {/if}
       </button>
     {/each}
-    <div class="tp-ft">{t('ssm.tags.keys')}</div>
+    {#if none}<div class="tp-none">{t('ssm.tags.noMore')}</div>{:else}<div class="tp-ft">{t('ssm.tags.keys')}</div>{/if}
   </div>
 {/if}

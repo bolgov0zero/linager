@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.12.5
 
+- Fix (desktop application): **the interfaces on the Overview of a server scroll** when there are many.
+- Fix (desktop application): **the list of existing tags** of the settings of a server was drawn under the dialog and could not be seen; the cross of a tag stands at its right border.
+- Change (desktop application): tags of an operator and of a Quick Support file are **chosen with a click**, without checkboxes; the rows of the Quick Support files have one style; **Settings → Connection** is laid out anew; the badge of a server among the web resources is less round.
+- Change (desktop application): in a terminal **the user and the snippets are icon buttons** at the right of the bar; on the Updates tab **the marks of a package are icons**, security first.
+- Fix (desktop application, terminal): **a text can be selected when the program on the server takes the mouse** (tmux, editors): Option+drag on a Mac, Shift+drag elsewhere; it is copied when the button goes up. On a Mac, Option no longer makes a rectangular selection.
+- New (desktop application, terminal): **OSC 52**: tmux, neovim and the like can copy to the clipboard of this computer (writing only, from the terminal in focus, with a notice).
 - New (iPhone application, administrators): **Settings → Audit log** with a search, filters by result, group of actions and person, and the details of a record.
 - Fix (iPhone application): the status dot on the page of a server stands in the middle of the line of its name.
+- Not checked yet: the built application with the real clipboard and tmux, an iPhone.
 
 ## 1.12.4
 

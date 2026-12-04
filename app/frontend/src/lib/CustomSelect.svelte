@@ -8,8 +8,11 @@
     options,
     icon = '',
     small = false,
+    iconOnly = false,
+    title = '',
+    marked = false,
     onchange,
-  }: { value: string; options: { v: string; t: string; d?: number; b?: string; i?: string }[]; icon?: string; small?: boolean; onchange: (v: string) => void } = $props();
+  }: { value: string; options: { v: string; t: string; d?: number; b?: string; i?: string }[]; icon?: string; small?: boolean; /** A button with the icon alone (a toolbar): title names it, marked draws it as one with a choice of its own. */ iconOnly?: boolean; title?: string; marked?: boolean; onchange: (v: string) => void } = $props();
 
   let open = $state(false);
   let btn = $state<HTMLButtonElement | null>(null);
@@ -52,11 +55,15 @@
 
 <svelte:window onclick={outside} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
 
-<button bind:this={btn} type="button" class="csel" class:sm={small} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}>
-  {#if icon}<Icon name={icon} size={14} />{/if}
-  <span>{current?.b ?? current?.t}</span>
-  <Icon name="chevron-down" size={13} />
-</button>
+{#if iconOnly}
+  <button bind:this={btn} type="button" class="btn sm icon" class:who-other={marked} {title} aria-label={title} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}><Icon name={icon} size={14} /></button>
+{:else}
+  <button bind:this={btn} type="button" class="csel" class:sm={small} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}>
+    {#if icon}<Icon name={icon} size={14} />{/if}
+    <span>{current?.b ?? current?.t}</span>
+    <Icon name="chevron-down" size={13} />
+  </button>
+{/if}
 
 {#if open}
   <div bind:this={pop} class="pop" role="listbox" style="left:{pos.left}px;top:{pos.top}px;min-width:{pos.minWidth}px{pos.maxH ? `;max-height:${pos.maxH}px;overflow-y:auto` : ''}">

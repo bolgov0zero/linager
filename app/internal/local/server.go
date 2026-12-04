@@ -50,6 +50,8 @@ type Options struct {
 	// PickFile asks which file to open (a native dialog) and returns its path; ok is false when it was cancelled. ext is the
 	// extension offered (".lvault"). nil in the headless run: the page opens the file by itself then.
 	PickFile func(ext string) (path string, ok bool, err error)
+	// SetClipboardText puts a text on the clipboard of the system; nil in the headless run (the page does it itself then).
+	SetClipboardText func(text string) error
 	// SetClipboardFiles puts files on the clipboard of the system (nil: the way of the platform, clipfiles.SetFiles); tests set their own.
 	SetClipboardFiles func(paths []string) error
 	// ReadClipboardFiles reads the files that the clipboard of the system holds (nil: clipfiles.ReadFiles); tests set their own.
@@ -168,6 +170,7 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("PUT /app/secret", s.secretPut)
 	inner.HandleFunc("DELETE /app/secret", s.secretDelete)
 	inner.HandleFunc("POST /app/window", s.window)
+	inner.HandleFunc("PUT /app/clipboard", s.clipboardText)
 	inner.HandleFunc("POST /app/download", s.download)
 	inner.HandleFunc("POST /app/vault/open", s.vaultOpen)
 	inner.HandleFunc("POST /app/vault/save", s.vaultSave)
@@ -817,6 +820,33 @@ func (s *Server) fullscreenPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"on": on})
+}
+
+// maxClipboardText bounds the text the page may put on the clipboard.
+const maxClipboardText = 1 << 20
+
+func (s *Server) clipboardText(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 6*maxClipboardText+64) // every character may come as an escape
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Text == "" {
+		fail(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if len(req.Text) > maxClipboardText {
+		fail(w, http.StatusRequestEntityTooLarge, "too_large")
+		return
+	}
+	if s.o.SetClipboardText == nil {
+		fail(w, http.StatusNotImplemented, "no_native_windows")
+		return
+	}
+	if err := s.o.SetClipboardText(req.Text); err != nil {
+		fail(w, http.StatusInternalServerError, "clipboard")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // maxFitDelta bounds what the page may ask: a window is never made bigger than any screen by it.

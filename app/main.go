@@ -95,6 +95,12 @@ func main() {
 		}
 		opts.Update = up
 		opts.OpenWindow = wins.show
+		opts.SetClipboardText = func(text string) error {
+			if !wins.app.Clipboard.SetText(text) {
+				return errors.New("the clipboard did not take the text")
+			}
+			return nil
+		}
 		// the window the person is working in (the one in focus) goes to the full screen and back
 		opts.Fullscreen = func(set *bool) (bool, error) {
 			w, ok := wins.app.Window.Current().(*application.WebviewWindow)

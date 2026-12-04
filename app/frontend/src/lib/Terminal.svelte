@@ -11,6 +11,7 @@
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { native } from './native';
   import { showToast } from './toast';
+  import { forcesSelection, osc52Text } from './terminal-clip';
 
   let { id, title, embedded = false, nativeWindows = false, initialUser = '', onwindow }: { id: string; title: string; embedded?: boolean; nativeWindows?: boolean; initialUser?: string; /** The button "in a separate window" (a Console tab gives it, like the Assistant and RDP do). */ onwindow?: () => void } = $props();
 
@@ -43,7 +44,7 @@
     const as = user;
     if (!host) return;
     if (!embedded) document.title = `${t('term.title')} · ${title}`;
-    const term = new Terminal({ fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: THEME, scrollback: 5000 });
+    const term = new Terminal({ fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: THEME, scrollback: 5000, macOptionClickForcesSelection: true });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host);
@@ -59,6 +60,38 @@
         showToast(t('term.copyFailed'));
       }
     };
+    // The application writes the clipboard itself: the web view lets the page do it only right after a press, and a text that the
+    // server asks to copy comes by itself.
+    const put = async (text: string, done: string): Promise<void> => {
+      try {
+        await native.clipboardWrite(text).catch(() => navigator.clipboard.writeText(text));
+        showToast(done);
+      } catch {
+        showToast(t('term.copyFailed'));
+      }
+    };
+    // A program that has the mouse (tmux, an editor) gets every move of it, and the next one takes the selection away: what is
+    // selected against such a program (Option or Shift) is copied when the button goes up.
+    const el = host;
+    let forced = false;
+    const onDown = (e: MouseEvent): void => {
+      forced = term.modes.mouseTrackingMode !== 'none' && forcesSelection(e, mac);
+    };
+    const onUp = (): void => {
+      if (!forced) return;
+      forced = false;
+      const text = term.getSelection();
+      if (text) void put(text, t('term.copied'));
+    };
+    el.addEventListener('mousedown', onDown, true);
+    window.addEventListener('mouseup', onUp, true);
+    // OSC 52: tmux, neovim and the like copy through the terminal. Only writing, and only for the terminal the person is in, so
+    // that the output of another one cannot change the clipboard behind their back; they are told when it happens.
+    const osc = term.parser.registerOscHandler(52, (data) => {
+      const text = osc52Text(data);
+      if (text !== null && document.hasFocus() && el.contains(document.activeElement)) void put(text, t('term.copiedRemote'));
+      return true;
+    });
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== 'keydown' || !copyKey(e) || !term.hasSelection()) return true;
       e.preventDefault();
@@ -114,13 +147,15 @@
     current = { send, focus: () => term.focus() };
     const data = term.onData(send);
     const size = term.onResize(({ cols, rows }) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ resize: { cols, rows } })));
-    const el = host;
     const ro = new ResizeObserver(() => el.clientWidth > 0 && el.clientHeight > 0 && fit.fit());
     ro.observe(host);
     term.focus();
     return () => {
       current = null;
       el.removeEventListener('contextmenu', onMenu, true);
+      el.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('mouseup', onUp, true);
+      osc.dispose();
       menu = null;
       ro.disconnect();
       data.dispose();
@@ -148,11 +183,11 @@
 
 <div class="term-win" class:embedded>
   <div class="term-tools">
-    <CustomSelect small value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (user = v)} />
-    <Menu icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
     <span class="spacer"></span>
     {#if phase !== 'open'}<span class="muted" style="font-size:12px">{phase === 'connecting' ? t('term.connecting') : t('term.closed')}</span>{/if}
     {#if phase === 'closed'}<button class="btn sm" type="button" onclick={() => (attempt += 1)}>{t('term.reconnect')}</button>{/if}
+    <CustomSelect iconOnly marked={user !== ''} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (user = v)} />
+    <Menu iconOnly icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
     <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', id, title, nativeWindows)}><Icon name="folder" size={14} /></button>
     <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', id, title, nativeWindows)}><Icon name="activity" size={14} /></button>
     {#if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={onwindow}><Icon name="external-link" size={14} /></button>{/if}

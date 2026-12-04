@@ -538,6 +538,25 @@ func TestTrayEndpoints(t *testing.T) {
 	}
 }
 
+func TestClipboardText(t *testing.T) {
+	s, _, _ := start(t)
+	body := map[string]string{"text": "привет"}
+	if c := call(t, "PUT", s.URL()+"app/clipboard", body, nil); c != http.StatusNotImplemented {
+		t.Fatalf("without a window: %d", c)
+	}
+	var got string
+	s.o.SetClipboardText = func(text string) error { got = text; return nil }
+	if c := call(t, "PUT", s.URL()+"app/clipboard", body, nil); c != 200 || got != "привет" {
+		t.Fatalf("a text: %d %q", c, got)
+	}
+	if c := call(t, "PUT", s.URL()+"app/clipboard", map[string]string{"text": ""}, nil); c != http.StatusBadRequest {
+		t.Errorf("an empty text: %d", c)
+	}
+	if c := call(t, "PUT", s.URL()+"app/clipboard", map[string]string{"text": strings.Repeat("a", maxClipboardText+1)}, nil); c != http.StatusRequestEntityTooLarge {
+		t.Errorf("a huge text: %d", c)
+	}
+}
+
 func TestFullscreenEndpoints(t *testing.T) {
 	s, _, _ := start(t)
 	if c := call(t, "GET", s.URL()+"app/fullscreen", nil, nil); c != http.StatusNotImplemented {

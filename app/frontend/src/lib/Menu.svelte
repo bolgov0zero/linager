@@ -5,7 +5,7 @@
   // A button with a list: a click on an item calls onpick. Nothing stays selected (a menu, not a select).
   // An item with `sep` has a thin line above it (it is set apart from the list, like the entry that opens the settings).
   // An item can carry a second action as a small icon button at its end (onalt): "alt" on the item turns it on.
-  let { items, onpick, onalt, altIcon = '', altTitle = '', icon = '', label, empty = '', small = true, children }: {
+  let { items, onpick, onalt, altIcon = '', altTitle = '', icon = '', label, empty = '', small = true, iconOnly = false, children }: {
     items: { v: string; t: string; alt?: boolean; sep?: boolean }[];
     onpick: (v: string) => void;
     onalt?: (v: string) => void;
@@ -15,6 +15,8 @@
     label: string;
     empty?: string;
     small?: boolean;
+    /** The button is the icon alone, the label is its name for a pointer and a screen reader. */
+    iconOnly?: boolean;
     children?: Snippet;
   } = $props();
 
@@ -40,8 +42,8 @@
 
 <svelte:window onclick={(e) => open && !pop?.contains(e.target as Node) && !btn?.contains(e.target as Node) && (open = false)} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
 
-<button bind:this={btn} type="button" class="btn" class:sm={small} aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
-  {#if icon}<Icon name={icon} size={14} />{/if}{label}<Icon name="chevron-down" size={13} />
+<button bind:this={btn} type="button" class="btn" class:sm={small} class:icon={iconOnly} title={iconOnly ? label : undefined} aria-label={iconOnly ? label : undefined} aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
+  {#if icon}<Icon name={icon} size={14} />{/if}{#if !iconOnly}{label}<Icon name="chevron-down" size={13} />{/if}
 </button>
 {#if open}
   <div bind:this={pop} class="pop" role="menu" style="left:{pos.left}px;top:{pos.top}px;max-height:60vh;overflow:auto">

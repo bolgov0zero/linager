@@ -72,6 +72,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const native = {
   state: () => call<AppState>('GET', 'state'),
+  /** Puts a text on the clipboard of this computer (the application does it: the page may only right after a press). */
+  clipboardWrite: (text: string) => call<{ ok: boolean }>('PUT', 'clipboard', { text }),
   /** The disk of this computer for the second panel of the file manager: where to start, and a folder with its parent ('' at the top). */
   fsHome: () => call<{ home: string; roots: string[]; sep: string }>('GET', 'fs/home'),
   fsList: (path: string) => call<{ path: string; parent: string; entries: FsEntry[] }>('GET', `fs/list?path=${encodeURIComponent(path)}`),

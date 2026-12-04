@@ -410,6 +410,7 @@ input{cursor:text}
 .dash>.empty,.dash-main>.empty{flex:1}
 .sp-content{overflow:hidden}
 .sp-body{flex:1;min-height:0;overflow:auto}
+.sp-body>.panel:not(.fill){flex-shrink:0} /* a panel that hides its overflow would be squeezed and cut instead of the page scrolling */
 .sp-fill{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;min-width:0}
 .sp-fill>*{flex:none}
 .fill{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto}
@@ -1118,7 +1119,7 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .web-tbl .av{display:flex;align-items:center;gap:8px}.web-tbl .av b{font-weight:500;display:block;line-height:1.25}.web-tbl .av small{display:block;font:400 11.5px var(--mono);color:var(--text3)}
 .web-tbl .btn.xs.dng:hover{background:var(--crit-s);color:var(--crit-t)}
 .web-acc{font-size:12px;color:var(--text2);white-space:nowrap}.web-acc.none{color:var(--text3)}.web-acc em{font-style:normal;font:400 11.5px var(--mono);color:var(--text3);margin-left:4px}
-.sb{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px 0 8px;border:1px solid var(--border-h);border-radius:99px;background:var(--surface);font-weight:500;font-size:12px;white-space:nowrap;color:var(--text)}
+.sb{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px 0 8px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--surface);font-weight:500;font-size:12px;white-space:nowrap;color:var(--text)}
 .sb .dot{width:6px;height:6px;box-shadow:none}.sb .sb-fp{color:var(--text3);font-weight:400;font-size:11.5px}
 
 /* the dialog of a resource */
@@ -1499,3 +1500,38 @@ body.side-dragging iframe{pointer-events:none}
   50%{box-shadow:inset 0 0 0 1px var(--m-asst),inset 0 0 8px color-mix(in srgb,var(--m-asst) 45%,transparent)}}
 .nav-tabs button.qs-pulse,.con-rail button.qs-pulse{animation:qs-pulse 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.nav-tabs button.qs-pulse,.con-rail button.qs-pulse{animation:none;box-shadow:inset 0 0 0 1px var(--m-asst)}}
+/* the cross of a tag: at the right border of the label, with no plate of its own under the pointer */
+.tlab>.btn.xs{width:20px;height:20px;margin:0 -9px 0 -2px;padding:0;border:0;background:none;color:inherit;opacity:.65}
+.tlab>.btn.xs:hover{background:none;color:inherit;opacity:1}
+/* the list of the tag field lies over the dialog the field is in */
+.pop.tp-pop{z-index:600}.tp-none{padding:7px 8px;font-size:12px;color:var(--text3)}
+/* tags chosen with a click */
+.tag-pick{display:flex;flex-wrap:wrap;gap:8px;max-height:min(40vh,320px);overflow:auto;padding:2px}
+.tlab.tag-toggle{height:28px;padding:0 10px;font:inherit;font-size:12px;font-weight:500;color:var(--text2);background:transparent;border-color:var(--border-h)}
+.tlab.tag-toggle:hover{border-color:color-mix(in srgb,var(--tg) 55%,transparent);color:var(--text)}
+.tlab.tag-toggle.on{color:color-mix(in srgb,var(--tg) 55%,var(--text));background:color-mix(in srgb,var(--tg) 22%,transparent);border-color:var(--tg)}
+.tag-toggle em{font-style:normal;color:var(--text3)}
+.tag-toggle .ic{visibility:hidden}.tag-toggle.on .ic{visibility:visible}
+/* a file of Quick Support: labels and buttons of one height, one corner and one size of text */
+.qs-li .row>.tlab,.qs-li .row>.badge,.qs-li .row>.btn{height:var(--btn-sm);border-radius:var(--radius-sm);font-size:12px;line-height:1;box-sizing:border-box}
+.qs-li .row>.btn.icon{width:var(--btn-sm)}
+.qs-li .row>.badge{gap:6px;padding:0 9px;border-color:color-mix(in srgb,currentColor 34%,transparent)}
+.qs-li .row>.badge::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
+/* the toolbar of a terminal: icons only; the account that is not the default one is marked */
+.term-tools .btn.who-other{color:var(--accent-t);border-color:var(--accent)}
+/* the marks of a package among the updates: icons in squares, security the leftmost */
+.pk-marks{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;vertical-align:middle}
+.pk-marks .badge{width:22px;height:22px;padding:0;justify-content:center}.pk-gap{width:22px;height:22px;flex:none}
+.tbl .pk-marks .badge .ic{margin:0;color:inherit}
+.pk-marks .spin{animation:pk-spin 1s linear infinite}@keyframes pk-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pk-marks .spin{animation:none}}
+/* Settings, Connection: a card is a list of settings, the name and its explanation on the left, the control on the right */
+.cfg{padding:0;overflow:hidden}.cfg>h4{margin:0;padding:12px 14px 10px}
+.cfg-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;padding:12px 14px;border-top:1px solid var(--border)}
+.cfg-name{display:grid;gap:3px;min-width:0}.cfg-name b{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}.cfg-name small{color:var(--text3);font-size:12px;line-height:1.5}
+.cfg-row .field.port{width:112px}.cfg-row .field.port input{text-align:center;font-family:var(--mono)}
+.cfg-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--border);background:var(--th-bg)}
+.cfg-foot small{flex:1;min-width:220px;color:var(--text3);font-size:12px}
+.cfg>.warnbox,.cfg>.err{margin:0 14px 12px}
+.cfg-fp{display:flex;align-items:center;gap:8px;padding:12px 14px;border-top:1px solid var(--border)}.cfg-fp code{flex:1;min-width:0;overflow-wrap:anywhere}
+@media (max-width:620px){.cfg-row{grid-template-columns:1fr}}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError, assistantApi, type AssistOperators, type ConnectionState } from '../api';
+  import CopyButton from '../CopyButton.svelte';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
@@ -128,44 +129,37 @@
   {#if !loaded}
     <p class="dim">{t('dash.loading')}</p>
   {:else if st}
-    <section class="panel blk">
-      <h4 class="ph" style="margin:0">{t('st.conn.fp')}</h4>
-      <code class="mono fpbox">{st.fingerprint}</code>
-      <small class="dim">{t('st.conn.fp.hint')}</small>
-    </section>
-
-    {#if st.blockers.length > 0}
-      <div class="warnbox warn" role="status">
-        <p>{t('st.conn.blockers', { min: st.min_agent })}</p>
-        <ul class="plain">{#each st.blockers as a (a.id)}<li><b>{a.name}</b> <span class="dim">{t('st.conn.version', { v: a.version || '?' })}</span></li>{/each}</ul>
-      </div>
-    {/if}
-
-    <section class="panel blk">
-      <h4 class="ph" style="margin:0">{t('st.conn.agent')}</h4>
-      <span class="field port"><input inputmode="numeric" maxlength="5" aria-label={t('st.conn.agent')} disabled={blocked || busy} bind:value={agentPort} oninput={() => (confirming = false)} /></span>
-      <small class="dim">{t('st.conn.agent.hint')}</small>
-    </section>
-    <section class="panel blk">
-      <h4 class="ph" style="margin:0">{t('st.conn.app')} <span class="badge {st.app_up ? 'b-ok' : 'b-mute'}" style="text-transform:none;letter-spacing:0">{st.app_up ? t('st.conn.app.up') : t('st.conn.app.down')}</span></h4>
-      <span class="field port"><input inputmode="numeric" maxlength="5" aria-label={t('st.conn.app')} disabled={busy} bind:value={appPort} oninput={() => (confirming = false)} /></span>
-      <small class="dim">{t('st.conn.app.hint')}</small>
-    </section>
-
-    {#if error}<div class="err" role="alert">{error}</div>{/if}
-    {#if dirty}
-      <p class="dim">{t('st.conn.firewall')}</p>
+    <section class="panel cfg">
+      <h4 class="ph">{t('st.conn.ports')}</h4>
+      <label class="cfg-row">
+        <span class="cfg-name"><b>{t('st.conn.agent')}</b><small>{t('st.conn.agent.hint')}</small></span>
+        <span class="field port"><input inputmode="numeric" maxlength="5" aria-label={t('st.conn.agent')} disabled={blocked || busy} bind:value={agentPort} oninput={() => (confirming = false)} /></span>
+      </label>
+      {#if st.blockers.length > 0}
+        <div class="warnbox warn" role="status">
+          <p>{t('st.conn.blockers', { min: st.min_agent })}</p>
+          <ul class="plain">{#each st.blockers as a (a.id)}<li><b>{a.name}</b> <span class="dim">{t('st.conn.version', { v: a.version || '?' })}</span></li>{/each}</ul>
+        </div>
+      {/if}
+      <label class="cfg-row">
+        <span class="cfg-name"><b>{t('st.conn.app')} <span class="badge {st.app_up ? 'b-ok' : 'b-mute'}">{st.app_up ? t('st.conn.app.up') : t('st.conn.app.down')}</span></b><small>{t('st.conn.app.hint')}</small></span>
+        <span class="field port"><input inputmode="numeric" maxlength="5" aria-label={t('st.conn.app')} disabled={busy} bind:value={appPort} oninput={() => (confirming = false)} /></span>
+      </label>
+      {#if error}<div class="err" role="alert">{error}</div>{/if}
       {#if confirming}
         <p class="warnbox warn" role="status">
           {#if agentChanged}{t('st.conn.confirm.agent', { from: st.agent_port, to: agentNum })}{/if}
           {#if appChanged}{t('st.conn.confirm.app', { from: st.app_port || '—', to: appNum || '—' })}{/if}
         </p>
       {/if}
-    {/if}
-    <div class="row">
-      <button class="btn primary" type="button" disabled={busy || !valid || !dirty} onclick={() => void apply()}>{confirming ? t('st.conn.confirm') : t('st.conn.apply')}</button>
-      {#if confirming}<button class="btn" type="button" onclick={() => (confirming = false)}>{t('common.cancel')}</button>{/if}
-    </div>
+      {#if dirty}
+        <div class="cfg-foot">
+          <small>{t('st.conn.firewall')}</small>
+          <button class="btn" type="button" disabled={busy} onclick={() => { if (st) fill(st); confirming = false; error = ''; }}>{t('common.cancel')}</button>
+          <button class="btn primary" type="button" disabled={busy || !valid} onclick={() => void apply()}>{confirming ? t('st.conn.confirm') : t('st.conn.apply')}</button>
+        </div>
+      {/if}
+    </section>
 
     {#if st.move}
       <section class="panel mdl-stack">
@@ -189,13 +183,24 @@
       </section>
     {/if}
   {/if}
-  <section class="panel blk">
-    <h4 class="ph" style="margin:0">{t('st.conn.ops')}</h4>
-    {#if opsError}<div class="err" role="alert">{opsError}</div>
-    {:else if !ops}<p class="dim">{t('dash.loading')}</p>
-    {:else}
-      <div class="seg" role="radiogroup" aria-label={t('st.conn.ops')}>{#each Array.from({ length: ops.max }, (_, i) => i + 1) as n (n)}<button type="button" role="radio" aria-checked={ops.operators === n} class:on={ops.operators === n} disabled={opsBusy} onclick={() => void setOps(n)}>{n}</button>{/each}</div>
-      <small class="dim">{t('st.conn.opsNote')}</small>
-    {/if}
+
+  <section class="panel cfg">
+    <h4 class="ph">{t('st.conn.assistant')}</h4>
+    <div class="cfg-row">
+      <span class="cfg-name"><b>{t('st.conn.opsTitle')}</b><small>{t('st.conn.opsNote')}</small></span>
+      {#if opsError}<div class="err" role="alert">{opsError}</div>
+      {:else if !ops}<span class="dim">{t('dash.loading')}</span>
+      {:else}
+        <div class="seg" role="radiogroup" aria-label={t('st.conn.ops')}>{#each Array.from({ length: ops.max }, (_, i) => i + 1) as n (n)}<button type="button" role="radio" aria-checked={ops.operators === n} class:on={ops.operators === n} disabled={opsBusy} onclick={() => void setOps(n)}>{n}</button>{/each}</div>
+      {/if}
+    </div>
   </section>
+
+  {#if loaded && st}
+    <section class="panel cfg">
+      <h4 class="ph">{t('st.conn.fp')}</h4>
+      <div class="cfg-fp"><code class="mono">{st.fingerprint}</code><CopyButton text={st.fingerprint} /></div>
+      <div class="cfg-foot"><small>{t('st.conn.fp.hint')}</small></div>
+    </section>
+  {/if}
 </div>

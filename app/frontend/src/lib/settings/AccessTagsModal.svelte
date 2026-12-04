@@ -4,7 +4,7 @@
   import Modal from '../Modal.svelte';
   import SearchField from '../SearchField.svelte';
   import { t } from '../i18n.svelte';
-  import TagChip from '../TagChip.svelte';
+  import TagToggle from '../TagToggle.svelte';
 
   // The tags given to an operator or an auditor: every server that has the tag is visible, also a server that gets the tag
   // later. This adds to the single servers and the groups: a server is visible when any of them covers it.
@@ -23,9 +23,9 @@
 <Modal title={t('st.acc.tags.title')} {onclose}>
   <p class="dim">{t('st.acc.tags.hint')}</p>
   {#if tags.length > 8}<SearchField placeholder={t('st.acc.tags.search')} bind:value={search} spellcheck={false} />{/if}
-  <div class="acc-blocks">
+  <div class="tag-pick" role="group" aria-label={t('st.acc.tags.title')}>
     {#each shown as tag (tag.id)}
-      <label class="ck acc-sr"><input type="checkbox" checked={picked.includes(tag.id)} onchange={() => toggle(tag.id)} /><TagChip name={tag.name} color={tag.color} /><span class="dim">{t('st.acc.tags.servers', { n: tag.servers })}</span>{#if tag.servers === 0}<span class="dim">· {t('st.acc.tags.noServers')}</span>{/if}</label>
+      <TagToggle name={tag.name} color={tag.color} note={String(tag.servers)} title={tag.servers === 0 ? t('st.acc.tags.noServers') : t('st.acc.tags.servers', { n: tag.servers })} on={picked.includes(tag.id)} onflip={() => toggle(tag.id)} />
     {:else}<p class="dim">{t('st.acc.tags.none')}</p>{/each}
   </div>
   {#snippet foot()}

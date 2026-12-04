@@ -3,7 +3,7 @@
   import type { QSAddress, QSFile, QSTagRow } from '../api';
   import { t } from '../i18n.svelte';
   import Modal from '../Modal.svelte';
-  import TagChip from '../TagChip.svelte';
+  import TagToggle from '../TagToggle.svelte';
 
   // A new Quick Support program, or the name and the tags of one that was issued (the program itself stays as downloaded).
   let { file, tags, addresses, busy, error, onsave, onclose }: { file: QSFile | null; tags: QSTagRow[]; addresses: QSAddress[]; busy: boolean; error: string; onsave: (label: string, tags: number[], address: string) => void; onclose: () => void } = $props();
@@ -31,9 +31,9 @@
     {/if}
     <div class="mdl-stack">
       <span>{t('qs.files.tags')}</span>
-      <div class="acc-blocks">
+      <div class="tag-pick" role="group" aria-label={t('qs.files.tags')}>
         {#each tags as tag (tag.id)}
-          <label class="ck acc-sr"><input type="checkbox" checked={picked.includes(tag.id)} onchange={() => toggle(tag.id)} /><TagChip name={tag.name} color={tag.color} /></label>
+          <TagToggle name={tag.name} color={tag.color} on={picked.includes(tag.id)} onflip={() => toggle(tag.id)} />
         {:else}<p class="dim">{t('qs.files.noTags')}</p>{/each}
       </div>
       {#if picked.length === 0}<p class="dim small">{t('qs.files.untagged')}</p>{/if}
