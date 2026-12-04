@@ -14,9 +14,9 @@
 ## How to use it
 
 1. Menu of the top bar → **Keys**.
-2. **Create a vault:** a passphrase (at least 10 characters, several words are better) twice, "Create and download the file". The application asks where to save `linager-keys.lvault` (a dialog of the system); keep it in a safe place.
-3. **Open a file:** "Choose", the `.lvault` file, the passphrase, "Open". Decrypting takes from one to a few seconds, on purpose.
-4. The window then shows the table of the keys: **Add a key**, **Edit**, **Delete** (confirmed in the row), a search and a filter by type.
+2. **Create a vault:** unfold "Create a new vault", a passphrase (at least 10 characters, several words are better) twice, "Create and save the file". The application asks where to save `linager-keys.lvault` (a dialog of the system); keep it in a safe place.
+3. **Open a file:** "Choose the key file", the `.lvault` file, the passphrase, the arrow. Decrypting takes from one to a few seconds, on purpose. A remembered file asks for the passphrase only; "Another file" and "Forget the file" are in the menu beside the cross.
+4. An open vault is the list of the keys at the left (a search and the filter RDP, UAC, Web) and the chosen key at the right: the login and the password can be copied, the password shown. **Add a key**, the pencil and the bin (confirmed in place) work in the same window; a binding unfolds in the form. While the form has changes, another key cannot be chosen and the window does not close: "Done" or "Cancel". The time of the auto-lock is behind "i".
 5. **Saving is automatic.** Every change (add, change, delete a key) is written into the open file half a second later, with no dialog and no button: through a temporary file, so a break cannot leave half a file; the previous content stays beside it as `<file>.bak`. If the file on the disk changed meanwhile (a sync program, another computer) the application asks: overwrite, or save under another name. If it cannot write (the file was deleted, no rights) the window says "could not save" and shows the button "Save the file". The file is still created through a dialog. The development mode without a window (`make -C app headless`) has no autosave and keeps the button. The encryption is the same: only encrypted bytes go into the file.
 6. **Close the window** leaves the vault open until the window of the application is closed. **Close the vault** forgets the decrypted data at once (with unsaved changes it asks what to do).
 
@@ -37,7 +37,7 @@ The dot on the key button (in the top bar and on the toolbar of the Assistant an
 | Password | Can be shown, and a random one (20 characters) can be generated. |
 | Note | Optional. |
 
-**A binding only sets the order in the lists, it is not protection.** In the RDP form the keys bound to this server come first, then those of its group, then those for all; the rest are behind "Show all". Every key of the file is open to whoever opened the file. If the servers or groups a key is bound to are removed from the application, the key gets the badge "not found", and a key with no living binding counts as general; the dead binding can be taken off in the window of the key.
+**A binding only sets the order in the lists, it is not protection.** In the RDP form the keys bound to this server come first, then those of its group, then those for all; the rest are behind "Show all". Every key of the file is open to whoever opened the file. If the servers or groups a key is bound to are removed from the application, the key gets the badge "not found", and a key with no living binding counts as general; the dead binding can be taken off in the form of the key.
 
 ## The RDP form
 

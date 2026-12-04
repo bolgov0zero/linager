@@ -6,7 +6,7 @@
   // An item with `sep` has a thin line above it (it is set apart from the list, like the entry that opens the settings).
   // An item can carry a second action as a small icon button at its end (onalt): "alt" on the item turns it on.
   let { items, onpick, onalt, altIcon = '', altTitle = '', icon = '', label, empty = '', small = true, iconOnly = false, children }: {
-    items: { v: string; t: string; alt?: boolean; sep?: boolean }[];
+    items: { v: string; t: string; alt?: boolean; sep?: boolean; danger?: boolean }[];
     onpick: (v: string) => void;
     onalt?: (v: string) => void;
     altIcon?: string;
@@ -40,7 +40,7 @@
   }
 </script>
 
-<svelte:window onclick={(e) => open && !pop?.contains(e.target as Node) && !btn?.contains(e.target as Node) && (open = false)} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
+<svelte:window onclick={(e) => open && !pop?.contains(e.target as Node) && !btn?.contains(e.target as Node) && (open = false)} onkeydowncapture={(e) => { if (open && e.key === 'Escape') { e.preventDefault(); open = false; } }} />
 
 <button bind:this={btn} type="button" class="btn" class:sm={small} class:icon={iconOnly} title={iconOnly ? label : undefined} aria-label={iconOnly ? label : undefined} aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
   {#if icon}<Icon name={icon} size={14} />{/if}{#if !iconOnly}{label}<Icon name="chevron-down" size={13} />{/if}
@@ -55,7 +55,7 @@
           <button type="button" class="malt" title={altTitle} aria-label={altTitle} onclick={() => { open = false; onalt(it.v); }}><Icon name={altIcon} size={14} /></button>
         </div>
       {:else}
-        <button type="button" role="menuitem" onclick={() => { open = false; onpick(it.v); }}>{it.t}</button>
+        <button type="button" role="menuitem" class:danger={it.danger} onclick={() => { open = false; onpick(it.v); }}>{it.t}</button>
       {/if}
     {:else}
       <span class="dim" style="padding:6px 9px;font-size:12px">{empty}</span>

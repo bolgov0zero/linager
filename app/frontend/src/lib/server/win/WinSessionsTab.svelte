@@ -50,7 +50,7 @@
     <div class="sp-tools"><span class="dim">{t('sec.sessions')}: {sessions.length}</span><span class="grow"></span>
       <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
     {#if error}<div class="err">{error}</div>{/if}
-    <div class="tw" style="max-height:none"><table class="tbl compact">
+    <div class="panel flush fill"><table class="tbl compact">
       <thead><tr><th>{t('wu.name')}</th><th>{t('wu.sessionType')}</th><th>{t('wu.state')}</th><th>ID</th><th></th></tr></thead>
       <tbody>
         {#each sessions as x (x.id)}

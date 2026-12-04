@@ -81,7 +81,7 @@
   {#if rebootPending || s.sample?.reboot_required}<div class="banner">{t('wup.rebootPending')}</div>{/if}
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   {#if list && list.length > 0}
-    <div class="tw" style="max-height:none"><table class="tbl compact">
+    <div class="panel flush" style="margin:0"><table class="tbl compact">
       <thead><tr><th class="ck-c"><input type="checkbox" aria-label={t('sp.upd.all')} checked={allOn} disabled={running} onchange={toggleAll} /></th><th>{t('wup.colTitle')}</th><th>KB</th><th class="r">{t('wup.colSize')}</th><th>{t('wup.colKind')}</th></tr></thead>
       <tbody>{#each shown as u (u.id)}
         <tr><td class="ck-c"><input type="checkbox" checked={picked.includes(u.id)} disabled={running} aria-label={u.title} onchange={() => toggle(u.id)} /></td>

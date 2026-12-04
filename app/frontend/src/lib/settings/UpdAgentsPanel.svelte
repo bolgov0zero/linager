@@ -76,7 +76,7 @@
     <button class="btn sm primary" type="button" disabled={!canAct || applicable.length === 0} title={t('st.upd.agents.runAll', { count: applicable.length })} onclick={() => run('all')}><span class="t-long">{t('st.upd.agents.runAll', { count: applicable.length })}</span><span class="t-short">{t('st.upd.agents.runAllShort', { count: applicable.length })}</span></button>
   </div>
 
-  <div class="panel flush" style="margin:0"><table class="tbl compact uag">
+  <div class="panel flush fill"><table class="tbl compact uag">
     <colgroup><col class="c-ck" /><col /><col class="c-ver" /><col class="c-st" /><col class="c-act" /></colgroup>
     <thead><tr>
       <th><input type="checkbox" aria-label={t('st.upd.agents.selectAll')} checked={allSelected} disabled={!canAct || applicable.length === 0} onchange={(e) => toggleAll(e.currentTarget.checked)} /></th>

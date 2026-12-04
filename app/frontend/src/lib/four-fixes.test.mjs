@@ -1,0 +1,28 @@
+// Run with: node --test src/lib/four-fixes.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const css = read('../app.css');
+
+test('the tables of the updates scroll on their own, under the card and the tabs', () => {
+  assert.match(read('./settings/UpdatesSection.svelte'), /class="set-sec wide updtab sp-fill"/);
+  for (const f of ['UpdAgentsPanel', 'UpdCachePanel', 'UpdHistory']) assert.match(read(`./settings/${f}.svelte`), /class="panel flush fill"/, f);
+  assert.match(css, /\.set-sec\.updtab>\.upd-pane\{flex:1 1 0;min-height:220px\}/);
+});
+
+test('the icons of a web resource scroll as a block, the grid lies inside it', () => {
+  assert.match(read('./web/WebForm.svelte'), /<div class="web-icons">\s*<div role="group"/);
+  assert.match(css, /\.web-icons>div\{display:grid;grid-template-columns:repeat\(8,minmax\(0,1fr\)\);gap:4px\}/);
+});
+
+test('the tables of Windows are framed as those of Linux', () => {
+  assert.match(read('./server/win/WinSessionsTab.svelte'), /class="panel flush fill"><table/);
+  assert.match(read('./server/win/WinUpdatesTab.svelte'), /class="panel flush" style="margin:0"><table/);
+});
+
+test('the bar of a terminal takes the colours of the theme', () => {
+  assert.match(css, /\.term-tools\{[^}]*border-bottom:1px solid var\(--border\);background:var\(--bg2\)/);
+  assert.match(css, /\.term-tools \.btn\[aria-pressed=true\]\{background:var\(--seg-on\)\}/);
+});

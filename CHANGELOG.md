@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.7
+
+- Change (desktop application, audit log): **the table scrolls on its own** under a fixed head; a record is two lines at most; actions have a badge with an icon, the person and the address share a column, the kind of an object is named in words, the refusals read as "denied" instead of their codes.
+- Change (desktop application, Settings): **the tags of the servers and of Quick Support** are a table with a search; a tag is made in its first line, changed and removed in the line itself, with no dialogs.
+- Change (desktop application, keys): **the window of a closed vault is one narrow column**: the file and the passphrase with an arrow; "Another file" and "Forget the file" are in a menu; the new vault and the explanation are folded.
+- Change (desktop application, keys): **an open vault is a list with the chosen key beside it**: the login and the password are copied or shown there, a key is added, changed and removed in the same window (a binding is picked in the form), the uses have coloured badges; the lock time and the notes are behind "i".
+- Fix (desktop application): in Settings → Updates **the tables of the agents, the cache and the history scroll on their own**.
+- Fix (desktop application): **the icons of a web resource are no longer cut** by the scrollbar.
+- Fix (desktop application): **the tables of Windows** (people signed in, updates) are framed as the others.
+- Fix (desktop application): **the bar of a terminal follows the theme**; on the light one its icons could not be seen.
+- Not checked live yet: the built desktop application.
+
 ## 1.12.6
 
 - Change (desktop application, terminal): **no space between the text and the edges of the window**; the black frame around the terminal is gone, and what is left over from the whole rows has the colour of the terminal, also when a program changes it (OSC 11). Cells that a program paints itself do not reach into that remainder.

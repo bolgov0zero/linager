@@ -6,17 +6,16 @@
   import { i18n, t } from '../i18n.svelte';
   import Icon from '../Icon.svelte';
   import { native } from '../native';
-  import { TAG_COLORS } from '../tag-colors';
   import TagChip from '../TagChip.svelte';
   import { showToast } from '../toast';
   import QSFileModal from './QSFileModal.svelte';
   import QSLogModal from './QSLogModal.svelte';
+  import TagList, { type ListTag } from './TagList.svelte';
 
   // Quick Support (administrators): the programs that were issued, with the download and the revocation, and the tags of
   // Quick Support, which say which operators see which computers. The tags of the servers are another list.
   let { onauthlost }: { onauthlost: () => void } = $props();
 
-  const MAX_CHARS = 32;
   const APP_NAME = 'Linager_QS.exe';
   let files = $state<QSFile[]>([]);
   let addresses = $state<QSAddress[]>([]);
@@ -27,10 +26,7 @@
   let editing = $state<{ file: QSFile | null } | null>(null);
   let editError = $state('');
   let logOf = $state<QSFile | null>(null);
-  let newName = $state('');
-  let newColor = $state<string>('gray');
-  let names = $state<Record<number, string>>({});
-  let picking = $state<number | null>(null);
+  let tagError = $state('');
 
   function fail(e: unknown): string {
     if (isUnauthorized(e)) {
@@ -48,7 +44,6 @@
       files = f.files;
       addresses = f.addresses;
       tags = tg.tags;
-      names = {};
     } catch (e) {
       error = fail(e);
     } finally {
@@ -111,23 +106,21 @@
     if (ok) await run(() => qsApi.fileDelete(f.id));
   }
 
-  const clean = (v: string): string => v.split(/\s+/).filter(Boolean).join(' ');
-  async function addTag(): Promise<void> {
-    const name = clean(newName);
-    if (name && (await run(() => qsApi.tagCreate(name, newColor)))) newName = '';
+  /** A change of the tags: what goes wrong is said at the tags, not at the files above them. */
+  async function runTag(action: () => Promise<unknown>): Promise<boolean> {
+    error = '';
+    tagError = '';
+    const ok = await run(action);
+    if (!ok) {
+      tagError = error;
+      error = '';
+    }
+    return ok;
   }
-  async function rename(tag: QSTagRow): Promise<void> {
-    const name = clean(names[tag.id] ?? tag.name);
-    if (name && name !== tag.name) await run(() => qsApi.tagUpdate(tag.id, name, tag.color));
-  }
-  async function recolor(tag: QSTagRow, color: string): Promise<void> {
-    picking = null;
-    if (color !== tag.color) await run(() => qsApi.tagUpdate(tag.id, tag.name, color));
-  }
-  async function removeTag(tag: QSTagRow): Promise<void> {
-    const ok = await confirmAsk({ title: t('qs.tags.delete'), text: t('qs.tags.deleteText', { name: tag.name, files: tag.files, users: tag.users }), ok: t('qs.tags.delete'), danger: true });
-    if (ok) await run(() => qsApi.tagDelete(tag.id));
-  }
+  const rows = $derived<ListTag[]>(tags.map((x) => ({ id: x.id, name: x.name, color: x.color, a: x.files, b: x.users })));
+  const addTag = (name: string, color: string): Promise<boolean> => runTag(() => qsApi.tagCreate(name, color));
+  const saveTag = (tag: ListTag, name: string, color: string): Promise<boolean> => runTag(() => qsApi.tagUpdate(tag.id, name, color));
+  const removeTag = (tag: ListTag): Promise<boolean> => runTag(() => qsApi.tagDelete(tag.id));
   const day = (iso: string): string => new Date(iso).toLocaleDateString(i18n.locale);
 
   onMount(() => {
@@ -172,44 +165,9 @@
   {/if}
 </div>
 
-<div class="set-sec">
-  <h3>{t('qs.tags.title')}</h3>
-  <p class="dim">{t('qs.tags.hint')}</p>
-  <form class="mdl-stack" onsubmit={(e) => { e.preventDefault(); void addTag(); }}>
-    <div class="row">
-      <span class="field grow"><input maxlength={MAX_CHARS} autocomplete="off" spellcheck="false" placeholder={t('st.tags.new')} aria-label={t('st.tags.new')} bind:value={newName} /></span>
-      <button class="btn primary" type="submit" disabled={busy || !clean(newName)}>{t('st.tags.add')}</button>
-    </div>
-    <div class="tpick" role="group" aria-label={t('st.tags.color')}>
-      {#each TAG_COLORS as c (c)}
-        <button class="tsw tc-{c}" type="button" title={t(`st.tags.c.${c}`)} aria-label={t(`st.tags.c.${c}`)} aria-pressed={newColor === c} onclick={() => (newColor = c)}></button>
-      {/each}
-    </div>
-  </form>
-  {#if loaded && tags.length === 0}<p class="dim">{t('qs.tags.empty')}</p>
-  {:else}
-    <ul class="set-list">
-      {#each tags as tag (tag.id)}
-        <li class="tag-li">
-          <div class="row">
-            <button class="tsw tc-{tag.color}" type="button" title={t('st.tags.color')} aria-label={t('st.tags.color')} aria-expanded={picking === tag.id} disabled={busy} onclick={() => (picking = picking === tag.id ? null : tag.id)}></button>
-            <span class="field grow"><input maxlength={MAX_CHARS} autocomplete="off" spellcheck="false" aria-label={t('st.tags.rename')} value={names[tag.id] ?? tag.name} oninput={(e) => (names[tag.id] = e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && void rename(tag)} /></span>
-            <span class="dim nowrap">{t('qs.tags.counts', { files: tag.files, users: tag.users })}</span>
-            <button class="btn sm" type="button" disabled={busy || !clean(names[tag.id] ?? tag.name) || clean(names[tag.id] ?? tag.name) === tag.name} onclick={() => void rename(tag)}>{t('st.tags.save')}</button>
-            <button class="btn sm danger" type="button" disabled={busy} onclick={() => void removeTag(tag)}>{t('st.tags.delete')}</button>
-          </div>
-          {#if picking === tag.id}
-            <div class="tpick" role="group" aria-label={t('st.tags.color')}>
-              {#each TAG_COLORS as c (c)}
-                <button class="tsw tc-{c}" type="button" title={t(`st.tags.c.${c}`)} aria-label={t(`st.tags.c.${c}`)} aria-pressed={tag.color === c} onclick={() => void recolor(tag, c)}></button>
-              {/each}
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</div>
+<TagList title={t('qs.tags.title')} hint={t('qs.tags.hint')} empty={t('qs.tags.empty')} tags={rows} {loaded} {busy} error={tagError}
+  columns={[{ label: t('qs.tags.col.files'), icon: 'file' }, { label: t('qs.tags.col.operators'), icon: 'users' }]}
+  deleteText={(x) => t('qs.tags.deleteText', { name: x.name, files: x.a, users: x.b })} onadd={addTag} onsave={saveTag} onremove={removeTag} />
 
 {#if editing}
   <QSFileModal file={editing.file} {tags} {addresses} {busy} error={editError} onsave={(l, tg, a) => void saveFile(l, tg, a)} onclose={() => (editing = null)} />

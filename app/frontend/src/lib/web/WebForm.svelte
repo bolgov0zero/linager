@@ -130,8 +130,10 @@
       <span class="field"><input bind:value={name} maxlength={MAX_NAME} placeholder={t('web.form.namePh')} autocomplete="off" /></span>
     </label>
     <div class="fl"><span class="split">{t('web.form.icon')}<i>Lucide</i></span>
-      <div class="web-icons" role="group" aria-label={t('web.form.icon')}>
-        {#each WEB_ICONS as n (n)}<button type="button" aria-pressed={icon === n} title={n} aria-label={n} onclick={() => (icon = n)}><Icon name={n} size={17} /></button>{/each}
+      <div class="web-icons">
+        <div role="group" aria-label={t('web.form.icon')}>
+          {#each WEB_ICONS as n (n)}<button type="button" aria-pressed={icon === n} title={n} aria-label={n} onclick={() => (icon = n)}><Icon name={n} size={17} /></button>{/each}
+        </div>
       </div>
     </div>
     <div class="fl"><span>{t('web.form.server')}</span>

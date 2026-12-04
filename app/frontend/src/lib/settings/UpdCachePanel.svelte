@@ -20,9 +20,9 @@
   }
 </script>
 
-<section class="panel">
+<section class="panel upd-cache">
   <h4 class="ph">{t('st.upd.cache.title')}</h4>
-  <div class="panel flush" style="margin:0"><table class="tbl compact">
+  <div class="panel flush fill"><table class="tbl compact">
     <thead><tr><th>{t('st.upd.cache.version')}</th><th>{t('st.upd.cache.size')}</th><th>{t('st.upd.cache.loaded')}</th><th>{t('st.upd.cache.sign')}</th></tr></thead>
     <tbody>
       {#each cache as entry (entry.version)}

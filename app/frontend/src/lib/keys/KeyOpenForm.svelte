@@ -10,7 +10,7 @@
    * The fields that open the vault: the file and the passphrase. Used by the window "Keys" and by the small window of a form.
    * `compact` is the small window: one field (the lock, the passphrase, the menu "other file / forget", the arrow) instead of the form.
    */
-  let { onopened, compact = false }: { onopened?: () => void; compact?: boolean } = $props();
+  let { onopened, compact = false, known = $bindable(false) }: { onopened?: () => void; compact?: boolean; /** A file is chosen: the window shows its menu. */ known?: boolean } = $props();
 
   let picked = $state<Picked | null>(null);
   let pass = $state('');
@@ -20,9 +20,12 @@
   let remembered = $state(false);
   let menuOpen = $state(false);
   let input = $state<HTMLInputElement | null>(null);
-  // the compact field is asked for the passphrase at once: where the file is known the cursor is in it
+  // the passphrase is asked for at once: where the file is known the cursor is in its field
   $effect(() => {
-    if (compact && picked && input) input.focus();
+    if (picked && input) input.focus();
+  });
+  $effect(() => {
+    known = !!picked;
   });
   // the menu closes on a click elsewhere and on Escape (which then does not close the window under it)
   $effect(() => {
@@ -50,7 +53,7 @@
     }
   });
 
-  async function choose(): Promise<void> {
+  export async function choose(): Promise<void> {
     error = '';
     try {
       const p = await pickVaultFile();
@@ -62,7 +65,7 @@
       error = t('common.genericError');
     }
   }
-  async function forget(): Promise<void> {
+  export async function forget(): Promise<void> {
     await forgetVaultFile();
     forgetKnown();
     picked = null;
@@ -108,27 +111,21 @@
     {/if}
   </form>
 {:else}
-<form class="mdl-stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-  {#if remembered && picked}
-    <!-- the file is remembered: nothing to open again, only the passphrase and "Unlock" -->
-    <div class="kunlock">
-      <span class="ki"><Icon name="lock" size={18} /></span>
-      <div class="kt"><b class="kn">{picked.name}</b><small class="dim">{t('keys.remembered.hint')}</small></div>
+<form class="kstart-open" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+  {#if picked}
+    <div class="kstart-hero">
+      <span class="ki"><Icon name="lock" size={24} /></span>
+      <b title={picked.name}>{picked.name}</b>
+      <small class="dim">{busy ? t('keys.open.busy') : remembered ? t('keys.remembered.hint') : t('keys.open.hint')}</small>
     </div>
-    <label class="fl"><span>{t('keys.pass')}</span><span class="field"><input type="password" bind:value={pass} autocomplete="current-password" oninput={() => (error = '')} /></span></label>
-    {#if error}<div class="err" role="alert">{error}</div>{/if}
-    <div class="krow">
-      <button class="btn" type="button" disabled={busy} onclick={choose}>{t('keys.unlock.other')}</button>
-      <button class="btn danger" type="button" disabled={busy} onclick={forget}>{t('keys.file.forget')}</button>
-      <span class="grow"></span>
-      <button class="btn primary" type="submit" disabled={!pass || busy}>{busy ? t('keys.open.busy') : t('keys.unlock.go')}</button>
-    </div>
+    <span class="kstart-in">
+      <Icon name="lock" size={15} />
+      <input type="password" bind:this={input} bind:value={pass} autocomplete="current-password" placeholder={t('keys.pass')} aria-label={t('keys.pass')} oninput={() => (error = '')} />
+      <button class="kstart-go" type="submit" title={t('keys.unlock.go')} aria-label={t('keys.unlock.go')} disabled={!pass || busy}><Icon name="arrow-right" size={16} /></button>
+    </span>
   {:else}
-    <div class="fl"><span>{t('keys.file')}</span>
-      <div class="row"><span class="fn" class:none={!picked}>{picked?.name ?? t('keys.file.none')}</span><button class="btn" type="button" onclick={choose}>{t('keys.file.pick')}</button></div></div>
-    <label class="fl"><span>{t('keys.pass')}</span><span class="field"><input type="password" bind:value={pass} autocomplete="current-password" oninput={() => (error = '')} /></span></label>
-    {#if error}<div class="err" role="alert">{error}</div>{/if}
-    <button class="btn primary" type="submit" disabled={!picked || !pass || busy}>{busy ? t('keys.open.busy') : t('keys.open.go')}</button>
+    <button class="kstart-pick" type="button" onclick={choose}><Icon name="folder-open" size={24} />{t('keys.compact.pick')}<small class="dim">{t('keys.open.pickHint')}</small></button>
   {/if}
+  {#if error}<div class="err" role="alert">{error}</div>{/if}
 </form>
 {/if}

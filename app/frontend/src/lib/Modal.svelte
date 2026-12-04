@@ -10,7 +10,7 @@
 
   // A dialog over the page for a form: the title, the body and a row of buttons. It closes with the cross and Escape;
   // a click outside does not close it (a typed text must not be lost by a slip).
-  let { title, onclose, wide = false, children, foot }: { title: string; onclose: () => void; wide?: boolean; children: Snippet; foot?: Snippet } = $props();
+  let { title, onclose, wide = false, children, foot, extra }: { title: string; onclose: () => void; wide?: boolean; children: Snippet; foot?: Snippet; /** A button beside the cross. */ extra?: Snippet } = $props();
 
   const me = Symbol();
   $effect(() => {
@@ -27,7 +27,8 @@
 
 <div class="dlg-scrim" role="presentation">
   <div class="dlg mdl" class:wide role="dialog" aria-modal="true" aria-label={title}>
-    <div class="mdl-h"><h3>{title}</h3><button class="btn xs" type="button" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={14} /></button></div>
+    {#snippet cross()}<button class="btn xs" type="button" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={14} /></button>{/snippet}
+    <div class="mdl-h"><h3>{title}</h3>{#if extra}<span class="mdl-act">{@render extra()}{@render cross()}</span>{:else}{@render cross()}{/if}</div>
     <div class="mdl-b">{@render children()}</div>
     {#if foot}<div class="mdl-f">{@render foot()}</div>{/if}
   </div>

@@ -12,7 +12,7 @@
 </script>
 
 <div class="upd-hist">
-  <div class="panel flush" style="margin:0"><table class="tbl compact">
+  <div class="panel flush fill"><table class="tbl compact">
     <thead><tr><th>{t('st.upd.hist.time')}</th><th>{t('st.upd.hist.what')}</th><th>{t('st.upd.hist.versions')}</th><th>{t('st.upd.hist.result')}</th></tr></thead>
     <tbody>
       {#each history as row (row.id)}

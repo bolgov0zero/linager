@@ -26,7 +26,7 @@ test('what a key may be bound to depends on its type; the folders are always all
   assert.deepEqual(ids(bindables(dir, { type: 'web' })), ['web:1', 'web:2']); // only the resources
   assert.equal(bindables(dir, { type: 'any' }).length, 4); // "any" fits every server
   const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.doesNotMatch(src('./KeyBindModal.svelte'), /dir\.groups\.filter/); // no filter of the folders
+  assert.doesNotMatch(src('./KeyBindList.svelte'), /dir\.groups\.filter/); // no filter of the folders
 });
 
 test('the binding after a change of the type: what the new type cannot be bound to goes, what the panel forgot stays', () => {
@@ -46,15 +46,14 @@ test('a key bound to a web resource is for that resource; a key bound to its ser
   assert.deepEqual(s.other.map((e) => e.id), ['two']);
 });
 
-test('the dialog of a binding says what it shows, in both languages', () => {
+test('the list of a binding says what it shows, in both languages', () => {
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
     for (const ty of ['rdp', 'uac', 'web', 'any', 'multi']) for (const k of [`keys.bindModal.only.${ty}`, `keys.bindModal.empty.${ty}`]) assert.ok(j[k], `${l} ${k}`);
   }
-  const edit = readFileSync(new URL('./KeyEditModal.svelte', import.meta.url), 'utf8');
-  assert.match(edit, /<KeyBindModal \{dir\} \{kind\}/);
+  const edit = readFileSync(new URL('./KeyForm.svelte', import.meta.url), 'utf8');
+  assert.match(edit, /<KeyBindList \{dir\} \{kind\}/);
   assert.match(edit, /onclick=\{\(\) => toggleUse\(u\)\}/);
-  assert.match(edit, /onclick=\{chooseAny\}/);
   assert.match(readFileSync(new URL('../web/WebPane.svelte', import.meta.url), 'utf8'), /<KeyPanel serverId=\{r\?\.server_id \?\? ''\} resourceId=\{resId\}/);
   assert.match(readFileSync(new URL('./KeyPanel.svelte', import.meta.url), 'utf8'), /sectionsFor\(\$vault\.entries, target, known, use\)/);
 });
