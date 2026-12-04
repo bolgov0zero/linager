@@ -82,6 +82,8 @@ final class RemoteModel {
     @ObservationIgnored private var signInSeen: Date?
     @ObservationIgnored private var typedAt: Date?
     @ObservationIgnored private var quietAttempts: [Date] = []
+    /// When a connection to a computer of Quick Support was lost: for ten seconds it comes back by itself, with no question there.
+    @ObservationIgnored private var lostAt: Date?
 
     private enum Out {
         case input(AssistInput)
@@ -173,9 +175,19 @@ final class RemoteModel {
         })
     }
 
+    private var mayComeBack: Bool { lostAt.map { Date().timeIntervalSince($0) < 10 } ?? false }
+
     private func connectFailed(_ e: LinagerError, quiet: Bool) {
         // a quiet reconnect that does not get through is tried again (within the limit); anything else is told
-        if quiet, case .unreachable = e, quietReconnectAllowed() {
+        if quiet, case .unreachable = e, lostAt != nil {
+            if mayComeBack {
+                scheduleQuietReconnect()
+            } else {
+                lostAt = nil
+                reconnecting = false
+                state = .closed(L("remote.lost"))
+            }
+        } else if quiet, case .unreachable = e, quietReconnectAllowed() {
             scheduleQuietReconnect()
         } else if quiet, case .agentOffline = e, quietReconnectAllowed() {
             scheduleQuietReconnect()
@@ -235,6 +247,7 @@ final class RemoteModel {
             pictureSize = CGSize(width: h.w, height: h.h)
             screen.resize(width: h.w, height: h.h)
             onFrame?(nil, pictureSize)
+            lostAt = nil
             if state == .connecting { state = .open }
         case .tiles(let tiles):
             let screen = screen
@@ -273,9 +286,12 @@ final class RemoteModel {
                 state = .closed(reason.isEmpty ? L("remote.ended") : reason)
             }
         case .closed(let reason, let code):
+            // a phone that slept learns of the loss long after it: no try then, it would only put a question on the other screen
+            let beats = connection.map { $0.beats && $0.silentFor < 12 } ?? false
             endConnection()
             asking = false
-            if code != AssistantConnection.busyCode, signInIsRecent(), quietReconnectAllowed() {
+            if code != AssistantConnection.busyCode, beats { lostAt = lostAt ?? Date() }
+            if code != AssistantConnection.busyCode, mayComeBack || signInIsRecent(), quietReconnectAllowed() {
                 scheduleQuietReconnect()
             } else {
                 reconnecting = false
@@ -308,6 +324,7 @@ final class RemoteModel {
     func reconnect() {
         guard case .closed = state else { return }
         quietAttempts = []
+        lostAt = nil
         if rdpBackend != nil { connectRdp() } else { connect() }
     }
 

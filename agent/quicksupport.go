@@ -79,6 +79,11 @@ type QSOptions struct {
 // qsAccessCmd is how the server asks for the terminal and the files.
 const qsAccessCmd = "qs.access"
 
+// qsReleaseCmd is how the server says what became of the operator's side of the Assistant. Closed: the yes ends at once.
+// Lost, or moved to another window: it stays for the few seconds the server names, instead of the grace that covers a
+// connection the computer itself broke off.
+const qsReleaseCmd = "qs.release"
+
 // qsFilesPart reports whether a command or a stream belongs to the terminal and the files.
 func qsFilesPart(name string) bool { return name == "terminal" || strings.HasPrefix(name, "files.") }
 
@@ -99,6 +104,12 @@ type qsGate struct {
 	// files: the person allowed the terminal and the files to the operator of this yes
 	files    bool
 	deniedAt time.Time
+	conn     string // the mark of the last Assistant that was let in
+	// resume is the mark of the window of that Assistant: only it comes back without a question. moved: it went to another
+	// window, whose mark is not known yet. after: how long the yes stays when that Assistant ends (0: the grace).
+	resume string
+	moved  bool
+	after  time.Duration
 	// filesAsking is read by the input of the Assistant without the lock
 	filesAsking atomic.Bool
 	// ctx lives as long as the yes: everything the operator started ends with it
@@ -127,7 +138,8 @@ func (g *qsGate) dropLocked() {
 	had := g.op != nil
 	cancel := g.cancel
 	g.op, g.active, g.ctx, g.cancel = nil, 0, nil, nil
-	g.files, g.deniedAt = false, time.Time{}
+	g.files, g.deniedAt, g.conn = false, time.Time{}, ""
+	g.resume, g.moved, g.after = "", false, 0
 	if g.timer != nil {
 		g.timer.Stop()
 		g.timer = nil
@@ -141,15 +153,17 @@ func (g *qsGate) dropLocked() {
 	}
 }
 
-// enter allows an Assistant of the operator, asking the person when there is no yes for them. The returned context ends when the
-// yes is taken back; leave must be called when the Assistant closes.
-func (g *qsGate) enter(ctx context.Context, op QSOperator, waiting func()) (context.Context, func(), error) {
+// enter allows an Assistant of the operator, asking the person when there is no yes for them. resume is the mark of the window
+// of the operator: a yes that was given to another window is not taken over. The returned context ends when the yes is taken
+// back; leave must be called when the Assistant closes.
+func (g *qsGate) enter(ctx context.Context, op QSOperator, resume string, waiting func()) (context.Context, func(), error) {
 	g.mu.Lock()
 	if g.asking || (g.op != nil && g.op.ID != op.ID && g.active > 0) {
 		g.mu.Unlock()
 		return nil, nil, errBusy
 	}
-	if g.op != nil && g.op.ID != op.ID { // the grace of someone else: their yes ends, the new one asks
+	// the yes of someone else, or of another window of this operator: it ends, the new one asks
+	if g.op != nil && (g.op.ID != op.ID || !g.moved && g.resume != resume) {
 		g.dropLocked()
 		g.mu.Lock()
 	}
@@ -181,6 +195,7 @@ func (g *qsGate) enter(ctx context.Context, op QSOperator, waiting func()) (cont
 	}
 	who := op
 	g.op = &who
+	g.resume, g.moved, g.after = resume, false, 0
 	g.active++
 	if g.timer != nil {
 		g.timer.Stop()
@@ -197,17 +212,29 @@ func (g *qsGate) enter(ctx context.Context, op QSOperator, waiting func()) (cont
 		}
 		g.active--
 		if g.active == 0 {
-			g.timer = time.AfterFunc(g.o.Grace, func() {
-				g.mu.Lock()
-				if g.ctx != sctx || g.active > 0 {
-					g.mu.Unlock()
-					return
-				}
-				g.dropLocked()
-			})
+			stay := g.o.Grace
+			if g.after > 0 {
+				stay = g.after
+			}
+			g.expireLocked(sctx, stay)
 		}
 	}
 	return sctx, leave, nil
+}
+
+// expireLocked ends the yes of sctx after d, unless an Assistant holds it by then (the lock is held).
+func (g *qsGate) expireLocked(sctx context.Context, d time.Duration) {
+	if g.timer != nil {
+		g.timer.Stop()
+	}
+	g.timer = time.AfterFunc(d, func() {
+		g.mu.Lock()
+		if g.ctx != sctx || g.active > 0 {
+			g.mu.Unlock()
+			return
+		}
+		g.dropLocked()
+	})
 }
 
 // filesCtx is the context of a yes that covers the terminal and the files, or nil.
@@ -268,6 +295,35 @@ func (g *qsGate) access(ctx context.Context, params json.RawMessage, _ bool) (an
 	return answer(true)
 }
 
+// release hears what became of the operator's side of the Assistant that carried this mark. A newer Assistant is left alone.
+func (g *qsGate) release(_ context.Context, params json.RawMessage, _ bool) (any, error) {
+	var p struct {
+		Operator *QSOperator `json:"operator"`
+		Conn     string      `json:"conn"`
+		AfterMS  int         `json:"after_ms"`
+		Moved    bool        `json:"moved"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.Operator == nil || p.Conn == "" {
+		return nil, errNotAllowed
+	}
+	g.mu.Lock()
+	if g.op == nil || g.op.ID != p.Operator.ID || g.conn != p.Conn {
+		g.mu.Unlock()
+		return map[string]bool{"released": false}, nil
+	}
+	after := time.Duration(p.AfterMS) * time.Millisecond
+	if after <= 0 { // closed by the operator
+		g.dropLocked()
+		return map[string]bool{"released": true}, nil
+	}
+	defer g.mu.Unlock()
+	g.after, g.moved = min(after, g.o.Grace), p.Moved
+	if g.active == 0 {
+		g.expireLocked(g.ctx, g.after)
+	}
+	return map[string]bool{"released": true}, nil
+}
+
 // guardInput hands the input of the operator on. While the person is asked about the terminal and the files, only the releases
 // of buttons and keys pass: otherwise the operator, who moves the mouse of this computer, could answer the question.
 func (g *qsGate) guardInput(ctx context.Context, src <-chan []byte) <-chan []byte {
@@ -318,6 +374,8 @@ func (g *qsGate) assistant(inner StreamFunc) StreamFunc {
 	return func(ctx context.Context, params json.RawMessage, sio *StreamIO) error {
 		var p struct {
 			Operator *QSOperator `json:"operator"`
+			Conn     string      `json:"conn"`
+			Resume   string      `json:"resume"`
 		}
 		if err := json.Unmarshal(params, &p); err != nil || p.Operator == nil || p.Operator.ID == 0 {
 			return errNotAllowed
@@ -330,11 +388,16 @@ func (g *qsGate) assistant(inner StreamFunc) StreamFunc {
 				_ = sio.Out(b)
 			}
 		}
-		sctx, leave, err := g.enter(ctx, *p.Operator, func() { consent(assist.ConsentWaiting) })
+		sctx, leave, err := g.enter(ctx, *p.Operator, p.Resume, func() { consent(assist.ConsentWaiting) })
 		if err != nil {
 			return err
 		}
 		defer leave()
+		g.mu.Lock()
+		if g.ctx == sctx {
+			g.conn = p.Conn
+		}
+		g.mu.Unlock()
 		consent(assist.ConsentGranted)
 		run, cancel := context.WithCancel(ctx)
 		defer cancel()
@@ -446,6 +509,7 @@ func (g *qsGate) registry() *Registry {
 			return fn(ctx, params, sio)
 		}
 	}
+	r.cmds[qsReleaseCmd] = g.release
 	if g.o.FilesTerminal {
 		r.cmds[qsAccessCmd] = g.access
 	}

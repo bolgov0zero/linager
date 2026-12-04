@@ -80,7 +80,7 @@ actor FakeAPI: LinagerAPI {
     }
 
     func openTerminal(serverID: String, cols: Int, rows: Int, user: String?) async throws -> TerminalConnection { throw LinagerError.agentOffline }
-    func openAssistant(serverID: String, session: String) async throws -> AssistantConnection { throw LinagerError.agentOffline }
+    func openAssistant(serverID: String, session: String, resume: String) async throws -> AssistantConnection { throw LinagerError.agentOffline }
     func openDesktop(serverID: String, params: RdpParams, engine: RdpEngine) async throws -> RdpConnection { throw LinagerError.agentOffline }
     func serverDetail(serverID: String) async throws -> ServerDetail { throw LinagerError.agentOffline }
     func history(serverID: String, period: HistoryPeriod) async throws -> History { throw LinagerError.agentOffline }

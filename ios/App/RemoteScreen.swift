@@ -109,8 +109,9 @@ private struct RemoteScreenBody: View {
                 remote.configureRdp(RdpBackend(open: { try await model.openDesktop(serverID: id, params: rdp, engine: RustRdpEngine()) }))
                 return
             }
+            let resume = UUID().uuidString // the mark of this screen (see AssistantConnection.beats)
             remote.configure(AssistBackend(
-                open: { [session] in try await model.openAssistant(serverID: id, session: session) },
+                open: { [session] in try await model.openAssistant(serverID: id, session: session, resume: resume) },
                 settings: { try await model.assistantSettings(serverID: id) },
                 setSettings: { try await model.setAssistantSettings(serverID: id, $0) }))
         }

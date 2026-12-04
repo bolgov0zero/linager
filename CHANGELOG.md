@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.4
+
+- Change (Quick Support): **closing the Assistant ends the connection at once**: the person's panel goes, the terminal and the files close, and the next connection is asked about again (before it stayed for 30 seconds). Moving the Assistant to a window of its own asks nothing.
+- New (Quick Support): **a lost connection has 10 seconds to come back without a question**, and only from the same window: the desktop and iPhone applications connect by themselves. The server checks that the operator is still there, so that a silent loss of the network is noticed. Download `Linager_QS.exe` again: older programs keep their 30 seconds.
+- Not checked live yet: a real loss of the network, the program on a real Windows computer, an iPhone.
+
 ## 1.12.3
 
 - Fix (desktop application, macOS): over a full screen Assistant of a Quick Support computer **the terminal and the files no longer open on the full screen**: their window waits for the answer of the person and is opened while the Assistant is in focus.

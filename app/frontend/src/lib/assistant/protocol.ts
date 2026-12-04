@@ -14,6 +14,8 @@ export const MSG_TYPED = 7;
 /** A computer of Quick Support asks its person to allow the connection ('waiting'), or was answered ('granted'). */
 export const MSG_CONSENT = 9;
 export const MSG_PEERS = 8;
+/** The server is still there; sent to the Assistant of a Quick Support computer every few seconds. */
+export const MSG_BEAT = 10;
 /** Browser to server. */
 export const MSG_INPUT = 16;
 export const MSG_CLIP_SET = 18;
@@ -28,6 +30,13 @@ export const CLIP_MAX = 1024 * 1024;
 
 /** WebSocket close code of the panel when the session is already open in another Assistant window. */
 export const ASSIST_LIMIT_CODE = 4031;
+/** The close code of a connection that moves to another window: a computer of Quick Support keeps what its person allowed. */
+export const ASSIST_MOVED_CODE = 4032;
+/** The close code of a connection given up because the server fell silent: it counts as lost, not as closed by the person. */
+export const ASSIST_LOST_CODE = 4033;
+/** How long a lost Assistant of a Quick Support computer has to come back without a new question, and how long a silence means lost. */
+export const RESUME_MS = 10_000;
+export const SILENT_MS = 9_000;
 
 /** A monitor of the computer; the list has the primary one first. */
 export interface Monitor { x: number; y: number; w: number; h: number; primary: boolean }

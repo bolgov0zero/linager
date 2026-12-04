@@ -28,7 +28,7 @@
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import {
-    ASSIST_LIMIT_CODE,
+    ASSIST_LIMIT_CODE, ASSIST_LOST_CODE, ASSIST_MOVED_CODE, MSG_BEAT, RESUME_MS, SILENT_MS,
     MSG_CLIP,
     MSG_TYPED,
     MSG_WAKING,
@@ -124,6 +124,45 @@
 
   // ---- the connection ----
 
+  // A computer of Quick Support (its server sends beats): a connection that is lost, not closed, comes back by itself for ten
+  // seconds, and the mark of this window spares the person at the computer a new question.
+  const resume = crypto.randomUUID();
+  let beating = false;
+  let heard = 0;
+  let lostAt = 0; // when the connection was lost; 0: it is not coming back
+  /** Connects again in a moment when there is still time to come back without a question. */
+  function comeBack(mine: number): boolean {
+    // a computer that slept learns of the loss long after it: no try then, it would only put a question on the other screen
+    if (!lostAt && Date.now() - heard > SILENT_MS + 3000) return false;
+    lostAt ||= Date.now();
+    if (Date.now() - lostAt >= RESUME_MS) {
+      lostAt = 0;
+      return false;
+    }
+    quiet = true;
+    setTimeout(() => {
+      if (mine === generation && phase === 'closed') connect();
+    }, 1500);
+    return true;
+  }
+  /** The server fell silent, or a try to come back hangs: looked at once a second. */
+  function listen(): void {
+    const silent = beating && phase === 'open' && Date.now() - heard > SILENT_MS;
+    const late = lostAt !== 0 && phase === 'connecting' && !asking && Date.now() - lostAt >= RESUME_MS;
+    const ws = socket;
+    if (!ws || (!silent && !late)) return;
+    ws.onmessage = ws.onclose = null;
+    socket = null;
+    ws.close(ASSIST_LOST_CODE);
+    releaseAll(false);
+    if (!comeBack(generation)) quiet = false;
+    end(t('assist.lost'));
+  }
+  $effect(() => {
+    const timer = setInterval(listen, 1000);
+    return () => clearInterval(timer);
+  });
+
   function connect(): void {
     shutdown();
     const mine = ++generation;
@@ -136,7 +175,9 @@
       size = { w: 0, h: 0 };
     }
     phase = 'connecting';
-    const ws = new WebSocket(assistantSocketUrl(serverId, session, watch));
+    beating = false;
+    heard = Date.now();
+    const ws = new WebSocket(assistantSocketUrl(serverId, session, watch, resume));
     ws.binaryType = 'arraybuffer';
     socket = ws;
     ws.onopen = () => {
@@ -146,6 +187,11 @@
     ws.onmessage = (ev) => {
       if (mine !== generation || !(ev.data instanceof ArrayBuffer)) return;
       const data = new Uint8Array(ev.data);
+      heard = Date.now();
+      if (data[0] === MSG_BEAT) {
+        beating = true;
+        return;
+      }
       // one chain: a frame is drawn completely before the next one is looked at
       queue = queue.then(() => handle(mine, data)).catch(() => undefined);
     };
@@ -158,11 +204,19 @@
         // The screen was the sign-in and the connection ended: the person has signed in, and the session of the computer is
         // another one now (or is being built). Connect again, patiently: a desktop takes some seconds to come.
         const afterSignIn = !neverOpened && ev.code !== ASSIST_LIMIT_CODE && signedInLately() && autoReconnect(mine, true);
-        const again = afterSignIn || (neverOpened && ev.code !== ASSIST_LIMIT_CODE && Date.now() < autoUntil && autoReconnect(mine, autoPatient));
+        let again = afterSignIn || (neverOpened && ev.code !== ASSIST_LIMIT_CODE && Date.now() < autoUntil && autoReconnect(mine, autoPatient));
+        // lost, not closed: the server ends a connection it means to end with a normal close
+        if (!again && ev.code !== ASSIST_LIMIT_CODE && ((beating && ev.code !== 1000) || (lostAt !== 0 && neverOpened))) again = comeBack(mine);
         if (!again) quiet = false;
         end(ev.code === ASSIST_LIMIT_CODE ? t('assist.limit') : ev.code === 1000 ? t('assist.ended') : t('assist.lost'));
       }
     };
+  }
+
+  let moving = false;
+  /** The Assistant is about to go to another window: the close of this one must not count as the operator leaving. */
+  export function handOver(): void {
+    moving = true;
   }
 
   /** Closes the socket without a word; what a message handler still has in the air is dropped. */
@@ -175,7 +229,7 @@
     if (ws) {
       ws.onmessage = ws.onclose = null;
       try {
-        ws.close(1000);
+        ws.close(moving ? ASSIST_MOVED_CODE : 1000);
       } catch {
         // already closed
       }
@@ -252,6 +306,7 @@
         phase = 'open';
         quiet = false;
         waking = false;
+        lostAt = 0;
         return;
       }
       case MSG_CONSENT:
@@ -289,6 +344,7 @@
         // what the person at a computer of Quick Support decided is not undone by connecting again
         const refused = QS_REASONS[e?.reason ?? ''];
         if (refused) {
+          lostAt = 0;
           quiet = false;
           autoUntil = 0;
           signInSeen = 0;
@@ -572,11 +628,13 @@
   }
 
   export function disconnect(): void {
+    lostAt = 0;
     shutdown();
     end(t('assist.disconnected'));
   }
 
   export function reconnect(): void {
+    lostAt = 0;
     quiet = false;
     connect();
     focus();

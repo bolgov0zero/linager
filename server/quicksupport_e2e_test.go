@@ -53,6 +53,7 @@ func (p *qsPerson) Session(op *agent.QSOperator) {
 	defer p.mu.Unlock()
 	p.now = op
 }
+func (p *qsPerson) questions() int             { p.mu.Lock(); defer p.mu.Unlock(); return len(p.asked) }
 func (p *qsPerson) current() *agent.QSOperator { p.mu.Lock(); defer p.mu.Unlock(); return p.now }
 func (p *qsPerson) set(allow bool)             { p.mu.Lock(); p.allow = allow; p.mu.Unlock() }
 
@@ -76,12 +77,15 @@ func qsList(c *apiClient) []qsRow {
 }
 
 // openQS opens the Assistant of a computer and returns the socket with the first frames: "waiting", then "granted" or the end.
-func openQS(t *testing.T, c *apiClient, id string) (*websocket.Conn, []string) {
+func openQS(t *testing.T, c *apiClient, id string, resume ...string) (*websocket.Conn, []string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	h := http.Header{}
 	u := c.base + "/api/servers/" + id + "/assistant?session=console"
+	if len(resume) > 0 {
+		u += "&resume=" + resume[0]
+	}
 	req, _ := http.NewRequest("GET", u, nil)
 	for _, ck := range c.hc.Jar.Cookies(req.URL) {
 		h.Add("Cookie", ck.String())
@@ -116,6 +120,9 @@ func openQS(t *testing.T, c *apiClient, id string) (*websocket.Conn, []string) {
 func TestQuickSupport(t *testing.T) {
 	server.SetQuickSupportProgram(func() ([]byte, error) { return []byte("MZ-program"), nil })
 	t.Cleanup(func() { server.SetQuickSupportProgram(nil) })
+	const window = 1500 * time.Millisecond
+	server.SetQuickSupportDropWindow(window)
+	t.Cleanup(func() { server.SetQuickSupportDropWindow(0) })
 	base, db := startAccountsServer(t)
 	admin := mustLogin(t, base, "admin", "a-long-test-password")
 
@@ -387,7 +394,66 @@ func TestQuickSupport(t *testing.T) {
 	if person.fileQuestions() != asked {
 		t.Error("the person was asked about files that are switched off")
 	}
-	_ = ws3.CloseNow()
+	// the Assistant goes to another window: the yes stays, and the new one opens without a question
+	questions := person.questions()
+	_ = ws3.Close(4032, "")
+	time.Sleep(300 * time.Millisecond)
+	if person.current() == nil {
+		t.Fatal("moving to another window ended the connection")
+	}
+	ws4, seen := openQS(t, admin, plain.ID, "window-two-aaaa")
+	if len(seen) != 1 || seen[0] != assist.ConsentGranted || person.questions() != questions {
+		t.Fatalf("the moved Assistant was asked about: %v, %d new questions", seen, person.questions()-questions)
+	}
+	// the operator closes it: the panel goes at once (the grace of this program is 30 seconds), and the next one is asked about
+	_ = ws4.Close(websocket.StatusNormalClosure, "")
+	waitFor(t, "the connection ended with the Assistant", func() bool { return person.current() == nil })
+	if c := admin.do("GET", "/api/servers/"+plain.ID+"/processes", nil, nil); c != http.StatusForbidden {
+		t.Errorf("the task manager after the Assistant was closed: %d, want 403", c)
+	}
+	ws5, seen := openQS(t, admin, plain.ID, "window-three-aaa")
+	if len(seen) != 2 || person.questions() != questions+1 {
+		t.Fatalf("opening again asks again: %v", seen)
+	}
+	// lost (no close at all): the same window comes back without a question
+	_ = ws5.CloseNow()
+	time.Sleep(300 * time.Millisecond)
+	if person.current() == nil {
+		t.Fatal("a lost connection ended at once")
+	}
+	ws6, seen := openQS(t, admin, plain.ID, "window-three-aaa")
+	if len(seen) != 1 || person.questions() != questions+1 {
+		t.Fatalf("the lost window was asked about: %v", seen)
+	}
+	// it may come back before the server has noticed that it was lost: it takes its own place
+	drain := func(ws *websocket.Conn) {
+		go func() {
+			for {
+				if _, _, err := ws.Read(context.Background()); err != nil {
+					return
+				}
+			}
+		}()
+	}
+	drain(ws6)
+	ws7, seen := openQS(t, admin, plain.ID, "window-three-aaa")
+	if len(seen) != 1 || seen[0] != assist.ConsentGranted || person.questions() != questions+1 {
+		t.Fatalf("the window that came back first: %v", seen)
+	}
+	// another window of the same operator is asked about, even within the window of time
+	_ = ws7.CloseNow()
+	time.Sleep(300 * time.Millisecond)
+	ws8, seen := openQS(t, admin, plain.ID, "window-four-aaaa")
+	if len(seen) != 2 || person.questions() != questions+2 {
+		t.Fatalf("another window was not asked about: %v", seen)
+	}
+	// and a window that does not come back is let go
+	started := time.Now()
+	_ = ws8.CloseNow()
+	waitFor(t, "the lost connection let go", func() bool { return person.current() == nil })
+	if d := time.Since(started); d < window/2 {
+		t.Errorf("let go after %v, before the time to come back", d)
+	}
 	// watching is not offered on these computers
 	if c := admin.do("GET", "/api/servers/"+plain.ID+"/assistant?session=console&mode=watch", nil, nil); c != 404 {
 		t.Errorf("watching a Quick Support computer: %d, want 404", c)

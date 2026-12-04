@@ -59,6 +59,8 @@ type QSComputer struct {
 	holds    int       // open Assistants of the holder
 	holdTill time.Time // the end of the grace after the last one closed
 	granted  int64     // the operator the person allowed the terminal and the files to
+	resume   string    // the mark of the window of the holder; empty after a move to another window
+	asst     *qsAssistant
 }
 
 // asServer is the computer as the handlers of a server see it.
@@ -124,7 +126,7 @@ func (h *Hub) addQS(q *QSComputer) bool {
 			return false
 		}
 	} else {
-		q.settings, q.holder, q.holds, q.holdTill = old.settings, old.holder, old.holds, old.holdTill
+		q.settings, q.holder, q.holds, q.holdTill, q.resume = old.settings, old.holder, old.holds, old.holdTill, old.resume
 	}
 	h.qs[q.ID], h.conns[q.ID] = q, q.c
 	h.mu.Unlock()
@@ -489,14 +491,16 @@ func (a *Admin) recheckQS() {
 }
 
 // qsHoldStart gives the files and the terminal of a computer to the operator who opens its Assistant.
-func (a *Admin) qsHoldStart(id string, userID int64) {
+func (a *Admin) qsHoldStart(id string, userID int64, resume string) {
 	a.Hub.mu.Lock()
 	defer a.Hub.mu.Unlock()
 	if c := a.Hub.qs[id]; c != nil {
-		// another operator, or the same one after the grace: the program has forgotten its yes, so has the server
-		if c.holder != userID || c.holds == 0 && !time.Now().Before(c.holdTill) {
+		// another operator, another window of the same one, or the same after the grace: the program has forgotten its yes, so
+		// has the server
+		if c.holder != userID || c.holds == 0 && (!time.Now().Before(c.holdTill) || c.resume != "" && c.resume != resume) {
 			c.holder, c.holds, c.granted = userID, 0, 0
 		}
+		c.resume = resume
 		c.holds++
 		if a.Live != nil {
 			a.Live.Publish("quicksupport", map[string]any{})
@@ -504,13 +508,17 @@ func (a *Admin) qsHoldStart(id string, userID int64) {
 	}
 }
 
-// qsHoldEnd closes one Assistant of the holder. cut: the person at the computer refused or ended it, there is no grace.
-func (a *Admin) qsHoldEnd(id string, userID int64, cut bool) {
+// qsHoldEnd closes one Assistant of the holder. cut: it was refused or ended, there is no grace; otherwise the holder keeps the
+// computer for stay. moved: the next window of the holder takes it over.
+func (a *Admin) qsHoldEnd(id string, userID int64, cut, moved bool, stay time.Duration) {
 	a.Hub.mu.Lock()
 	c := a.Hub.qs[id]
 	if c != nil && c.holder == userID {
 		c.holds = max(c.holds-1, 0)
-		c.holdTill = time.Now().Add(qsHoldGrace)
+		c.holdTill = time.Now().Add(stay)
+		if moved {
+			c.resume = ""
+		}
 		if cut {
 			c.holder, c.holds, c.holdTill, c.granted = 0, 0, time.Time{}, 0
 		}

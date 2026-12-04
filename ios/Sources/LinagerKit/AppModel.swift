@@ -472,10 +472,10 @@ public final class AppModel {
     /// The right "Quick Support" (an administrator has it).
     public var canUseQuickSupport: Bool { session?.can(UserAccess.quickSupportModule) ?? false }
 
-    public func openAssistant(serverID: String, session: String = "console") async throws -> AssistantConnection {
+    public func openAssistant(serverID: String, session: String = "console", resume: String = "") async throws -> AssistantConnection {
         guard let client else { throw LinagerError.unauthorized }
         do {
-            return try await client.openAssistant(serverID: serverID, session: session)
+            return try await client.openAssistant(serverID: serverID, session: session, resume: resume)
         } catch let e as LinagerError {
             switch e {
             case .unauthorized, .pinMismatch, .approvalPending, .deviceDenied: handle(e)

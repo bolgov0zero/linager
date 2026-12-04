@@ -14,6 +14,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/bolgov0zero/linager/internal/assist"
+	"github.com/bolgov0zero/linager/internal/protocol"
 	"github.com/bolgov0zero/linager/server/store"
 )
 
@@ -261,12 +262,31 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	if qs != nil {
 		session, place = "console", "quicksupport"
 	}
-	me := a.assistJoin(s.ID, place, u.Login, limit, withNotice(a.DB.UserName(r.Context(), u.ID), u.NotifyConnect, watch))
+	// the mark of the window of the operator: a computer of Quick Support lets the same window back without a question
+	resume := r.URL.Query().Get("resume")
+	beats := qs != nil && qsResumeRe.MatchString(resume)
+	if qs != nil && !beats {
+		resume = protocol.NewID() // an application that gives none is a new window every time
+	}
+	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	defer cancel()
+	join := func() *assistPeer {
+		return a.assistJoin(s.ID, place, u.Login, limit, withNotice(a.DB.UserName(r.Context(), u.ID), u.NotifyConnect, watch))
+	}
+	me := join()
+	if me == nil && qs != nil && a.qsReplace(qs.ID, u.ID, resume) {
+		me = join()
+	}
 	if me == nil {
 		if ws, err := websocket.Accept(w, r, nil); err == nil {
 			_ = ws.Close(assistLimitCode, "this session is already open in the Assistant")
 		}
 		return
+	}
+	var open *qsAssistant
+	if qs != nil {
+		open = &qsAssistant{user: u.ID, resume: resume, cancel: cancel, done: make(chan struct{})}
+		defer a.qsOpened(qs.ID, open)() // runs after the place is left
 	}
 	defer a.assistLeave(s.ID, place, me)
 	ws, err := websocket.Accept(w, r, nil) // same-origin check is on by default
@@ -275,19 +295,27 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	}
 	defer func() { _ = ws.CloseNow() }()
 	ws.SetReadLimit(assist.MaxClipFrame + 16) // a clipboard text is the largest thing that comes up
-	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
-	defer cancel()
 	mode := "assistant"
 	if watch {
 		mode = "assistant_view"
 	}
 	params := map[string]any{"session": session}
 	denied := false
+	mark := ""
+	var peer atomic.Int32 // how the operator's side ended: qsPeerClosed until something else is seen
 	if qs != nil {
 		// the person at the computer is told who asks, and the files and the terminal belong to this operator from now on
 		params["operator"] = map[string]any{"id": u.ID, "name": me.name}
-		a.qsHoldStart(qs.ID, u.ID)
-		defer func() { a.qsHoldEnd(qs.ID, u.ID, denied) }()
+		mark = protocol.NewID()
+		params["conn"], params["resume"] = mark, resume
+		a.qsHoldStart(qs.ID, u.ID, resume)
+		defer func() {
+			stay := qsHoldGrace
+			if peer.Load() != qsPeerClosed {
+				stay = qsDropWindow
+			}
+			a.qsHoldEnd(qs.ID, u.ID, denied, peer.Load() == qsPeerMoved, stay)
+		}()
 	}
 	defer a.hold(r, u, cancel, a.mayOpen(r, u.ID, s.ID, mode))()
 	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant", params)
@@ -313,6 +341,9 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		for {
 			typ, b, err := ws.Read(ctx)
 			if err != nil {
+				if ctx.Err() == nil { // not a connection the server itself cut
+					peer.Store(qsPeerEnd(err))
+				}
 				return
 			}
 			if typ != websocket.MessageBinary || len(b) < 1 {
@@ -363,6 +394,15 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		}
 	}()
 
+	var beat <-chan time.Time // nil: never
+	if qs != nil {
+		go qsPing(ctx, ws, &peer, cancel)
+		if beats {
+			t := time.NewTicker(qsBeatEvery)
+			defer t.Stop()
+			beat = t.C
+		}
+	}
 	var re assist.Reassembler
 	forward := func(chunk []byte) error {
 		frames, err := re.Push(chunk)
@@ -375,6 +415,7 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		return err
 	}
 	var loopErr error
+	byProgram := false // the computer ended the stream; otherwise the side of the operator did
 loop:
 	for {
 		select {
@@ -383,6 +424,7 @@ loop:
 				break loop
 			}
 		case <-sh.Done():
+			byProgram = true
 			for { // what is already queued is still sent
 				select {
 				case b := <-sh.Data:
@@ -401,12 +443,37 @@ loop:
 			if isWindowsOS(s.OS) && qs == nil { // the person at the computer is told who is connected (an empty list takes the notice away)
 				_ = sendAssistJSON(ctx, sh, assist.TypeNotice, a.assistNotice(s.ID, place))
 			}
+		case <-beat:
+			if loopErr = ws.Write(ctx, websocket.MessageBinary, []byte{assist.TypeBeat}); loopErr != nil {
+				break loop
+			}
 		case <-ctx.Done():
 			break loop
 		}
 	}
+	if loopErr != nil && !byProgram { // the operator's side could not be written to
+		peer.CompareAndSwap(qsPeerClosed, qsPeerDropped)
+	}
 	reason := sh.Reason()
 	denied = reason == assist.ReasonDenied || reason == assist.ReasonDisconnected || reason == assist.ReasonRevoked
+	if qs != nil && !byProgram && !open.replaced.Load() {
+		// tell the computer what became of the operator: closed ends the yes of the person at once, and with it the files and
+		// the terminal; lost or moved leaves it a few seconds
+		how := peer.Load()
+		after := time.Duration(0)
+		if how != qsPeerClosed {
+			after = qsDropWindow
+		} else {
+			denied = true
+		}
+		rctx, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, err := a.Hub.Call(rctx, s.ID, "qs", "release", map[string]any{"operator": map[string]any{"id": u.ID, "name": me.name}, "conn": mark,
+			"after_ms": after.Milliseconds(), "moved": how == qsPeerMoved}, false, 5*time.Second)
+		done()
+		if err != nil {
+			a.Log.Debug("quick support release", "err", err) // a program of an earlier version does not know it
+		}
+	}
 	result := "ok"
 	if reason != "" || (loopErr != nil && !errors.Is(loopErr, context.Canceled)) {
 		result = "failed"

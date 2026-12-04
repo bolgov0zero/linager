@@ -854,11 +854,12 @@ export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: num
 export interface AssistSas { policy: number; enabled: boolean }
 
 /** The WebSocket of the Assistant: `session` is 'console' or the number of a Windows session. Binary frames both ways. */
-export function assistantSocketUrl(id: string, session: string, watch = false): string {
+export function assistantSocketUrl(id: string, session: string, watch = false, resume = ''): string {
   const url = new URL(`api/servers/${enc(id)}/assistant`, location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('session', session);
   if (watch) url.searchParams.set('mode', 'watch');
+  if (resume) url.searchParams.set('resume', resume); // the mark of this window: Quick Support lets it back without a question
   return url.toString();
 }
 

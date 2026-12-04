@@ -20,7 +20,7 @@ public protocol LinagerAPI: Sendable {
     /// Opens a shell on a server (the terminal). It fails when the agent is offline, when the account has no right, or when there is no session.
     func openTerminal(serverID: String, cols: Int, rows: Int, user: String?) async throws -> TerminalConnection
     /// Opens the Assistant of a computer: its screen as tiles, the input to it. `session` is "console" or the number of a Windows session.
-    func openAssistant(serverID: String, session: String) async throws -> AssistantConnection
+    func openAssistant(serverID: String, session: String, resume: String) async throws -> AssistantConnection
     /// Opens the remote desktop (RDP) of a Windows computer through the RDP core `engine`; the core signs in with `params` inside the connection.
     func openDesktop(serverID: String, params: RdpParams, engine: RdpEngine) async throws -> RdpConnection
     /// The page of a server: the host, the last measurement, the modules.
@@ -323,10 +323,13 @@ public actor LinagerClient: LinagerAPI {
         return connection
     }
 
-    public func openAssistant(serverID: String, session: String = "console") async throws -> AssistantConnection {
+    public func openAssistant(serverID: String, session: String = "console", resume: String = "") async throws -> AssistantConnection {
         // "console" or the number of a Windows session, as the server accepts
         guard session.range(of: #"^(console|[0-9]{1,6})$"#, options: .regularExpression) != nil else { throw LinagerError.server(status: 400, message: "invalid session") }
-        let task = try await openSocket(path: "api/servers/\(try Self.escaped(serverID))/assistant", query: [URLQueryItem(name: "session", value: session)])
+        // `resume` is the mark of the screen: a computer of Quick Support lets the same one back without a question
+        var query = [URLQueryItem(name: "session", value: session)]
+        if !resume.isEmpty { query.append(URLQueryItem(name: "resume", value: resume)) }
+        let task = try await openSocket(path: "api/servers/\(try Self.escaped(serverID))/assistant", query: query)
         let connection = AssistantConnection(task: task, owner: self)
         connection.start()
         return connection

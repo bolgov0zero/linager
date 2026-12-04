@@ -27,6 +27,7 @@ const (
 	TypeTyped    byte = 7  // JSON Typed: the answer to TypeType (it was typed, or why it was refused)
 	TypePeers    byte = 8  // JSON Peers: who else has this session open (made by the panel, never by the agent)
 	TypeConsent  byte = 9  // JSON Consent: a Quick Support computer asks its person to allow the connection, or was answered
+	TypeBeat     byte = 10 // no payload, from the panel: it is still there (Quick Support, so that a silent loss of the network is noticed)
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer

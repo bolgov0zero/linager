@@ -56,7 +56,7 @@ func TestQSGate(t *testing.T) {
 	ctx := context.Background()
 	enter := func(id int64) (context.Context, func()) {
 		t.Helper()
-		sctx, leave, err := g.enter(ctx, QSOperator{ID: id, Name: "a"}, func() {})
+		sctx, leave, err := g.enter(ctx, QSOperator{ID: id, Name: "a"}, "", func() {})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +69,7 @@ func TestQSGate(t *testing.T) {
 	if ui.count() != 1 || g.allowedCtx() == nil {
 		t.Fatalf("after the yes: %d questions", ui.count())
 	}
-	if _, _, err := g.enter(ctx, QSOperator{ID: 2}, func() {}); !errors.Is(err, errBusy) {
+	if _, _, err := g.enter(ctx, QSOperator{ID: 2}, "", func() {}); !errors.Is(err, errBusy) {
 		t.Fatalf("a second operator: %v", err)
 	}
 	leave()
@@ -87,7 +87,7 @@ func TestQSGate(t *testing.T) {
 		t.Fatal("allowed after the grace")
 	}
 	ui.allow = false
-	if _, _, err := g.enter(ctx, QSOperator{ID: 1}, func() {}); err == nil {
+	if _, _, err := g.enter(ctx, QSOperator{ID: 1}, "", func() {}); err == nil {
 		t.Fatal("a refusal must refuse")
 	}
 	// the commands and the streams of the registry follow the yes
@@ -139,7 +139,7 @@ func TestQSFilesAccess(t *testing.T) {
 	if _, err := ask(1); !errors.Is(err, errNotAllowed) || ui.fileCount() != 0 {
 		t.Fatalf("asked before the connection: %v", err)
 	}
-	_, leave, err := g.enter(ctx, QSOperator{ID: 1, Name: "a"}, func() {})
+	_, leave, err := g.enter(ctx, QSOperator{ID: 1, Name: "a"}, "", func() {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +220,83 @@ func TestQSInputWhileAsking(t *testing.T) {
 	want := []assist.Input{{T: assist.InMove, X: 1}, {T: assist.InBtn}, {T: assist.InKey, Sc: 29}, {T: assist.InBtn, Down: true}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("passed: %+v", got)
+	}
+}
+
+// The operator closed the Assistant: the yes ends at once, with no grace, unless a newer Assistant holds it already.
+func TestQSRelease(t *testing.T) {
+	ui := &testQSUI{allow: true}
+	g := &qsGate{o: QSOptions{UI: ui, AskTimeout: time.Second, Grace: time.Minute}}
+	ctx := context.Background()
+	sctx, leave, err := g.enter(ctx, QSOperator{ID: 1, Name: "a"}, "", func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.conn = "second"
+	release := g.registry().cmds[qsReleaseCmd]
+	for _, params := range []string{`{"operator":{"id":1},"conn":"first"}`, `{"operator":{"id":2},"conn":"second"}`} {
+		if _, err := release(ctx, json.RawMessage(params), false); err != nil || g.allowedCtx() == nil {
+			t.Fatalf("%s ended the yes: %v", params, err)
+		}
+	}
+	if _, err := release(ctx, json.RawMessage(`{"operator":{"id":1},"conn":"second"}`), false); err != nil {
+		t.Fatal(err)
+	}
+	if g.allowedCtx() != nil || sctx.Err() == nil {
+		t.Fatal("the yes stayed")
+	}
+	leave()
+	ui.mu.Lock()
+	defer ui.mu.Unlock()
+	if ui.now != nil {
+		t.Fatal("the panel stayed")
+	}
+}
+
+// The operator was lost: for the seconds the server names only the same window comes back without a question. Moved: the next
+// window of the operator does.
+func TestQSResume(t *testing.T) {
+	ui := &testQSUI{allow: true}
+	g := &qsGate{o: QSOptions{UI: ui, AskTimeout: time.Second, Grace: time.Minute}}
+	ctx := context.Background()
+	release := g.registry().cmds[qsReleaseCmd]
+	op := QSOperator{ID: 1, Name: "a"}
+	open := func(resume string) func() {
+		t.Helper()
+		_, leave, err := g.enter(ctx, op, resume, func() {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.conn = "c"
+		return leave
+	}
+	lose := func(leave func(), afterMS int, moved bool) {
+		t.Helper()
+		params := `{"operator":{"id":1},"conn":"c","after_ms":` + strconv.Itoa(afterMS) + `,"moved":` + strconv.FormatBool(moved) + `}`
+		if _, err := release(ctx, json.RawMessage(params), false); err != nil {
+			t.Fatal(err)
+		}
+		leave()
+	}
+	lose(open("one"), 200, false)
+	leave := open("one") // the same window, in time
+	if ui.count() != 1 {
+		t.Fatalf("the same window was asked about: %d", ui.count())
+	}
+	lose(leave, 200, false)
+	leave = open("two") // another window of the same operator
+	if ui.count() != 2 {
+		t.Fatalf("another window was not asked about: %d", ui.count())
+	}
+	lose(leave, 200, true)
+	leave = open("three") // the window the Assistant was moved to
+	if ui.count() != 2 {
+		t.Fatalf("the moved Assistant was asked about: %d", ui.count())
+	}
+	lose(leave, 50, false)
+	time.Sleep(150 * time.Millisecond)
+	if g.allowedCtx() != nil {
+		t.Fatal("the yes outlived the window")
 	}
 }
 

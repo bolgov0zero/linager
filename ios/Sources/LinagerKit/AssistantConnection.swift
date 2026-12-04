@@ -14,6 +14,16 @@ public final class AssistantConnection: @unchecked Sendable {
     private let lock = NSLock()
     private var ended = false
     private var reader: Task<Void, Never>?
+    private var watcher: Task<Void, Never>?
+    private var heard = Date()
+    private var beating = false
+    /// The server sends beats: the computer is of Quick Support, and a lost connection may come back by itself.
+    public var beats: Bool { lock.withLock { beating } }
+    /// How long ago the server was heard the last time.
+    public var silentFor: TimeInterval { lock.withLock { Date().timeIntervalSince(heard) } }
+    /// A silence this long of a server that sends beats means the connection is lost.
+    static let silence: TimeInterval = 9
+    static let beatFrame: UInt8 = 10
     /// What the connection belongs to (the client, whose session it runs in): the session is cancelled when the client goes.
     private let owner: AnyObject
 
@@ -73,6 +83,7 @@ public final class AssistantConnection: @unchecked Sendable {
     /// Closes the Assistant from this side.
     public func close() {
         reader?.cancel()
+        watcher?.cancel()
         task.cancel(with: .normalClosure, reason: nil)
         finish(nil)
     }
@@ -84,6 +95,13 @@ public final class AssistantConnection: @unchecked Sendable {
             while !Task.isCancelled {
                 switch try await task.receive() {
                 case .data(let d):
+                    let beat = d.first == Self.beatFrame
+                    let first = lock.withLock {
+                        heard = Date()
+                        defer { beating = beating || beat }
+                        return beat && !beating
+                    }
+                    if first { watch() }
                     guard let e = AssistProtocol.event(from: d) else { continue }
                     continuation.yield(e)
                     if case .end = e {
@@ -107,12 +125,29 @@ public final class AssistantConnection: @unchecked Sendable {
         }
     }
 
+    /// Gives the connection up when the server falls silent. It is not closed normally: the server counts it as lost.
+    private func watch() {
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                if lock.withLock({ Date().timeIntervalSince(heard) }) > Self.silence {
+                    reader?.cancel()
+                    task.cancel(with: .protocolError, reason: nil)
+                    finish(.closed(reason: "", code: 0))
+                    return
+                }
+            }
+        }
+    }
+
     private func finish(_ last: AssistantEvent?) {
         let first: Bool = lock.withLock {
             defer { ended = true }
             return !ended
         }
         guard first else { return }
+        watcher?.cancel()
         if let last { continuation.yield(last) }
         continuation.finish()
     }

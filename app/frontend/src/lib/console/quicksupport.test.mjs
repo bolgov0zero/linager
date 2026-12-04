@@ -37,6 +37,23 @@ test('over a full screen the window of the terminal or the files opens only whil
   assert.match(pane, /native\.fullscreenGet\(\)[\s\S]*qsApi\.access\(serverId\)[\s\S]*if \(overFullScreen\) await focused\(\);\s*if \(!gone\) await native\.openWindow\(what/);
 });
 
+test('moving the Assistant to a window is told apart from closing it', () => {
+  assert.match(read('../assistant/AssistantPane.svelte'), /screen\?\.handOver\(\); onwindow\(\);/);
+  assert.match(read('../assistant/AssistantSession.svelte'), /ws\.close\(moving \? ASSIST_MOVED_CODE : 1000\)/);
+  assert.match(read('../assistant/protocol.ts'), /ASSIST_MOVED_CODE = 4032/);
+});
+
+test('a lost connection to a Quick Support computer comes back by itself with the mark of its window', () => {
+  const session = read('../assistant/AssistantSession.svelte');
+  assert.match(session, /const resume = crypto\.randomUUID\(\)/);
+  assert.match(session, /assistantSocketUrl\(serverId, session, watch, resume\)/);
+  assert.match(session, /beating && ev\.code !== 1000/);
+  assert.match(session, /ws\.close\(ASSIST_LOST_CODE\)/);
+  const protocol = read('../assistant/protocol.ts');
+  assert.match(protocol, /RESUME_MS = 10_000/);
+  assert.match(protocol, /MSG_BEAT = 10;/);
+});
+
 test('a computer of Quick Support has no list of sessions, no Ctrl+Alt+Del and no buttons of services', () => {
   const pane = read('../assistant/AssistantPane.svelte');
   assert.match(pane, /if \(quickSupport\) return;/);
