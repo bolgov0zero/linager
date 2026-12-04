@@ -54,13 +54,37 @@
   $effect(() => (quickSupport ? watchQS() : undefined));
   const pc = $derived(quickSupport ? qsComputer(serverId) : undefined);
   let askingFiles = $state(false);
+  let gone = false;
+  $effect(() => () => {
+    gone = true;
+  });
+  /** Resolves when the person works in this window (at once when they do already). */
+  function focused(): Promise<void> {
+    if (document.hasFocus()) return Promise.resolve();
+    return new Promise((done) => {
+      const back = (): void => {
+        window.removeEventListener('focus', back);
+        window.removeEventListener('pointerdown', back, true);
+        done();
+      };
+      window.addEventListener('focus', back);
+      window.addEventListener('pointerdown', back, true);
+    });
+  }
   /** Opens the terminal or the files once the person at the computer allowed them (asked once for both, for the whole session). */
   async function openAsked(what: 'terminal' | 'files'): Promise<void> {
     if (askingFiles) return;
     askingFiles = true;
     try {
-      if ((await qsApi.access(serverId)).allowed) await native.openWindow(what, serverId, name, nativeWindows);
-      else showToast(t('qs.files.refused'));
+      const overFullScreen = nativeWindows && (await native.fullscreenGet().then((r) => r.on, () => false));
+      if (!(await qsApi.access(serverId)).allowed) {
+        showToast(t('qs.files.refused'));
+        return;
+      }
+      // The answer may come long after the click, when the person has gone elsewhere. macOS gives a window opened over a full
+      // screen its own size only while that full screen window is in focus (otherwise the new one goes to the full screen too).
+      if (overFullScreen) await focused();
+      if (!gone) await native.openWindow(what, serverId, name, nativeWindows);
     } catch (e) {
       showToast(t(e instanceof ApiError && e.status === 409 ? 'qs.files.askBusy' : 'qs.files.askFailed'));
     } finally {

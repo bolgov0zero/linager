@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.3
+
+- Fix (desktop application, macOS): over a full screen Assistant of a Quick Support computer **the terminal and the files no longer open on the full screen**: their window waits for the answer of the person and is opened while the Assistant is in focus.
+- Not confirmed on a Mac yet: the cause was found in the code, not reproduced.
+
 ## 1.12.2
 
 - Change (Quick Support): **no more "Full access"**: the program installs no temporary service and asks Windows for nothing. It works with the rights of the person: no UAC windows or lock screen for the operator, services can only be looked at.

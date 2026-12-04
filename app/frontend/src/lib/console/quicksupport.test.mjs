@@ -28,8 +28,13 @@ test('the terminal and the files of Quick Support are there only with the switch
   const pane = read('../assistant/AssistantPane.svelte');
   assert.match(pane, /\{#if !quickSupport \|\| \(live && !watching\)\}/);
   assert.match(pane, /\{:else if pc\?\.files_terminal\}/);
-  assert.match(pane, /await qsApi\.access\(serverId\)\)\.allowed\) await native\.openWindow\(what/);
+  assert.match(pane, /if \(!\(await qsApi\.access\(serverId\)\)\.allowed\) \{[^}]*return;/);
   assert.doesNotMatch(pane, /\{#if quickSupport\}<button[^\n]*native\.openWindow\('terminal'/);
+});
+
+test('over a full screen the window of the terminal or the files opens only while that screen is in focus', () => {
+  const pane = read('../assistant/AssistantPane.svelte');
+  assert.match(pane, /native\.fullscreenGet\(\)[\s\S]*qsApi\.access\(serverId\)[\s\S]*if \(overFullScreen\) await focused\(\);\s*if \(!gone\) await native\.openWindow\(what/);
 });
 
 test('a computer of Quick Support has no list of sessions, no Ctrl+Alt+Del and no buttons of services', () => {
