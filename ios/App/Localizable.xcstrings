@@ -8252,13 +8252,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Their screen, files, terminal and tasks"
+            "value": "Screen and task manager; files and terminal if the person allows"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Экран, файлы, терминал и диспетчер"
+            "value": "Экран и диспетчер; файлы и терминал с разрешения человека"
           }
         }
       }
@@ -8320,30 +8320,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is full access to a computer whose person allowed the connection."
+            "value": "The operator reaches a computer whose person allowed the connection."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это полный доступ к компьютеру, на котором разрешили подключение."
-          }
-        }
-      }
-    },
-    "qs.elevated": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runs with administrator rights"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запущен с правами администратора"
+            "value": "Оператор получит доступ к компьютеру, на котором разрешили подключение."
           }
         }
       }

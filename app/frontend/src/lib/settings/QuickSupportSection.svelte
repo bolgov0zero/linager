@@ -10,6 +10,7 @@
   import TagChip from '../TagChip.svelte';
   import { showToast } from '../toast';
   import QSFileModal from './QSFileModal.svelte';
+  import QSLogModal from './QSLogModal.svelte';
 
   // Quick Support (administrators): the programs that were issued, with the download and the revocation, and the tags of
   // Quick Support, which say which operators see which computers. The tags of the servers are another list.
@@ -25,6 +26,7 @@
   let busy = $state(false);
   let editing = $state<{ file: QSFile | null } | null>(null);
   let editError = $state('');
+  let logOf = $state<QSFile | null>(null);
   let newName = $state('');
   let newColor = $state<string>('gray');
   let names = $state<Record<number, string>>({});
@@ -153,6 +155,7 @@
               <small class="dim">{t('qs.files.meta', { date: day(f.created_at), login: f.created_by })} · <span class="mono">{f.server}</span></small>
             </span>
             {#each f.tags as tag (tag.id)}<TagChip name={tag.name} color={tag.color} />{/each}
+            <button class="btn sm icon" type="button" title={t('qs.log.open')} aria-label={t('qs.log.open')} onclick={() => (logOf = f)}><Icon name="scroll-text" size={13} /></button>
             {#if f.revoked_at}
               <span class="badge b-mute">{t('qs.files.revoked', { date: day(f.revoked_at) })}</span>
               <button class="btn sm danger" type="button" disabled={busy} onclick={() => void removeFile(f)}><Icon name="trash-2" size={13} />{t('qs.files.delete')}</button>
@@ -211,3 +214,5 @@
 {#if editing}
   <QSFileModal file={editing.file} {tags} {addresses} {busy} error={editError} onsave={(l, tg, a) => void saveFile(l, tg, a)} onclose={() => (editing = null)} />
 {/if}
+
+{#if logOf}<QSLogModal file={logOf} onclose={() => (logOf = null)} {onauthlost} />{/if}

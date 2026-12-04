@@ -24,9 +24,10 @@ import (
 )
 
 // Quick Support: a program a person starts on a Windows computer to be helped once. It connects with the secret of an issued file,
-// is listed while it is connected and is gone when it closes; nothing about it is stored. It takes the routes of a server that
+// is listed while it is connected and is gone when it closes; only the log of its file keeps that it was there. It takes the routes of a server that
 // Quick Support allows (qsRoutes) under the id the server gives it, so the Assistant, the files, the terminal and the task
-// manager of the application work with it as they do with a server. The person at the computer allows every connection there.
+// manager of the application work with it as they do with a server. The person at the computer allows every connection there;
+// the terminal and the files are there only when that person switched them on, and need one more yes.
 
 const (
 	maxQSPerFile = 50
@@ -34,21 +35,22 @@ const (
 	// qsHoldGrace is how long the files and the terminal stay with an operator whose Assistant has just closed: it connects again
 	// by itself when Windows changes the session (a sign-in, a lock).
 	qsHoldGrace = 30 * time.Second
-	// qsSwitchTime is how long the record of a computer waits for the copy of the program that has the rights of an administrator.
-	qsSwitchTime = 90 * time.Second
+	// qsAskTime is how long the server waits for the answer about the terminal and the files: the program itself waits a minute.
+	qsAskTime = 75 * time.Second
 )
 
 // QSComputer is a connected Quick Support program.
 type QSComputer struct {
-	ID       string
-	FileID   int64
-	Host     string
-	User     string
-	OS       string
-	Version  string
-	Address  string
-	Elevated bool
-	Since    time.Time
+	ID      string
+	FileID  int64
+	Host    string
+	User    string
+	OS      string
+	Version string
+	Address string
+	Since   time.Time
+	// FilesTerminal is the switch of the person: without it the computer has no terminal and no files.
+	FilesTerminal bool
 
 	c *conn
 	// guarded by Hub.mu
@@ -56,8 +58,7 @@ type QSComputer struct {
 	holder   int64     // the operator whose Assistant is open (or has just been)
 	holds    int       // open Assistants of the holder
 	holdTill time.Time // the end of the grace after the last one closed
-	// switching: the program said that a copy with more rights takes its place (guarded by Hub.mu)
-	switching bool
+	granted  int64     // the operator the person allowed the terminal and the files to
 }
 
 // asServer is the computer as the handlers of a server see it.
@@ -65,10 +66,19 @@ func (c *QSComputer) asServer() *store.Server {
 	return &store.Server{ID: c.ID, Name: c.Host, OS: c.OS, AgentVersion: c.Version, Address: c.Address}
 }
 
+// modules are the parts of the application that work with the computer.
+func (c *QSComputer) modules() []string {
+	m := []string{"assistant", "processes", "services"}
+	if c.FilesTerminal {
+		m = append(m, "terminal", "files")
+	}
+	return m
+}
+
 // detail is the computer as the windows of the application read a server: they need its name, its system and what it can do.
 func (c *QSComputer) detail() map[string]any {
 	return map[string]any{
-		"quick_support": true, "elevated": c.Elevated, "modules": []string{"assistant", "terminal", "files", "processes", "services"},
+		"quick_support": true, "files_terminal": c.FilesTerminal, "modules": c.modules(),
 		"id": c.ID, "name": c.Host, "hostname": c.Host, "address": c.Address, "os": c.OS, "agent_version": c.Version, "online": true,
 		"last_seen_at": nil, "enrolled_at": c.Since, "system": nil, "sample": nil, "spark": []float64{}, "recent": []any{}, "tags": []string{}, "tag_items": []any{},
 	}
@@ -122,25 +132,6 @@ func (h *Hub) addQS(q *QSComputer) bool {
 		old.c.cancel()
 		_ = old.c.ws.Close(websocket.StatusPolicyViolation, "replaced by a new connection")
 	}
-	return true
-}
-
-// switchingQS marks a computer whose program is about to be replaced.
-func (h *Hub) switchingQS(q *QSComputer) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	q.switching = true
-}
-
-// parkQS keeps the record of a computer that is switching without its connection; false when it is not switching or a newer
-// connection took its place already.
-func (h *Hub) parkQS(q *QSComputer) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !q.switching || h.qs[q.ID] != q {
-		return false
-	}
-	delete(h.conns, q.ID)
 	return true
 }
 
@@ -288,7 +279,7 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 	var h protocol.Hello
 	_ = json.Unmarshal(hello.Payload, &h)
 	q := &QSComputer{ID: qsID(pub), FileID: file.ID, Host: qsClip(h.Hostname, 64), User: qsClip(h.User, 100), OS: qsClip(h.OS, 200),
-		Version: qsClip(h.AgentVersion, 50), Address: ip, Elevated: h.Elevated, Since: time.Now(), c: c, settings: assist.DefaultSettings()}
+		Version: qsClip(h.AgentVersion, 50), Address: ip, FilesTerminal: h.FilesTerminal, Since: time.Now(), c: c, settings: assist.DefaultSettings()}
 	if q.Host == "" {
 		q.Host = "Windows"
 	}
@@ -314,7 +305,12 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 		a.Hub.kickQSFile(file.ID)
 		return
 	}
-	journal("quicksupport.connect", map[string]any{"file": file.Label, "user": q.User, "os": q.OS, "elevated": q.Elevated})
+	journal("quicksupport.connect", map[string]any{"file": file.Label, "user": q.User, "os": q.OS, "files_terminal": q.FilesTerminal})
+	entry, err := a.DB.QSConnected(ctx, file.ID, q.ID, q.Host, q.User, ip)
+	if err != nil {
+		a.Log.Warn("the log of the Quick Support file was not written", "err", err)
+	}
+	seen := time.Now()
 	changed()
 	a.Log.Info("quick support computer connected", "host", q.Host, "file", file.Label)
 	gone := func() {
@@ -323,17 +319,12 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 		a.Log.Info("quick support computer disconnected", "host", q.Host, "file", file.Label)
 	}
 	defer func() {
-		if a.Hub.parkQS(q) {
-			// the record waits for the copy with the rights of an administrator; if it never comes, the computer leaves
-			time.AfterFunc(qsSwitchTime, func() {
-				if a.Hub.removeQS(q) {
-					gone()
-				}
-			})
-			changed()
-			return
-		}
 		a.Hub.removeQS(q)
+		if a.Hub.QS(q.ID) == nil { // not a connection that a newer one of the same run replaced
+			end, done := context.WithTimeout(context.Background(), 4*time.Second)
+			defer done()
+			_ = a.DB.QSDisconnected(end, entry)
+		}
 		gone()
 	}()
 	for {
@@ -345,11 +336,11 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 		switch env.Type {
 		case protocol.TypeCmdResult, protocol.TypeStreamData, protocol.TypeStreamClose:
 			c.deliver(ctx, env)
-		case protocol.TypeQSElevating:
-			a.Hub.switchingQS(q)
-			journal("quicksupport.elevate", map[string]any{"file": file.Label})
-			changed()
 		case protocol.TypePing:
+			if time.Since(seen) >= 30*time.Second { // should the server stop, the log knows until when the computer was there
+				seen = time.Now()
+				_ = a.DB.QSSeen(ctx, entry)
+			}
 			if c.send(ctx, protocol.TypePong, nil) != nil {
 				return
 			}
@@ -359,39 +350,47 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 
 // ---- who may do what ----
 
-// qsRoutes are the routes of a server that a Quick Support computer takes. The value says whether the route needs the Assistant
-// of the computer to be open by the same operator: the person at the computer allowed that operator, and nobody else.
-var qsRoutes = map[string]bool{
-	"GET /api/servers/{id}": false, // what the windows of the application read first (a record made on the spot)
+// what a route of a Quick Support computer needs beyond the right to the computer
+type qsNeed int
 
-	"GET /api/servers/{id}/assistant":          false,
-	"GET /api/servers/{id}/assistant/sessions": false,
-	"GET /api/servers/{id}/assistant/settings": false,
-	"PUT /api/servers/{id}/assistant/settings": false,
+const (
+	qsOpen  qsNeed = iota // nothing
+	qsHold                // the Assistant of the computer open by the same operator: the person allowed that one, and nobody else
+	qsFiles               // that, the switch of the person and their second yes: the terminal and the files
+)
 
-	"GET /api/servers/{id}/stream": true, // the terminal only (checked in streamWS)
+// qsRoutes are the routes of a server that a Quick Support computer takes. There is no list of its sessions of Windows: only the
+// one of the person who started the program is shown.
+var qsRoutes = map[string]qsNeed{
+	"GET /api/servers/{id}": qsOpen, // what the windows of the application read first (a record made on the spot)
 
-	"GET /api/servers/{id}/files":          true,
-	"GET /api/servers/{id}/files/content":  true,
-	"PUT /api/servers/{id}/files/content":  true,
-	"POST /api/servers/{id}/files/mkdir":   true,
-	"POST /api/servers/{id}/files/create":  true,
-	"POST /api/servers/{id}/files/rename":  true,
-	"GET /api/servers/{id}/files/stat":     true,
-	"GET /api/servers/{id}/files/du":       true,
-	"POST /api/servers/{id}/files/copy":    true,
-	"POST /api/servers/{id}/files/move":    true,
-	"GET /api/servers/{id}/files/zip":      true,
-	"POST /api/servers/{id}/files/delete":  true,
-	"GET /api/servers/{id}/files/download": true,
-	"POST /api/servers/{id}/files/upload":  true,
+	"GET /api/servers/{id}/assistant":          qsOpen,
+	"GET /api/servers/{id}/assistant/settings": qsOpen,
+	"PUT /api/servers/{id}/assistant/settings": qsOpen,
+	"POST /api/servers/{id}/qs/access":         qsHold, // asks the person for the terminal and the files
 
-	"GET /api/servers/{id}/processes":                 true,
-	"POST /api/servers/{id}/processes/{pid}/kill":     true,
-	"GET /api/servers/{id}/services":                  true,
-	"GET /api/servers/{id}/services-ignored":          true,
-	"GET /api/servers/{id}/services/{unit}/info":      true,
-	"POST /api/servers/{id}/services/{unit}/{action}": true,
+	"GET /api/servers/{id}/stream": qsFiles, // the terminal only (checked in streamWS)
+
+	"GET /api/servers/{id}/files":          qsFiles,
+	"GET /api/servers/{id}/files/content":  qsFiles,
+	"PUT /api/servers/{id}/files/content":  qsFiles,
+	"POST /api/servers/{id}/files/mkdir":   qsFiles,
+	"POST /api/servers/{id}/files/create":  qsFiles,
+	"POST /api/servers/{id}/files/rename":  qsFiles,
+	"GET /api/servers/{id}/files/stat":     qsFiles,
+	"GET /api/servers/{id}/files/du":       qsFiles,
+	"POST /api/servers/{id}/files/copy":    qsFiles,
+	"POST /api/servers/{id}/files/move":    qsFiles,
+	"GET /api/servers/{id}/files/zip":      qsFiles,
+	"POST /api/servers/{id}/files/delete":  qsFiles,
+	"GET /api/servers/{id}/files/download": qsFiles,
+	"POST /api/servers/{id}/files/upload":  qsFiles,
+
+	"GET /api/servers/{id}/processes":             qsHold,
+	"POST /api/servers/{id}/processes/{pid}/kill": qsHold,
+	"GET /api/servers/{id}/services":              qsHold,
+	"GET /api/servers/{id}/services-ignored":      qsHold,
+	"GET /api/servers/{id}/services/{unit}/info":  qsHold,
 }
 
 type qsKey struct{}
@@ -428,13 +427,21 @@ func (a *Admin) guardQS(w http.ResponseWriter, r *http.Request, u *store.User, c
 		jsonErr(w, http.StatusNotFound, "server not found") // what a user may not see does not exist for them
 		return
 	}
-	needsHold, allowed := qsRoutes[r.Pattern]
+	need, allowed := qsRoutes[r.Pattern]
 	if !allowed {
 		jsonErr(w, http.StatusNotFound, "not available on a Quick Support computer")
 		return
 	}
-	if needsHold && !a.qsHeld(c.ID, u.ID) {
+	if need != qsOpen && !a.qsHeld(c.ID, u.ID) {
 		jsonErr(w, http.StatusForbidden, "open the Assistant of this computer first")
+		return
+	}
+	if need == qsFiles && !c.FilesTerminal {
+		jsonErr(w, http.StatusForbidden, qsFilesOff)
+		return
+	}
+	if need == qsFiles && !a.qsGranted(c.ID, u.ID) {
+		jsonErr(w, http.StatusForbidden, qsNotGranted)
 		return
 	}
 	next(w, r.WithContext(context.WithValue(r.Context(), qsKey{}, c)), u)
@@ -446,7 +453,7 @@ func (a *Admin) mayOpen(r *http.Request, userID int64, id, module string) func(c
 	if c == nil {
 		return a.mayStream(userID, id, module)
 	}
-	needsHold := module != "assistant" && module != "assistant_view"
+	assistant := module == "assistant" || module == "assistant_view"
 	return func(ctx context.Context) bool {
 		cur := a.Hub.QS(c.ID)
 		if cur == nil {
@@ -459,7 +466,8 @@ func (a *Admin) mayOpen(r *http.Request, userID int64, id, module string) func(c
 		if !a.qsPermitted(ctx, userID, role, cur) {
 			return false
 		}
-		return !needsHold || a.qsHeld(c.ID, userID)
+		// every other stream of these computers is the terminal
+		return assistant || a.qsHeld(c.ID, userID) && a.qsGranted(c.ID, userID)
 	}
 }
 
@@ -485,8 +493,9 @@ func (a *Admin) qsHoldStart(id string, userID int64) {
 	a.Hub.mu.Lock()
 	defer a.Hub.mu.Unlock()
 	if c := a.Hub.qs[id]; c != nil {
-		if c.holder != userID {
-			c.holder, c.holds = userID, 0
+		// another operator, or the same one after the grace: the program has forgotten its yes, so has the server
+		if c.holder != userID || c.holds == 0 && !time.Now().Before(c.holdTill) {
+			c.holder, c.holds, c.granted = userID, 0, 0
 		}
 		c.holds++
 		if a.Live != nil {
@@ -503,7 +512,7 @@ func (a *Admin) qsHoldEnd(id string, userID int64, cut bool) {
 		c.holds = max(c.holds-1, 0)
 		c.holdTill = time.Now().Add(qsHoldGrace)
 		if cut {
-			c.holder, c.holds, c.holdTill = 0, 0, time.Time{}
+			c.holder, c.holds, c.holdTill, c.granted = 0, 0, time.Time{}, 0
 		}
 	}
 	a.Hub.mu.Unlock()
@@ -518,6 +527,63 @@ func (a *Admin) qsHeld(id string, userID int64) bool {
 	defer a.Hub.mu.RUnlock()
 	c := a.Hub.qs[id]
 	return c != nil && c.holder == userID && (c.holds > 0 || time.Now().Before(c.holdTill))
+}
+
+const (
+	qsFilesOff   = "the terminal and the files are switched off on this computer"
+	qsNotGranted = "the person at the computer has not allowed the terminal and the files"
+)
+
+// qsGranted reports whether the person allowed the operator the terminal and the files.
+func (a *Admin) qsGranted(id string, userID int64) bool {
+	a.Hub.mu.RLock()
+	defer a.Hub.mu.RUnlock()
+	c := a.Hub.qs[id]
+	return c != nil && c.granted == userID
+}
+
+// qsAccess asks the person at the computer to let the operator open the terminal and the files. The program is always asked: it
+// is the one that remembers a yes (and answers at once while it does), so a yes the person took back never lives on here. The
+// server keeps a note of the last answer to guard its routes.
+func (a *Admin) qsAccess(w http.ResponseWriter, r *http.Request, u *store.User) {
+	c := qsOf(r)
+	if c == nil {
+		jsonErr(w, http.StatusNotFound, "not a Quick Support computer")
+		return
+	}
+	if !c.FilesTerminal {
+		jsonErr(w, http.StatusForbidden, qsFilesOff)
+		return
+	}
+	known := a.qsGranted(c.ID, u.ID)
+	raw, err := a.Hub.Call(r.Context(), c.ID, "qs", "access", map[string]any{"operator": map[string]any{"id": u.ID, "name": a.DB.UserName(r.Context(), u.ID)}}, false, qsAskTime)
+	var res struct {
+		Allowed bool `json:"allowed"`
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, &res)
+	}
+	allowed := err == nil && res.Allowed
+	a.Hub.mu.Lock()
+	// only while the operator still holds the computer: the connection may have ended while the person was deciding
+	if cur := a.Hub.qs[c.ID]; cur != nil && cur.holder == u.ID {
+		cur.granted = 0
+		if allowed {
+			cur.granted = u.ID
+		}
+	}
+	a.Hub.mu.Unlock()
+	switch { // a yes that was known already is not a new line of the audit log
+	case err != nil:
+		a.audit(r, u, "quicksupport.access", "quicksupport", c.ID, c.Host, "failed", nil)
+		callErr(w, err)
+		return
+	case !res.Allowed:
+		a.audit(r, u, "quicksupport.access", "quicksupport", c.ID, c.Host, "denied", nil)
+	case !known:
+		a.audit(r, u, "quicksupport.access", "quicksupport", c.ID, c.Host, "ok", nil)
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allowed && a.qsGranted(c.ID, u.ID)})
 }
 
 // assistSettingsOf are the picture settings of what the path names: stored for a server, kept in memory for a Quick Support computer.

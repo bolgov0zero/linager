@@ -29,18 +29,17 @@ func SetQuickSupportProgram(f func() ([]byte, error)) { qsProgramForTests = f }
 
 // qsComputerView is a connected computer as the Console lists it.
 type qsComputerView struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	User     string `json:"user"`
-	OS       string `json:"os"`
-	Version  string `json:"version"`
-	Address  string `json:"address"`
-	Elevated bool   `json:"elevated"`
-	// Switching: the program is being replaced by a copy with the rights of an administrator.
-	Switching bool           `json:"switching"`
-	Since     int64          `json:"since"`
-	Label     string         `json:"label"`
-	Tags      []store.TagRef `json:"tags"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	User    string `json:"user"`
+	OS      string `json:"os"`
+	Version string `json:"version"`
+	Address string `json:"address"`
+	// FilesTerminal: the person switched the terminal and the files on.
+	FilesTerminal bool           `json:"files_terminal"`
+	Since         int64          `json:"since"`
+	Label         string         `json:"label"`
+	Tags          []store.TagRef `json:"tags"`
 	// Busy is the login of the operator whose Assistant is open, or empty.
 	Busy string `json:"busy"`
 }
@@ -62,10 +61,9 @@ func (a *Admin) qsComputers(w http.ResponseWriter, r *http.Request, u *store.Use
 			}
 			files[c.FileID] = f
 		}
-		v := qsComputerView{ID: c.ID, Name: c.Host, User: c.User, OS: c.OS, Version: c.Version, Address: c.Address, Elevated: c.Elevated,
+		v := qsComputerView{ID: c.ID, Name: c.Host, User: c.User, OS: c.OS, Version: c.Version, Address: c.Address, FilesTerminal: c.FilesTerminal,
 			Since: c.Since.Unix(), Label: f.Label, Tags: f.Tags}
 		a.Hub.mu.RLock()
-		v.Switching = c.switching
 		holder := int64(0)
 		if c.holds > 0 {
 			holder = c.holder
@@ -256,6 +254,38 @@ func (a *Admin) qsFileRevoke(w http.ResponseWriter, r *http.Request, u *store.Us
 	a.audit(r, u, "quicksupport.file.revoke", "quicksupport_file", strconv.FormatInt(f.ID, 10), f.Label, "ok", map[string]any{"disconnected": n})
 	a.Live.Publish("quicksupport", map[string]any{})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "disconnected": n})
+}
+
+// qsLogView is an entry of the log of a file as the application shows it.
+type qsLogView struct {
+	Host    string    `json:"host"`
+	User    string    `json:"user"`
+	Address string    `json:"address"`
+	Started time.Time `json:"started_at"`
+	Seconds int64     `json:"seconds"`
+	Live    bool      `json:"live"`
+}
+
+// qsFileLog lists who ran the program of a file: when, from where and for how long.
+func (a *Admin) qsFileLog(w http.ResponseWriter, r *http.Request, _ *store.User) {
+	f := a.qsFileOr404(w, r)
+	if f == nil {
+		return
+	}
+	rows, err := a.DB.QSLog(r.Context(), f.ID)
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	out := make([]qsLogView, 0, len(rows))
+	for _, c := range rows {
+		end := time.Now()
+		if c.EndedAt != nil {
+			end = *c.EndedAt
+		}
+		out = append(out, qsLogView{Host: c.Host, User: c.User, Address: c.Address, Started: c.StartedAt, Seconds: max(int64(end.Sub(c.StartedAt).Seconds()), 0), Live: c.EndedAt == nil})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": out})
 }
 
 // quickSupportProgram reads the Quick Support program of the release of this server.

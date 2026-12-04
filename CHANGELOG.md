@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.2
+
+- Change (Quick Support): **no more "Full access"**: the program installs no temporary service and asks Windows for nothing. It works with the rights of the person: no UAC windows or lock screen for the operator, services can only be looked at.
+- New (Quick Support program): before it connects it shows the switch **"Terminal and files"** (off) and a "Start" button. With the switch off there is no terminal and no files; with it on the program asks once more when the operator first opens either. The server enforces the same. While that question is on the screen the operator's mouse and keyboard press nothing.
+- Change (Quick Support): only the Windows session of the person who started the program is seen; there is no list of sessions and no Ctrl+Alt+Del.
+- Change (Quick Support program): the window and the corner panel are light.
+- New (desktop application, administrators): **a log of every Quick Support file**: when, which computer and person, from which address, for how long. Deleting a file deletes its log; the audit log stays.
+- Fix (security): **a user without a role no longer counts as an administrator**: such an account has no right at all. The update writes the missing roles as "admin" (what those accounts were) and records each in the audit log. A user is now created with the role and the access in one transaction.
+- The server has database migrations (00038, 00039). Download `Linager_QS.exe` again after the update: older programs keep working without the terminal and files.
+- Not checked on a real Windows computer yet: the new window, the corner panel and the two questions.
+
 ## 1.12.1
 
 - Fix (desktop application): **no blue frame around the screen of a remote desktop (RDP)**: the client drew a line of 1 px over the edge of the remote picture while it took the input.

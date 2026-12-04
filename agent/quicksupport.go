@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -22,8 +24,10 @@ import (
 
 // Quick Support: the connection of the program a person starts to be helped once. It speaks the protocol of an agent, with a key
 // made for this run and nothing written to the computer, and it does nothing before the person allowed it: the operator who opens
-// the Assistant is named in a question on the screen, and only after a yes do the screen, the keys, the files, the terminal and the
-// task manager answer. The rule is kept here, on the computer, whatever the server asks.
+// the Assistant is named in a question on the screen, and only after a yes do the screen, the keys and the task manager answer.
+// The terminal and the files are there only when the person switched them on before the start, and even then the program asks once
+// more when the operator first wants them. It works with the rights of the person and shows their session of Windows only. These
+// rules are kept here, on the computer, whatever the server asks.
 
 // QSOperator is the person who asks to connect.
 type QSOperator struct {
@@ -43,19 +47,22 @@ type QSUI interface {
 	Status(state string)
 	// Ask asks the person to allow the operator. False when refused, when the time ran out or when ctx ends (the operator gave up).
 	Ask(ctx context.Context, op QSOperator) bool
+	// AskFiles asks the person to let the operator who is connected open the terminal and the files.
+	AskFiles(ctx context.Context, op QSOperator) bool
 	// Session says who is allowed now; nil: nobody.
 	Session(op *QSOperator)
 }
 
 // QSOptions configure a Quick Support connection.
 type QSOptions struct {
-	Config   qsfile.Config
-	Version  string
-	User     string
-	Elevated bool
-	// Session is the session of Windows of the window: what the operator is shown when asking for the console.
+	Config  qsfile.Config
+	Version string
+	User    string
+	// Session is the session of Windows of the window: the only one the operator is shown.
 	Session uint32
-	UI      QSUI
+	// FilesTerminal is the switch of the person: without it there is no terminal and no files, whatever is asked.
+	FilesTerminal bool
+	UI            QSUI
 	// Disconnect carries the wish of the person to end the connection.
 	Disconnect <-chan struct{}
 	// Cmds and Streams are what the computer can do (QSPlatform on Windows).
@@ -66,26 +73,19 @@ type QSOptions struct {
 	AskTimeout time.Duration // default 60 s
 	Grace      time.Duration // how long a yes stays after the Assistant closed, default 30 s
 	PingEvery  time.Duration // default 10 s
-
-	// Key is the identity of the computer; nil makes one for this run. A copy of the program with the rights of an
-	// administrator takes the key of the one it replaces, so the server sees the same computer.
-	Key ed25519.PrivateKey
-	// Approved is an operator the person has allowed already, in the program this one replaces: for ApprovedFor (default
-	// 90 s) the Assistant of that operator opens without another question.
-	Approved    *QSOperator
-	ApprovedFor time.Duration
-	// Elevate is closed when a copy of the program takes over: the server is told, and RunQS returns ErrQSHandover.
-	Elevate <-chan struct{}
+	AskPause   time.Duration // after a no to the terminal and the files the next asking is refused at once, default 10 s
 }
 
-// ErrQSHandover is the end of a program that a copy with more rights replaces.
-var ErrQSHandover = errors.New("handed over to a copy with the rights of an administrator")
+// qsAccessCmd is how the server asks for the terminal and the files.
+const qsAccessCmd = "qs.access"
 
-// The modules of a stream or a command that need no yes of the person: the list of the sessions of Windows is asked before the
-// Assistant opens.
-var qsOpenCmds = map[string]bool{"assistant.sessions": true}
+// qsFilesPart reports whether a command or a stream belongs to the terminal and the files.
+func qsFilesPart(name string) bool { return name == "terminal" || strings.HasPrefix(name, "files.") }
 
-var errNotAllowed = errors.New("the person at the computer has not allowed this connection")
+var (
+	errNotAllowed = errors.New("the person at the computer has not allowed this connection")
+	errFilesOff   = errors.New("the person at the computer has not allowed the terminal and the files")
+)
 
 // qsGate keeps what the person allowed.
 type qsGate struct {
@@ -96,6 +96,11 @@ type qsGate struct {
 	active int         // open Assistants of that operator
 	asking bool
 	timer  *time.Timer
+	// files: the person allowed the terminal and the files to the operator of this yes
+	files    bool
+	deniedAt time.Time
+	// filesAsking is read by the input of the Assistant without the lock
+	filesAsking atomic.Bool
 	// ctx lives as long as the yes: everything the operator started ends with it
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -122,6 +127,7 @@ func (g *qsGate) dropLocked() {
 	had := g.op != nil
 	cancel := g.cancel
 	g.op, g.active, g.ctx, g.cancel = nil, 0, nil, nil
+	g.files, g.deniedAt = false, time.Time{}
 	if g.timer != nil {
 		g.timer.Stop()
 		g.timer = nil
@@ -204,35 +210,120 @@ func (g *qsGate) enter(ctx context.Context, op QSOperator, waiting func()) (cont
 	return sctx, leave, nil
 }
 
-// seed takes over a yes given to the program this one replaces: it waits for the Assistant of that operator for a while.
-func (g *qsGate) seed(op QSOperator, wait time.Duration) {
+// filesCtx is the context of a yes that covers the terminal and the files, or nil.
+func (g *qsGate) filesCtx() context.Context {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.ctx, g.cancel = context.WithCancel(context.Background())
-	g.op = &op
-	sctx := g.ctx
-	g.timer = time.AfterFunc(wait, func() {
-		g.mu.Lock()
-		if g.ctx != sctx || g.active > 0 {
-			g.mu.Unlock()
-			return
+	if g.op == nil || !g.files {
+		return nil
+	}
+	return g.ctx
+}
+
+// access asks the person to let the operator who is connected open the terminal and the files: one yes for both, for as long as
+// the yes to the connection lasts.
+func (g *qsGate) access(ctx context.Context, params json.RawMessage, _ bool) (any, error) {
+	var p struct {
+		Operator *QSOperator `json:"operator"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.Operator == nil || p.Operator.ID == 0 {
+		return nil, errNotAllowed
+	}
+	answer := func(ok bool) (any, error) { return map[string]bool{"allowed": ok}, nil }
+	g.mu.Lock()
+	switch {
+	case g.op == nil || g.op.ID != p.Operator.ID:
+		g.mu.Unlock()
+		return nil, errNotAllowed
+	case g.files:
+		g.mu.Unlock()
+		return answer(true)
+	case g.asking || g.filesAsking.Load():
+		g.mu.Unlock()
+		return nil, errBusy
+	case !g.deniedAt.IsZero() && time.Since(g.deniedAt) < g.o.AskPause:
+		g.mu.Unlock()
+		return answer(false)
+	}
+	sctx, who := g.ctx, *g.op
+	// set before the question is on the screen: from here on the operator's own mouse and keys press nothing
+	g.filesAsking.Store(true)
+	g.mu.Unlock()
+	actx, done := context.WithTimeout(sctx, g.o.AskTimeout)
+	stop := context.AfterFunc(ctx, done)
+	ok := g.o.UI.AskFiles(actx, who)
+	stop()
+	done()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.filesAsking.Store(false)
+	if g.ctx != sctx || ctx.Err() != nil { // the connection ended while the person was deciding
+		return nil, errNotAllowed
+	}
+	if !ok {
+		g.deniedAt = time.Now()
+		return answer(false)
+	}
+	g.files = true
+	return answer(true)
+}
+
+// guardInput hands the input of the operator on. While the person is asked about the terminal and the files, only the releases
+// of buttons and keys pass: otherwise the operator, who moves the mouse of this computer, could answer the question.
+func (g *qsGate) guardInput(ctx context.Context, src <-chan []byte) <-chan []byte {
+	out := make(chan []byte)
+	go func() {
+		defer close(out)
+		var re assist.Reassembler
+		for {
+			var b []byte
+			var ok bool
+			select {
+			case b, ok = <-src:
+			case <-ctx.Done():
+				return
+			}
+			if !ok {
+				return
+			}
+			frames, err := re.Push(b)
+			if err != nil {
+				return
+			}
+			var pass []byte
+			for _, f := range frames {
+				if f.Type == assist.TypeInput && g.filesAsking.Load() {
+					in, err := assist.ParseInput(f.Data)
+					if err != nil || in.Down || (in.T != assist.InBtn && in.T != assist.InKey) {
+						continue
+					}
+				}
+				pass = assist.AppendFrame(pass, f.Type, f.Data)
+			}
+			if len(pass) == 0 {
+				continue
+			}
+			select {
+			case out <- pass:
+			case <-ctx.Done():
+				return
+			}
 		}
-		g.dropLocked()
-	})
+	}()
+	return out
 }
 
 // assistant is the stream of the Assistant behind the question to the person.
 func (g *qsGate) assistant(inner StreamFunc) StreamFunc {
 	return func(ctx context.Context, params json.RawMessage, sio *StreamIO) error {
 		var p struct {
-			Session  string      `json:"session"`
 			Operator *QSOperator `json:"operator"`
 		}
 		if err := json.Unmarshal(params, &p); err != nil || p.Operator == nil || p.Operator.ID == 0 {
 			return errNotAllowed
 		}
 		// what the server sends while the person decides waits for the helper
-		in := queueInput(ctx, sio.In)
+		queued := queueInput(ctx, sio.In)
 		consent := func(state string) {
 			var b frameWriter
 			if assist.WriteJSON(&b, assist.TypeConsent, assist.Consent{State: state}) == nil {
@@ -248,12 +339,13 @@ func (g *qsGate) assistant(inner StreamFunc) StreamFunc {
 		run, cancel := context.WithCancel(ctx)
 		defer cancel()
 		defer context.AfterFunc(sctx, cancel)()
-		session := p.Session
-		if (session == "" || session == "console") && g.o.Session != 0 {
-			session = strconv.FormatUint(uint64(g.o.Session), 10) // the screen of the person who started the program
+		// the screen of the person who started the program, whatever session was asked for
+		session := "console"
+		if g.o.Session != 0 {
+			session = strconv.FormatUint(uint64(g.o.Session), 10)
 		}
 		raw, _ := json.Marshal(map[string]string{"session": session})
-		err = inner(run, raw, &StreamIO{In: in, Resize: sio.Resize, Out: sio.Out})
+		err = inner(run, raw, &StreamIO{In: g.guardInput(run, queued), Resize: sio.Resize, Out: sio.Out})
 		if sctx.Err() != nil && ctx.Err() == nil {
 			return errors.New(assist.ReasonDisconnected)
 		}
@@ -301,19 +393,32 @@ func queueInput(ctx context.Context, src <-chan []byte) <-chan []byte {
 	return out
 }
 
-// registry builds what the computer answers to, every part behind the yes of the person.
+// registry builds what the computer answers to, every part behind the yes of the person. Without the switch of the person the
+// terminal and the files are not there at all.
 func (g *qsGate) registry() *Registry {
 	r := &Registry{cmds: map[string]CmdFunc{}, streams: map[string]StreamFunc{}, log: g.o.Log, live: map[string]*liveStream{}, nStream: map[string]int{}}
+	// the yes a part needs
+	yes := func(name string) (context.Context, error) {
+		if qsFilesPart(name) {
+			if sctx := g.filesCtx(); sctx != nil {
+				return sctx, nil
+			}
+			return nil, errFilesOff
+		}
+		if sctx := g.allowedCtx(); sctx != nil {
+			return sctx, nil
+		}
+		return nil, errNotAllowed
+	}
 	for name, fn := range g.o.Cmds {
-		if qsOpenCmds[name] {
-			r.cmds[name] = fn
+		if qsFilesPart(name) && !g.o.FilesTerminal {
 			continue
 		}
-		fn := fn
+		name, fn := name, fn
 		r.cmds[name] = func(ctx context.Context, params json.RawMessage, dangerous bool) (any, error) {
-			sctx := g.allowedCtx()
-			if sctx == nil {
-				return nil, errNotAllowed
+			sctx, err := yes(name)
+			if err != nil {
+				return nil, err
 			}
 			ctx, cancel := context.WithCancel(ctx)
 			defer cancel()
@@ -326,17 +431,23 @@ func (g *qsGate) registry() *Registry {
 			r.streams[name] = g.assistant(fn)
 			continue
 		}
-		fn := fn
+		if qsFilesPart(name) && !g.o.FilesTerminal {
+			continue
+		}
+		name, fn := name, fn
 		r.streams[name] = func(ctx context.Context, params json.RawMessage, sio *StreamIO) error {
-			sctx := g.allowedCtx()
-			if sctx == nil {
-				return errNotAllowed
+			sctx, err := yes(name)
+			if err != nil {
+				return err
 			}
 			ctx, cancel := context.WithCancel(ctx)
 			defer cancel()
 			defer context.AfterFunc(sctx, cancel)()
 			return fn(ctx, params, sio)
 		}
+	}
+	if g.o.FilesTerminal {
+		r.cmds[qsAccessCmd] = g.access
 	}
 	return r
 }
@@ -358,20 +469,14 @@ func RunQS(ctx context.Context, o QSOptions) error {
 	if !o.Config.Valid() {
 		return errors.New("the configuration of the program is not complete")
 	}
-	key := o.Key
-	if key == nil {
-		var err error
-		if _, key, err = ed25519.GenerateKey(rand.Reader); err != nil { // the identity of this run
-			return err
-		}
+	_, key, err := ed25519.GenerateKey(rand.Reader) // the identity of this run
+	if err != nil {
+		return err
 	}
-	if o.ApprovedFor == 0 {
-		o.ApprovedFor = 90 * time.Second
+	if o.AskPause == 0 {
+		o.AskPause = 10 * time.Second
 	}
 	gate := &qsGate{o: o}
-	if o.Approved != nil {
-		gate.seed(*o.Approved, o.ApprovedFor)
-	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	go func() {
@@ -392,8 +497,6 @@ func RunQS(ctx context.Context, o QSOptions) error {
 		err := qsSession(ctx, o, key, gate)
 		gate.drop() // a connection that broke ends what was allowed through it
 		switch {
-		case errors.Is(err, ErrQSHandover):
-			return ErrQSHandover
 		case errors.Is(err, ErrRevoked):
 			return ErrRevoked
 		case ctx.Err() != nil:
@@ -404,8 +507,6 @@ func RunQS(ctx context.Context, o QSOptions) error {
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-o.Elevate:
-			return ErrQSHandover
 		case <-time.After(wait):
 		}
 		backoff = wait * 2
@@ -447,7 +548,7 @@ func qsSession(ctx context.Context, o QSOptions, key ed25519.PrivateKey, gate *q
 		return ws.Write(ctx, websocket.MessageText, b)
 	}
 	if err := send(protocol.TypeHello, protocol.Hello{AgentVersion: o.Version, OS: helloOS(), Hostname: hostname(),
-		Elevated: o.Elevated, User: o.User, Session: o.Session}); err != nil {
+		User: o.User, Session: o.Session, FilesTerminal: o.FilesTerminal}); err != nil {
 		return err
 	}
 	var guard protocol.SeqGuard
@@ -514,11 +615,6 @@ func qsSession(ctx context.Context, o QSOptions, key ed25519.PrivateKey, gate *q
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-o.Elevate:
-			if err := send(protocol.TypeQSElevating, nil); err != nil {
-				o.Log.Warn("the server was not told about the switch", "err", err)
-			}
-			return ErrQSHandover
 		case err := <-errc:
 			return err
 		case env := <-msgs:

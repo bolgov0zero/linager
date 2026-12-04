@@ -16,44 +16,35 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// QSPlatform is what a computer with Quick Support can do: the Assistant, the terminal, the files and the task manager.
-// system says that the process is a service (SYSTEM), which sees the lock screen and the questions of UAC; without it the
-// helper of the Assistant is an ordinary child of the program, in the session of the person.
-func QSPlatform(system bool) (map[string]CmdFunc, map[string]StreamFunc) {
+// QSPlatform is what a computer with Quick Support can do: the Assistant, the task manager and, when the person switched them on,
+// the terminal and the files. All of it with the rights of the person who started the program: the helper of the Assistant is an
+// ordinary child of the program in their session, and nothing is installed.
+func QSPlatform() (map[string]CmdFunc, map[string]StreamFunc) {
 	cmds := map[string]CmdFunc{
-		"assistant.sessions": assistSessionsCmd,
-		"processes.list":     procList,
-		"processes.kill":     procKill,
-		"services.list":      svcList,
-		"services.action":    svcAction,
-		"services.info":      svcInfo,
-		"files.list":         filesList,
-		"files.read":         filesRead,
-		"files.write":        filesWrite,
-		"files.mkdir":        filesMkdir,
-		"files.create":       filesCreate,
-		"files.delete":       filesDelete,
-		"files.rename":       filesRename,
-		"files.stat":         filesStat,
-		"files.du":           filesDu,
-		"files.copy":         transfer(false),
-		"files.move":         transfer(true),
+		"processes.list": procList,
+		"processes.kill": procKill,
+		"services.list":  svcList,
+		"services.info":  svcInfo,
+		"files.list":     filesList,
+		"files.read":     filesRead,
+		"files.write":    filesWrite,
+		"files.mkdir":    filesMkdir,
+		"files.create":   filesCreate,
+		"files.delete":   filesDelete,
+		"files.rename":   filesRename,
+		"files.stat":     filesStat,
+		"files.du":       filesDu,
+		"files.copy":     transfer(false),
+		"files.move":     transfer(true),
 	}
 	streams := map[string]StreamFunc{
-		"terminal":       termStream,
-		"assistant":      assistantStream,
+		"terminal": termStream,
+		"assistant": func(ctx context.Context, _ json.RawMessage, sio *StreamIO) error {
+			return runAssistRelay(ctx, sio, "", launchOwnHelper, nil)
+		},
 		"files.zip":      filesZip,
 		"files.download": filesDownload,
 		"files.upload":   filesUpload,
-	}
-	if !system {
-		streams["assistant"] = func(ctx context.Context, params json.RawMessage, sio *StreamIO) error {
-			var p struct {
-				Session string `json:"session"`
-			}
-			_ = json.Unmarshal(params, &p)
-			return runAssistRelay(ctx, sio, p.Session, launchOwnHelper, nil)
-		}
 	}
 	return cmds, streams
 }

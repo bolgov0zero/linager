@@ -3,13 +3,11 @@ import XCTest
 
 final class QuickSupportTests: XCTestCase {
     func testDecodingSortingAndSearch() throws {
-        let json = #"{"computers":[{"id":"b","name":"zeta","user":"PC\\ivan","elevated":true,"tags":[{"id":1,"name":"Client","color":"blue"}]},{"id":"a","name":"Alpha"}]}"#
+        let json = #"{"computers":[{"id":"b","name":"zeta","user":"PC\\ivan","tags":[{"id":1,"name":"Client","color":"blue"}]},{"id":"a","name":"Alpha"}]}"#
         struct Reply: Decodable { let computers: [QSComputer] }
         let list = QSComputer.sorted(try JSONDecoder().decode(Reply.self, from: Data(json.utf8)).computers)
         XCTAssertEqual(list.map(\.name), ["Alpha", "zeta"])
         XCTAssertEqual(list[1].shortUser, "ivan")
-        XCTAssertTrue(list[1].elevated)
-        XCTAssertFalse(list[0].elevated)
         XCTAssertTrue(list[1].matches("clie"))
         XCTAssertFalse(list[0].matches("ivan"))
         XCTAssertTrue(list[1].card.online)

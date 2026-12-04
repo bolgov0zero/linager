@@ -65,6 +65,9 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
+	if err := db.QSCloseStale(ctx); err != nil { // what the stop before this start left open in the logs of Quick Support
+		log.Warn("close the logs of Quick Support", "err", err)
+	}
 	fixed, err := SecureKeyFiles(cfg.DataDir)
 	if err != nil {
 		return err

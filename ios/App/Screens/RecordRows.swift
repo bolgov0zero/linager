@@ -49,10 +49,9 @@ struct QuickSupportRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                LevelDot(level: computer.busy.isEmpty && !computer.switching ? .ok : .warn)
+                LevelDot(level: computer.busy.isEmpty ? .ok : .warn)
                 Text(computer.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
                 HStack(spacing: 4) {
-                    if computer.elevated { ElevatedMark() }
                     ForEach(computer.tags.prefix(3)) { TagMark(tag: $0) }
                     if computer.tags.count > 3 {
                         Text("+\(computer.tags.count - 3)").font(.ub(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.mute)

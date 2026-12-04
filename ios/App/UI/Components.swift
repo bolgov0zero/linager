@@ -284,17 +284,6 @@ private struct QSBreath: View {
     }
 }
 
-/// The shield of a computer where Quick Support has the rights of an administrator: the size of a tag mark, the colour of a warning.
-struct ElevatedMark: View {
-    var body: some View {
-        Icon("shield", 11)
-            .foregroundStyle(Theme.warnT)
-            .frame(width: 18, height: 18)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.warnS))
-            .accessibilityLabel(L("qs.elevated"))
-    }
-}
-
 /// The marks that stand after the name of a server: the system, and the tags (as many as fit the habit of the desktop application: three, then a count).
 struct CardMarks: View {
     let card: ServerCard

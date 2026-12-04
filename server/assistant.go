@@ -256,10 +256,10 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	if isWindowsOS(s.OS) && qs == nil {
 		limit = a.DB.AssistantOperators(r.Context())
 	}
-	// the places of a Quick Support computer are counted for the whole computer, not for each of its sessions of Windows
+	// a Quick Support computer shows one session only, the one of its person, whatever is asked for
 	place := session
 	if qs != nil {
-		place = "quicksupport"
+		session, place = "console", "quicksupport"
 	}
 	me := a.assistJoin(s.ID, place, u.Login, limit, withNotice(a.DB.UserName(r.Context(), u.ID), u.NotifyConnect, watch))
 	if me == nil {

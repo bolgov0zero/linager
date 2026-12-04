@@ -114,10 +114,6 @@ private struct RemoteScreenBody: View {
                 settings: { try await model.assistantSettings(serverID: id) },
                 setSettings: { try await model.setAssistantSettings(serverID: id, $0) }))
         }
-        // Quick Support: the person gave full access, so the program is another one now; connect to it (nothing is asked on the computer)
-        .onChange(of: model.quickSupport.first { $0.id == card.id }?.elevated) { old, new in
-            if old == false, new == true { remote.reconnect() }
-        }
         .onChange(of: folded) { _, now in if now { openMenu = nil; menuOn = false } }
         .onChange(of: remote.keyboardShown) { _, shown in
             keyboardWanted = shown
@@ -456,7 +452,8 @@ private struct RemoteScreenBody: View {
         switch menu {
         case .keys:
             var first: [PanelItem] = []
-            if !linux { first.append(PanelItem("lock.open", remote.isRdp ? "remote.keys.cadrdp" : "remote.keys.cad") { remote.ctrlAltDel() }) }
+            // Quick Support runs with the rights of the person: Windows takes no Ctrl+Alt+Del from it
+            if !linux, !model.quickSupport.contains(where: { $0.id == card.id }) { first.append(PanelItem("lock.open", remote.isRdp ? "remote.keys.cadrdp" : "remote.keys.cad") { remote.ctrlAltDel() }) }
             first.append(PanelItem("square.grid.2x2", "remote.keys.win") { remote.shortcut(ScanCodes.win, with: [], label: "Win") })
             first.append(PanelItem("rectangle.on.rectangle", "remote.keys.alttab") { remote.shortcut(ScanCodes.tab, with: [.alt], label: "Alt+Tab") })
             if !linux { first.append(PanelItem("waveform.path.ecg.rectangle", "remote.keys.taskmgr") { remote.shortcut(ScanCodes.esc, with: [.ctrl, .shift], label: "Ctrl+Shift+Esc") }) }

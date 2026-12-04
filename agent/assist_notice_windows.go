@@ -146,29 +146,35 @@ var noticeState struct {
 	folded  bool
 	lang    string
 	// qs: the panel of Quick Support. It has its own words and buttons, and no mode beside the names (it is always control).
-	qs      *noticeQS
-	buttons [2]winRect // disconnect, full access
+	qs     *noticeQS
+	button winRect // disconnect (Quick Support)
 }
 
 // noticeQS is what the panel of Quick Support has that the notice of the Assistant has not.
 type noticeQS struct {
 	text       qsText
 	disconnect func()
-	full       func() // nil: the program has the rights of an administrator already
 }
 
 const noticeMutexQS = `Local\LinagerQuickSupportPanel`
 
-// noticeExtra is the height the buttons of Quick Support add under the list.
+// noticeExtra is the height the button of Quick Support adds under the list.
 func noticeExtra(q *noticeQS) float64 {
-	switch {
-	case q == nil:
+	if q == nil {
 		return 0
-	case q.full == nil:
-		return 40
 	}
-	return 104
+	return 40
 }
+
+// noticePalette are the colours of the card.
+type noticePalette struct{ bg, border, line, text, dim, warn, warnS, ok, accent, accentS uintptr }
+
+// the notice of the Assistant is in the graphite of the application, the panel of Quick Support in the light "Milk"
+var (
+	noticeDark  = noticePalette{colBG, colBorder, colLine, colText, colDim, colWarn, colWarnS, colOK, colAccent, colAccentS}
+	noticeLight = noticePalette{bg: qsColBG, border: qsColBorderH, line: qsColBorder, text: qsColText, dim: qsColDim, warn: qsColWarn,
+		warnS: qsColWarnS, ok: qsColOK, accent: qsColAccent, accentS: qsColAccentS}
+)
 
 var (
 	noticeProcOnce sync.Once
@@ -266,6 +272,24 @@ var (
 	colWarnS   = rgb(52, 42, 24)
 	colOK      = rgb(52, 201, 139)
 	colBlue    = rgb(59, 130, 246)
+)
+
+// the palette of Quick Support ("Milk" of the application)
+var (
+	qsColBG      = rgb(249, 248, 245)
+	qsColSurface = rgb(255, 255, 255)
+	qsColBorder  = rgb(230, 227, 218)
+	qsColBorderH = rgb(216, 212, 200)
+	qsColText    = rgb(36, 35, 31)
+	qsColText2   = rgb(91, 89, 81)
+	qsColDim     = rgb(151, 148, 138)
+	qsColAccent  = rgb(47, 111, 237)
+	qsColAccentS = rgb(232, 239, 253)
+	qsColOK      = rgb(19, 154, 100)
+	qsColWarn    = rgb(201, 128, 10)
+	qsColWarnS   = rgb(248, 240, 226)
+	qsColCrit    = rgb(217, 63, 61)
+	qsColOff     = rgb(179, 185, 196)
 )
 
 // noticeLayout is the size of the window for the list that is shown.
@@ -379,13 +403,8 @@ func noticeWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 			noticeState.folded = !fold
 		}
 		var act func()
-		if q := noticeState.qs; q != nil && !fold && !hit {
-			switch {
-			case inRect(noticeState.buttons[0], x, y):
-				act = q.disconnect
-			case inRect(noticeState.buttons[1], x, y):
-				act = q.full
-			}
+		if q := noticeState.qs; q != nil && !fold && !hit && inRect(noticeState.button, x, y) {
+			act = q.disconnect
 		}
 		noticeState.mu.Unlock()
 		if hit {
@@ -446,14 +465,16 @@ func noticePaint(hwnd uintptr) {
 	noticeState.mu.Unlock()
 	s := noticeScale()
 	words := noticeStrings(lang)
+	pal := noticeDark
 	if qs != nil {
 		words.Title, words.Via = qs.text.PanelTitle, qs.text.PanelVia
+		pal = noticeLight
 	}
 	w, h := noticeSize(s, len(ops), folded, noticeExtra(qs))
 	px := func(v float64) int32 { return int32(v * s) }
 	_, _, _ = procSetBkMode.Call(dc, bkTransparent)
 	// the card: the graphite surface with the border of the application
-	fillRound(dc, colBG, colBorder, 0, 0, w-1, h-1, px(12))
+	fillRound(dc, pal.bg, pal.border, 0, 0, w-1, h-1, px(12))
 	cell := px(2) // a pixel of the logo is a square of cells: crisp at any scale
 	if cell < 2 {
 		cell = 2
@@ -463,10 +484,10 @@ func noticePaint(hwnd uintptr) {
 		drawLogo(dc, (w-14*cell)/2, (h-14*cell)/2, cell)
 		if len(ops) > 1 {
 			bd := px(18)
-			fillRound(dc, colBlue, colBG, w-bd-px(3), px(3), bd, bd, bd/2)
+			fillRound(dc, colBlue, pal.bg, w-bd-px(3), px(3), bd, bd, bd/2)
 			drawText(dc, strconv.Itoa(len(ops)), winRect{w - bd - px(3), px(3), w - px(3), px(3) + bd}, dtVCenter|0x0001 /* DT_CENTER */, rgb(255, 255, 255))
 		}
-		fillRound(dc, colOK, colBG, px(5), h-px(14), px(9), px(9), px(4))
+		fillRound(dc, pal.ok, pal.bg, px(5), h-px(14), px(9), px(9), px(4))
 		return
 	}
 	// the head: the tile of the logo, the title, the line under it, and the button that folds
@@ -478,15 +499,15 @@ func noticePaint(hwnd uintptr) {
 	small := noticeFont(s, 11, fwNormal)
 	body := noticeFont(s, 12, fwNormal)
 	of, _, _ := procSelectObject.Call(dc, bold)
-	drawText(dc, words.Title, winRect{tx, px(11), w - px(44), px(28)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
+	drawText(dc, words.Title, winRect{tx, px(11), w - px(44), px(28)}, dtVCenter|dtLeft|dtEndEllipsis, pal.text)
 	_, _, _ = procSelectObject.Call(dc, small)
-	drawText(dc, words.Via, winRect{tx, px(27), w - px(44), px(42)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
+	drawText(dc, words.Via, winRect{tx, px(27), w - px(44), px(42)}, dtVCenter|dtLeft|dtEndEllipsis, pal.dim)
 	bx, by, bs := w-px(12)-px(22), px(12), px(22)
 	_, _, _ = procSelectObject.Call(dc, body)
-	drawText(dc, "–", winRect{bx, by, bx + bs, by + bs}, dtVCenter|0x0001, colDim) // the fold button: a dash
+	drawText(dc, "–", winRect{bx, by, bx + bs, by + bs}, dtVCenter|0x0001, pal.dim) // the fold button: a dash
 	// the line under the head, then a row for every operator: the name, and the mode as a small chip
 	ly := px(12 + 34 + 10)
-	pen, _, _ := procCreatePen.Call(psSolid, 1, colLine)
+	pen, _, _ := procCreatePen.Call(psSolid, 1, pal.line)
 	op, _, _ := procSelectObject.Call(dc, pen)
 	_, _, _ = procMoveToEx.Call(dc, wp(px(12)), wp(ly), 0)
 	_, _, _ = procLineTo.Call(dc, wp(w-px(12)), wp(ly))
@@ -494,9 +515,9 @@ func noticePaint(hwnd uintptr) {
 	_, _, _ = procDeleteObject.Call(pen)
 	y := ly + px(9)
 	for _, o := range ops {
-		chip, chipFg, chipBg := words.Control, colWarn, colWarnS
+		chip, chipFg, chipBg := words.Control, pal.warn, pal.warnS
 		if o.Watch {
-			chip, chipFg, chipBg = words.Watch, colAccent, colAccentS
+			chip, chipFg, chipBg = words.Watch, pal.accent, pal.accentS
 		}
 		cx := w - px(4)
 		if qs == nil {
@@ -507,32 +528,22 @@ func noticePaint(hwnd uintptr) {
 			drawText(dc, chip, winRect{cx, y + px(2), cx + cw, y + px(20)}, dtVCenter|0x0001, chipFg)
 		}
 		_, _, _ = procSelectObject.Call(dc, bold)
-		drawText(dc, o.Name, winRect{px(12), y, cx - px(8), y + px(22)}, dtVCenter|dtLeft|dtEndEllipsis, colText)
+		drawText(dc, o.Name, winRect{px(12), y, cx - px(8), y + px(22)}, dtVCenter|dtLeft|dtEndEllipsis, pal.text)
 		y += px(25)
 	}
 	// the foot: since when, and that it is in the journal
 	_, _, _ = procSelectObject.Call(dc, small)
 	y += px(10)
-	drawText(dc, noticeSince(lang, started, time.Now()), winRect{px(12), y, w / 2, y + px(18)}, dtVCenter|dtLeft|dtEndEllipsis, colDim)
-	drawText(dc, words.Journal, winRect{w / 2, y, w - px(12), y + px(18)}, dtVCenter|dtRight, colDim)
+	drawText(dc, noticeSince(lang, started, time.Now()), winRect{px(12), y, w / 2, y + px(18)}, dtVCenter|dtLeft|dtEndEllipsis, pal.dim)
+	drawText(dc, words.Journal, winRect{w / 2, y, w - px(12), y + px(18)}, dtVCenter|dtRight, pal.dim)
 	if qs != nil {
-		var rects [2]winRect
-		button := func(i int, text string, top int32, fill, fg uintptr) {
-			r := winRect{px(12), top, w - px(12), top + px(30)}
-			fillRound(dc, fill, fill, r.Left, r.Top, r.Right-r.Left, px(30), px(8))
-			_, _, _ = procSelectObject.Call(dc, bold)
-			drawText(dc, text, r, dtVCenter|0x0001, fg)
-			rects[i] = r
-		}
 		top := y + px(26)
-		button(0, qs.text.Disconnect, top, rgb(190, 60, 60), rgb(255, 255, 255))
-		if qs.full != nil {
-			button(1, qs.text.Full, top+px(38), colBlue, rgb(255, 255, 255))
-			_, _, _ = procSelectObject.Call(dc, small)
-			drawText(dc, qs.text.FullHint, winRect{px(12), top + px(74), w - px(12), top + px(92)}, dtVCenter|0x0001|dtEndEllipsis, colWarn)
-		}
+		r := winRect{px(12), top, w - px(12), top + px(30)}
+		fillRound(dc, qsColCrit, qsColCrit, r.Left, r.Top, r.Right-r.Left, px(30), px(8))
+		_, _, _ = procSelectObject.Call(dc, bold)
+		drawText(dc, qs.text.Disconnect, r, dtVCenter|0x0001, rgb(255, 255, 255))
 		noticeState.mu.Lock()
-		noticeState.buttons = rects
+		noticeState.button = r
 		noticeState.mu.Unlock()
 	}
 	_, _, _ = procSelectObject.Call(dc, of)

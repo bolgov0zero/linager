@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/bolgov0zero/linager/internal/assist"
 )
 
 type testQSUI struct {
@@ -18,6 +21,10 @@ type testQSUI struct {
 	allow bool
 	asks  int
 	now   *QSOperator
+
+	filesOK  bool
+	fileAsks int
+	hold     chan struct{} // the question about the files stays on the screen until it is closed
 }
 
 func (u *testQSUI) Status(string) {}
@@ -27,6 +34,17 @@ func (u *testQSUI) Ask(context.Context, QSOperator) bool {
 	u.asks++
 	return u.allow
 }
+func (u *testQSUI) AskFiles(context.Context, QSOperator) bool {
+	u.mu.Lock()
+	hold, ok := u.hold, u.filesOK
+	u.fileAsks++
+	u.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+	return ok
+}
+func (u *testQSUI) fileCount() int         { u.mu.Lock(); defer u.mu.Unlock(); return u.fileAsks }
 func (u *testQSUI) Session(op *QSOperator) { u.mu.Lock(); u.now = op; u.mu.Unlock() }
 func (u *testQSUI) count() int             { u.mu.Lock(); defer u.mu.Unlock(); return u.asks }
 
@@ -73,82 +91,135 @@ func TestQSGate(t *testing.T) {
 		t.Fatal("a refusal must refuse")
 	}
 	// the commands and the streams of the registry follow the yes
-	g.o.Cmds = map[string]CmdFunc{"files.list": func(context.Context, json.RawMessage, bool) (any, error) { return "ok", nil }}
+	g.o.Cmds = map[string]CmdFunc{"processes.list": func(context.Context, json.RawMessage, bool) (any, error) { return "ok", nil }}
 	reg := g.registry()
-	if _, err := reg.cmds["files.list"](ctx, nil, false); !errors.Is(err, errNotAllowed) {
+	if _, err := reg.cmds["processes.list"](ctx, nil, false); !errors.Is(err, errNotAllowed) {
 		t.Fatalf("a command without a yes: %v", err)
 	}
 	ui.allow = true
 	_, leave = enter(3)
-	if _, err := reg.cmds["files.list"](ctx, nil, false); err != nil {
+	if _, err := reg.cmds["processes.list"](ctx, nil, false); err != nil {
 		t.Fatalf("a command with a yes: %v", err)
 	}
 	g.drop() // the person presses "Disconnect"
 	leave()
-	if _, err := reg.cmds["files.list"](ctx, nil, false); !errors.Is(err, errNotAllowed) {
+	if _, err := reg.cmds["processes.list"](ctx, nil, false); !errors.Is(err, errNotAllowed) {
 		t.Fatalf("a command after the end: %v", err)
 	}
 }
 
-// The talk between the window and the service: the token is checked, a question gets its answer.
-func TestQSWindowTalk(t *testing.T) {
-	a, b := net.Pipe()
-	defer func() { _ = a.Close(); _ = b.Close() }()
-	service := &qsRemoteUI{wire: qsWire{w: a}, asked: map[int]chan bool{}}
-	go func() {
-		s := qsLines(a)
-		for s.Scan() {
-			var m qsMsg
-			_ = json.Unmarshal(s.Bytes(), &m)
-			if m.T == "answer" {
-				service.mu.Lock()
-				ch := service.asked[m.ID]
-				service.mu.Unlock()
-				if ch != nil {
-					ch <- m.OK
-				}
-			}
-		}
-	}()
+// The terminal and the files: not there without the switch of the person, and with it only after a second yes, one for both.
+func TestQSFilesAccess(t *testing.T) {
 	ui := &testQSUI{allow: true}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = RelayQSWindow(ctx, b, "secret", ui, nil) }()
-	// the greeting goes first, as in ServeQSOverPipe: the pipe hands it over before anything else is written
-	if err := service.wire.send(qsMsg{T: "hello", Token: "secret"}); err != nil {
+	ok := func(context.Context, json.RawMessage, bool) (any, error) { return "ok", nil }
+	stream := func(context.Context, json.RawMessage, *StreamIO) error { return nil }
+	o := QSOptions{UI: ui, AskTimeout: time.Second, Grace: time.Second, AskPause: 50 * time.Millisecond,
+		Cmds: map[string]CmdFunc{"files.list": ok, "processes.list": ok}, Streams: map[string]StreamFunc{"terminal": stream, "files.zip": stream}}
+	ctx := context.Background()
+
+	off := &qsGate{o: o}
+	reg := off.registry()
+	if reg.cmds["files.list"] != nil || reg.streams["terminal"] != nil || reg.streams["files.zip"] != nil || reg.cmds[qsAccessCmd] != nil {
+		t.Fatal("the terminal and the files are there without the switch")
+	}
+	if reg.cmds["processes.list"] == nil {
+		t.Fatal("the task manager does not depend on the switch")
+	}
+
+	o.FilesTerminal = true
+	g := &qsGate{o: o}
+	reg = g.registry()
+	ask := func(id int) (bool, error) {
+		res, err := reg.cmds[qsAccessCmd](ctx, json.RawMessage(`{"operator":{"id":`+strconv.Itoa(id)+`,"name":"a"}}`), false)
+		if err != nil {
+			return false, err
+		}
+		return res.(map[string]bool)["allowed"], nil
+	}
+	if _, err := ask(1); !errors.Is(err, errNotAllowed) || ui.fileCount() != 0 {
+		t.Fatalf("asked before the connection: %v", err)
+	}
+	_, leave, err := g.enter(ctx, QSOperator{ID: 1, Name: "a"}, func() {})
+	if err != nil {
 		t.Fatal(err)
 	}
-	actx, done := context.WithTimeout(ctx, 2*time.Second)
-	defer done()
-	if !service.Ask(actx, QSOperator{ID: 1, Name: "a"}) {
-		t.Fatal("the yes did not arrive")
+	defer leave()
+	if _, err := reg.cmds["files.list"](ctx, nil, false); !errors.Is(err, errFilesOff) {
+		t.Fatalf("files after the first yes only: %v", err)
 	}
-	c, d := net.Pipe()
-	defer func() { _ = c.Close(); _ = d.Close() }()
-	go func() { _ = (&qsWire{w: c}).send(qsMsg{T: "hello", Token: "other"}) }()
-	if err := RelayQSWindow(ctx, d, "secret", ui, nil); !errors.Is(err, ErrQSToken) {
-		t.Fatalf("a wrong token: %v", err)
+	if err := reg.streams["terminal"](ctx, nil, &StreamIO{}); !errors.Is(err, errFilesOff) {
+		t.Fatalf("a terminal after the first yes only: %v", err)
+	}
+	if _, err := ask(2); !errors.Is(err, errNotAllowed) {
+		t.Fatalf("another operator asks: %v", err)
+	}
+	if yes, err := ask(1); err != nil || yes {
+		t.Fatalf("a refusal: %v %v", yes, err)
+	}
+	ui.filesOK = true
+	if yes, _ := ask(1); yes || ui.fileCount() != 1 {
+		t.Fatalf("asking again at once must be refused without a question: %v, %d", yes, ui.fileCount())
+	}
+	time.Sleep(80 * time.Millisecond)
+	if yes, err := ask(1); err != nil || !yes {
+		t.Fatalf("a yes: %v %v", yes, err)
+	}
+	if _, err := reg.cmds["files.list"](ctx, nil, false); err != nil {
+		t.Fatalf("files after both: %v", err)
+	}
+	if err := reg.streams["terminal"](ctx, nil, &StreamIO{}); err != nil {
+		t.Fatalf("a terminal after both: %v", err)
+	}
+	if yes, _ := ask(1); !yes || ui.fileCount() != 2 {
+		t.Fatalf("one yes is enough for the whole session: %d questions", ui.fileCount())
+	}
+	g.drop()
+	if _, err := reg.cmds["files.list"](ctx, nil, false); !errors.Is(err, errFilesOff) {
+		t.Fatalf("files after the end: %v", err)
 	}
 }
 
-// A copy of the program with more rights takes over the yes of the operator who was connected, and of nobody else.
-func TestQSSeededYes(t *testing.T) {
-	ui := &testQSUI{allow: false}
-	g := &qsGate{o: QSOptions{UI: ui, AskTimeout: time.Second, Grace: time.Second}}
-	g.seed(QSOperator{ID: 5, Name: "a"}, time.Second)
-	_, leave, err := g.enter(context.Background(), QSOperator{ID: 5, Name: "a"}, func() {})
-	if err != nil || ui.count() != 0 {
-		t.Fatalf("the same operator: %v, %d questions", err, ui.count())
+// While the question about the files is on the screen the operator cannot press anything: only releases pass.
+func TestQSInputWhileAsking(t *testing.T) {
+	g := &qsGate{}
+	src := make(chan []byte)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	out := g.guardInput(ctx, src)
+	frame := func(in assist.Input) []byte {
+		b, _ := json.Marshal(in)
+		return assist.AppendFrame(nil, assist.TypeInput, b)
 	}
-	leave()
-	if _, _, err := g.enter(context.Background(), QSOperator{ID: 6, Name: "b"}, func() {}); err == nil || ui.count() != 1 {
-		t.Fatalf("another operator must be asked about: %v, %d questions", err, ui.count())
+	var got []assist.Input
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var re assist.Reassembler
+		for b := range out {
+			frames, _ := re.Push(b)
+			for _, f := range frames {
+				in, _ := assist.ParseInput(f.Data)
+				got = append(got, in)
+			}
+		}
+	}()
+	src <- frame(assist.Input{T: assist.InMove, X: 1})
+	time.Sleep(20 * time.Millisecond)
+	g.filesAsking.Store(true)
+	for _, in := range []assist.Input{
+		{T: assist.InMove, X: 2}, {T: assist.InBtn, Down: true}, {T: assist.InKey, Sc: 28, Down: true},
+		{T: assist.InWheel, DY: 1}, {T: assist.InCAD}, {T: assist.InBtn}, {T: assist.InKey, Sc: 29},
+	} {
+		src <- frame(in)
 	}
-	late := &qsGate{o: QSOptions{UI: ui}}
-	late.seed(QSOperator{ID: 5}, 20*time.Millisecond)
-	time.Sleep(80 * time.Millisecond)
-	if late.allowedCtx() != nil {
-		t.Fatal("a yes that nobody used must run out")
+	time.Sleep(20 * time.Millisecond)
+	g.filesAsking.Store(false)
+	src <- frame(assist.Input{T: assist.InBtn, Down: true})
+	close(src)
+	<-done
+	want := []assist.Input{{T: assist.InMove, X: 1}, {T: assist.InBtn}, {T: assist.InKey, Sc: 29}, {T: assist.InBtn, Down: true}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("passed: %+v", got)
 	}
 }
 

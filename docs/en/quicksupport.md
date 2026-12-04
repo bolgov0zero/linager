@@ -1,6 +1,6 @@
 # Quick Support
 
-Help for a Windows computer without installing the agent: a person runs `Linager_QS.exe`, the computer appears in the Console, an operator connects, and the person at the computer allows the connection. The window is closed or the connection is lost: the record goes away. The server stores nothing about such computers.
+Help for a Windows computer without installing the agent: a person runs `Linager_QS.exe`, the computer appears in the Console, an operator connects, and the person at the computer allows the connection. The window is closed or the connection is lost: the record leaves the Console. Only a line in the log of the file stays.
 
 It needs Windows 10 1809 or newer (x64) and a way from that computer to the agent port of the server (9443 by default).
 
@@ -13,7 +13,8 @@ It needs Windows 10 1809 or newer (x64) and a way from that computer to the agen
 - **Edit**: the name and the tags can be changed without downloading again.
 - **Revoke**: every connection and session of the file ends at once, the program says that access was revoked, and the file never connects again. It cannot be undone.
 
-- **Delete**: a revoked file only, so that it does not stay in the list. It still cannot connect, and the journal keeps its records.
+- **Delete**: a revoked file only, so that it does not stay in the list. It still cannot connect. The log of the file goes with it, the audit records stay.
+- **Log** (a button of every file): when somebody connected with this file, from which computer, as whom, from which address and for how long. One line for one run of the program; a break of the connection of up to 5 minutes does not split it. The last 500 lines of a file are kept.
 
 A file does not expire. If the address or the agent port of the server changes, issue the files again.
 
@@ -25,34 +26,45 @@ A file does not expire. If the address or the agent port of the server changes, 
 - An operator gets **Quick Support** and tags in "Settings → Users" (or on the iPhone in "Role and access"). That is enough: the modules "Assistant", "Files", "Terminal" are not needed, and they give no access to Quick Support by themselves.
 - An auditor sees none of these computers.
 
-The right "Quick Support" is full access to a computer whose person allowed the connection. Taking the right or the tag away closes the open sessions at once.
+The right "Quick Support" reaches only a computer whose person allowed the connection. Taking the right or the tag away closes the open sessions at once.
 
 ## Console
 
-The computers stand in the modes **Assistant** and **Favorites** as the very first group, "Quick Support", by name. Next to the name are the tag badges (first letter) and a **shield** when the program has administrator rights. Favorites shows them by itself while the program is open, with the icon of the Assistant at the right edge. The dashboard and the other modes do not list them.
-
-While the program has no administrator rights, the toolbar of the Assistant says **"No administrator rights"**.
+The computers stand in the modes **Assistant** and **Favorites** as the very first group, "Quick Support", by name. Next to the name are the tag badges (first letter). Favorites shows them by itself while the program is open, with the icon of the Assistant at the right edge. The dashboard and the other modes do not list them.
 
 While at least one such computer is connected there is a mark **"QS"**: on the "Assistant" button of the rail and, when the Console is not on the screen, on the "Console" button. The iPhone has the mark on the menu button too: while such a computer is connected it stands in place of the red dot of the servers with problems, and without one the dot shows as before. The frame inside the button blinks until you look at the list (Assistant or Favorites); a new computer starts it again. With reduced motion the frame does not blink.
 
-The toolbar of the Assistant opens the **Terminal**, **Files** and the **task manager**: they appear once the person allowed the connection and work for that operator only. The iPhone has the Assistant only.
+The toolbar of the Assistant opens the **task manager**: processes (they can be ended) and services (to look at only). It works once the person allowed the connection.
+
+**Terminal** and **Files** are on the toolbar only if the person turned the switch "Terminal and files" on before the start. When either is opened for the first time the program asks once more: meanwhile the toolbar says "Waiting for the terminal and files to be allowed…", and the window opens after "Allow". One answer covers the terminal and the files to the end of the session.
+
+All of this works for the operator who was allowed only. The iPhone has the Assistant only. These computers have no list of Windows sessions: only the session of the person who started the program is seen.
 
 One operator at a time per computer.
 
 ## What the person at the computer sees
 
-1. The program starts at once, without asking for rights. The window `Linager_QS`: "Ready for a connection" and a button **Full access** (beside it: "An antivirus may block full access").
-2. Before a connection a question "<name> wants to connect" with "Allow" and "Decline". No answer within a minute is a refusal.
-3. During a session the window is minimized and a panel "Connected to you" stands in the lower right corner: who is connected and since when, **Disconnect** and, without administrator rights, **Full access**. The "–" button folds the panel into an icon.
-4. The permission lasts while the Assistant is open and 30 seconds after (a reconnect when Windows signs in). Closing the window of the program ends everything.
+1. The window `Linager_QS` with a switch **"Terminal and files"** (off by default, under it "The program asks once more before they are opened.") and a button **"Start"**. Nothing connects before it is pressed. To change the switch, close the window and start the program again.
+2. "Ready for a connection". Before a connection a question "<name> wants to connect" with "Allow" and "Decline". No answer within a minute is a refusal.
+3. During a session the window is minimized and a panel "Connected to you" stands in the lower right corner: who is connected and since when, and **Disconnect**. The "–" button folds the panel into an icon.
+4. With the switch on, when the operator opens the terminal or the files the window comes up with "<name> asks for the terminal and files". No answer within a minute is a refusal; after a refusal another request is taken no sooner than 10 seconds later. While the question is on the screen the operator's mouse and keyboard press nothing, so only the person at the computer can answer.
+5. The permission lasts while the Assistant is open and 30 seconds after (a reconnect). Closing the window of the program ends everything.
 
-### Full access
+## The rights of the program
 
-The button brings the question of Windows (UAC). Only the person at the computer can answer it: an operator in limited mode neither sees it nor can press anything in it. If the account is not an administrator, the administrator password is typed at that computer.
+The program works with the rights of whoever started it: it installs nothing and asks for no administrator rights. Hence the limits:
 
-After "Yes" the program starts again with the rights and makes a temporary service: the Assistant sees the lock screen and UAC windows, the terminal runs as SYSTEM, and the Console shows a shield. The record and the tab stay, the application connects again by itself, and the operator who was connected when the button was pressed is not asked about again (open terminals are opened anew). If the new copy has not connected within 90 seconds the record goes away. After "No" everything stays as it was.
+- the operator does not see UAC windows and the lock screen: while they are open the picture does not change;
+- in programs run as administrator the operator's mouse and keyboard do nothing;
+- services can only be looked at, and the processes of others cannot be ended.
 
-On exit (also when the window is killed) the temporary service stops and is removed with its copy of the program in `Program Files\Linager Quick Support`; only the log of the service, `service.log`, stays there. After a sudden power-off the record of the service is removed by the next start of the program.
+If the person starts the program "as administrator" themselves, the terminal, the files and the task manager get those rights.
+
+The request for the terminal and the files closes unseen access only: an operator who controls the screen can still open Explorer or a command prompt in plain sight of the person.
+
+## Old files
+
+The program is downloaded from the release of the server's own version, so after updating the server download `Linager_QS.exe` again and hand it out. Programs downloaded earlier still connect, but with the Assistant and the task manager only, without the terminal and files; their window and buttons stay as they were.
 
 ## If the betas 1 to 4 were started
 
@@ -68,17 +80,17 @@ The first two give the temporary folder of the person its usual rights back, the
 
 ## Protection
 
-- "Permission first" is enforced by the program on the computer, not by the server alone: before the answer neither the screen nor the files nor the terminal work.
+- "Permission first", "terminal and files only with the switch and a second permission" and "the own session only" are enforced by the program on the computer, not by the server alone.
 - The program trusts only the certificate of its server (the fingerprint is inside the file) and takes commands signed with the key of the server.
 - The server does not store the secret of a file: it is derived from the server key.
 - At most 50 computers of one file at a time, 200 in all.
-- The audit journal records the issue, change, download and revocation of files, the tags, computers connecting and leaving, and what the operator does.
+- The audit journal records the issue, change, download and revocation of files, the tags, computers connecting and leaving, requests for the terminal and files with the answer, and what the operator does.
 
 **Anyone who has the file can appear in your Console.** Give different people different files and revoke the ones you no longer need.
 
 ## Limitations
 
-- **The exe is not signed** with a developer certificate: SmartScreen shows "unknown publisher", and an antivirus or EDR may block the program, especially in full access mode.
-- Ctrl+Alt+Del arrives only if the policy "Software SAS generation" is already allowed on the computer.
+- **The exe is not signed** with a developer certificate: SmartScreen shows "unknown publisher", and an antivirus or EDR may block the program.
+- Ctrl+Alt+Del cannot be sent to such a computer.
 - No sound. There is no "watch only" mode: a connection always controls.
 - Files cannot be copied directly between such a computer and a server (between it and your computer they can).

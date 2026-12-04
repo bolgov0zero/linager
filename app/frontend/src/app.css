@@ -1485,10 +1485,9 @@ body.side-dragging iframe{pointer-events:none}
   .tbl.dlist.editing .c-m,.tbl.dlist.editing .c-up,.tbl.dlist.editing .c-acts{display:none}
 }
 /* Quick Support: the shield of a computer where the program has the rights of an administrator (the size of a tag badge, the colour of a warning) */
-.elev{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;box-sizing:border-box;border-radius:4px;color:var(--warn-t);background:var(--warn-s)}
-.elev .ic,.con-srv .elev svg{color:inherit}
 .con-gh.qs-gh span{flex:1}
 .qs-li.off b,.qs-li.off small{color:var(--text3)}
+.qs-log{display:flex;flex-direction:column;gap:10px}.qs-log .tbl td{white-space:nowrap}.qs-log .tbl td.who{white-space:normal;overflow-wrap:anywhere}.qs-log .two-l small{display:block}
 .qs-li .row{flex-wrap:wrap;gap:8px}
 .set-sec + .set-sec{margin-top:22px}
 /* Quick Support: the mark stands inside its button (absolute, so neither the button nor its neighbours change) and the frame inside the button breathes */

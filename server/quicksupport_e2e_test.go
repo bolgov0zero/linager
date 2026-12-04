@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"io"
@@ -29,6 +28,9 @@ type qsPerson struct {
 	allow bool
 	asked []agent.QSOperator
 	now   *agent.QSOperator
+
+	files      bool // the answer about the terminal and the files
+	filesAsked int
 }
 
 func (p *qsPerson) Status(string) {}
@@ -38,23 +40,29 @@ func (p *qsPerson) Ask(_ context.Context, op agent.QSOperator) bool {
 	p.asked = append(p.asked, op)
 	return p.allow
 }
+func (p *qsPerson) AskFiles(context.Context, agent.QSOperator) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.filesAsked++
+	return p.files
+}
+func (p *qsPerson) fileQuestions() int  { p.mu.Lock(); defer p.mu.Unlock(); return p.filesAsked }
+func (p *qsPerson) setFiles(allow bool) { p.mu.Lock(); p.files = allow; p.mu.Unlock() }
 func (p *qsPerson) Session(op *agent.QSOperator) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.now = op
 }
-func (p *qsPerson) questions() int             { p.mu.Lock(); defer p.mu.Unlock(); return len(p.asked) }
 func (p *qsPerson) current() *agent.QSOperator { p.mu.Lock(); defer p.mu.Unlock(); return p.now }
 func (p *qsPerson) set(allow bool)             { p.mu.Lock(); p.allow = allow; p.mu.Unlock() }
 
 type qsRow struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	User      string `json:"user"`
-	Elevated  bool   `json:"elevated"`
-	Switching bool   `json:"switching"`
-	Busy      string `json:"busy"`
-	Tags      []struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	User          string `json:"user"`
+	FilesTerminal bool   `json:"files_terminal"`
+	Busy          string `json:"busy"`
+	Tags          []struct {
 		Name string `json:"name"`
 	} `json:"tags"`
 }
@@ -178,9 +186,10 @@ func TestQuickSupport(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	go func() {
-		ran <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, Version: "1.2.3", User: `PC\ivan`, Elevated: true, UI: person,
+		ran <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, Version: "1.2.3", User: `PC\ivan`, FilesTerminal: true, UI: person,
 			Disconnect: disconnect, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), PingEvery: 100 * time.Millisecond, Grace: 400 * time.Millisecond,
-			Streams: map[string]agent.StreamFunc{"assistant": agent.FakeAssistStream()},
+			AskPause: 50 * time.Millisecond,
+			Streams:  map[string]agent.StreamFunc{"assistant": agent.FakeAssistStream()},
 			Cmds: map[string]agent.CmdFunc{"files.list": func(context.Context, json.RawMessage, bool) (any, error) {
 				return map[string]any{"entries": []any{}, "path": "/"}, nil
 			}},
@@ -188,7 +197,7 @@ func TestQuickSupport(t *testing.T) {
 	}()
 	waitFor(t, "the computer in the list", func() bool { return len(qsList(admin)) == 1 })
 	pc := qsList(admin)[0]
-	if !pc.Elevated || pc.User != `PC\ivan` || len(pc.Tags) != 1 || pc.Tags[0].Name != "Client A" {
+	if !pc.FilesTerminal || pc.User != `PC\ivan` || len(pc.Tags) != 1 || pc.Tags[0].Name != "Client A" {
 		t.Fatalf("the row: %+v", pc)
 	}
 	// who sees it: the right "quicksupport" and the tag
@@ -253,12 +262,43 @@ func TestQuickSupport(t *testing.T) {
 			}
 		}
 	}()
-	waitFor(t, "files", func() bool { return helper.do("GET", files, nil, nil) == 200 })
+	// the first yes is not enough for the files: they are asked for once more
+	access := "/api/servers/" + pc.ID + "/qs/access"
+	var got struct {
+		Allowed bool `json:"allowed"`
+	}
+	if c := helper.do("GET", files, nil, nil); c != 403 || person.fileQuestions() != 0 {
+		t.Errorf("the files before the second yes: %d", c)
+	}
+	if c := admin.do("POST", access, map[string]any{}, nil); c != 403 {
+		t.Errorf("another person asks for the files: %d, want 403", c)
+	}
+	waitFor(t, "the answer to the question about the files", func() bool { return helper.do("POST", access, map[string]any{}, &got) == 200 })
+	if got.Allowed || person.fileQuestions() != 1 || helper.do("GET", files, nil, nil) != 403 {
+		t.Fatalf("a refusal of the files: %+v, %d questions", got, person.fileQuestions())
+	}
+	person.setFiles(true)
+	time.Sleep(80 * time.Millisecond)
+	if c := helper.do("POST", access, map[string]any{}, &got); c != 200 || !got.Allowed {
+		t.Fatalf("a yes to the files: %d %+v", c, got)
+	}
+	if c := helper.do("GET", files, nil, nil); c != 200 {
+		t.Fatalf("the files after the second yes: %d", c)
+	}
+	if c := helper.do("POST", access, map[string]any{}, &got); c != 200 || !got.Allowed || person.fileQuestions() != 2 {
+		t.Errorf("one yes is enough: %d %+v, %d questions", c, got, person.fileQuestions())
+	}
+	if c := helper.do("GET", "/api/servers/"+pc.ID+"/assistant/sessions", nil, nil); c != http.StatusNotFound {
+		t.Errorf("the sessions of Windows are listed: %d", c)
+	}
+	if c := helper.do("POST", "/api/servers/"+pc.ID+"/services/spooler/stop", map[string]any{"confirm": true}, nil); c != http.StatusNotFound {
+		t.Errorf("a service is stopped: %d", c)
+	}
 	if c := admin.do("GET", files, nil, nil); c != 403 {
 		t.Errorf("another person reaches the files: %d, want 403", c)
 	}
-	if got := qsList(admin); len(got) != 1 || got[0].Busy != "helper" {
-		t.Errorf("who is connected: %+v", got)
+	if l := qsList(admin); len(l) != 1 || l[0].Busy != "helper" {
+		t.Errorf("who is connected: %+v", l)
 	}
 
 	// the right is taken away: the session ends at once
@@ -289,7 +329,12 @@ func TestQuickSupport(t *testing.T) {
 			}
 		}
 	}()
-	waitFor(t, "files of the administrator", func() bool { return admin.do("GET", files, nil, nil) == 200 })
+	waitFor(t, "files of the administrator", func() bool {
+		return admin.do("POST", access, map[string]any{}, &got) == 200 && got.Allowed && admin.do("GET", files, nil, nil) == 200
+	})
+	if person.fileQuestions() != 3 {
+		t.Errorf("another operator is asked about the files anew: %d questions", person.fileQuestions())
+	}
 	disconnect <- struct{}{}
 	select {
 	case got := <-end:
@@ -301,52 +346,50 @@ func TestQuickSupport(t *testing.T) {
 	}
 	waitFor(t, "files closed", func() bool { return admin.do("GET", files, nil, nil) == 403 })
 
-	// the person gives full access: the record stays while the program is replaced, and the new copy is the same computer
+	// without the switch there is no terminal and no files, whatever is asked
 	stop()
 	if err := <-ran; err != nil {
 		t.Fatalf("the program that was closed: %v", err)
 	}
 	waitFor(t, "the first program gone", func() bool { return len(qsList(admin)) == 0 })
-	_, key, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, stop = context.WithCancel(context.Background())
 	defer stop()
-	elevate := make(chan struct{})
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handed := make(chan error, 1)
 	go func() {
-		handed <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, Key: key, Elevate: elevate, UI: person, Log: quiet, PingEvery: 100 * time.Millisecond})
+		ran <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, UI: person, Log: quiet, PingEvery: 100 * time.Millisecond,
+			Streams: map[string]agent.StreamFunc{"assistant": agent.FakeAssistStream()}})
 	}()
-	waitFor(t, "the limited program", func() bool { l := qsList(admin); return len(l) == 1 && !l[0].Elevated })
-	limited := qsList(admin)[0]
-	close(elevate)
-	if err := <-handed; !errors.Is(err, agent.ErrQSHandover) {
-		t.Fatalf("the program that hands over: %v", err)
+	waitFor(t, "the program without the switch", func() bool { l := qsList(admin); return len(l) == 1 && !l[0].FilesTerminal })
+	plain := qsList(admin)[0]
+	person.set(true)
+	ws3, seen := openQS(t, admin, plain.ID)
+	if len(seen) != 2 || seen[1] != assist.ConsentGranted {
+		t.Fatalf("the connection: %v", seen)
 	}
-	waitFor(t, "switching", func() bool { l := qsList(admin); return len(l) == 1 && l[0].Switching && l[0].ID == limited.ID })
-	asked := person.questions()
-	var meUser struct {
-		ID int64 `json:"id"`
+	var plainDetail struct {
+		Modules []string `json:"modules"`
 	}
-	admin.do("GET", "/api/me", nil, &meUser)
-	go func() {
-		ran <- agent.RunQS(ctx, agent.QSOptions{Config: cfg, Key: key, Elevated: true, UI: person, Log: quiet, PingEvery: 100 * time.Millisecond,
-			Approved: &agent.QSOperator{ID: meUser.ID, Name: "admin"}, Streams: map[string]agent.StreamFunc{"assistant": agent.FakeAssistStream()}})
-	}()
-	waitFor(t, "the elevated program", func() bool {
-		l := qsList(admin)
-		return len(l) == 1 && l[0].Elevated && !l[0].Switching && l[0].ID == limited.ID
-	})
-	person.set(false)
-	ws3, seen := openQS(t, admin, limited.ID)
-	if len(seen) != 1 || seen[0] != assist.ConsentGranted || person.questions() != asked {
-		t.Fatalf("the operator who was allowed is not asked about again: %v, %d new questions", seen, person.questions()-asked)
+	admin.do("GET", "/api/servers/"+plain.ID, nil, &plainDetail)
+	if strings.Join(plainDetail.Modules, ",") != "assistant,processes,services" {
+		t.Errorf("the modules without the switch: %v", plainDetail.Modules)
+	}
+	asked := person.fileQuestions()
+	for _, call := range [][2]string{{"POST", "/api/servers/" + plain.ID + "/qs/access"}, {"GET", "/api/servers/" + plain.ID + "/files?path=%2F"},
+		{"GET", "/api/servers/" + plain.ID + "/stream?kind=terminal"}} {
+		var body any
+		if call[0] == "POST" {
+			body = map[string]any{}
+		}
+		if c := admin.do(call[0], call[1], body, nil); c != http.StatusForbidden {
+			t.Errorf("%s %s without the switch: %d, want 403", call[0], call[1], c)
+		}
+	}
+	if person.fileQuestions() != asked {
+		t.Error("the person was asked about files that are switched off")
 	}
 	_ = ws3.CloseNow()
 	// watching is not offered on these computers
-	if c := admin.do("GET", "/api/servers/"+limited.ID+"/assistant?session=console&mode=watch", nil, nil); c != 404 {
+	if c := admin.do("GET", "/api/servers/"+plain.ID+"/assistant?session=console&mode=watch", nil, nil); c != 404 {
 		t.Errorf("watching a Quick Support computer: %d, want 404", c)
 	}
 
@@ -379,6 +422,47 @@ func TestQuickSupport(t *testing.T) {
 	if resp, err := admin.hc.Do(req); err != nil || resp.StatusCode != 409 {
 		t.Errorf("a revoked file is downloaded: %v", err)
 	}
+	// the log of the file: one entry for a run, closed, with the address; only for an administrator; it goes with the file
+	var history struct {
+		Entries []struct {
+			Host, User, Address string
+			Live                bool
+			Seconds             int64
+		} `json:"entries"`
+	}
+	waitFor(t, "the entries closed", func() bool {
+		if admin.do("GET", path+"/log", nil, &history) != 200 || len(history.Entries) != 2 {
+			return false
+		}
+		return !history.Entries[0].Live && !history.Entries[1].Live
+	})
+	if e := history.Entries[1]; e.User != `PC\ivan` || e.Address != "127.0.0.1" || e.Host == "" {
+		t.Errorf("the entry: %+v", e)
+	}
+	if c := clients["helper"].do("GET", path+"/log", nil, nil); c != 403 {
+		t.Errorf("an operator reads the log: %d", c)
+	}
+	// a short break of one run stays one entry; a long one is a new entry
+	again := func() int64 {
+		id, err := db.QSConnected(context.Background(), file.ID, "one-run", "PC", `PC\anna`, "192.0.2.7")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QSDisconnected(context.Background(), id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	first := again()
+	if second := again(); second != first {
+		t.Errorf("a short break made a new entry: %d %d", first, second)
+	}
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE qs_connections SET ended_at=now()-interval '1 hour', seen_at=now()-interval '1 hour' WHERE id=$1`, first); err != nil {
+		t.Fatal(err)
+	}
+	if third := again(); third == first {
+		t.Error("an hour later it is a new entry")
+	}
 	// deleted: out of the list, and the secret stays useless
 	if c := clients["helper"].do("DELETE", path, map[string]any{"confirm": true}, nil); c != 403 {
 		t.Errorf("an operator deletes a file: %d", c)
@@ -398,7 +482,11 @@ func TestQuickSupport(t *testing.T) {
 	if err := agent.RunQS(context.Background(), agent.QSOptions{Config: cfg, UI: person, Log: quiet}); !errors.Is(err, agent.ErrRevoked) {
 		t.Errorf("a deleted file connects: %v", err)
 	}
-	for _, action := range []string{"quicksupport.file.delete", "quicksupport.elevate", "quicksupport.file.create", "quicksupport.file.download", "quicksupport.file.revoke", "quicksupport.connect", "quicksupport.disconnect"} {
+	var left2 int
+	if err := db.Pool.QueryRow(context.Background(), `SELECT count(*) FROM qs_connections`).Scan(&left2); err != nil || left2 != 0 {
+		t.Errorf("the log of a deleted file stays: %d %v", left2, err)
+	}
+	for _, action := range []string{"quicksupport.file.delete", "quicksupport.access", "quicksupport.file.create", "quicksupport.file.download", "quicksupport.file.revoke", "quicksupport.connect", "quicksupport.disconnect"} {
 		var n int
 		if err := db.Pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log WHERE action=$1`, action).Scan(&n); err != nil || n == 0 {
 			t.Errorf("the journal has no %s: %v", action, err)

@@ -69,14 +69,11 @@
     info = $bindable(null),
     peers = $bindable([]),
     watch = false,
-    switching = false,
   }: {
     serverId: string;
     session: string;
     /** Only the picture: nothing of what the person does (the mouse, the keys, the clipboard) goes to the computer. */
     watch?: boolean;
-    /** A computer of Quick Support is getting the rights of an administrator: its program starts again. */
-    switching?: boolean;
     phase?: AssistPhase;
     info?: AssistInfo | null;
     /** The logins of the other operators that have this session open now. */
@@ -698,13 +695,7 @@
     ></canvas>
   </div>
 
-  {#if switching}
-    <div class="veil" role="status">
-      <div class="spin" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <p>{t('qs.switching')}</p>
-      <p class="small hint">{t('qs.switchingHint')}</p>
-    </div>
-  {:else if (phase !== 'open' && !quiet) || (waking && phase !== 'closed')}
+  {#if (phase !== 'open' && !quiet) || (waking && phase !== 'closed')}
     <div class="veil" role={phase === 'closed' ? 'alert' : 'status'}>
       {#if phase === 'connecting' || waking}
         <div class="spin" aria-hidden="true"><i></i><i></i><i></i><i></i></div>

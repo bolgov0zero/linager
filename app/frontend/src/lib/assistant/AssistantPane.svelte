@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { assistantApi, type AssistSession } from '../api';
+  import { ApiError, assistantApi, qsApi, type AssistSession } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { t } from '../i18n.svelte';
   import FloatingBar from '../FloatingBar.svelte';
@@ -24,7 +24,7 @@
 
   // The Assistant of a computer: the bar (the session, the display, Ctrl+Alt+Del, the menu), the screen and the line under it.
   // Used in a Console tab and on the server page. A hidden pane stops the pictures (paused).
-  let { serverId, name, online, paused = false, nativeWindows = false, onwindow, watch = false, quickSupport = false }: { serverId: string; name: string; online: boolean; paused?: boolean; nativeWindows?: boolean; onwindow?: () => void; /** Opened to watch only (the window of the menu item for watching). */ watch?: boolean; /** A computer of Quick Support: the files, the terminal and the task manager open once its person allowed the connection. */ quickSupport?: boolean } = $props();
+  let { serverId, name, online, paused = false, nativeWindows = false, onwindow, watch = false, quickSupport = false }: { serverId: string; name: string; online: boolean; paused?: boolean; nativeWindows?: boolean; onwindow?: () => void; /** Opened to watch only (the window of the menu item for watching). */ watch?: boolean; /** A computer of Quick Support: the task manager opens once its person allowed the connection; the terminal and the files are there only if the person switched them on, and are asked for once more. */ quickSupport?: boolean } = $props();
 
   /** Only the picture: asked for, or the person was not given the control. */
   // the right "Quick Support" gives the control of its computers, whatever the modules of the person
@@ -50,24 +50,29 @@
   let root = $state<HTMLDivElement | null>(null);
   const full = createFullscreen({ native: () => nativeWindows, root: () => root });
 
-  // a computer of Quick Support: whether it has the rights of an administrator, and whether it is getting them now
+  // a computer of Quick Support: whether its person switched the terminal and the files on
   $effect(() => (quickSupport ? watchQS() : undefined));
   const pc = $derived(quickSupport ? qsComputer(serverId) : undefined);
-  const limited = $derived(pc?.elevated === false && !pc.switching);
-  const switching = $derived(pc?.switching === true);
-  let wasElevated: boolean | undefined;
-  $effect(() => {
-    const now = pc?.elevated;
-    if (now === undefined) return;
-    // the person gave full access: the program is another one now, connect to it (nothing is asked on the computer)
-    if (wasElevated === false && now) untrack(() => screen?.reconnect());
-    wasElevated = now;
-  });
+  let askingFiles = $state(false);
+  /** Opens the terminal or the files once the person at the computer allowed them (asked once for both, for the whole session). */
+  async function openAsked(what: 'terminal' | 'files'): Promise<void> {
+    if (askingFiles) return;
+    askingFiles = true;
+    try {
+      if ((await qsApi.access(serverId)).allowed) await native.openWindow(what, serverId, name, nativeWindows);
+      else showToast(t('qs.files.refused'));
+    } catch (e) {
+      showToast(t(e instanceof ApiError && e.status === 409 ? 'qs.files.askBusy' : 'qs.files.askFailed'));
+    } finally {
+      askingFiles = false;
+    }
+  }
 
   $effect(() => screen?.setPaused(paused));
   $effect(() => screen?.setScale(display));
 
   async function load(): Promise<void> {
+    if (quickSupport) return; // only the session of the person who started the program is there
     try {
       list = (await assistantApi.sessions(serverId)).sessions;
     } catch {
@@ -171,20 +176,24 @@
     <span class="dot" class:ok={online && phase === 'open'}></span>
     <b>{t('assist.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
     {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} />{t('assist.watch')}</span>{/if}{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
-    {#if limited}<span class="badge b-warn" role="status" title={t('qs.limitedHint')}>{t('qs.limited')}</span>{/if}
+    {#if askingFiles}<span class="badge b-warn" role="status">{t('qs.files.asking')}</span>{/if}
     <span class="grow"></span>
     {#if online}
-      <button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>
+      {#if !quickSupport}<button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>{/if}
       <button class="btn sm icon" type="button" title={t('assist.display')} aria-label={t('assist.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
       {#if live}
         {#if !watching && !linux}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
-        {#if !linux && !watching}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
+        {#if !linux && !watching && !quickSupport}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
         <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
       {/if}
     {/if}
     {#if !quickSupport || (live && !watching)}
-      {#if quickSupport}<button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} onclick={() => native.openWindow('terminal', serverId, name, nativeWindows)}><Icon name="terminal" size={14} /></button>{/if}
-      <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
+      {#if !quickSupport}
+        <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
+      {:else if pc?.files_terminal}
+        <button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} disabled={askingFiles} onclick={() => void openAsked('terminal')}><Icon name="terminal" size={14} /></button>
+        <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} disabled={askingFiles} onclick={() => void openAsked('files')}><Icon name="folder" size={14} /></button>
+      {/if}
       <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>
     {/if}
     {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
@@ -196,7 +205,7 @@
   {#if !online}<p class="dim pad">{t(quickSupport ? 'qs.offline' : 'assist.offline')}</p>
   {:else}
     <div class="asst-box">
-      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} {switching} bind:phase bind:info bind:peers bind:this={screen} /></div>
+      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} /></div>
       {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={watching ? undefined : () => (quality = true)} />{/if}
     </div>
   {/if}

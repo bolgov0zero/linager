@@ -4,8 +4,6 @@ package agent
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"runtime"
 	"strconv"
 	"sync"
@@ -17,19 +15,17 @@ import (
 	"github.com/bolgov0zero/linager/internal/assist"
 )
 
-// The window of Quick Support: a small card in the graphite of the application that says where things stand and asks before
-// anybody connects. It is drawn by hand like the notice of the Assistant (assist_notice_windows.go), whose helpers it uses.
+// The window of Quick Support: a small light card ("Milk" of the application). Before the start it has the switch of the terminal
+// and the files; then it says where things stand and asks before anybody connects, and once more before the terminal and the files
+// are opened. It is drawn by hand like the notice of the Assistant (assist_notice_windows.go), whose helpers it uses.
 
 var (
 	procAdjustWindowRectEx     = modUser32.NewProc("AdjustWindowRectEx")
 	procSetForegroundWindow    = modUser32.NewProc("SetForegroundWindow")
 	procMessageBeep            = modUser32.NewProc("MessageBeep")
 	procLoadIcon               = modUser32.NewProc("LoadIconW")
-	procUpdateWindow           = modUser32.NewProc("UpdateWindow")
 	procIsIconic               = modUser32.NewProc("IsIconic")
 	procCreateCompatibleBitmap = modGdi32.NewProc("CreateCompatibleBitmap")
-	modDwmapi                  = windows.NewLazySystemDLL("dwmapi.dll")
-	procDwmSetWindowAttribute  = modDwmapi.NewProc("DwmSetWindowAttribute")
 )
 
 const (
@@ -41,7 +37,7 @@ const (
 	wmQSUpdate    = wmApp + 11
 	wmQSAttention = wmApp + 12
 	wmQSSession   = wmApp + 13 // a session began (wparam 1) or ended (0)
-	wmQSFull      = wmApp + 14 // the person asked for full access
+	wmLButtonDown = 0x0201
 	wmSize        = 0x0005
 	sizeRestored  = 0
 	swRestore     = 9
@@ -58,20 +54,28 @@ const (
 )
 
 const (
-	qsPageStatus = iota
+	qsPageStart = iota
+	qsPageStatus
 	qsPageAsk
+	qsPageFiles
 	qsPageSession
 	qsPageRevoked
+)
+
+// what a press can land on
+const (
+	qsLeft   = iota // the left button of a question
+	qsMain          // the button on the right of a question, or the only one
+	qsSwitch        // the row of the switch
+	qsTargets
 )
 
 // QSWindow is the window; it implements QSUI.
 type QSWindow struct {
 	// Disconnect receives a value when the person ends the connection.
 	Disconnect chan struct{}
-	// OnFullAccess is called when the person asks for full access (a program without the rights of an administrator). It runs
-	// on the thread of the window, with that window as the owner of the question of Windows: a question asked from elsewhere
-	// may stay hidden behind other windows. It returns when the person has answered; nil means the rights are on the way.
-	OnFullAccess func(owner uintptr) error
+	// Start receives, once, the switch of the terminal and the files when the person starts the program.
+	Start chan bool
 
 	mu      sync.Mutex
 	hwnd    uintptr
@@ -79,32 +83,28 @@ type QSWindow struct {
 	lang    string
 	text    qsText
 	host    string
-	limited bool
+	started bool
+	files   bool // the switch
 	online  bool
 	revoked bool
 	ask     *QSOperator
+	askKind int // qsPageAsk or qsPageFiles
 	askAt   time.Time
 	askTill time.Time
 	reply   chan bool
 	session *QSOperator
 	since   time.Time
 	shown   int // the page the window was laid out for
-	buttons [2]winRect
-	asking  bool   // the question of Windows is open
-	failed  string // why the last try to get the rights did not work
+	targets [qsTargets]winRect
+	// the press a release must belong to: a click is both, on the same thing of the same page
+	downOn, downPage int
 }
 
-// NewQSWindow prepares the window. limited: the program has no administrator rights.
-func NewQSWindow(limited bool) *QSWindow {
+// NewQSWindow prepares the window.
+func NewQSWindow() *QSWindow {
 	lang := noticeLang(noticeUILanguage())
-	return &QSWindow{Disconnect: make(chan struct{}, 1), ready: make(chan struct{}), lang: lang, text: qsStrings(lang), host: hostname(), limited: limited, shown: -1}
-}
-
-// Current is who is connected now, or nil.
-func (w *QSWindow) Current() *QSOperator {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.session
+	return &QSWindow{Disconnect: make(chan struct{}, 1), Start: make(chan bool, 1), ready: make(chan struct{}), lang: lang,
+		text: qsStrings(lang), host: hostname(), shown: -1, downOn: -1}
 }
 
 // Close closes the window as the person would.
@@ -116,38 +116,6 @@ func (w *QSWindow) disconnect() {
 	case w.Disconnect <- struct{}{}:
 	default:
 	}
-}
-
-// fullAccess passes on the other one: to the thread of the window.
-func (w *QSWindow) fullAccess() { w.post(wmQSFull) }
-
-// askFull asks Windows for the rights, on the thread of the window.
-func (w *QSWindow) askFull(hwnd uintptr) {
-	w.mu.Lock()
-	if w.OnFullAccess == nil || !w.limited || w.asking {
-		w.mu.Unlock()
-		return
-	}
-	w.asking, w.failed = true, ""
-	w.mu.Unlock()
-	// the window comes forward first: the question belongs to it
-	_, _, _ = procShowWindow.Call(hwnd, swRestore)
-	_, _, _ = procSetForegroundWindow.Call(hwnd)
-	w.layout(hwnd)
-	_, _, _ = procUpdateWindow.Call(hwnd)
-	err := w.OnFullAccess(hwnd)
-	w.mu.Lock()
-	w.asking = false
-	var code windows.Errno
-	switch {
-	case err == nil, errors.Is(err, windows.ERROR_CANCELLED): // the person said no: nothing to explain
-	case errors.As(err, &code):
-		w.failed = fmt.Sprintf(w.text.FullFailed, uint32(code))
-	default:
-		w.failed = fmt.Sprintf(w.text.FullFailed, uint32(0))
-	}
-	w.mu.Unlock()
-	w.layout(hwnd)
 }
 
 func (w *QSWindow) post(msg uintptr) { w.postWith(msg, 0) }
@@ -179,17 +147,13 @@ func (w *QSWindow) Session(op *QSOperator) {
 		w.since = time.Now()
 	}
 	w.session = op
-	limited, text := w.limited, w.text
+	text := w.text
 	w.mu.Unlock()
 	if op == nil {
 		noticeShow(assist.Notice{})
 	} else {
-		q := &noticeQS{text: text, disconnect: w.disconnect}
-		if limited {
-			q.full = w.fullAccess
-		}
 		noticeState.mu.Lock()
-		noticeState.qs = q
+		noticeState.qs = &noticeQS{text: text, disconnect: w.disconnect}
 		noticeState.mu.Unlock()
 		noticeShow(assist.Notice{Operators: []assist.NoticeOp{{Name: op.Name}}})
 	}
@@ -215,10 +179,20 @@ func (w *QSWindow) Revoked() {
 
 // Ask implements QSUI.
 func (w *QSWindow) Ask(ctx context.Context, op QSOperator) bool {
+	return w.question(ctx, op, qsPageAsk)
+}
+
+// AskFiles implements QSUI.
+func (w *QSWindow) AskFiles(ctx context.Context, op QSOperator) bool {
+	return w.question(ctx, op, qsPageFiles)
+}
+
+// question puts a question on the screen and waits for the answer.
+func (w *QSWindow) question(ctx context.Context, op QSOperator, kind int) bool {
 	reply := make(chan bool, 1)
 	w.mu.Lock()
 	who := op
-	w.ask, w.reply, w.askAt = &who, reply, time.Now()
+	w.ask, w.askKind, w.reply, w.askAt, w.downOn = &who, kind, reply, time.Now(), -1
 	if d, ok := ctx.Deadline(); ok {
 		w.askTill = d
 	} else {
@@ -228,10 +202,16 @@ func (w *QSWindow) Ask(ctx context.Context, op QSOperator) bool {
 	w.post(wmQSAttention)
 	defer func() {
 		w.mu.Lock()
-		if w.reply == reply {
+		mine := w.reply == reply
+		if mine {
 			w.ask, w.reply = nil, nil
 		}
+		during := w.session != nil
 		w.mu.Unlock()
+		if mine && during {
+			w.postWith(wmQSSession, 1) // the window steps aside again
+			return
+		}
 		w.post(wmQSUpdate)
 	}()
 	select {
@@ -246,8 +226,10 @@ func (w *QSWindow) pageLocked() int {
 	switch {
 	case w.revoked:
 		return qsPageRevoked
+	case !w.started:
+		return qsPageStart
 	case w.ask != nil:
-		return qsPageAsk
+		return w.askKind
 	case w.session != nil:
 		return qsPageSession
 	}
@@ -256,17 +238,13 @@ func (w *QSWindow) pageLocked() int {
 
 func (w *QSWindow) heightLocked(page int) int {
 	switch page {
-	case qsPageAsk:
-		return 250
+	case qsPageStart:
+		return 200
+	case qsPageAsk, qsPageFiles:
+		return 262
 	case qsPageSession:
 		return 176
 	case qsPageStatus:
-		switch {
-		case w.limited && w.failed != "":
-			return 312
-		case w.limited:
-			return 246
-		}
 		return 176
 	}
 	return 186
@@ -291,20 +269,12 @@ func (w *QSWindow) Run() {
 	icon, _, _ := procLoadIcon.Call(inst, 1) // the icon of the application, in the resources of the program
 	wc := wndClassEx{Size: uint32(unsafe.Sizeof(wndClassEx{})), WndProc: qsProcCb, Instance: inst, Cursor: cur, ClassName: class, Icon: icon, IconSm: icon}
 	_, _, _ = procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
-	// the question for the rights of an administrator goes through the shell, which wants COM on the thread that asks
-	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED|windows.COINIT_DISABLE_OLE1DDE); err == nil {
-		defer windows.CoUninitialize()
-	}
 	title, _ := windows.UTF16PtrFromString("Linager_QS")
 	hwnd, _, _ := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)),
 		wsCaption|wsSysMenu|wsMinimizeBox, 0, 0, 100, 100, 0, 0, inst, 0)
 	if hwnd == 0 {
 		close(w.ready)
 		return
-	}
-	dark := int32(1)
-	if procDwmSetWindowAttribute.Find() == nil {
-		_, _, _ = procDwmSetWindowAttribute.Call(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, uintptr(unsafe.Pointer(&dark)), 4)
 	}
 	w.mu.Lock()
 	w.hwnd = hwnd
@@ -335,8 +305,7 @@ func (w *QSWindow) Run() {
 	}
 }
 
-// layout sizes the window for its page and places it: in the middle for a question or the state, in the corner during a
-// session so that it does not cover what is being worked on.
+// layout sizes the window for its page and places it in the middle when the page changed.
 func (w *QSWindow) layout(hwnd uintptr) {
 	// a minimized window keeps the size it will come back with: it is sized when it is on the screen again
 	if r, _, _ := procIsIconic.Call(hwnd); r != 0 {
@@ -355,8 +324,8 @@ func (w *QSWindow) layout(hwnd uintptr) {
 	if moved {
 		x, y := (int32(metric(smWidth))-cw)/2, (int32(metric(smHeight))-ch)/2 //nolint:gosec // screen pixels
 		after := ^uintptr(1)                                                  // HWND_NOTOPMOST
-		if page == qsPageAsk {
-			after = hwndTopmost // the question stays in sight; during a session the panel does
+		if page == qsPageAsk || page == qsPageFiles {
+			after = hwndTopmost // a question stays in sight; during a session the panel does
 		}
 		_, _, _ = procSetWindowPos.Call(hwnd, after, wp(x), wp(y), wp(cw), wp(ch), swpNoActivate)
 	} else {
@@ -380,16 +349,16 @@ func qsWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		w.layout(hwnd)
 		return 0
 	case wmQSSession:
-		if wparam == 1 {
+		w.mu.Lock()
+		asking := w.ask != nil
+		w.mu.Unlock()
+		if wparam == 1 && !asking {
 			w.layout(hwnd)
 			_, _, _ = procShowWindow.Call(hwnd, swMinimize)
-		} else {
+		} else if wparam == 0 {
 			_, _, _ = procShowWindow.Call(hwnd, swShowNoActiv)
 			w.layout(hwnd)
 		}
-		return 0
-	case wmQSFull:
-		w.askFull(hwnd)
 		return 0
 	case wmSize:
 		if wparam == sizeRestored {
@@ -406,8 +375,11 @@ func qsWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		_, _, _ = procSetForegroundWindow.Call(hwnd)
 		_, _, _ = procMessageBeep.Call(0x40)
 		return 0
+	case wmLButtonDown:
+		w.press(int32(int16(lparam&0xffff)), int32(int16((lparam>>16)&0xffff))) //nolint:gosec // coordinates
+		return 0
 	case wmLButtonUp:
-		w.click(hwnd, int32(int16(lparam&0xffff)), int32(int16((lparam>>16)&0xffff))) //nolint:gosec // coordinates
+		w.release(hwnd, int32(int16(lparam&0xffff)), int32(int16((lparam>>16)&0xffff))) //nolint:gosec // coordinates
 		return 0
 	case wmClose:
 		_, _, _ = procKillTimer.Call(hwnd, 1)
@@ -425,35 +397,64 @@ func inRect(r winRect, x, y int32) bool {
 	return x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom
 }
 
-func (w *QSWindow) click(hwnd uintptr, x, y int32) {
+func (w *QSWindow) targetLocked(x, y int32) int {
+	for i, r := range w.targets {
+		if inRect(r, x, y) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (w *QSWindow) press(x, y int32) {
 	w.mu.Lock()
-	page, b, reply, askAt := w.pageLocked(), w.buttons, w.reply, w.askAt
+	defer w.mu.Unlock()
+	page := w.pageLocked()
+	w.downOn, w.downPage = w.targetLocked(x, y), page
+	if (page == qsPageAsk || page == qsPageFiles) && time.Since(w.askAt) < qsClickGuard {
+		w.downOn = -1
+	}
+}
+
+// release makes the click: only what was pressed after the page appeared answers it, so a press that began elsewhere (before a
+// question was on the screen) does nothing.
+func (w *QSWindow) release(hwnd uintptr, x, y int32) {
+	w.mu.Lock()
+	page, hit := w.pageLocked(), w.targetLocked(x, y)
+	if hit < 0 || hit != w.downOn || page != w.downPage {
+		w.downOn = -1
+		w.mu.Unlock()
+		return
+	}
+	w.downOn = -1
+	reply := w.reply
+	var start, files bool
+	if page == qsPageStart {
+		switch hit {
+		case qsSwitch:
+			w.files = !w.files
+		case qsMain:
+			w.started, start, files = true, true, w.files
+		}
+	}
 	w.mu.Unlock()
 	switch page {
-	case qsPageStatus:
-		if inRect(b[1], x, y) {
-			w.fullAccess()
+	case qsPageStart:
+		if start {
+			w.Start <- files
 		}
-	case qsPageAsk:
-		if time.Since(askAt) < qsClickGuard || reply == nil {
-			return
-		}
-		for i, ok := range []bool{false, true} { // decline, allow
-			if inRect(b[i], x, y) {
-				select {
-				case reply <- ok:
-				default:
-				}
+		w.layout(hwnd)
+	case qsPageAsk, qsPageFiles:
+		if reply != nil {
+			select {
+			case reply <- hit == qsMain:
+			default:
 			}
 		}
 	case qsPageSession:
-		if inRect(b[1], x, y) {
-			w.disconnect()
-		}
+		w.disconnect()
 	case qsPageRevoked:
-		if inRect(b[1], x, y) {
-			_, _, _ = procPostMessage.Call(hwnd, wmClose, 0, 0)
-		}
+		_, _, _ = procPostMessage.Call(hwnd, wmClose, 0, 0)
 	}
 }
 
@@ -491,7 +492,7 @@ func (w *QSWindow) paint(hwnd uintptr) {
 		_, _, _ = procDeleteObject.Call(bmp)
 		_, _, _ = procDeleteDC.Call(dc)
 	}()
-	fillBox(dc, 0, 0, width, height, colBG)
+	fillBox(dc, 0, 0, width, height, qsColBG)
 	_, _, _ = procSetBkMode.Call(dc, bkTransparent)
 
 	title := noticeFont(s, 15, fwSemiBold)
@@ -507,10 +508,10 @@ func (w *QSWindow) paint(hwnd uintptr) {
 	}()
 
 	drawLogo(dc, px(16), px(16), max(px(2), 2))
-	drawText(dc, "Quick Support", winRect{px(54), px(14), width - px(16), px(32)}, dtVCenter, colText)
+	drawText(dc, "Quick Support", winRect{px(54), px(14), width - px(16), px(32)}, dtVCenter, qsColText)
 	_, _, _ = procSelectObject.Call(dc, small)
-	drawText(dc, "Linager · "+w.host, winRect{px(54), px(32), width - px(16), px(47)}, dtVCenter|dtEndEllipsis, colDim)
-	fillBox(dc, px(16), px(58), width-px(32), max(px(1), 1), colBorder)
+	drawText(dc, "Linager · "+w.host, winRect{px(54), px(32), width - px(16), px(47)}, dtVCenter|dtEndEllipsis, qsColDim)
+	fillBox(dc, px(16), px(58), width-px(32), max(px(1), 1), qsColBorder)
 
 	head := func(text string, color uintptr, dot bool) {
 		x := px(16)
@@ -519,61 +520,69 @@ func (w *QSWindow) paint(hwnd uintptr) {
 			x += px(18)
 		}
 		_, _, _ = procSelectObject.Call(dc, bold)
-		drawText(dc, text, winRect{x, px(72), width - px(16), px(92)}, dtVCenter|dtEndEllipsis, colText)
+		drawText(dc, text, winRect{x, px(72), width - px(16), px(92)}, dtVCenter|dtEndEllipsis, qsColText)
 	}
 	para := func(text string, top, bottom float64, color uintptr) {
 		_, _, _ = procSelectObject.Call(dc, body)
 		drawLines(dc, text, winRect{px(16), px(top), width - px(16), px(bottom)}, color)
 	}
-	button := func(i int, text string, left, w2 int32, fill, fg uintptr) {
+	button := func(i int, text string, left, w2 int32, fill, pen, fg uintptr) {
 		top := height - px(46)
 		r := winRect{left, top, left + w2, top + px(32)}
-		fillRound(dc, fill, fill, r.Left, r.Top, w2, px(32), px(8))
+		fillRound(dc, fill, pen, r.Left, r.Top, w2, px(32), px(8))
 		_, _, _ = procSelectObject.Call(dc, bold)
 		drawText(dc, text, r, dtVCenter|dtCenter, fg)
-		w.buttons[i] = r
+		w.targets[i] = r
 	}
-	w.buttons = [2]winRect{}
+	w.targets = [qsTargets]winRect{}
 	t := w.text
-	colHint := rgb(184, 186, 190) // the grey of the secondary text was too faint to read here
+	white := rgb(255, 255, 255)
 	switch page {
+	case qsPageStart:
+		_, _, _ = procSelectObject.Call(dc, bold)
+		drawText(dc, t.Option, winRect{px(16), px(74), width - px(72), px(96)}, dtVCenter|dtEndEllipsis, qsColText)
+		track, knob := qsColOff, width-px(56)+px(3)
+		if w.files {
+			track, knob = qsColAccent, width-px(56)+px(21)
+		}
+		fillRound(dc, track, track, width-px(56), px(74), px(40), px(22), px(11))
+		fillRound(dc, qsColSurface, qsColSurface, knob, px(77), px(16), px(16), px(8))
+		w.targets[qsSwitch] = winRect{px(8), px(68), width - px(8), px(102)}
+		para(t.OptionHint, 106, 140, qsColText2)
+		button(qsMain, t.Start, px(16), width-px(32), qsColAccent, qsColAccent, white)
 	case qsPageStatus:
 		if w.online {
-			head(t.Ready, colOK, true)
-			para(t.ReadyHint, 100, 150, colHint)
+			head(t.Ready, qsColOK, true)
+			para(t.ReadyHint, 100, 150, qsColText2)
 		} else {
-			head(t.Connecting, colWarn, true)
-			para(t.ConnectingHint, 100, 150, colHint)
+			head(t.Connecting, qsColWarn, true)
+			para(t.ConnectingHint, 100, 150, qsColText2)
 		}
-		if w.limited {
-			para(t.FullHint, 160, 192, colWarn)
-			if w.failed != "" {
-				para(w.failed, 196, 262, colWarn)
-			}
-			label := t.Full
-			if w.asking {
-				label = t.FullWaiting
-			}
-			button(1, label, px(16), width-px(32), colBlue, rgb(255, 255, 255))
+	case qsPageAsk, qsPageFiles:
+		asks, text := t.Asks, t.AskText
+		if page == qsPageFiles {
+			asks, text = t.AsksFiles, t.AskFilesText
 		}
-	case qsPageAsk:
-		head(w.ask.Name+" "+t.Asks, colWarn, true)
-		para(t.AskText, 100, 180, colText)
+		// the name and what is asked may need two lines
+		fillRound(dc, qsColWarn, qsColWarn, px(16), px(77), px(9), px(9), px(4))
+		_, _, _ = procSelectObject.Call(dc, bold)
+		drawLines(dc, w.ask.Name+" "+asks, winRect{px(34), px(73), width - px(16), px(112)}, qsColText)
+		para(text, 120, 190, qsColText2)
 		left := int(time.Until(w.askTill).Seconds())
 		half := (width - px(40)) / 2
 		deny := t.Deny
 		if left > 0 {
 			deny += " (" + strconv.Itoa(left) + ")"
 		}
-		button(0, deny, px(16), half, colLine, colText)
-		button(1, t.Allow, px(24)+half, half, colBlue, rgb(255, 255, 255))
+		button(qsLeft, deny, px(16), half, qsColSurface, qsColBorderH, qsColText)
+		button(qsMain, t.Allow, px(24)+half, half, qsColAccent, qsColAccent, white)
 	case qsPageSession:
-		head(t.Connected+" "+w.session.Name, colOK, true)
-		para(noticeSince(w.lang, w.since, time.Now()), 100, 120, colHint)
-		button(1, t.Disconnect, px(16), width-px(32), rgb(190, 60, 60), rgb(255, 255, 255))
+		head(t.Connected+" "+w.session.Name, qsColOK, true)
+		para(noticeSince(w.lang, w.since, time.Now()), 100, 120, qsColText2)
+		button(qsMain, t.Disconnect, px(16), width-px(32), qsColCrit, qsColCrit, white)
 	case qsPageRevoked:
-		head(t.Revoked, colWarn, true)
-		para(t.RevokedHint, 100, 135, colHint)
-		button(1, t.Close, px(16), width-px(32), colLine, colText)
+		head(t.Revoked, qsColWarn, true)
+		para(t.RevokedHint, 100, 135, qsColText2)
+		button(qsMain, t.Close, px(16), width-px(32), qsColSurface, qsColBorderH, qsColText)
 	}
 }

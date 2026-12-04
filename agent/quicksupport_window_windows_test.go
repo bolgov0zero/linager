@@ -3,14 +3,13 @@
 package agent
 
 import (
-	"os"
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/bolgov0zero/linager/internal/assist"
 )
@@ -34,49 +33,10 @@ func TestWindowsQSLogLeavesTheFolder(t *testing.T) {
 	}
 }
 
-// What a power cut left behind: a temporary service whose folder is gone is removed, one whose folder is there stays.
-func TestWindowsQSLeftoverServices(t *testing.T) {
-	m, err := mgr.Connect()
-	if err != nil {
-		t.Skip("no rights to the services here: ", err)
-	}
-	defer func() { _ = m.Disconnect() }()
-	base := t.TempDir()
-	if err := os.Mkdir(filepath.Join(base, "testkept"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	exe := filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe")
-	for _, id := range []string{"testkept", "testgone"} {
-		s, err := m.CreateService(qsServicePrefix+id, exe, mgr.Config{StartType: mgr.StartManual})
-		if err != nil {
-			t.Skip("cannot make a service here: ", err)
-		}
-		_ = s.Close()
-		defer deleteQSService(qsServicePrefix + id)
-	}
-	cleanQSServices(base)
-	exists := func(id string) bool {
-		s, err := m.OpenService(qsServicePrefix + id)
-		if err != nil {
-			return false
-		}
-		_ = s.Close()
-		return true
-	}
-	if !exists("testkept") || exists("testgone") {
-		t.Errorf("kept=%v gone=%v", exists("testkept"), exists("testgone"))
-	}
-}
-
-// The window of Quick Support on a real Windows: the button of full access reaches its handler on the thread of the window,
-// and after a session (the window stepped aside) it comes back at the size of its page, with the button inside.
+// The window of Quick Support on a real Windows: the switch and the start button, an answer to a question only for a click
+// that began on the screen of that question, and the window back at the size of its page after a session.
 func TestWindowsQSWindow(t *testing.T) {
-	w := NewQSWindow(true)
-	asked := make(chan uintptr, 4)
-	w.OnFullAccess = func(owner uintptr) error {
-		asked <- owner
-		return windows.ERROR_CANCELLED // as a person who says no
-	}
+	w := NewQSWindow()
 	done := make(chan struct{})
 	go func() { defer close(done); w.Run() }()
 	<-w.ready
@@ -101,25 +61,68 @@ func TestWindowsQSWindow(t *testing.T) {
 		_, _, _ = getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
 		return r.Bottom - r.Top
 	}
-	w.Status(QSOnline)
-	time.Sleep(500 * time.Millisecond)
-	before := height()
-
-	w.fullAccess()
-	select {
-	case owner := <-asked:
-		if owner != hwnd {
-			t.Errorf("the question belongs to %x, not to the window %x", owner, hwnd)
+	// the middle of what can be pressed, as the painting left it
+	at := func(target int) uintptr {
+		for range 100 {
+			_, _, _ = procInvalidateRect.Call(hwnd, 0, 0)
+			time.Sleep(20 * time.Millisecond)
+			w.mu.Lock()
+			r := w.targets[target]
+			w.mu.Unlock()
+			if r.Right > r.Left {
+				return uintptr((r.Left+r.Right)/2) | uintptr((r.Top+r.Bottom)/2)<<16 //nolint:gosec // a point of the window
+			}
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the button did not reach its handler")
+		t.Skip("the window is not painted here")
+		return 0
+	}
+	send := func(msg, point uintptr) { _, _, _ = procPostMessage.Call(hwnd, msg, 0, point) }
+	click := func(target int) {
+		p := at(target)
+		send(wmLButtonDown, p)
+		send(wmLButtonUp, p)
 	}
 
+	click(qsSwitch)
+	time.Sleep(200 * time.Millisecond)
+	click(qsMain)
+	select {
+	case files := <-w.Start:
+		if !files {
+			t.Error("the switch that was turned on is off")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the program did not start")
+	}
+	w.Status(QSOnline)
 	w.Session(&QSOperator{ID: 1, Name: "admin"})
-	time.Sleep(time.Second)
+	time.Sleep(500 * time.Millisecond)
+
+	answer := make(chan bool, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	go func() { answer <- w.AskFiles(ctx, QSOperator{ID: 1, Name: "admin"}) }()
+	time.Sleep(qsClickGuard + 500*time.Millisecond)
+	allow := at(qsMain)
+	send(wmLButtonUp, allow) // the end of a press that began elsewhere
+	select {
+	case <-answer:
+		t.Fatal("a release alone answered the question")
+	case <-time.After(500 * time.Millisecond):
+	}
+	click(qsMain)
+	select {
+	case ok := <-answer:
+		if !ok {
+			t.Error("the yes arrived as a no")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no answer")
+	}
+
 	w.Session(nil)
 	time.Sleep(time.Second)
-	if after := height(); after != before {
-		t.Errorf("the window came back %d high, it was %d", after, before)
+	if got, want := height(), int32(176*noticeScale()); got != want {
+		t.Errorf("the window came back %d high, want %d", got, want)
 	}
 }
