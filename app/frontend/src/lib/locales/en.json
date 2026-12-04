@@ -2299,6 +2299,7 @@
   "st.audit.action.network.dns": "Network: DNS change",
   "st.audit.action.server.note": "Server note: changed",
   "st.audit.action.user.access": "User: access rights changed",
+  "st.audit.action.user.role.restored": "A user without a role was given the administrator role by the update",
   "st.audit.action.user.password_reset": "User password reset from the console",
   "st.audit.action.security.fail2ban.ban": "Fail2ban: address banned",
   "st.audit.action.security.fail2ban.unban": "Fail2ban: address unbanned",

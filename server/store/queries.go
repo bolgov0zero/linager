@@ -44,17 +44,26 @@ func (s *Store) CreateAdmin(ctx context.Context, login, hash string) (*User, err
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (login, password_hash) VALUES ($1,$2) RETURNING `+userCols, login, hash))
+	u, err := insertUser(ctx, tx, login, hash)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO user_roles SELECT $1, id FROM roles WHERE name='admin'`, u.ID); err != nil {
 		return nil, err
 	}
+	return u, tx.Commit(ctx)
+}
+
+// insertUser adds the user and the default dashboard; the role is the caller's to give, in the same transaction.
+func insertUser(ctx context.Context, tx pgx.Tx, login, hash string) (*User, error) {
+	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (login, password_hash) VALUES ($1,$2) RETURNING `+userCols, login, hash))
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO dashboards (user_id) VALUES ($1)`, u.ID); err != nil {
 		return nil, err
 	}
-	return u, tx.Commit(ctx)
+	return u, nil
 }
 
 // UserByLogin loads a user by login.

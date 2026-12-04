@@ -367,6 +367,10 @@ func (a *Admin) auth(next func(http.ResponseWriter, *http.Request, *store.User))
 			jsonErr(w, http.StatusInternalServerError, "internal error")
 			return
 		}
+		if u.Role == "" {
+			jsonErr(w, http.StatusUnauthorized, "unauthorized") // an account without a role has no right to anything
+			return
+		}
 		if a.Cfg.Admin.RequireTOTP && !u.TOTPEnabled && !totpSetupPath(r.URL.Path) {
 			jsonErr(w, http.StatusForbidden, "2fa_required")
 			return
@@ -458,6 +462,11 @@ func (a *Admin) login(w http.ResponseWriter, r *http.Request) {
 
 // finishLogin clears the failure counter, opens the session and answers with the session data.
 func (a *Admin) finishLogin(w http.ResponseWriter, r *http.Request, u *store.User, method string) {
+	if role, err := a.DB.RoleOf(r.Context(), u.ID); err != nil || role == "" {
+		a.audit(r, u, "auth.login", "user", "", u.Login, "failed", map[string]any{"reason": "no role"})
+		jsonErr(w, http.StatusForbidden, "account has no role")
+		return
+	}
 	_ = a.DB.RecordLoginSuccess(r.Context(), u.ID)
 	token, hash := NewToken()
 	csrf := NewCSRF()

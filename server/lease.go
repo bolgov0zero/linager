@@ -157,8 +157,11 @@ func (a *Admin) mayStream(userID int64, serverID, module string) func(context.Co
 		if err != nil {
 			return true
 		}
-		if role == store.RoleAdmin {
+		switch role {
+		case store.RoleAdmin:
 			return true
+		case "":
+			return false
 		}
 		if ok, err := a.DB.ServerAllowed(ctx, userID, serverID); err == nil && !ok {
 			return false

@@ -22,7 +22,7 @@ type UserRow struct {
 func (s *Store) ListUsers(ctx context.Context) ([]UserRow, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT u.id, u.login, u.display_name, u.disabled, u.notify_connect, u.totp_enabled, u.created_at,
 		(SELECT count(*) FROM recovery_codes c WHERE c.user_id=u.id AND c.used_at IS NULL),
-		coalesce((SELECT r.name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id ORDER BY r.id LIMIT 1), 'admin')
+		coalesce((SELECT r.name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id ORDER BY r.id LIMIT 1), '')
 		FROM users u ORDER BY u.login`)
 	if err != nil {
 		return nil, err

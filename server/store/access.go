@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // dbq is what a query needs: the pool or a transaction (the previews of a change read inside the transaction they roll back).
@@ -35,13 +36,14 @@ type Access struct {
 	QSTags []int64 `json:"qs_tags"`
 }
 
-// RoleOf returns the role of a user ("admin" when none is recorded: the accounts of earlier versions).
+// RoleOf returns the role of a user, or "" when none is recorded (a user that was just deleted, a database restored in part):
+// every check treats "" as no right at all, so a missing row never opens anything.
 func (s *Store) RoleOf(ctx context.Context, userID int64) (string, error) {
 	var role string
 	err := s.Pool.QueryRow(ctx, `SELECT r.name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1 ORDER BY r.id LIMIT 1`, userID).Scan(&role)
 	if err != nil {
 		if errors.Is(notFound(err), ErrNotFound) {
-			return RoleAdmin, nil
+			return "", nil
 		}
 		return "", err
 	}
@@ -139,6 +141,13 @@ func (s *Store) SetUserAccess(ctx context.Context, userID int64, role string, a 
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := setUserAccess(ctx, tx, userID, role, a); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func setUserAccess(ctx context.Context, tx pgx.Tx, userID int64, role string, a Access) error {
 	ct, err := tx.Exec(ctx, `UPDATE user_roles SET role_id=(SELECT id FROM roles WHERE name=$2) WHERE user_id=$1`, userID, role)
 	if err != nil {
 		return err
@@ -227,7 +236,7 @@ func (s *Store) SetUserAccess(ctx context.Context, userID int64, role string, a 
 			}
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // grantedFolders is the recursive part of the access queries: the folders given to a user and every folder under them.
@@ -281,19 +290,31 @@ func (s *Store) ModuleAllowed(ctx context.Context, userID int64, module string) 
 
 // AdminCount returns the number of administrators that can sign in (a disabled one does not count: it cannot do what an administrator is kept for).
 func (s *Store) AdminCount(ctx context.Context) (n int, err error) {
-	err = s.Pool.QueryRow(ctx, `SELECT count(*) FROM users u WHERE NOT u.disabled AND NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.name<>'admin')`).Scan(&n)
+	err = s.Pool.QueryRow(ctx, `SELECT count(*) FROM users u WHERE NOT u.disabled AND (SELECT r.name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id ORDER BY r.id LIMIT 1)='admin'`).Scan(&n)
 	return
 }
 
-// CreateUser inserts a user with a role and a default dashboard.
-func (s *Store) CreateUser(ctx context.Context, login, hash, role string) (*User, error) {
-	u, err := s.CreateAdmin(ctx, login, hash)
-	if err != nil || role == RoleAdmin {
-		return u, err
-	}
-	if err := s.SetUserAccess(ctx, u.ID, role, Access{}); err != nil {
-		_ = s.DeleteUser(ctx, u.ID)
+// ErrLoginTaken is a login that another user has.
+var ErrLoginTaken = errors.New("this login is taken")
+
+// CreateUser inserts a user with a role, its access and a default dashboard in one transaction: there is no moment when the
+// account exists with another role.
+func (s *Store) CreateUser(ctx context.Context, login, hash, role string, a Access) (*User, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return u, nil
+	defer func() { _ = tx.Rollback(ctx) }()
+	u, err := insertUser(ctx, tx, login, hash)
+	if err != nil {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			return nil, ErrLoginTaken
+		}
+		return nil, err
+	}
+	if err := setUserAccess(ctx, tx, u.ID, role, a); err != nil {
+		return nil, err
+	}
+	return u, tx.Commit(ctx)
 }

@@ -2341,6 +2341,7 @@
   "st.audit.action.network.dns": "Сеть: изменение DNS",
   "st.audit.action.server.note": "Заметка сервера: изменена",
   "st.audit.action.user.access": "Пользователь: права доступа изменены",
+  "st.audit.action.user.role.restored": "Пользователь без роли получил роль администратора при обновлении",
   "st.audit.action.user.password_reset": "Пароль пользователя сброшен из консоли",
   "st.audit.action.security.fail2ban.ban": "Fail2ban: блокировка адреса",
   "st.audit.action.security.fail2ban.unban": "Fail2ban: снятие блокировки",

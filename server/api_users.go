@@ -146,10 +146,14 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		jsonErr(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	nu, err := a.DB.CreateUser(r.Context(), login, hash, role)
+	nu, err := a.DB.CreateUser(r.Context(), login, hash, role, acc)
 	if err != nil {
 		a.audit(r, u, "user.create", "user", "", login, "failed", nil)
-		jsonErr(w, http.StatusConflict, "this login is taken")
+		if errors.Is(err, store.ErrLoginTaken) {
+			jsonErr(w, http.StatusConflict, "this login is taken")
+			return
+		}
+		jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group, tag or web resource")
 		return
 	}
 	if name != "" {
@@ -157,14 +161,6 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 	}
 	if req.Notify {
 		_ = a.DB.SetUserNotify(r.Context(), nu.ID, true)
-	}
-	if role != store.RoleAdmin {
-		if err := a.DB.SetUserAccess(r.Context(), nu.ID, role, acc); err != nil {
-			_ = a.DB.DeleteUser(r.Context(), nu.ID)
-			a.audit(r, u, "user.create", "user", "", login, "failed", nil)
-			jsonErr(w, http.StatusUnprocessableEntity, "unknown server, group, tag or web resource")
-			return
-		}
 	}
 	a.audit(r, u, "user.create", "user", strconv.FormatInt(nu.ID, 10), login, "ok", accessDetails(role, acc))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": nu.ID})
