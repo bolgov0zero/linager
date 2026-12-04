@@ -38,18 +38,18 @@ jobs:
       - name: Build
         run: make build VERSION="${GITHUB_REF_NAME}"
       - name: Windows agent
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows
           path: bin
       - name: Desktop application
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: app-*
           path: bin
           merge-multiple: true
       - name: iPhone application
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ios-ipa
           path: bin
