@@ -94,12 +94,14 @@ func (p *portListener) close() {
 
 // Connection owns the listeners of the agent port and of the application port and changes them while the server runs.
 type Connection struct {
-	db     *store.Store
-	hub    *Hub
-	agents *AgentPort
-	ssh    *SSHInstaller // follows the agent port (nil in tests)
-	keys   *Keys
-	log    *slog.Logger
+	db *store.Store
+	// agentDB takes what is written every time an agent connects.
+	agentDB *store.Store
+	hub     *Hub
+	agents  *AgentPort
+	ssh     *SSHInstaller // follows the agent port (nil in tests)
+	keys    *Keys
+	log     *slog.Logger
 
 	agentHost, appHost string
 
@@ -119,7 +121,7 @@ func NewConnection(ctx context.Context, cfg *config.Server, db *store.Store, hub
 	if err != nil {
 		return nil, err
 	}
-	c := &Connection{db: db, hub: hub, agents: agents, keys: keys, log: log, agentHost: ah, appHost: ah}
+	c := &Connection{db: db, agentDB: db, hub: hub, agents: agents, keys: keys, log: log, agentHost: ah, appHost: ah}
 	c.st.AgentPort, _ = strconv.Atoi(ap)
 	if cfg.App.Listen != "" {
 		if h, p, err := net.SplitHostPort(cfg.App.Listen); err == nil {
@@ -394,7 +396,7 @@ func (c *Connection) announce(ctx context.Context, port int) {
 // progress, sends the agent that is still on the old port the new one (an agent that was offline meanwhile).
 func (c *Connection) AgentConnected(ctx context.Context, id, version string, local int) {
 	if local > 0 {
-		_ = c.db.SetServerPort(ctx, id, local)
+		_ = c.agentDB.SetServerPort(ctx, id, local)
 	}
 	st := c.State()
 	if st.LegacyPort == 0 {

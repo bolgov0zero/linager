@@ -38,6 +38,6 @@ test('the marks of a package are icons in columns, security the first', () => {
 test('the new texts are in both languages', () => {
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(read(`./locales/${l}.json`));
-    for (const k of ['ssm.tags.noMore', 'st.conn.ports', 'st.conn.assistant', 'st.conn.opsTitle', 'term.user.title', 'sp.upd.mark.security', 'sp.upd.mark.reboot']) assert.ok(j[k], `${l} ${k}`);
+    for (const k of ['ssm.tags.noMore', 'st.conn.ports', 'st.conn.lim.title', 'term.user.title', 'sp.upd.mark.security', 'sp.upd.mark.reboot']) assert.ok(j[k], `${l} ${k}`);
   }
 });

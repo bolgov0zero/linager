@@ -60,11 +60,22 @@ func ResetPassword(ctx context.Context, db *store.Store, login, password string)
 
 // Run starts the agent and application listeners and blocks until ctx is cancelled.
 func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
-	db, err := store.Open(ctx, cfg.Database.DSN)
+	db, err := store.OpenWith(ctx, cfg.Database.DSN, adminPool)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	agentDB, err := db.Sibling(ctx, agentsPool)
+	if err != nil {
+		return err
+	}
+	defer agentDB.Close()
+	maintDB, err := db.Sibling(ctx, maintenancePool)
+	if err != nil {
+		return err
+	}
+	defer maintDB.Close()
+	go watchPools(ctx, log, map[string]*store.Store{"admin": db, "agents": agentDB, "maintenance": maintDB})
 	if err := db.QSCloseStale(ctx); err != nil { // what the stop before this start left open in the logs of Quick Support
 		log.Warn("close the logs of Quick Support", "err", err)
 	}
@@ -84,11 +95,13 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 	}
 	hub := NewHub()
 	live := NewLive()
-	metrics := NewMetrics(db, live, log)
+	metrics := NewMetrics(agentDB, live, log)
+	metrics.Read = db
 	updates, err := NewUpdates(db, hub, cfg, log)
 	if err != nil {
 		return err
 	}
+	updates.AgentDB = agentDB
 	hub.OnChange = func(id string, online bool) {
 		go metrics.Status(ctx, id, online)
 		go updates.AgentOnline(ctx, id, online)
@@ -102,17 +115,19 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 	go admin.RunJoinPurge(ctx)
 	go admin.RunWebChecks(ctx)
 	agents := NewAgentPort(db, keys, hub, metrics, updates, log)
+	agents.AgentDB = agentDB
 	agents.CertLifetime = cfg.AgentCertLifetime()
 	agents.Live = live
 	conn, err := NewConnection(ctx, cfg, db, hub, agents, keys, log)
 	if err != nil {
 		return err
 	}
+	conn.agentDB = agentDB
 	agents.Conn = conn
 	admin.Conn = conn
 	conn.ssh = admin.SSH
 	admin.SSH.SetPort(strconv.Itoa(conn.State().AgentPort)) // the port the panel stored wins over server.yaml
-	go (&Scheduler{DB: db, Log: log}).Run(ctx)
+	go (&Scheduler{DB: maintDB, Log: log}).Run(ctx)
 	go admin.Access.Run(ctx)
 
 	// the API is served on the application port (and nowhere else): the interface is the desktop application
@@ -131,7 +146,7 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if err := db.PurgeExpired(ctx); err != nil {
+				if err := maintDB.PurgeExpired(ctx); err != nil {
 					log.Warn("purge expired", "err", err)
 				}
 			}

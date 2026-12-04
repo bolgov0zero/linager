@@ -34,6 +34,9 @@ const (
 
 // AgentPort serves enrollment and the agent WebSocket on the agent listener.
 type AgentPort struct {
+	// DB takes what must not be lost (enrolment, the journal, Quick Support); AgentDB takes the everyday traffic of
+	// the connected agents.
+	AgentDB *store.Store
 	DB      *store.Store
 	Keys    *Keys
 	Hub     *Hub
@@ -56,7 +59,7 @@ type AgentPort struct {
 
 // NewAgentPort builds the handler set.
 func NewAgentPort(db *store.Store, keys *Keys, hub *Hub, metrics *Metrics, updates *Updates, log *slog.Logger) *AgentPort {
-	return &AgentPort{DB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute)}
+	return &AgentPort{DB: db, AgentDB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute)}
 }
 
 // SetListenPort sets the port the install scripts use when the request names none.
@@ -285,7 +288,7 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid certificate", http.StatusUnauthorized)
 		return
 	}
-	srv, err := a.DB.ServerByID(r.Context(), id)
+	srv, err := a.AgentDB.ServerByID(r.Context(), id)
 	if err != nil || !bytes.Equal(srv.AgentPubkey, r.TLS.PeerCertificates[0].PublicKey.(ed25519.PublicKey)) {
 		w.Header().Set("X-Linager-Reason", protocol.ReasonRevoked)
 		http.Error(w, "server is not registered", http.StatusUnauthorized)
@@ -332,8 +335,8 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 	}
 	a.Hub.add(id, c)
 	defer a.Hub.remove(id, c)
-	_ = a.DB.TouchServer(ctx, id, h.OS, h.AgentVersion, hello.V)
-	_ = a.DB.SetModules(ctx, id, h.Modules)
+	_ = a.AgentDB.TouchServer(ctx, id, h.OS, h.AgentVersion, hello.V)
+	_ = a.AgentDB.SetModules(ctx, id, h.Modules)
 	a.Metrics.Hostname(ctx, id, h.Hostname)
 	if a.Updates != nil {
 		a.Updates.AgentHello(ctx, id, h.AgentVersion)
@@ -394,7 +397,7 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 			}
 			a.Log.Info("agent certificate renewed", "server", srv.Name)
 		case protocol.TypePing:
-			_ = a.DB.TouchServer(ctx, id, "", "", env.V)
+			_ = a.AgentDB.TouchServer(ctx, id, "", "", env.V)
 			if c.send(ctx, protocol.TypePong, nil) != nil {
 				return
 			}

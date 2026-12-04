@@ -25,7 +25,7 @@ test('a selection against the program is made with Option on a Mac and Shift els
 });
 
 test('the terminal is set up for it, and only the one the person is in takes the clipboard from the server', () => {
-  const s = readFileSync(new URL('./Terminal.svelte', import.meta.url), 'utf8');
+  const s = readFileSync(new URL('./TerminalPane.svelte', import.meta.url), 'utf8');
   assert.match(s, /macOptionClickForcesSelection: true/);
   assert.match(s, /term\.parser\.registerOscHandler\(52,/);
   assert.match(s, /text !== null && document\.hasFocus\(\) && el\.contains\(document\.activeElement\)/);

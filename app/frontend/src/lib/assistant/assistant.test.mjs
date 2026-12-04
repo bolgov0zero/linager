@@ -194,7 +194,7 @@ test('the limit of operators per session is one setting of the system (Settings,
   const manage = readFileSync(new URL('../server/win/ManageTab.svelte', import.meta.url), 'utf8');
   assert.doesNotMatch(manage, /manage\.operators|manage\.picture|AssistantQuality/, 'the tab Management has neither the limit nor the picture');
   const conn = readFileSync(new URL('../settings/ConnectionSection.svelte', import.meta.url), 'utf8');
-  assert.match(conn, /assistantApi\.setOperators\(n\)/);
+  assert.match(conn, /api\.setConnectionLimits\(/);
   const pane = readFileSync(new URL('./AssistantPane.svelte', import.meta.url), 'utf8');
   assert.match(pane, /bind:peers/);
   assert.match(pane, /assist\.peers/);
@@ -202,7 +202,7 @@ test('the limit of operators per session is one setting of the system (Settings,
   assert.match(session, /case MSG_PEERS:/);
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
-    for (const k of ['assist.peers', 'assist.peersTitle', 'st.conn.ops', 'st.conn.opsNote', 'st.conn.opsSaved', 'st.audit.action.assistant.operators']) assert.ok(j[k], `${l} ${k}`);
+    for (const k of ['assist.peers', 'assist.peersTitle', 'st.conn.lim.assistant', 'st.conn.lim.assistant.note', 'st.conn.lim.saved', 'st.audit.action.assistant.operators']) assert.ok(j[k], `${l} ${k}`);
   }
 });
 

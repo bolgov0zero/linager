@@ -155,6 +155,12 @@ final class ShellModel {
     let journal = JournalModel()
 
     var menuOpen = false
+    /// The open menu of a page of a server shows its icons alone.
+    var menuCompact = false
+    /// Counts the times a drag has opened the whole menu of a server: the icon of the section on the screen hops.
+    var menuBloom = 0
+    /// The width of the menu of a server open as its icons alone.
+    static let menuRail: CGFloat = 62
     var query = ""
     var searching = false
 
@@ -234,7 +240,19 @@ final class ShellModel {
         }
     }
 
-    func openMenu() { withAnimation(Theme.drawer) { menuOpen = true } }
+    func openMenu() {
+        withAnimation(Theme.drawer) {
+            menuCompact = false
+            menuOpen = true
+        }
+    }
+
+    /// Where the way back leads from the screen: the list of servers from a page, the list of the Settings from one of its pages. nil: nowhere.
+    var back: (() -> Void)? {
+        if pageID != nil { return { self.closePage() } }
+        if section == .settings && settingsPage != nil { return { self.settingsPage = nil } }
+        return nil
+    }
 
     /// Slides the main block back. `after` waits first (the time the new page needs to be drawn under the block that is still aside).
     func closeMenu(after delay: Double = 0) {
@@ -289,6 +307,7 @@ final class ShellModel {
         }
         // the layer stays out until another page is opened: it is gone from sight before it is gone from the tree
         withAnimation(Theme.drawer, completionCriteria: .logicallyComplete) {
+            menuCompact = false
             serverSlide = 1
         } completion: {
             self.closePage(keepMenu: true)

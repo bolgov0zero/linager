@@ -18,8 +18,12 @@ type Scheduler struct {
 
 type lookbacks [4]time.Duration // raw->1m, 1m->5m, 5m->15m, 15m->1h
 
+// The roll-up runs in two passes. Every minute only the newest buckets are computed (the open one and the ones just
+// closed). Every ten minutes the wide windows catch what came late: an agent sends what it kept while it could not
+// reach the server. A row is written only when it got more samples (see store.Aggregate).
 var (
-	regularLookback = lookbacks{55 * time.Minute, 2 * time.Hour, 4 * time.Hour, 8 * time.Hour}
+	recentLookback  = lookbacks{2 * time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
+	wideLookback    = lookbacks{55 * time.Minute, 2 * time.Hour, 4 * time.Hour, 8 * time.Hour}
 	startupLookback = lookbacks{55 * time.Minute, 8 * time.Hour, 24 * time.Hour, 48 * time.Hour}
 )
 
@@ -55,8 +59,8 @@ func (s *Scheduler) Maintain(ctx context.Context, now time.Time) {
 	}
 }
 
-// RunOnce performs one regular roll-up pass (used by tests and manual triggers).
-func (s *Scheduler) RunOnce(ctx context.Context) { s.Tick(ctx, time.Now(), regularLookback) }
+// RunOnce performs one wide roll-up pass (used by tests and manual triggers).
+func (s *Scheduler) RunOnce(ctx context.Context) { s.Tick(ctx, time.Now(), wideLookback) }
 
 // Run blocks until ctx ends.
 func (s *Scheduler) Run(ctx context.Context) {
@@ -71,9 +75,10 @@ func (s *Scheduler) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-minute.C:
-			s.Tick(ctx, now, regularLookback)
+			s.Tick(ctx, now, recentLookback)
 		case now := <-maint.C:
 			s.Maintain(ctx, now)
+			s.Tick(ctx, now, wideLookback)
 		}
 	}
 }

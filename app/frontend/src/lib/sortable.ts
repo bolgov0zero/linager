@@ -9,11 +9,19 @@ export interface SortableOptions {
   onreorder: (from: number, to: number) => void;
   /** "y" (the default) for a column of rows, "x" for a row of tabs. */
   axis?: 'x' | 'y';
+  /** A row dropped on the middle of another one joins it instead of moving: may these two? */
+  canMerge?: (from: number, onto: number) => boolean;
+  onmerge?: (from: number, onto: number) => void;
   /** What does not start a drag (the default is every button, link and field); the tabs let the drag start on the tab button itself. */
   skip?: string;
 }
 
 const SKIP = 'button,a,input,textarea,select,label,[data-nosort]';
+
+/** The box whose middle half holds the point, -1 for none: a drop there joins, nearer an edge it reorders. */
+export function mergeIndex(boxes: readonly { start: number; size: number }[], at: number): number {
+  return boxes.findIndex((b) => at > b.start + b.size / 4 && at < b.start + (b.size * 3) / 4);
+}
 
 /** Where a row dropped at `y` goes: the number of the other rows that lie above it. */
 export function dropIndex(mids: readonly number[], y: number): number {
@@ -23,7 +31,8 @@ export function dropIndex(mids: readonly number[], y: number): number {
 export function sortable(node: HTMLElement, options: SortableOptions): { update: (o: SortableOptions) => void; destroy: () => void } {
   let opts = options;
   let start: { x: number; y: number; row: HTMLElement } | null = null;
-  let drag: { row: HTMLElement; from: number; to: number } | null = null;
+  let drag: { row: HTMLElement; from: number; to: number; onto: number } | null = null;
+  let joined: HTMLElement | null = null;
   let ghost: HTMLElement | null = null;
   let line: HTMLElement | null = null;
 
@@ -42,7 +51,7 @@ export function sortable(node: HTMLElement, options: SortableOptions): { update:
   function begin(): void {
     if (!start) return;
     const from = rows().indexOf(start.row);
-    drag = { row: start.row, from, to: from };
+    drag = { row: start.row, from, to: from, onto: -1 };
     start.row.classList.add('sort-src');
     const r = start.row.getBoundingClientRect();
     // the copy of the row sits in a list of its own that has the classes of this one, so that it looks the same
@@ -78,6 +87,11 @@ export function sortable(node: HTMLElement, options: SortableOptions): { update:
       ghost.style.top = `${r.top}px`;
       const others = rows().filter((x) => x !== drag!.row);
       drag.to = dropIndex(others.map((x) => { const b = x.getBoundingClientRect(); return b.left + b.width / 2; }), e.clientX);
+      const all = rows();
+      const over = opts.canMerge && e.clientY >= nb.top && e.clientY <= nb.bottom ? mergeIndex(all.map((x) => { const b = x.getBoundingClientRect(); return { start: b.left, size: b.width }; }), e.clientX) : -1;
+      drag.onto = over >= 0 && all[over] !== drag.row && opts.canMerge!(drag.from, over) ? over : -1;
+      mark(drag.onto >= 0 ? all[drag.onto] : null);
+      line.style.display = drag.onto >= 0 ? 'none' : '';
       const x = drag.to < others.length ? others[drag.to].getBoundingClientRect().left - 3 : (others.at(-1)?.getBoundingClientRect().right ?? nb.left) + 3;
       line.style.cssText = `left:${x - 1}px;width:2px;top:${r.top}px;height:${r.height}px`;
     } else {
@@ -91,7 +105,15 @@ export function sortable(node: HTMLElement, options: SortableOptions): { update:
     line.classList.toggle('same', drag.to === drag.from);
   }
 
+  function mark(row: HTMLElement | null): void {
+    if (joined === row) return;
+    joined?.classList.remove('sort-onto');
+    row?.classList.add('sort-onto');
+    joined = row;
+  }
+
   function end(): void {
+    mark(null);
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', up);
     removeEventListener('pointercancel', cancel);
@@ -112,7 +134,8 @@ export function sortable(node: HTMLElement, options: SortableOptions): { update:
     const swallow = (ev: Event): void => ev.stopPropagation();
     addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => removeEventListener('click', swallow, { capture: true }), 0);
-    if (d.to !== d.from) opts.onreorder(d.from, d.to);
+    if (d.onto >= 0) opts.onmerge?.(d.from, d.onto);
+    else if (d.to !== d.from) opts.onreorder(d.from, d.to);
   }
 
   function cancel(): void {

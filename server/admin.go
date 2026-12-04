@@ -232,6 +232,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
 	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant|assistant_view", a.assistantSettingsGet)
 	a.route(mux, "PUT /api/servers/{id}/assistant/settings", "srv:assistant", a.assistantSettingsSet)
+	a.route(mux, "GET /api/connection/limits", "admin", a.connectionLimitsGet)
+	a.route(mux, "PUT /api/connection/limits", "admin", a.connectionLimitsSet)
 	a.route(mux, "GET /api/assistant/operators", "admin", a.assistantOperatorsGet)
 	a.route(mux, "PUT /api/assistant/operators", "admin", a.assistantOperatorsSet)
 	a.route(mux, "GET /api/servers/{id}/files", "srv:files", a.filesList)

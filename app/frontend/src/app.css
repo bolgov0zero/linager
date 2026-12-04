@@ -231,6 +231,26 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .term-host .xterm{height:100%}
 .term-host .xterm .xterm-viewport{background:transparent}
 .term-note{padding:6px 12px;font-size:12px;color:#ff8c86;background:#1a0f0f;border-top:1px solid #3a1c1c}
+/* up to four shells of a tab, placed by Terminal.svelte (terminal-layout.ts); the tiles are dark whatever the theme */
+.term-panes{flex:1;min-height:0;position:relative;overflow:hidden}
+.term-slot{position:absolute;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.term-body{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
+.term-body .term-host{min-width:0;overflow:hidden}
+.term-head{flex:none;display:flex;align-items:center;gap:8px;height:24px;padding:0 4px 0 10px;background:#1f2227;border-bottom:1px solid #363940;border-top:2px solid transparent;color:#a9a7a3;font-size:12px;cursor:grab;touch-action:none}
+.term-head .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.term-slot.active .term-head{border-top-color:var(--accent);color:#eceae8}
+.term-slot.carried{opacity:.45}
+.term-slot.over::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);background:rgba(111,156,255,.14);pointer-events:none;z-index:5}
+.term-panes.bcast .term-slot::before{content:"";position:absolute;inset:0;border:2px solid #e0a13c;pointer-events:none;z-index:4}
+.term-tools .btn.term-bcast[aria-pressed=true]{background:#e0a13c;border-color:#e0a13c;color:#1b1205}
+.term-divider{position:absolute;z-index:3;background:#363940;touch-action:none}
+.term-divider.v{top:0;width:5px;cursor:col-resize}
+.term-divider.h{left:0;width:100%;height:5px;cursor:row-resize}
+.term-divider:hover,.term-divider:focus-visible{background:var(--accent);outline:0}
+.term-x{flex:none;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:5px;background:transparent;color:#a9a7a3}
+.term-x:hover{color:#eceae8;background:#363940}
+.term-state{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 12px;font-size:12px;color:#a9a7a3;background:#1f2227;border-top:1px solid #363940}
+.term-state .btn{background:transparent;color:#eceae8;border-color:#363940}
 .view .tile-v small{margin-left:3px}
 .spacer{flex:1}
 @media (max-width:900px){.top-actions .btn span{display:none}}
@@ -1060,7 +1080,7 @@ body.ft-dnd,body.ft-dnd *{cursor:grabbing!important}body.ft-dnd .ft-r.bad,body.f
 .set-list.sortable li{cursor:grab}.set-list.sortable li:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sort-grip{display:grid;place-items:center;width:16px;flex:none;color:var(--text3);opacity:0;margin-left:-4px}
 .sortable li:hover .sort-grip,.sortable li:focus-visible .sort-grip{opacity:1}
-.sort-src{opacity:.38}
+.sort-src{opacity:.38}.ctab.sort-onto{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .sort-ghost{position:fixed;z-index:1000;pointer-events:none;margin:0;padding:0;opacity:.96}.sort-ghost li{border-color:var(--accent);background:var(--pop-bg);box-shadow:var(--shadow-pop)}
 .sort-ghost .sort-grip{opacity:1}
 .sort-line{position:fixed;z-index:999;height:2px;border-radius:2px;background:var(--accent);pointer-events:none}.sort-line.same{opacity:.35}

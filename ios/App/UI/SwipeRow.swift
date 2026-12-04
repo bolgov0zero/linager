@@ -98,7 +98,7 @@ struct SwipeRow<Content: View>: View {
         .padding(.leading, tile.map { 12 + CGFloat($0) * 16 } ?? 8)
         .padding(.trailing, tile == nil ? 8 : 12)
         .padding(.bottom, 4)
-        .gesture(HPan(direction: .left, enabled: swipes && !selection.on) { t in
+        .gesture(HPan(direction: .left, enabled: swipes && !selection.on, row: true) { t in
             dragging = true
             let x = min(0, t)
             dx = x > -reach ? x : -reach + (x + reach) * 0.25

@@ -36,7 +36,7 @@ test('the terminal reaches the edges and what is left over has its colour, also 
   assert.match(css, /\.term-host\{flex:1;min-height:0;background:#141619\}/);
   assert.match(css, /\.term-host \.xterm\{height:100%\}/);
   assert.match(css, /\.term-host \.xterm \.xterm-viewport\{background:transparent\}/);
-  const t = read('./Terminal.svelte');
+  const t = read('./TerminalPane.svelte');
   assert.match(t, /querySelector<HTMLElement>\('\.xterm-scrollable-element'\)/);
   assert.match(t, /frame\.style\.backgroundColor = surface\?\.style\.backgroundColor/);
   assert.match(t, /colors\.disconnect\(\)/);

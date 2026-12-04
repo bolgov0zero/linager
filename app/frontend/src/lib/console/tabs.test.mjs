@@ -9,7 +9,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the strip of the tabs is sortable on the x axis and lets the drag start on the tab, not on its cross', () => {
   const c = read('./Console.svelte');
-  assert.match(c, /class="strip"[^>]*use:sortable=\{\{ axis: 'x', skip: '\.ctab-x', onreorder: moveTab \}\}/);
+  assert.match(c, /class="strip"[^>]*use:sortable=\{\{ axis: 'x', skip: '\.ctab-x', onreorder: moveTab, canMerge: canJoin, onmerge: join \}\}/);
 });
 
 test('the panes are drawn in a stable order, not in the order of the tabs', () => {

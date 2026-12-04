@@ -24,9 +24,7 @@ struct SettingsScreen: View {
         VStack(spacing: 0) {
             ScreenHeader(icon: page == nil ? "sliders" : nil, title: {
                 ScreenTitle(text: L(title), note: page == nil ? "Linager" : "")
-            }, trailing: {
-                if page != nil { IconButton(icon: "back", label: "common.back") { withAnimation(Theme.snap) { shell.settingsPage = nil } } }
-            })
+            }, trailing: { EmptyView() })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     switch page {

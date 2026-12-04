@@ -1,209 +1,193 @@
 <script lang="ts">
-  import { FitAddon } from '@xterm/addon-fit';
-  import { Terminal } from '@xterm/xterm';
-  import '@xterm/xterm/css/xterm.css';
-  import { onMount } from 'svelte';
-  import { openTerminal, serverApi2, type Snippet } from './api';
+  import { onMount, untrack } from 'svelte';
+  import { serverApi2, type Snippet } from './api';
   import CustomSelect from './CustomSelect.svelte';
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
   import Menu from './Menu.svelte';
-  import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { native } from './native';
-  import { showToast } from './toast';
-  import { forcesSelection, osc52Text } from './terminal-clip';
+  import { place, tiles, type Shell } from './terminal-layout';
+  import TerminalPane from './TerminalPane.svelte';
 
-  let { id, title, embedded = false, nativeWindows = false, initialUser = '', onwindow }: { id: string; title: string; embedded?: boolean; nativeWindows?: boolean; initialUser?: string; /** The button "in a separate window" (a Console tab gives it, like the Assistant and RDP do). */ onwindow?: () => void } = $props();
+  type Phase = 'connecting' | 'open' | 'closed';
 
-  // The terminal is always dark: the graphite of the iPhone application.
-  const THEME = { background: '#141619', foreground: '#eceae8', cursor: '#6f9cff', selectionBackground: '#363940' };
-  const LIMIT_CODE = 4029;
+  let {
+    id = '', title = '', embedded = false, nativeWindows = false, initialUser = '', shells, shown, x = 0.5, y = 0.5, broadcast = false, onwindow, onclosepane, onratio, onbroadcast, onswap, onactive,
+  }: {
+    /** One shell of one server (the window of a terminal, the page of a server): the server and its name. */
+    id?: string; title?: string; embedded?: boolean; nativeWindows?: boolean; initialUser?: string;
+    /** The Console: all the shells that live, of every tab; they stay where they are in the page, whatever tab shows them. */
+    shells?: Shell[];
+    /** The shells of the tab on the screen, in the order of their tiles. */
+    shown?: number[];
+    /** The part of the width of the first column and of the height of the first row. */
+    x?: number; y?: number;
+    /** What is typed into one tile goes to all of them. */
+    broadcast?: boolean;
+    /** The button "in a separate window" (a Console tab gives it, like the Assistant and RDP do): it moves the active shell. */
+    onwindow?: (user: string, sid: number) => void;
+    onclosepane?: (sid: number) => void;
+    onratio?: (r: { x?: number; y?: number }) => void;
+    onbroadcast?: (on: boolean) => void;
+    /** A tile was dragged onto another one: they change places. */
+    onswap?: (a: number, b: number) => void;
+    onactive?: (sid: number) => void;
+  } = $props();
 
-  let host = $state<HTMLDivElement | null>(null);
-  let phase = $state<'connecting' | 'open' | 'closed'>('connecting');
-  let note = $state('');
-  let attempt = $state(0);
+  /** The narrowest a column or a row may be. */
+  const MIN = 0.2;
+  const clamp = (v: number): number => Math.min(1 - MIN, Math.max(MIN, v));
+
+  const all = $derived<Shell[]>(shells ?? [{ sid: 0, serverId: id, name: title }]);
+  // the page keeps one order, whatever the tiles are: moving an element of a terminal is of no use and risks its state
+  const ordered = $derived([...all].sort((a, b) => a.sid - b.sid));
+  const vis = $derived(shown ?? [0]);
+  const multi = $derived(vis.length > 1);
+  const layout = $derived(tiles(vis.length));
+  // what belongs to one shell: who it is opened as, its state and itself
   // svelte-ignore state_referenced_locally
-  let user = $state(initialUser);
-  let users = $state<string[]>([]);
-  let snippets = $state<Snippet[]>([]);
-  let current: { send: (s: string) => void; focus: () => void } | null = null;
-  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
-  const mac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
-  /** The key that copies: Cmd+C on a Mac, Ctrl+Shift+C elsewhere (Ctrl+C is the interrupt of the shell). */
-  const copyKey = (e: KeyboardEvent): boolean => e.key.toLowerCase() === 'c' && !e.altKey && (mac ? e.metaKey && !e.ctrlKey && !e.shiftKey : e.ctrlKey && e.shiftKey && !e.metaKey);
+  let as = $state<Record<number, string>>(shells ? {} : { 0: initialUser });
+  let phases = $state<Record<number, Phase>>({});
+  const refs: Record<number, ReturnType<typeof TerminalPane> | undefined> = {};
+  let chosen = $state(-1);
+  const active = $derived(vis.includes(chosen) ? chosen : (vis[0] ?? -1));
+  const current = $derived(all.find((s) => s.sid === active));
+  const user = $derived(as[active] ?? '');
+  const phase = $derived(phases[active] ?? 'connecting');
+  $effect(() => {
+    const sid = active;
+    if (sid >= 0) untrack(() => onactive?.(sid));
+  });
 
+  let people = $state<Record<string, string[]>>({});
+  const asked = new Set<string>();
+  // the people of the server of the active shell (it can be opened as one of them)
+  $effect(() => {
+    const server = current?.serverId;
+    if (!server || asked.has(server)) return;
+    asked.add(server);
+    serverApi2.hostUsers(server).then((r) => (people[server] = r.users.filter((u) => u.human || u.name === 'root').map((u) => u.name))).catch(() => asked.delete(server));
+  });
+  let snippets = $state<Snippet[]>([]);
   onMount(() => {
-    // the people of the server (the shell can be opened as one of them) and the snippets of the panel
-    serverApi2.hostUsers(id).then((r) => (users = r.users.filter((u) => u.human || u.name === 'root').map((u) => u.name))).catch(() => undefined);
     serverApi2.snippets().then((r) => (snippets = r.snippets)).catch(() => undefined);
   });
 
-  $effect(() => {
-    void attempt;
-    const as = user;
-    if (!host) return;
-    if (!embedded) document.title = `${t('term.title')} · ${title}`;
-    const term = new Terminal({ fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: THEME, scrollback: 5000, macOptionClickForcesSelection: true });
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.open(host);
-    fit.fit();
-    // The host shows around the rows and columns: it takes the colour that xterm paints under the text, also when a program
-    // changes that colour (OSC 11) or gives it back (OSC 111).
-    const surface = host.querySelector<HTMLElement>('.xterm-scrollable-element');
-    const frame = host;
-    const paint = (): void => {
-      frame.style.backgroundColor = surface?.style.backgroundColor ?? '';
-    };
-    paint();
-    const colors = new MutationObserver(paint);
-    if (surface) colors.observe(surface, { attributes: true, attributeFilter: ['style'] });
-    // The selection is xterm's own (it lives in the terminal, not in the page), so it is copied from there by hand: the copy of the web
-    // view takes the text of the page and ends with a word, or with nothing, when a long text is selected.
-    const copy = async (): Promise<void> => {
-      const text = term.getSelection();
-      if (!text) return;
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        showToast(t('term.copyFailed'));
-      }
-    };
-    // The application writes the clipboard itself: the web view lets the page do it only right after a press, and a text that the
-    // server asks to copy comes by itself.
-    const put = async (text: string, done: string): Promise<void> => {
-      try {
-        await native.clipboardWrite(text).catch(() => navigator.clipboard.writeText(text));
-        showToast(done);
-      } catch {
-        showToast(t('term.copyFailed'));
-      }
-    };
-    // A program that has the mouse (tmux, an editor) gets every move of it, and the next one takes the selection away: what is
-    // selected against such a program (Option or Shift) is copied when the button goes up.
-    const el = host;
-    let forced = false;
-    const onDown = (e: MouseEvent): void => {
-      forced = term.modes.mouseTrackingMode !== 'none' && forcesSelection(e, mac);
-    };
-    const onUp = (): void => {
-      if (!forced) return;
-      forced = false;
-      const text = term.getSelection();
-      if (text) void put(text, t('term.copied'));
-    };
-    el.addEventListener('mousedown', onDown, true);
-    window.addEventListener('mouseup', onUp, true);
-    // OSC 52: tmux, neovim and the like copy through the terminal. Only writing, and only for the terminal the person is in, so
-    // that the output of another one cannot change the clipboard behind their back; they are told when it happens.
-    const osc = term.parser.registerOscHandler(52, (data) => {
-      const text = osc52Text(data);
-      if (text !== null && document.hasFocus() && el.contains(document.activeElement)) void put(text, t('term.copiedRemote'));
-      return true;
-    });
-    term.attachCustomKeyEventHandler((e) => {
-      if (e.type !== 'keydown' || !copyKey(e) || !term.hasSelection()) return true;
-      e.preventDefault();
-      void copy();
-      return false;
-    });
-    const onMenu = (e: MouseEvent): void => {
-      e.preventDefault();
-      e.stopPropagation(); // neither xterm (it would select the word under the pointer instead of keeping the selection) nor the web view
-      const has = term.hasSelection();
-      menu = {
-        x: e.clientX,
-        y: e.clientY,
-        items: [
-          { key: 'copy', label: t('common.copy'), icon: 'clipboard-copy', hint: mac ? '⌘C' : 'Ctrl+Shift+C', disabled: !has, onselect: () => void copy() },
-          {
-            key: 'paste', label: t('term.paste'), icon: 'clipboard-paste', hint: mac ? '⌘V' : 'Ctrl+Shift+V',
-            onselect: () => void navigator.clipboard.readText().then((s) => s && term.paste(s)).catch(() => showToast(t('term.pasteFailed'))),
-          },
-          { key: 'all', label: t('term.selectAll'), icon: 'list-checks', separated: true, onselect: () => term.selectAll() },
-        ],
-      };
-    };
-    host.addEventListener('contextmenu', onMenu, true);
-    const enc = new TextEncoder();
-    const ws = openTerminal(id, term.cols, term.rows, as);
-    phase = 'connecting';
-    note = '';
-    ws.onopen = () => {
-      phase = 'open';
-      ws.send(JSON.stringify({ resize: { cols: term.cols, rows: term.rows } }));
-    };
-    ws.onmessage = (ev: MessageEvent<unknown>) => {
-      if (typeof ev.data === 'string') {
-        try {
-          const m = JSON.parse(ev.data) as { error?: unknown; closed?: unknown };
-          if (typeof m.error === 'string') note = m.error;
-          else if (typeof m.closed === 'string') note = m.closed;
-        } catch {
-          // not JSON
-        }
-        return;
-      }
-      term.write(new Uint8Array(ev.data as ArrayBuffer));
-    };
-    ws.onclose = (ev) => {
-      phase = 'closed';
-      if (ev.code === LIMIT_CODE) note = t('term.limit');
-    };
-    const send = (d: string): void => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d));
-    };
-    current = { send, focus: () => term.focus() };
-    const data = term.onData(send);
-    const size = term.onResize(({ cols, rows }) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ resize: { cols, rows } })));
-    const ro = new ResizeObserver(() => el.clientWidth > 0 && el.clientHeight > 0 && fit.fit());
-    ro.observe(host);
-    term.focus();
-    return () => {
-      current = null;
-      el.removeEventListener('contextmenu', onMenu, true);
-      el.removeEventListener('mousedown', onDown, true);
-      window.removeEventListener('mouseup', onUp, true);
-      osc.dispose();
-      menu = null;
-      ro.disconnect();
-      colors.disconnect();
-      data.dispose();
-      size.dispose();
-      ws.close();
-      term.dispose();
-    };
-  });
-
-  /** paste: the snippet is only typed into the terminal, without the Enter that runs it. */
+  /** paste: the snippet is only typed into the terminal, without the Enter that runs it. With broadcast on it goes to all tiles. */
   function runSnippet(v: string, paste = false): void {
     if (v === MANAGE) {
       void native.openWindow('settings', 'app', 'Linager', nativeWindows, 'snippets');
       return;
     }
-    const sn = snippets.find((x) => String(x.id) === v);
-    if (!sn || !current) return;
-    current.send(sn.command + (paste ? '' : '\r'));
-    current.focus();
-    void serverApi2.snippetRan(sn.id, id).catch(() => undefined);
+    const sn = snippets.find((s) => String(s.id) === v);
+    if (!sn) return;
+    for (const sid of multi && broadcast ? vis : [active]) {
+      const server = all.find((s) => s.sid === sid)?.serverId;
+      if (!refs[sid] || !server) continue;
+      refs[sid]!.send(sn.command + (paste ? '' : '\r'));
+      void serverApi2.snippetRan(sn.id, server).catch(() => undefined);
+    }
+    refs[active]?.focus();
   }
   const MANAGE = '__manage';
-  const userOptions = $derived([{ v: '', t: t('term.user.default') }, ...users.map((u) => ({ v: u, t: u }))]);
+  const userOptions = $derived([{ v: '', t: t('term.user.default') }, ...(people[current?.serverId ?? ''] ?? []).map((u) => ({ v: u, t: u }))]);
+
+  function relay(from: number, input: { text: string; pasted: boolean }): void {
+    if (!broadcast || !multi || !vis.includes(from)) return;
+    for (const sid of vis) if (sid !== from) refs[sid]?.relay(input);
+  }
+
+  function rect(sid: number): string {
+    const i = vis.indexOf(sid);
+    if (i < 0) return 'display:none';
+    const c = place(layout[i].col, px);
+    const r = place(layout[i].row, py);
+    return `left:${c.start};width:${c.size};top:${r.start};height:${r.size}`;
+  }
+
+  // ---- the dividers of the tiles ----
+  let box = $state<HTMLDivElement | null>(null);
+  let dragged = $state<{ axis: 'x' | 'y'; at: number } | null>(null);
+  const px = $derived(clamp(dragged?.axis === 'x' ? dragged.at : x));
+  const py = $derived(clamp(dragged?.axis === 'y' ? dragged.at : y));
+  const set = (axis: 'x' | 'y', v: number): void => onratio?.(axis === 'x' ? { x: v } : { y: v });
+  function grab(e: PointerEvent, axis: 'x' | 'y'): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragged = { axis, at: axis === 'x' ? px : py };
+  }
+  function drag(e: PointerEvent): void {
+    if (!dragged || !box) return;
+    const r = box.getBoundingClientRect();
+    const size = dragged.axis === 'x' ? r.width : r.height;
+    if (size > 0) dragged = { axis: dragged.axis, at: clamp(dragged.axis === 'x' ? (e.clientX - r.left) / size : (e.clientY - r.top) / size) };
+  }
+  function drop(): void {
+    if (!dragged) return;
+    set(dragged.axis, dragged.at);
+    dragged = null;
+  }
+  function nudge(e: KeyboardEvent, axis: 'x' | 'y'): void {
+    const [less, more] = axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+    const step = e.key === less ? -0.02 : e.key === more ? 0.02 : 0;
+    if (!step) return;
+    e.preventDefault();
+    set(axis, clamp((axis === 'x' ? px : py) + step));
+  }
+
+  // ---- a tile is taken by its head and put onto another one ----
+  let carried = $state<{ sid: number; x: number; y: number; moved: boolean; over: number } | null>(null);
+  function take(e: PointerEvent, sid: number): void {
+    if (e.button !== 0 || (e.target as Element).closest('button')) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    carried = { sid, x: e.clientX, y: e.clientY, moved: false, over: -1 };
+  }
+  function carry(e: PointerEvent): void {
+    if (!carried) return;
+    const moved = carried.moved || Math.hypot(e.clientX - carried.x, e.clientY - carried.y) >= 5;
+    const slot = moved ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.term-slot') : null;
+    const over = slot ? Number(slot.dataset.sid) : -1;
+    carried = { ...carried, moved, over: over === carried.sid ? -1 : over };
+  }
+  function put(): void {
+    if (carried?.moved && vis.includes(carried.over)) onswap?.(carried.sid, carried.over);
+    carried = null;
+  }
 </script>
 
 <div class="term-win" class:embedded>
   <div class="term-tools">
     <span class="spacer"></span>
-    {#if phase !== 'open'}<span class="muted" style="font-size:12px">{phase === 'connecting' ? t('term.connecting') : t('term.closed')}</span>{/if}
-    {#if phase === 'closed'}<button class="btn sm" type="button" onclick={() => (attempt += 1)}>{t('term.reconnect')}</button>{/if}
-    <CustomSelect iconOnly marked={user !== ''} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (user = v)} />
+    {#if !multi && phase !== 'open'}<span class="muted" style="font-size:12px">{phase === 'connecting' ? t('term.connecting') : t('term.closed')}</span>{/if}
+    {#if !multi && phase === 'closed'}<button class="btn sm" type="button" onclick={() => refs[active]?.reconnect()}>{t('term.reconnect')}</button>{/if}
+    {#if multi && onbroadcast}<button class="btn sm icon term-bcast" type="button" aria-pressed={broadcast} title={broadcast ? t('term.broadcastOn') : t('term.broadcast')} aria-label={t('term.broadcast')} onclick={() => { onbroadcast(!broadcast); refs[active]?.focus(); }}><Icon name="radio" size={14} /></button>{/if}
+    <CustomSelect iconOnly marked={user !== ''} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (as[active] = v)} />
     <Menu iconOnly icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
-    <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', id, title, nativeWindows)}><Icon name="folder" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', id, title, nativeWindows)}><Icon name="activity" size={14} /></button>
-    {#if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={onwindow}><Icon name="external-link" size={14} /></button>{/if}
+    <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => current && native.openWindow('files', current.serverId, current.name, nativeWindows)}><Icon name="folder" size={14} /></button>
+    <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => current && native.openWindow('manager', current.serverId, current.name, nativeWindows)}><Icon name="activity" size={14} /></button>
+    {#if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => onwindow(user, active)}><Icon name="external-link" size={14} /></button>{/if}
   </div>
-  <div class="term-host" bind:this={host}></div>
-  {#if note}<div class="term-note">{note}</div>{/if}
+  <div class="term-panes" class:bcast={multi && broadcast} bind:this={box}>
+    {#each ordered as shell (shell.sid)}
+      <div class="term-slot" class:multi class:active={multi && shell.sid === active} class:over={carried?.over === shell.sid} class:carried={carried?.moved && carried.sid === shell.sid} data-sid={shell.sid} style={rect(shell.sid)} onfocusin={() => (chosen = shell.sid)} onpointerdown={() => (chosen = shell.sid)} role="presentation">
+        {#if multi}
+          <div class="term-head" role="presentation" title={t('term.tileDrag')} onpointerdown={(e) => take(e, shell.sid)} onpointermove={carry} onpointerup={put} onpointercancel={() => (carried = null)}>
+            <span class="nm">{shell.name}</span>
+            {#if onclosepane}<button class="term-x" type="button" title={t('term.closePane')} aria-label={t('term.closePane')} onclick={() => onclosepane(shell.sid)}><Icon name="x" size={12} /></button>{/if}
+          </div>
+        {/if}
+        <TerminalPane bind:this={refs[shell.sid]} id={shell.serverId} title={shell.name} {embedded} split={multi} user={as[shell.sid] ?? ''} onphase={(p) => (phases[shell.sid] = p)} oninput={(input) => relay(shell.sid, input)} />
+      </div>
+    {/each}
+    {#if multi}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div class="term-divider v" role="separator" tabindex="0" aria-orientation="vertical" aria-label={t('term.divider')} aria-valuenow={Math.round(px * 100)} title={t('term.divider')} style="left:calc({px * 100}% - 2.5px);height:{vis.length === 3 ? `calc(${py * 100}% - 2.5px)` : '100%'}" onpointerdown={(e) => grab(e, 'x')} onpointermove={drag} onpointerup={drop} onpointercancel={drop} ondblclick={() => set('x', 0.5)} onkeydown={(e) => nudge(e, 'x')}></div>
+    {/if}
+    {#if vis.length > 2}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div class="term-divider h" role="separator" tabindex="0" aria-orientation="horizontal" aria-label={t('term.divider')} aria-valuenow={Math.round(py * 100)} title={t('term.divider')} style="top:calc({py * 100}% - 2.5px)" onpointerdown={(e) => grab(e, 'y')} onpointermove={drag} onpointerup={drop} onpointercancel={drop} ondblclick={() => set('y', 0.5)} onkeydown={(e) => nudge(e, 'y')}></div>
+    {/if}
+  </div>
 </div>
-{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => { menu = null; current?.focus(); }} />{/if}

@@ -76,6 +76,10 @@ const (
 	maxChunk        = 24 << 10
 	maxTerminals    = 5
 	maxOtherStreams = 3
+	// the panel allows up to 4 remote desktops of a computer, and up to 4 operators in each of its sessions in the
+	// Assistant: the limit of the agent counts the whole computer
+	maxDesktops   = 4
+	maxAssistants = 16
 	// proxyMaxStreams is the limit of the streams of the intermediary (mod_proxy.go): the connections of the open pages
 	proxyMaxStreams = 64
 )
@@ -142,6 +146,10 @@ func (r *Registry) OpenStream(ctx context.Context, o protocol.StreamOpen, send f
 	switch o.Module {
 	case "terminal":
 		limit = maxTerminals
+	case "desktop":
+		limit = maxDesktops
+	case "assistant":
+		limit = maxAssistants
 	case "proxy":
 		limit = proxyMaxStreams // a page opens many connections at once
 	}

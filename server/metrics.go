@@ -23,7 +23,6 @@ const (
 
 // serverState is the in-memory view of one server.
 type serverState struct {
-	loaded    bool
 	last      *protocol.Sample
 	system    *protocol.SystemInfo
 	spark     []float64
@@ -33,7 +32,10 @@ type serverState struct {
 
 // Metrics ingests samples, keeps the latest state and feeds the live stream.
 type Metrics struct {
+	// DB takes what the agents send; Read answers the interface, so that the dashboard does not wait for a
+	// connection behind the agents.
 	DB   *store.Store
+	Read *store.Store
 	Live *Live
 	Log  *slog.Logger
 
@@ -43,7 +45,7 @@ type Metrics struct {
 
 // NewMetrics creates the ingest service.
 func NewMetrics(db *store.Store, live *Live, log *slog.Logger) *Metrics {
-	return &Metrics{DB: db, Live: live, Log: log, states: map[string]*serverState{}}
+	return &Metrics{DB: db, Read: db, Live: live, Log: log, states: map[string]*serverState{}}
 }
 
 func clamp(v, lo, hi float64) float64 {
@@ -70,37 +72,47 @@ func sanitize(s *protocol.Sample) {
 	}
 }
 
-// state returns the server state, loading the persisted copy on first use. Caller holds m.mu.
-func (m *Metrics) state(ctx context.Context, id string) *serverState {
-	st := m.states[id]
-	if st == nil {
-		st = &serverState{}
-		m.states[id] = st
+// lockState returns the state of a server with its persisted copy loaded, and returns with m.mu held. The database is
+// read without the lock: one server that waits for a connection must not hold up all the others. Two callers may read
+// the same server at once; the first to come back wins.
+func (m *Metrics) lockState(ctx context.Context, db *store.Store, id string) *serverState {
+	m.mu.Lock()
+	if st := m.states[id]; st != nil {
+		return st
 	}
-	if !st.loaded {
-		st.loaded = true
-		if ps, err := m.DB.LoadLastState(ctx, id); err == nil {
-			if len(ps.LastSample) > 0 {
-				var s protocol.Sample
-				if json.Unmarshal(ps.LastSample, &s) == nil {
-					st.last = &s
-				}
-			}
-			if len(ps.SystemInfo) > 0 {
-				var si protocol.SystemInfo
-				if json.Unmarshal(ps.SystemInfo, &si) == nil {
-					st.system = &si
-				}
+	m.mu.Unlock()
+	loaded := loadState(ctx, db, id)
+	m.mu.Lock()
+	if st := m.states[id]; st != nil {
+		return st
+	}
+	m.states[id] = loaded
+	return loaded
+}
+
+// loadState reads what is stored about a server; what cannot be read stays empty.
+func loadState(ctx context.Context, db *store.Store, id string) *serverState {
+	st := &serverState{ignored: map[string]bool{}}
+	if ps, err := db.LoadLastState(ctx, id); err == nil {
+		if len(ps.LastSample) > 0 {
+			var s protocol.Sample
+			if json.Unmarshal(ps.LastSample, &s) == nil {
+				st.last = &s
 			}
 		}
-		if v, err := m.DB.RecentCPU(ctx, id, sparkLen); err == nil {
-			st.spark = v
-		}
-		st.ignored = map[string]bool{}
-		if list, err := m.DB.IgnoredServices(ctx, id); err == nil {
-			for _, u := range list {
-				st.ignored[u] = true
+		if len(ps.SystemInfo) > 0 {
+			var si protocol.SystemInfo
+			if json.Unmarshal(ps.SystemInfo, &si) == nil {
+				st.system = &si
 			}
+		}
+	}
+	if v, err := db.RecentCPU(ctx, id, sparkLen); err == nil {
+		st.spark = v
+	}
+	if list, err := db.IgnoredServices(ctx, id); err == nil {
+		for _, u := range list {
+			st.ignored[u] = true
 		}
 	}
 	return st
@@ -122,9 +134,8 @@ func effectiveFailed(s *protocol.Sample, ignored map[string]bool) {
 
 // SetIgnored replaces the ignore list of a server and recounts its last sample at once.
 func (m *Metrics) SetIgnored(ctx context.Context, id string, units []string) {
-	m.mu.Lock()
+	st := m.lockState(ctx, m.Read, id)
 	defer m.mu.Unlock()
-	st := m.state(ctx, id)
 	st.ignored = map[string]bool{}
 	for _, u := range units {
 		st.ignored[u] = true
@@ -146,9 +157,8 @@ type View struct {
 
 // Get returns the current view of a server.
 func (m *Metrics) Get(ctx context.Context, id string) View {
-	m.mu.Lock()
+	st := m.lockState(ctx, m.Read, id)
 	defer m.mu.Unlock()
-	st := m.state(ctx, id)
 	return View{Sample: st.last, System: st.system, Spark: append([]float64(nil), st.spark...)}
 }
 
@@ -192,8 +202,7 @@ func (m *Metrics) Ingest(ctx context.Context, serverID string, b *protocol.Metri
 		}
 	}
 
-	m.mu.Lock()
-	st := m.state(ctx, serverID)
+	st := m.lockState(ctx, m.DB, serverID)
 	if b.System != nil {
 		st.system = b.System
 	}

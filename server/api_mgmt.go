@@ -641,8 +641,10 @@ func (a *Admin) killProcess(w http.ResponseWriter, r *http.Request, u *store.Use
 
 var (
 	logUnitRe = regexp.MustCompile(`^[a-zA-Z0-9:_.@*-]{1,100}$`)
-	termLimit = 3 // simultaneous terminals per server
 )
+
+// qsTermLimit is the number of terminals of a Quick Support computer; the limit of a server is a setting.
+const qsTermLimit = 3
 
 // termLimitCode is the WebSocket close code sent when the terminal limit for a server is reached.
 const termLimitCode websocket.StatusCode = 4029
@@ -783,7 +785,11 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
 	}
-	if module == "terminal" && !a.termSlot(s.ID, +1) {
+	limit := qsTermLimit
+	if module == "terminal" && qsOf(r) == nil {
+		limit = a.DB.ConnectionLimits(r.Context()).Terminal
+	}
+	if module == "terminal" && !a.termSlot(s.ID, +1, limit) {
 		// Browsers cannot read the status of a failed WebSocket handshake, so the limit is reported
 		// as close code 4029 on an accepted socket (Accept answers non-WebSocket requests itself).
 		if ws, err := websocket.Accept(w, r, nil); err == nil {
@@ -793,7 +799,7 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 	}
 	releaseTerm := func() {
 		if module == "terminal" {
-			a.termSlot(s.ID, -1)
+			a.termSlot(s.ID, -1, 0)
 		}
 	}
 	ws, err := websocket.Accept(w, r, nil) // same-origin check is on by default
@@ -885,12 +891,12 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 	}
 }
 
-// termSlot counts open terminals per server; delta +1 reserves, -1 releases.
-func (a *Admin) termSlot(serverID string, delta int) bool {
+// termSlot counts open terminals per server; delta +1 reserves one of `limit`, -1 releases.
+func (a *Admin) termSlot(serverID string, delta, limit int) bool {
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
 	if delta > 0 {
-		if a.terms[serverID] >= termLimit {
+		if a.terms[serverID] >= limit {
 			return false
 		}
 		a.terms[serverID]++

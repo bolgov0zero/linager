@@ -58,6 +58,8 @@ type Options struct {
 	ReadClipboardFiles func() ([]string, error)
 	// OpenWindow opens (or raises) a native window of a kind ("terminal") for a server; nil in the headless run.
 	OpenWindow func(kind, id, title, arg string) error
+	// OpenNewWindow is OpenWindow that never raises an open one: a server may have several terminal windows.
+	OpenNewWindow func(kind, id, title, arg string) error
 	// OpenBrowser opens an address in the browser of the system (a web resource that does not work in a frame); nil in the headless run.
 	OpenBrowser func(url string) error
 	// Update checks for and installs a new version of the application; nil in the headless run (nothing to replace).
@@ -1073,7 +1075,8 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		Kind  string `json:"kind"`
 		ID    string `json:"id"`
 		Title string `json:"title"`
-		Arg   string `json:"arg"` // a path for the editor
+		Arg   string `json:"arg"` // a path for the editor, the user of a terminal
+		Fresh bool   `json:"fresh"`
 	}
 	if !decode(w, r, &req) {
 		return
@@ -1086,7 +1089,11 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	if err := s.o.OpenWindow(req.Kind, req.ID, req.Title, req.Arg); err != nil {
+	open := s.o.OpenWindow
+	if req.Fresh && s.o.OpenNewWindow != nil {
+		open = s.o.OpenNewWindow
+	}
+	if err := open(req.Kind, req.ID, req.Title, req.Arg); err != nil {
 		fail(w, http.StatusInternalServerError, "window")
 		return
 	}

@@ -40,6 +40,24 @@ Limits:
 
 Every change is written to the audit log (`connection.update`, `connection.close_old`).
 
+## Connection limits
+
+The block **"Connection limits"** of the same section: how many connections of each kind may be open at once. 1 to 4, the numbers are for all computers, an administrator changes them.
+
+| Kind | Counted per | Default |
+|---|---|---|
+| Terminal | server, all operators together | 4 |
+| RDP | computer, all operators together | 1 |
+| Assistant | Windows session (always 1 on Linux) | 1 |
+
+- A new value applies to what is opened after the change; open windows stay.
+- Windows 10 and 11 let one person in over RDP: a second connection pushes the first one out. More than one makes sense on Windows Server with different accounts.
+- A fourth RDP connection and a fourth Assistant window need agent 1.13.0 or newer.
+- Quick Support is not affected by these limits (one operator in the Assistant, three terminals).
+- A change is written to the audit log (`connection.limits`).
+
 ## API
 
 `GET /api/connection`, `PUT /api/connection` (`{"agent_port": N, "app_port": N}`, the application port is required), `POST /api/connection/close-old`. Administrator only.
+
+Limits: `GET /api/connection/limits`, `PUT /api/connection/limits` (`{"terminal": 1..4, "desktop": 1..4, "assistant": 1..4}`).

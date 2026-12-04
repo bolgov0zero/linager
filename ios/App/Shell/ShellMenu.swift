@@ -8,10 +8,11 @@ struct ShellMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(ShellModel.self) private var shell
     @Environment(\.shellInsets) private var insets
+    @Environment(\.drawerReveal) private var reveal
 
     var body: some View {
         // The menu of the application lies still at the bottom; on a page of a server its sections lie over it and slide away to
-        // the right, under the main block.
+        // the left, under the main block.
         let card = shell.pageID.flatMap { id in model.cards.first { $0.id == id } }
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
@@ -32,9 +33,14 @@ struct ShellMenu: View {
                 .allowsHitTesting(card == nil)
                 .accessibilityHidden(card != nil)
                 if let card {
-                    panel { ServerMenu(card: card) }
+                    // its left edge is the edge of the main block (the icons travel with it); one more swipe sends it on to the left
+                    ServerMenu(card: card)
+                        .padding(.horizontal, 8)
+                        .padding(.top, insets.top + 10)
+                        .padding(.bottom, insets.bottom + 10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .background(Theme.menu)
-                        .offset(x: shell.serverSlide * geo.size.width)
+                        .offset(x: reveal.full - reveal.shift - shell.serverSlide * geo.size.width)
                         .transition(.opacity)
                 }
             }

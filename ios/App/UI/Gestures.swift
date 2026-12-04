@@ -10,10 +10,18 @@ struct HPan: UIGestureRecognizerRepresentable {
     var enabled = true
     /// Once the swipe has begun, the lists under the finger scroll no more (the drawer: a swipe that opens the menu must not move the main block up or down).
     var exclusive = false
+    /// The swipe of a record: it leaves the strip at the right edge of the screen to the menu.
+    var row = false
+    /// The pan of the menu: where a record may be swiped, the record goes first.
+    var yieldsToRows = false
     /// The distance from the start (points).
     var onChange: (CGFloat) -> Void
     /// The distance and the velocity at the end (points, points per second).
     var onEnd: (CGFloat, CGFloat) -> Void
+
+    /// The strip at the right edge of the screen where a swipe is always the one of the menu.
+    static let menuEdge: CGFloat = 26
+    private static let rowName = "linager.row"
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
@@ -28,6 +36,9 @@ struct HPan: UIGestureRecognizerRepresentable {
         context.coordinator.direction = direction
         context.coordinator.enabled = enabled
         context.coordinator.exclusive = exclusive
+        context.coordinator.row = row
+        context.coordinator.yieldsToRows = yieldsToRows
+        r.name = row ? Self.rowName : nil
     }
 
     func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) {
@@ -47,6 +58,12 @@ struct HPan: UIGestureRecognizerRepresentable {
         var direction: Direction = .both
         var enabled = true
         var exclusive = false
+        var row = false
+        var yieldsToRows = false
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+            yieldsToRows && other.name == HPan.rowName
+        }
 
         /// Ends the scroll of every list under the finger (and of the ones the swipe sits in): a recognizer that is turned off and on again is
         /// cancelled, and it does not take the touch that is down now back, so the list stays where it is until the finger is lifted.
@@ -70,6 +87,7 @@ struct HPan: UIGestureRecognizerRepresentable {
             let dx = abs(v.x) > 1 ? v.x : t.x
             let dy = abs(v.y) > 1 ? v.y : t.y
             guard abs(dx) > abs(dy) * 1.2 else { return false }
+            if row, let window = p.view?.window, p.location(in: window).x - p.translation(in: window).x > window.bounds.width - HPan.menuEdge { return false }
             // a finger on something that scrolls sideways (the path of the files, a row of chips) scrolls it, and moves nothing else
             if let view = p.view, let hit = view.hitTest(p.location(in: view), with: nil) {
                 var v: UIView? = hit

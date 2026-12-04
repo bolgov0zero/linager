@@ -168,6 +168,9 @@ export interface ConnAgent { id: string; name: string; version: string; online: 
 /** The agent port is being changed: agents move to the new port by themselves while the old one stays open. */
 export interface ConnMove { from: number; to: number; moved: number; total: number; pending: ConnAgent[] }
 /** Settings, "Connection": the port of the agents and the port of the desktop application. */
+/** Terminals and remote desktops of one computer, operators of one session in the Assistant; max is the most of each. */
+export interface ConnectionLimits { terminal: number; desktop: number; assistant: number; max: number }
+
 export interface ConnectionState {
   agent_port: number;
   /** 0: the application listener is off. */
@@ -469,6 +472,9 @@ export const api = {
   connection: () => request<ConnectionState>('GET', 'api/connection'),
   connectionSave: (agentPort: number, appPort: number) => request<ConnectionState>('PUT', 'api/connection', { agent_port: agentPort, app_port: appPort }),
   connectionCloseOld: () => request<ConnectionState>('POST', 'api/connection/close-old'),
+  /** An administrator: how many connections of each kind may be open at once (Settings, Connection). */
+  connectionLimits: () => request<ConnectionLimits>('GET', 'api/connection/limits'),
+  setConnectionLimits: (l: Omit<ConnectionLimits, 'max'>) => request<ConnectionLimits>('PUT', 'api/connection/limits', l),
   audit: (params: { before?: number; limit?: number; action?: string; actor?: string; result?: string; q?: string } = {}) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '' && v !== 0) q.set(k, String(v));
@@ -870,11 +876,7 @@ export const assistantApi = {
   settings: (id: string) => request<AssistSettings>('GET', `api/servers/${enc(id)}/assistant/settings`),
   /** 422 (ApiError with the text) for a value out of range; `applied` is the number of open sessions that took it. */
   saveSettings: (id: string, settings: AssistSettings) => request<{ settings: AssistSettings; applied: number }>('PUT', `api/servers/${enc(id)}/assistant/settings`, settings),
-  /** An administrator: how many operators may have one session of a Windows computer open at once; one number for the whole system. */
-  operators: () => request<AssistOperators>('GET', 'api/assistant/operators'),
-  setOperators: (operators: number) => request<AssistOperators>('PUT', 'api/assistant/operators', { operators }),
 };
-export interface AssistOperators { operators: number; max: number }
 
 // ---- Windows modules: users, Windows Update, applications, network adapters ----
 export interface WinUser {

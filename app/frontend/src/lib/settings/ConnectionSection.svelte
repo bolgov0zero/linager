@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, assistantApi, type AssistOperators, type ConnectionState } from '../api';
+  import { api, ApiError, type ConnectionLimits, type ConnectionState } from '../api';
   import CopyButton from '../CopyButton.svelte';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
@@ -85,35 +85,38 @@
       confirmClose = false;
     }
   }
-  // ---- operators in one session of the Assistant: one number for the whole system ----
-  let ops = $state<AssistOperators | null>(null);
-  let opsError = $state('');
-  let opsBusy = $state(false);
-  async function loadOps(): Promise<void> {
+  // ---- the limits of connections: one set of numbers for the whole system ----
+  type Kind = 'terminal' | 'desktop' | 'assistant';
+  const KINDS: Kind[] = ['terminal', 'desktop', 'assistant'];
+  let limits = $state<ConnectionLimits | null>(null);
+  let limitsError = $state('');
+  let limitsBusy = $state(false);
+  async function loadLimits(): Promise<void> {
     try {
-      ops = await assistantApi.operators();
-      opsError = '';
+      limits = await api.connectionLimits();
+      limitsError = '';
     } catch (e) {
       if (isUnauthorized(e)) return onauthlost();
-      opsError = e instanceof ApiError && e.code ? e.code : t('common.genericError');
+      limitsError = e instanceof ApiError && e.code ? e.code : t('common.genericError');
     }
   }
-  async function setOps(n: number): Promise<void> {
-    if (!ops || opsBusy || ops.operators === n) return;
-    opsBusy = true;
+  async function setLimit(kind: Kind, n: number): Promise<void> {
+    if (!limits || limitsBusy || limits[kind] === n) return;
+    limitsBusy = true;
     try {
-      ops = await assistantApi.setOperators(n);
-      showToast(t('st.conn.opsSaved', { n }));
+      const { terminal, desktop, assistant } = limits;
+      limits = await api.setConnectionLimits({ terminal, desktop, assistant, [kind]: n });
+      showToast(t('st.conn.lim.saved', { name: t(`st.conn.lim.${kind}`), n }));
     } catch (e) {
       if (isUnauthorized(e)) return onauthlost();
       showToast(e instanceof ApiError && e.code ? e.code : t('common.genericError'));
     } finally {
-      opsBusy = false;
+      limitsBusy = false;
     }
   }
   onMount(() => {
     void load(true);
-    void loadOps();
+    void loadLimits();
     // while agents move, the progress is refreshed
     const timer = setInterval(() => {
       if (st?.move) void load(false);
@@ -185,15 +188,18 @@
   {/if}
 
   <section class="panel cfg">
-    <h4 class="ph">{t('st.conn.assistant')}</h4>
-    <div class="cfg-row">
-      <span class="cfg-name"><b>{t('st.conn.opsTitle')}</b><small>{t('st.conn.opsNote')}</small></span>
-      {#if opsError}<div class="err" role="alert">{opsError}</div>
-      {:else if !ops}<span class="dim">{t('dash.loading')}</span>
-      {:else}
-        <div class="seg" role="radiogroup" aria-label={t('st.conn.ops')}>{#each Array.from({ length: ops.max }, (_, i) => i + 1) as n (n)}<button type="button" role="radio" aria-checked={ops.operators === n} class:on={ops.operators === n} disabled={opsBusy} onclick={() => void setOps(n)}>{n}</button>{/each}</div>
-      {/if}
-    </div>
+    <h4 class="ph">{t('st.conn.lim.title')}</h4>
+    {#if limitsError}<div class="err" role="alert">{limitsError}</div>
+    {:else if !limits}<p class="dim">{t('dash.loading')}</p>
+    {:else}
+      {#each KINDS as kind (kind)}
+        <div class="cfg-row">
+          <span class="cfg-name"><b>{t(`st.conn.lim.${kind}`)}</b><small>{t(`st.conn.lim.${kind}.note`)}</small></span>
+          <div class="seg" role="radiogroup" aria-label={t(`st.conn.lim.${kind}`)}>{#each Array.from({ length: limits.max }, (_, i) => i + 1) as n (n)}<button type="button" role="radio" aria-checked={limits[kind] === n} class:on={limits[kind] === n} disabled={limitsBusy} onclick={() => void setLimit(kind, n)}>{n}</button>{/each}</div>
+        </div>
+      {/each}
+      <div class="cfg-foot"><small>{t('st.conn.lim.foot')}</small></div>
+    {/if}
   </section>
 
   {#if loaded && st}

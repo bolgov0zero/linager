@@ -1,6 +1,7 @@
 // The state of the Console: the mode of the side list, the open sessions (tabs), the folded groups and the filters.
 // It is kept by the application (prefs), so that after a restart the work comes back.
 import { getPref, setPref } from '../prefs';
+import { MAX_SHELLS, type Shell } from '../terminal-layout';
 
 /** What a click on a server opens: a terminal, the remote desktop (RDP) or the Assistant. */
 export type ConMode = 'term' | 'rdp' | 'asst';
@@ -22,6 +23,11 @@ export interface ConTab {
   watch?: boolean;
   /** The tab of a computer of Quick Support: it lives as long as the computer is connected and is not kept between starts. */
   qs?: boolean;
+  /** The shells of a terminal tab in the order of their tiles (one to four, of any servers). */
+  shells?: Shell[];
+  /** The part of the width of the first column and of the height of the first row of the tiles. */
+  x?: number;
+  y?: number;
   /** The page the tab opens first (a tab that a link of another page asked for); the first page of the resource when missing. */
   path?: string;
 }
@@ -43,6 +49,23 @@ const KEY = 'linager.console';
 const isMode = (v: unknown): v is ConMode => v === 'term' || v === 'rdp' || v === 'asst';
 const isRail = (v: unknown): v is RailMode => v === 'fav' || v === 'web' || isMode(v);
 
+/** Every terminal tab has its shells, each with a number of its own; what was kept wrong is made anew. */
+function readShells(tabs: ConTab[]): void {
+  const taken = new Set<number>();
+  let top = 0;
+  for (const tab of tabs) {
+    for (const k of ['x', 'y'] as const) if (tab[k] !== undefined && !(typeof tab[k] === 'number' && tab[k]! > 0 && tab[k]! < 1)) delete tab[k];
+    if (tab.mode !== 'term') {
+      delete tab.shells;
+      continue;
+    }
+    const good = (Array.isArray(tab.shells) ? tab.shells : []).filter((s) => !!s && typeof s.sid === 'number' && typeof s.serverId === 'string' && typeof s.name === 'string' && !taken.has(s.sid) && !!taken.add(s.sid)).slice(0, MAX_SHELLS);
+    tab.shells = good;
+    for (const s of good) top = Math.max(top, s.sid);
+  }
+  for (const tab of tabs) if (tab.mode === 'term' && tab.shells!.length === 0) tab.shells = [{ sid: ++top, serverId: tab.serverId, name: tab.name }];
+}
+
 function read(): Saved {
   const empty: Saved = { mode: 'term', tabs: [], active: 0, collapsed: {}, filter: { os: 'all', status: 'all' } };
   try {
@@ -50,6 +73,7 @@ function read(): Saved {
     if (!raw) return empty;
     const v = JSON.parse(raw) as Partial<Saved>;
     const tabs = Array.isArray(v.tabs) ? v.tabs.filter((x): x is ConTab => !!x && typeof x.id === 'number' && typeof x.serverId === 'string' && typeof x.name === 'string' && (isMode(x.mode) || (x.mode === 'web' && typeof x.resId === 'number'))) : [];
+    readShells(tabs);
     const f = (v.filter ?? {}) as Partial<ConFilter>;
     return {
       mode: isRail(v.mode) ? v.mode : 'term',
@@ -66,6 +90,10 @@ function read(): Saved {
 const saved = read();
 export const con = $state<Saved & { seen: boolean }>({ ...saved, seen: false });
 let seq = Math.max(0, ...saved.tabs.map((x) => x.id));
+let sids = Math.max(0, ...saved.tabs.flatMap((x) => x.shells ?? []).map((x) => x.sid));
+const newShell = (serverId: string, name: string): Shell => ({ sid: ++sids, serverId, name });
+/** The tabs with broadcast on. It is never kept: after a start it is off. */
+export const broadcasting = $state<Record<number, boolean>>({});
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function save(): void {
@@ -78,16 +106,108 @@ export function setMode(m: RailMode): void {
   save();
 }
 
-/** Opens the session of a server in a mode, or brings the open one forward (one tab per server and mode). */
+/** The tab shows the server in the mode (a terminal tab may hold several servers). */
+export const holds = (tab: ConTab, serverId: string, mode: TabMode): boolean =>
+  tab.mode === mode && (mode === 'term' ? !!tab.shells?.some((x) => x.serverId === serverId) : tab.serverId === serverId);
+
+/** Opens the session of a server in a mode, or brings the open one forward (a terminal may have more tabs: see duplicateTab). */
 export function openTab(serverId: string, name: string, mode: ConMode, watch = false): void {
-  const have = con.tabs.find((x) => x.serverId === serverId && x.mode === mode && !!x.watch === watch);
+  const same = con.tabs.filter((x) => holds(x, serverId, mode) && !!x.watch === watch);
+  // the tab on the screen, then one with this server alone, then any that has it
+  const have = same.find((x) => x.id === con.active) ?? same.find((x) => (x.shells?.length ?? 1) === 1) ?? same[0];
   if (have) con.active = have.id;
   else {
-    const tab: ConTab = { id: ++seq, serverId, name, mode, ...(watch ? { watch: true } : {}) };
+    const tab: ConTab = { id: ++seq, serverId, name, mode, ...(watch ? { watch: true } : {}), ...(mode === 'term' ? { shells: [newShell(serverId, name)] } : {}) };
     con.tabs.push(tab);
     con.active = tab.id;
   }
   save();
+}
+
+/** A tab is named and marked after its first shell; its tiles changed, so broadcast goes off. */
+function rearranged(tab: ConTab): void {
+  const first = tab.shells?.[0];
+  if (first) {
+    tab.serverId = first.serverId;
+    tab.name = first.name;
+  }
+  delete broadcasting[tab.id];
+}
+
+/** Another terminal of the server of one shell of a tab, in a tab right after it. */
+export function duplicateTab(id: number, sid?: number): void {
+  const i = con.tabs.findIndex((x) => x.id === id);
+  const from = con.tabs[i]?.shells?.find((x) => x.sid === sid) ?? con.tabs[i]?.shells?.[0];
+  if (!from) return;
+  const tab: ConTab = { id: ++seq, serverId: from.serverId, name: from.name, mode: 'term', shells: [newShell(from.serverId, from.name)] };
+  con.tabs.splice(i + 1, 0, tab);
+  con.active = tab.id;
+  save();
+}
+
+/** The shells of one terminal tab join those of another; the shells live on. False: there would be more than four. */
+export function mergeTabs(fromId: number, intoId: number): boolean {
+  const from = con.tabs.find((x) => x.id === fromId);
+  const into = con.tabs.find((x) => x.id === intoId);
+  if (!from?.shells || !into?.shells || from === into || from.shells.length + into.shells.length > MAX_SHELLS) return false;
+  into.shells = [...into.shells, ...from.shells];
+  rearranged(into);
+  closeTab(from.id);
+  con.active = into.id;
+  save();
+  return true;
+}
+
+/** Every shell of a tab goes back to a tab of its own, right after it. */
+export function splitApart(id: number): void {
+  const i = con.tabs.findIndex((x) => x.id === id);
+  const tab = con.tabs[i];
+  if (!tab?.shells || tab.shells.length < 2) return;
+  const [first, ...rest] = tab.shells;
+  tab.shells = [first];
+  rearranged(tab);
+  con.tabs.splice(i + 1, 0, ...rest.map((x): ConTab => ({ id: ++seq, serverId: x.serverId, name: x.name, mode: 'term', shells: [x] })));
+  con.active = tab.id;
+  save();
+}
+
+/** One tile closes; the others take its place and keep their shells. The last one takes the tab with it. */
+export function closeShell(id: number, sid: number): void {
+  const tab = con.tabs.find((x) => x.id === id);
+  if (!tab?.shells) return;
+  if (tab.shells.length < 2) {
+    closeTab(id);
+    return;
+  }
+  tab.shells = tab.shells.filter((x) => x.sid !== sid);
+  rearranged(tab);
+  save();
+}
+
+/** Two tiles change places. */
+export function swapShells(id: number, a: number, b: number): void {
+  const tab = con.tabs.find((x) => x.id === id);
+  const i = tab?.shells?.findIndex((x) => x.sid === a) ?? -1;
+  const j = tab?.shells?.findIndex((x) => x.sid === b) ?? -1;
+  if (!tab?.shells || i < 0 || j < 0 || i === j) return;
+  const next = [...tab.shells];
+  [next[i], next[j]] = [next[j], next[i]];
+  tab.shells = next;
+  tab.serverId = next[0].serverId;
+  tab.name = next[0].name;
+  save();
+}
+
+export function setRatio(id: number, r: { x?: number; y?: number }): void {
+  const tab = con.tabs.find((x) => x.id === id);
+  if (!tab) return;
+  Object.assign(tab, r);
+  save();
+}
+
+export function setBroadcast(id: number, on: boolean): void {
+  if (on) broadcasting[id] = true;
+  else delete broadcasting[id];
 }
 
 /** Opens the Assistant of a computer of Quick Support (one tab per computer). */
@@ -153,6 +273,7 @@ export function closeTab(id: number): void {
   const i = con.tabs.findIndex((x) => x.id === id);
   if (i < 0) return;
   con.tabs.splice(i, 1);
+  delete broadcasting[id];
   if (con.active === id) con.active = (con.tabs[i] ?? con.tabs[i - 1])?.id ?? 0;
   save();
 }
@@ -193,6 +314,13 @@ export function passes(f: ConFilter, windows: boolean, online: boolean): boolean
 export function syncNames(names: Map<string, string>): void {
   let changed = false;
   for (const tab of con.tabs) {
+    for (const shell of tab.shells ?? []) {
+      const own = names.get(shell.serverId);
+      if (own && own !== shell.name) {
+        shell.name = own;
+        changed = true;
+      }
+    }
     const n = tab.mode === 'web' ? undefined : names.get(tab.serverId);
     if (n && n !== tab.name) {
       tab.name = n;

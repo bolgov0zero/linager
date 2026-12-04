@@ -9,12 +9,13 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the terminal shows the button only when it is given something to call', () => {
   const s = read('./Terminal.svelte');
-  assert.match(s, /\{#if onwindow\}<button[^>]*onclick=\{onwindow\}><Icon name="external-link"/);
+  assert.match(s, /\{#if onwindow\}<button[^>]*onclick=\{\(\) => onwindow\(user, active\)\}><Icon name="external-link"/);
   assert.match(read('../App.svelte'), /<Terminal id=\{win\.id\}(?![^>]*onwindow)/);
 });
 
 test('a Console tab with a terminal moves it to a window of its own', () => {
   const c = read('./console/Console.svelte');
-  assert.match(c, /<Terminal [^>]*onwindow=\{\(\) => inWindow\(tab, 'terminal'\)\}/);
+  assert.match(c, /onwindow=\{\(user, sid\) => termTab && shellInWindow\(termTab, sid, user\)\}/);
+  assert.match(c, /openWindow\('terminal', shell\.serverId, shell\.name, nativeWindows, user, true\)/);
   assert.match(c, /kind: 'terminal' \| 'rdp' \| 'asst'/);
 });

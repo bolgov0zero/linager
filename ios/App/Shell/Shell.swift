@@ -12,9 +12,12 @@ struct Shell: View {
     var body: some View {
         @Bindable var shell = shell
         @Bindable var connections = shell.connections
-        // on the page of a server one more swipe slides its sections away and uncovers the menu of the application that lies under them
-        Drawer(open: $shell.menuOpen, swipe: !selection.on && !connections.dockOpen,
-               deeper: shell.pageID == nil ? nil : DrawerDeeper(move: { shell.serverSlide = $0 }, end: { shell.leaveServerMenu($0) })) {
+        // on the page of a server the menu has a rail of icons, and one more swipe slides its sections away and uncovers the menu of the
+        // application that lies under them
+        Drawer(open: $shell.menuOpen, compact: $shell.menuCompact, swipe: !selection.on && !connections.dockOpen,
+               rail: shell.pageID == nil ? nil : ShellModel.menuRail,
+               deeper: shell.pageID == nil ? nil : DrawerDeeper(move: { shell.serverSlide = $0 }, end: { shell.leaveServerMenu($0) }),
+               back: shell.back, onWhole: { shell.menuBloom += 1 }) {
             ShellMenu()
         } main: {
             // the dock of the minimized connections lies on the main block (the menu slides it aside with everything else)
@@ -81,6 +84,8 @@ struct ShellMain: View {
         }
         .animation(Theme.quick, value: shell.pageID)
         .animation(Theme.quick, value: shell.section)
+        // VoiceOver goes back by its own gesture: there is no button for it
+        .accessibilityAction(.escape) { shell.back?() }
         // a tap anywhere outside the panel of actions ends the select mode (the menu of the panel is over this view and takes its own taps)
         .contentShape(Rectangle())
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { selection.tapped(at: $0.location) })
@@ -93,8 +98,8 @@ struct ShellMain: View {
 
 // MARK: header
 
-/// The head of a screen: the button of the menu, the icon and the name of the screen with a note of the state, and what the screen offers at the
-/// right (the search; the way back on a page; "Done" while records are picked).
+/// The head of a screen: the icon and the name of the screen with a note of the state, and at the right what the screen offers (the search; "Done"
+/// while records are picked) and the button of the menu. There is no button of the way back: a swipe to the right goes back.
 struct ScreenHeader<Title: View, Trailing: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(ShellModel.self) private var shell
@@ -122,22 +127,6 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Button { shell.openMenu() } label: {
-                Icon("menu", 22)
-                    .foregroundStyle(Theme.fg2)
-                    .frame(width: 44, height: 44)
-                    .modifier(QSPulse(on: quickSupportMarked && !quickSupportOnScreen && model.quickSupportUnseen, radius: 22))
-                    .overlay(alignment: .topTrailing) {
-                        if quickSupportMarked {
-                            QSMark().padding(.top, 4).padding(.trailing, 2)
-                        } else if summarize(model.cards).problems > 0 {
-                            Circle().fill(Theme.crit).frame(width: 8, height: 8).overlay(Circle().stroke(Theme.bg, lineWidth: 2)).padding(.top, 9).padding(.trailing, 9)
-                        }
-                    }
-                    .contentShape(Circle())
-            }
-            .buttonStyle(SoftPress(radius: 22))
-            .accessibilityLabel(Text("menu.open"))
             if let icon {
                 Icon(icon, 26).foregroundStyle(Theme.accent)
             }
@@ -158,10 +147,26 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
             } else {
                 trailing
             }
+            Button { shell.openMenu() } label: {
+                Icon("menu", 22)
+                    .foregroundStyle(Theme.fg2)
+                    .frame(width: 44, height: 44)
+                    .modifier(QSPulse(on: quickSupportMarked && !quickSupportOnScreen && model.quickSupportUnseen, radius: 22))
+                    .overlay(alignment: .topTrailing) {
+                        if quickSupportMarked {
+                            QSMark().padding(.top, 4).padding(.trailing, 2)
+                        } else if summarize(model.cards).problems > 0 {
+                            Circle().fill(Theme.crit).frame(width: 8, height: 8).overlay(Circle().stroke(Theme.bg, lineWidth: 2)).padding(.top, 9).padding(.trailing, 9)
+                        }
+                    }
+                    .contentShape(Circle())
+            }
+            .buttonStyle(SoftPress(radius: 22))
+            .accessibilityLabel(Text("menu.open"))
         }
         .animation(Theme.snap, value: selection.on)
-        .padding(.leading, 8)
-        .padding(.trailing, 10)
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
         .padding(.top, insets.top + 6)
         .padding(.bottom, 4)
     }

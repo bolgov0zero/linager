@@ -2874,6 +2874,23 @@
         }
       }
     },
+    "audit.action.connection.limits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection: limits changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение: лимиты изменены"
+          }
+        }
+      }
+    },
     "audit.action.connection.update": {
       "extractionState": "manual",
       "localizations": {
@@ -12077,13 +12094,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A remote desktop of this computer is already open. Close it and connect again."
+            "value": "This computer already has as many remote desktops open as it may. Close one and connect again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалённый рабочий стол этого компьютера уже открыт. Закройте его и подключитесь снова."
+            "value": "У этого компьютера уже открыто столько удалённых рабочих столов, сколько разрешено. Закройте один и подключитесь снова."
           }
         }
       }
@@ -12145,13 +12162,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The session of this computer is already open in another Assistant window."
+            "value": "This session of the computer already has as many Assistant windows as it may. Close one and try again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот сеанс компьютера уже открыт в другом окне Помощника."
+            "value": "В этом сеансе уже открыто столько окон Помощника, сколько разрешено. Закройте одно и попробуйте снова."
           }
         }
       }

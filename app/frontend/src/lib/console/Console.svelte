@@ -18,7 +18,8 @@
   import DesktopPane from '../desktop/DesktopPane.svelte';
   import { assistantOffered, isWindows, levelOf } from '../status';
   import Terminal from '../Terminal.svelte';
-  import { activate, closeTab, con, dropGoneQS, favKey, moveTab, openQSTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type RailMode, type TabMode } from './store.svelte';
+  import { MAX_SHELLS, type Shell } from '../terminal-layout';
+  import { activate, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
   import { showToast } from '../toast';
   import { dropWeb, loadWeb, putWeb, resource, web } from '../web/store.svelte';
   import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
@@ -223,11 +224,52 @@
       { key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) },
     ] };
   }
-  /** The session moves to a window of its own: one session can be open in one place only, so the tab closes. */
-  function inWindow(tab: { id: number; serverId: string; name: string }, kind: 'terminal' | 'rdp' | 'asst'): void {
+  /** The session moves to a window of its own: one session can be open in one place only, so its tab closes. */
+  function inWindow(tab: ConTab, kind: 'terminal' | 'rdp' | 'asst'): void {
     closeTab(tab.id);
     void native.openWindow(kind, tab.serverId, tab.name, nativeWindows);
   }
+  /** A tile moves to a window of its own. A terminal gets a new window every time: a server may have several, and raising an
+   *  open one would lose this one. */
+  function shellInWindow(tab: ConTab, sid: number, user: string): void {
+    const shell = tab.shells?.find((x) => x.sid === sid);
+    if (!shell) return;
+    closeShell(tab.id, sid);
+    void native.openWindow('terminal', shell.serverId, shell.name, nativeWindows, user, true);
+  }
+  /** The name on a tab: the later terminals of a server are numbered, a tab of several tiles says how many more it has. */
+  function labelOf(tab: ConTab): string {
+    if (tab.mode !== 'term') return tab.name;
+    if ((tab.shells?.length ?? 1) > 1) return `${tab.name} +${tab.shells!.length - 1}`;
+    const n = con.tabs.filter((x) => x.mode === 'term' && x.serverId === tab.serverId && (x.shells?.length ?? 1) === 1 && x.id < tab.id).length;
+    return n > 0 ? `${tab.name} (${n + 1})` : tab.name;
+  }
+  function tabMenu(tab: ConTab, ev: MouseEvent): void {
+    ev.preventDefault();
+    if (tab.mode !== 'term') return;
+    menu = { x: ev.clientX, y: ev.clientY, items: [
+      { key: 'dup', label: t('pult.dup'), icon: 'copy', onselect: () => duplicateTab(tab.id, activeShell[tab.id]) },
+      ...((tab.shells?.length ?? 1) > 1 ? [{ key: 'apart', label: t('pult.apart'), icon: 'layout-grid', onselect: () => splitApart(tab.id) }] : []),
+    ] };
+  }
+  // a tab dropped on the middle of another one joins it
+  const canJoin = (from: number, onto: number): boolean => con.tabs[from]?.mode === 'term' && con.tabs[onto]?.mode === 'term';
+  function join(from: number, onto: number): void {
+    const a = con.tabs[from];
+    const b = con.tabs[onto];
+    if (a && b && !mergeTabs(a.id, b.id)) showToast(t('term.tooManyTiles', { n: MAX_SHELLS }));
+  }
+
+  // ---- the terminals: all of them stand side by side in one place, so that a shell moves between tabs without restarting ----
+  const termTab = $derived(con.tabs.find((x) => x.id === con.active && x.mode === 'term'));
+  // a shell is built when it is first on the screen, and then kept alive (a restored tab does not connect by itself)
+  let built = $state<Record<number, boolean>>({});
+  $effect(() => {
+    for (const shell of termTab?.shells ?? []) built[shell.sid] = true;
+  });
+  const alive = $derived<Shell[]>(con.tabs.flatMap((x) => x.shells ?? []).filter((x) => built[x.sid]));
+  /** The active tile of every tab (what "Duplicate" takes). */
+  const activeShell: Record<number, number> = {};
   // The panes keep one order, whatever the order of the tabs: moving a pane in the page would restart a session (a custom element of
   // the remote desktop is closed when it leaves the page).
   const panels = $derived([...con.tabs].sort((a, b) => a.id - b.id));
@@ -300,7 +342,7 @@
         {#each entries as e (e.k + e.key)}
           {#if e.k === 's'}
             {@const c = e.card}
-            <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.serverId === c.id && x.mode === e.mode && x.id === con.active)} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
+            <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.id === con.active && holds(x, c.id, e.mode))} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
                   <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
                 </button>
           {:else if e.k === 'w'}
@@ -331,11 +373,11 @@
   <section class="con-main">
     <div class="con-tabs" role="tablist" aria-label={t('pult.tabs')}>
       {#if overflow}<button class="btn xs" type="button" aria-label={t('pult.tabsLeft')} onclick={() => strip?.scrollBy({ left: -200, behavior: 'smooth' })}><Icon name="chevron-left" size={14} /></button>{/if}
-      <div class="strip" bind:this={strip} onscroll={measure} use:sortable={{ axis: 'x', skip: '.ctab-x', onreorder: moveTab }}>
+      <div class="strip" bind:this={strip} onscroll={measure} use:sortable={{ axis: 'x', skip: '.ctab-x', onreorder: moveTab, canMerge: canJoin, onmerge: join }}>
         {#each con.tabs as tab (tab.id)}
-          <div class="ctab" class:on={tab.id === con.active} data-tab={tab.id} data-mode={tab.mode} role="tab" aria-selected={tab.id === con.active}>
+          <div class="ctab" class:on={tab.id === con.active} data-tab={tab.id} data-mode={tab.mode} role="tab" tabindex="-1" aria-selected={tab.id === con.active} oncontextmenu={(ev) => tabMenu(tab, ev)}>
             <button class="ctab-b" type="button" onclick={() => activate(tab.id)}>
-              <span class="dot {tab.qs ? 'ok' : tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{tab.name}</span>
+              <span class="dot {tab.qs ? 'ok' : tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{labelOf(tab)}</span>
             </button>
             <button class="ctab-x" type="button" aria-label={t('pult.closeTab')} title={t('pult.closeTab')} onclick={() => closeTab(tab.id)}><Icon name="x" size={12} /></button>
           </div>
@@ -344,17 +386,25 @@
       {#if overflow}<button class="btn xs" type="button" aria-label={t('pult.tabsRight')} onclick={() => strip?.scrollBy({ left: 200, behavior: 'smooth' })}><Icon name="chevron-right" size={14} /></button>{/if}
     </div>
     <div class="con-panes">
+      {#if alive.length > 0}
+        <div class="con-pane" hidden={!termTab}>
+          <Terminal embedded {nativeWindows} shells={alive} shown={termTab?.shells?.map((x) => x.sid) ?? []} x={termTab?.x} y={termTab?.y} broadcast={!!termTab && !!broadcasting[termTab.id]}
+            onwindow={(user, sid) => termTab && shellInWindow(termTab, sid, user)} onclosepane={(sid) => termTab && closeShell(termTab.id, sid)} onratio={(r) => termTab && setRatio(termTab.id, r)}
+            onbroadcast={(on) => termTab && setBroadcast(termTab.id, on)} onswap={(a, b) => termTab && swapShells(termTab.id, a, b)} onactive={(sid) => termTab && (activeShell[termTab.id] = sid)} />
+        </div>
+      {/if}
       {#each panels as tab (tab.id)}
+        {#if tab.mode !== 'term'}
         <div class="con-pane" hidden={tab.id !== con.active}>
           {#if visited[tab.id]}
-            {#if tab.mode === 'term'}<Terminal id={tab.serverId} title={tab.name} embedded {nativeWindows} onwindow={() => inWindow(tab, 'terminal')} />
-            {:else if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
+            {#if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
             {:else if tab.qs}<AssistantPane serverId={tab.serverId} name={tab.name} online={qs.computers.some((c) => c.id === tab.serverId)} paused={tab.id !== con.active} {nativeWindows} quickSupport onwindow={() => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}
         </div>
+        {/if}
       {/each}
       {#if con.tabs.length === 0}
         <div class="empty big" data-mode={con.mode}><Icon name={RAIL.find((m) => m.id === con.mode)!.icon} size={28} /><h3>{t(`pult.placeholder.${con.mode}`)}</h3><p>{t(`pult.placeholder.${con.mode}.sub`)}</p></div>

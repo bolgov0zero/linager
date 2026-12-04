@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.13.0
+
+- Change (server): **three pools of database connections** instead of one: the interface, the agents and the maintenance no longer take each other's connections. Commits of what the agents send do not wait for the disk (`synchronous_commit=off` on their pool). `pool_max_conns` in the DSN no longer changes the size. A pool that ran short is written to the log.
+- Fix (server): the state of a server is read from the database outside the common lock, so the dashboard does not queue behind it after a restart.
+- Change (server): **the roll-up of metrics writes far less**: every minute only the newest buckets, every ten minutes the wide windows, and a row only when it got more samples. Samples that came late show in the longer charts within ten minutes.
+- New (server, desktop application): **Settings → Connection → Connection limits**: terminals, remote desktops (RDP) and operators in one Assistant session, 1 to 4 each. Terminals are 4 by default (was 3). Quick Support is not affected.
+- Fix (agent): the fourth operator of the Assistant was refused by the agent; it takes 16 Assistant windows and 4 remote desktops per computer now (update the agents).
+- New (desktop application, Console): **Duplicate** in the menu of a terminal tab.
+- New (desktop application, Console): **terminal tabs are joined by dragging one onto another**, up to four terminals of any servers (side by side, two over one, a 2×2 grid); the tiles are swapped by dragging their heads, "Split apart" undoes it.
+- New (desktop application, Console): **broadcast**: what is typed in one terminal of a tab goes to all of them.
+- Change (desktop application): "in a separate window" of a terminal always opens a new window.
+- Change (iPhone application): the refusals of RDP and the Assistant say that the limit is reached.
+- Change (iPhone application): **the menu is at the right**, opens by a swipe to the left and takes 70% of the width; its button is at the right end of the header.
+- Change (iPhone application): **no back buttons: a swipe to the right goes back.**
+- New (iPhone application): the menu of a server opens by a short swipe as **icons alone** and by a long one as a whole.
+- Not checked live yet: PostgreSQL under a large number of agents, real agents and Windows computers, the built desktop application, the iPhone.
+
 ## 1.12.7
 
 - Change (desktop application, audit log): **the table scrolls on its own** under a fixed head; a record is two lines at most; actions have a badge with an icon, the person and the address share a column, the kind of an object is named in words, the refusals read as "denied" instead of their codes.

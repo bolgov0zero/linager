@@ -33,13 +33,15 @@ const (
 
 // Updates owns release discovery, the release cache and agent rollouts.
 type Updates struct {
-	DB    *store.Store
-	Hub   *Hub
-	Log   *slog.Logger
-	Cfg   *config.Server
-	Key   *release.Key
-	Src   update.Source
-	Cache string // release cache directory
+	// AgentDB answers what is asked every time an agent connects or leaves.
+	AgentDB *store.Store
+	DB      *store.Store
+	Hub     *Hub
+	Log     *slog.Logger
+	Cfg     *config.Server
+	Key     *release.Key
+	Src     update.Source
+	Cache   string // release cache directory
 
 	mu        sync.Mutex
 	channel   string
@@ -159,6 +161,14 @@ func NewUpdates(db *store.Store, hub *Hub, cfg *config.Server, log *slog.Logger)
 		u.channel = c
 	}
 	return u, nil
+}
+
+// agentDB is the store of the questions that come with every agent.
+func (u *Updates) agentDB() *store.Store {
+	if u.AgentDB != nil {
+		return u.AgentDB
+	}
+	return u.DB
 }
 
 // Channel returns the active channel.
@@ -732,10 +742,12 @@ func (u *Updates) AgentOnline(ctx context.Context, id string, online bool) {
 	if online {
 		return
 	}
-	if au, ok := u.DB.AgentUpdate(ctx, id); ok && au.Status == "updating" {
-		u.Log.Info("agent update: the agent went offline during the update", "server", u.srvName(ctx, id), "step", au.Step,
-			"since_last_event_s", int64(time.Since(au.UpdatedAt).Seconds()))
+	au, ok := u.agentDB().AgentUpdate(ctx, id)
+	if !ok || au.Status != "updating" {
+		return
 	}
+	u.Log.Info("agent update: the agent went offline during the update", "server", u.srvName(ctx, id), "step", au.Step,
+		"since_last_event_s", int64(time.Since(au.UpdatedAt).Seconds()))
 	u.timeline(ctx, id, func(au *store.AgentUpdate) bool {
 		var changed bool
 		au.Steps, changed = markOffline(au.Steps, time.Now().UnixMilli())
@@ -767,7 +779,7 @@ func (u *Updates) finish(ctx context.Context, id string) {
 
 // AgentHello is called when an agent has connected and reported its version.
 func (u *Updates) AgentHello(ctx context.Context, id, agentVersion string) {
-	if r, ok := u.DB.AgentUpdate(ctx, id); ok && r.Status == "updating" {
+	if r, ok := u.agentDB().AgentUpdate(ctx, id); ok && r.Status == "updating" {
 		now := time.Now().UnixMilli()
 		switch {
 		case !release.Newer(r.Version, agentVersion): // agent runs the target version (or newer)

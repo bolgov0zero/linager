@@ -495,9 +495,9 @@ func TestEndToEnd(t *testing.T) {
 		}
 		term.Write(b)
 	}
-	// The per-server limit (3) is reported as close code 4029, which browsers can read.
+	// The per-server limit (4 until it is changed) is reported as close code 4029, which browsers can read.
 	var extra []*websocket.Conn
-	for range 2 {
+	for range 3 {
 		c, _, err := websocket.Dial(wctx, wsURL, &websocket.DialOptions{HTTPClient: api.hc})
 		if err != nil {
 			t.Fatalf("terminal websocket: %v", err)

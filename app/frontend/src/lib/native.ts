@@ -144,9 +144,10 @@ export const native = {
   /** The window in focus grows or shrinks by dw, dh (the Assistant fits the window to the picture). */
   fitWindow: (dw: number, dh: number) => call<{ ok: boolean }>('PUT', 'window-fit', { dw, dh }),
   /** Opens a native window; in a browser (development) the same page opens in a new tab. */
-  openWindow: async (kind: WindowKind, id: string, title: string, native: boolean, arg = ''): Promise<void> => {
+  openWindow: async (kind: WindowKind, id: string, title: string, native: boolean, arg = '', fresh = false): Promise<void> => {
     if (native) {
-      await call<{ ok: boolean }>('POST', 'window', { kind, id, title, arg });
+      // fresh: a window of its own even when one of this kind is open for the server
+      await call<{ ok: boolean }>('POST', 'window', { kind, id, title, arg, fresh });
       return;
     }
     window.open(`#/w/${kind}/${encodeURIComponent(id)}?title=${encodeURIComponent(title)}&arg=${encodeURIComponent(arg)}`, '_blank', 'popup,width=900,height=560');

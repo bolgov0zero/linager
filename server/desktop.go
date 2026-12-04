@@ -14,8 +14,9 @@ import (
 	"github.com/bolgov0zero/linager/server/store"
 )
 
-// desktopLimitCode is the WebSocket close code sent when a remote desktop of the server is already open: a Windows
-// client edition lets one person in at a time, a second window would push the first one out.
+// desktopLimitCode is the WebSocket close code sent when the server has as many remote desktops open as the setting
+// allows (one by default: a Windows client edition lets one person in, a second would push the first one out). The
+// reason keeps its old words: the iPhone application knows the refusal by them.
 const desktopLimitCode websocket.StatusCode = 4030
 
 var desktopLoginRe = regexp.MustCompile(`^[^\x00-\x1f]{0,64}$`)
@@ -97,15 +98,15 @@ func (w wsMsg) Write(ctx context.Context, b []byte) error {
 	return w.ws.Write(ctx, websocket.MessageBinary, b)
 }
 
-// desktopSlot counts the open remote desktops per server; delta +1 reserves, -1 releases.
-func (a *Admin) desktopSlot(serverID string, delta int) bool {
+// desktopSlot counts the open remote desktops per server; delta +1 reserves one of `limit`, -1 releases.
+func (a *Admin) desktopSlot(serverID string, delta, limit int) bool {
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
 	if a.desks == nil {
 		a.desks = map[string]int{}
 	}
 	if delta > 0 {
-		if a.desks[serverID] >= 1 {
+		if a.desks[serverID] >= limit {
 			return false
 		}
 		a.desks[serverID]++
@@ -134,13 +135,13 @@ func (a *Admin) desktopWS(w http.ResponseWriter, r *http.Request, u *store.User)
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
 	}
-	if !a.desktopSlot(s.ID, +1) {
+	if !a.desktopSlot(s.ID, +1, a.DB.ConnectionLimits(r.Context()).Desktop) {
 		if ws, err := websocket.Accept(w, r, nil); err == nil {
 			_ = ws.Close(desktopLimitCode, "a remote desktop of this server is already open")
 		}
 		return
 	}
-	defer a.desktopSlot(s.ID, -1)
+	defer a.desktopSlot(s.ID, -1, 0)
 	ws, err := websocket.Accept(w, r, nil) // same-origin check is on by default
 	if err != nil {
 		return

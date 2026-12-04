@@ -43,7 +43,7 @@ test('a web resource in the sidebar of the Console does not name its server (it 
 });
 
 test('the terminal copies its own selection (xterm keeps it, the web view cannot copy it) and has a menu of its own', () => {
-  const t = read('./Terminal.svelte');
+  const t = read('./TerminalPane.svelte');
   assert.match(t, /term\.getSelection\(\)/);
   assert.match(t, /attachCustomKeyEventHandler/);
   assert.match(t, /host\.addEventListener\('contextmenu', onMenu, true\)/); // before xterm, which would select the word under the pointer

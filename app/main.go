@@ -95,6 +95,7 @@ func main() {
 		}
 		opts.Update = up
 		opts.OpenWindow = wins.show
+		opts.OpenNewWindow = wins.showNew
 		opts.SetClipboardText = func(text string) error {
 			if !wins.app.Clipboard.SetText(text) {
 				return errors.New("the clipboard did not take the text")
@@ -219,6 +220,8 @@ type windows struct {
 	base string
 	mu   sync.Mutex
 	open map[string]*application.WebviewWindow
+	// made counts the windows opened with showNew, so that each has a key of its own
+	made int
 }
 
 // winSpec is the size of a window of a kind and what the person may do with it. Only the terminal, the files, the
@@ -240,7 +243,17 @@ var winSpecs = map[string]winSpec{
 	"note":     {"Note", 440, 320, 320, 220, true},
 }
 
+// show opens the window of a kind for a server, or raises the one that is open.
 func (w *windows) show(kind, id, title, arg string) error {
+	return w.place(kind, id, title, arg, false)
+}
+
+// showNew opens one more window, whatever is open already.
+func (w *windows) showNew(kind, id, title, arg string) error {
+	return w.place(kind, id, title, arg, true)
+}
+
+func (w *windows) place(kind, id, title, arg string, fresh bool) error {
 	sp, ok := winSpecs[kind]
 	if !ok {
 		return fmt.Errorf("unknown window %q", kind)
@@ -251,6 +264,10 @@ func (w *windows) show(kind, id, title, arg string) error {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if _, taken := w.open[key]; taken && fresh {
+		w.made++
+		key = fmt.Sprintf("%s#%d", key, w.made)
+	}
 	if win, ok := w.open[key]; ok {
 		if win.IsMinimised() {
 			win.UnMinimise()

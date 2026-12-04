@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager iOS: меню справа</title>
+<style>
+@font-face{font-family:Ubuntu;font-weight:400;src:url(../../../ios/App/Fonts/Ubuntu-Regular.ttf)}
+@font-face{font-family:Ubuntu;font-weight:500;src:url(../../../ios/App/Fonts/Ubuntu-Medium.ttf)}
+@font-face{font-family:Ubuntu;font-weight:700;src:url(../../../ios/App/Fonts/Ubuntu-Bold.ttf)}
+:root{--bg:#1e2024;--menu:#141517;--fg:#ecebe8;--fg2:#b2b2af;--mute:#7c7f86;--line:#2b2d32;--chip:#2a2c31;--accent:#6f9cff;--accentT:#6fa8ff;--soft:rgba(111,156,255,.16);--ok:#34c98b;--warn:#f0a93b;--crit:#f78785;--shadow:rgba(0,0,0,.65);--tile:#24262b;--page:#0d0e10}
+.light{--bg:#f9f8f5;--menu:#e8e6df;--fg:#24231f;--fg2:#5b5951;--mute:#97948a;--line:#e6e3da;--chip:#dedbd2;--accent:#2f6fed;--accentT:#1d4fd8;--soft:rgba(47,111,237,.11);--ok:#139a64;--warn:#c9800a;--crit:#b42b29;--shadow:rgba(30,28,20,.26);--tile:#f1efe9;--page:#d9d7d0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+body{font-family:Ubuntu,system-ui,sans-serif;background:var(--page);color:var(--fg);min-height:100vh;display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:16px}
+.side{width:300px;display:grid;gap:12px;font-size:13px;line-height:1.45;color:var(--fg2)}
+.side h1{font-size:17px;color:var(--fg)} .side b{color:var(--fg);font-weight:500}
+.seg{display:flex;gap:4px;background:var(--menu);border-radius:12px;padding:4px}
+.seg button{flex:1;border:0;border-radius:9px;background:none;color:var(--fg2);font:500 12.5px Ubuntu,system-ui;padding:7px 3px;cursor:pointer}
+.seg button.on{background:var(--soft);color:var(--accentT)}
+.state{background:var(--menu);border-radius:12px;padding:10px 12px;min-height:44px}
+.phone{position:relative;width:375px;height:760px;border-radius:44px;overflow:hidden;background:var(--menu);box-shadow:0 20px 60px var(--shadow);touch-action:none;cursor:grab}
+.panel{position:absolute;top:0;bottom:0;left:0;padding:44px 16px 12px;display:flex;flex-direction:column;gap:12px;background:var(--menu);overflow:hidden}
+.main{position:absolute;z-index:3;inset:0;background:var(--bg);padding-top:40px;box-shadow:14px 0 30px var(--shadow)}
+.main.anim,.panel.anim{transition:transform .42s cubic-bezier(.22,.9,.24,1),border-radius .42s}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cap{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.block{display:grid;gap:6px;flex:none}
+.cells{display:flex;gap:4px}
+.cell{flex:1;min-width:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--fg2);font-size:11px;white-space:nowrap;overflow:hidden}
+.cell.on{background:var(--soft);color:var(--accentT)}
+.cell.mode{height:46px}.cell.mode svg{width:22px;height:22px}
+.cell.f{padding:8px 0;gap:2px}.cell.f strong{font-size:18px;font-weight:500}.cell.f.bad strong{color:var(--crit)}
+.cell.sec{padding:9px 0}
+.tree{flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:2px;margin-top:-6px}
+.node{display:flex;align-items:center;gap:8px;height:38px;flex:none;border-radius:13px;padding-right:10px;font-size:15px}
+.node .tw{width:22px;display:grid;place-items:center;color:var(--mute)}.node .tw svg{width:14px;height:14px}
+.node svg{width:17px;height:17px;color:var(--fg2)}
+.node .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node em{font-style:normal;font-size:12.5px;color:var(--mute)}
+.node.on{background:var(--soft);color:var(--accentT);font-weight:500}.node.on svg{color:var(--accentT)}
+.tools{display:flex;gap:6px;padding-top:12px;flex:none}
+.tool{flex:1;min-width:0;height:44px;border-radius:16px;background:var(--chip);display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--fg2)}
+.tool svg{width:18px;height:18px}
+.row{display:flex;align-items:center;gap:14px;height:46px;flex:none;padding:0 12px;border-radius:15px;font-size:16.5px}
+.row svg{color:var(--accentT)}.row.on{background:var(--soft);color:var(--accentT);font-weight:500}
+.row .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:11.5px;border-radius:9px;padding:2px 7px;background:var(--soft);color:var(--accentT);white-space:nowrap}
+.head19{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:700;padding:4px 4px 0;white-space:nowrap;flex:none}
+.head19 .os{font-size:13px;font-weight:400;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.mark{font-size:10px;font-weight:700;border-radius:5px;padding:1px 5px;background:var(--chip);color:var(--fg2)}
+.dot{width:9px;height:9px;border-radius:5px;background:var(--ok);flex:none}.dot.w{background:var(--warn)}
+/* ---- the sections of a server: one menu, narrow or whole; --p is 0 for the icons alone and 1 for the whole menu ---- */
+.server{z-index:2;padding-left:8px;padding-right:8px}
+.server .head19{padding-left:0;gap:0}.server .head19 .dw{width:46px;display:grid;place-items:center;flex:none}
+.server .scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:1px}
+.server .gcap{position:relative;padding:14px 10px 4px;flex:none}
+.server .gcap::after{content:"";position:absolute;left:11px;top:50%;margin-top:3px;width:24px;height:1.5px;border-radius:1px;background:var(--line);opacity:calc(1 - var(--p))}
+.server .row{position:relative;isolation:isolate;padding:0 13px}
+.server .row.on{background:none}
+.server .row::before{content:"";position:absolute;z-index:-1;top:1px;bottom:1px;left:calc((1 - var(--p)) * 1px);width:calc(44px + (100% - 44px) * var(--p));border-radius:15px;background:var(--soft);opacity:0;transform:scale(.7);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.server .row.on::before{opacity:1;transform:none}
+.server .lb,.server .badge,.server .name,.server .gcap span{opacity:var(--p);transform:translateX(calc((1 - var(--p)) * 22px))}
+.server .gcap span,.server .name{display:inline-flex;align-items:center;gap:7px}
+.server .tools{opacity:var(--p);padding-left:8px;padding-right:8px}
+.server.anim .row::before{transition:left .42s cubic-bezier(.3,1.25,.4,1),width .42s cubic-bezier(.3,1.25,.4,1),opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1);transition-delay:calc(var(--i) * 9ms)}
+.server.anim .lb,.server.anim .badge,.server.anim .name,.server.anim .gcap span,.server.anim .gcap::after,.server.anim .tools{transition:opacity .32s ease,transform .46s cubic-bezier(.3,1.3,.4,1);transition-delay:calc(var(--i,0) * 14ms)}
+.server.bloom .row.on svg{animation:bloom .46s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bloom{40%{transform:scale(1.28)}}
+/* ---- the main block ---- */
+.head{display:flex;align-items:center;gap:8px;padding:6px 8px 8px 18px;min-height:56px}
+.head .t{flex:1;font-weight:700;font-size:21px;display:flex;align-items:center;gap:9px}.head small{font-weight:400;font-size:12px;color:var(--mute)}
+.ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--fg2)}.ib svg{width:22px;height:22px}
+.rec{margin:0 12px 6px;border-radius:15px;background:var(--tile);padding:12px 14px;display:flex;align-items:center;gap:11px}
+.rec.sel{background:var(--soft);outline:1.5px solid var(--accent)}
+.rec .n{flex:1;font-size:15.5px;font-weight:500} .rec .m{font-size:12.5px;color:var(--mute)}
+.card{margin:0 12px 10px;border-radius:16px;background:var(--tile);padding:14px;font-size:13px;color:var(--fg2);display:grid;gap:8px}
+.bar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden}.bar i{display:block;height:100%;background:var(--mute)}
+.edge{position:absolute;top:0;bottom:0;right:0;width:26px;display:none;background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 5px,transparent 5px,transparent 10px);pointer-events:none;z-index:8}
+.phone.zones .edge{display:block}
+.tick{position:absolute;left:50%;top:10px;transform:translate(-50%,-50px);transition:transform .18s;background:var(--accent);color:#fff;border-radius:20px;padding:7px 14px;font-size:12.5px;font-weight:500;z-index:20;white-space:nowrap}
+.tick.on{transform:translate(-50%,0)}
+</style></head><body>
+<div class="side">
+  <h1>Меню справа и жесты</h1>
+  <div class="seg" id="width"><button class="on" data-v="0.82">Ширина 82% (сейчас)</button><button data-v="0.70">70%</button></div>
+  <div class="seg" id="screen"><button class="on" data-v="server">Сервер</button><button data-v="console">Консоль</button><button data-v="list">Серверы</button><button data-v="settings">Настройки</button></div>
+  <div class="seg" id="theme"><button class="on" data-v="dark">Графит</button><button data-v="light">Молоко</button></div>
+  <div class="seg" id="zones"><button class="on" data-v="off">Зоны скрыты</button><button data-v="on">Показать край</button></div>
+  <div class="state" id="state"></div>
+  <div><b>Тяните мышью по телефону.</b><br>Влево: меню; на странице сервера коротко только значки, длинно целиком. Вправо: закрыть меню, а если оно закрыто, назад.<br>Синяя плашка показывает тактильный щелчок.</div>
+  <div>Телефон здесь шириной 375 точек, самый узкий из нынешних: что влезло тут, влезет везде. Названия папок взяты длинные нарочно.</div>
+</div>
+<div class="phone" id="phone">
+  <div class="panel" id="app"></div>
+  <div class="panel server" id="server"></div>
+  <div class="main anim" id="main"></div>
+  <div class="edge"></div>
+  <div class="tick" id="tick"></div>
+</div>
+<script>
+const ICONS={"menu": "<path d=\"M4 7h16\"/><path d=\"M4 12h12\"/><path d=\"M4 17h16\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>", "star": "<polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/>", "terminal": "<polyline points=\"4 17 10 11 4 5\"/><line x1=\"12\" x2=\"20\" y1=\"19\" y2=\"19\"/>", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/>", "buoy": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.93 4.93 4.24 4.24\"/><path d=\"m14.83 9.17 4.24-4.24\"/><path d=\"m14.83 14.83 4.24 4.24\"/><path d=\"m9.17 14.83-4.24 4.24\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>", "server": "<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\"/><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\"/><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/>", "sliders": "<line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"/><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"/><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"/><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"/><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"/><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"/>", "layers": "<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/>", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>", "right": "<path d=\"m9 18 6-6-6-6\"/>", "left": "<path d=\"m15 18-6-6 6-6\"/>", "moon": "<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>", "lang": "<path d=\"m5 8 6 6\"/><path d=\"m4 14 6-6 2-3\"/><path d=\"M2 5h12\"/><path d=\"M7 2h1\"/><path d=\"m22 22-5-10-5 10\"/><path d=\"M14 18h6\"/>", "pulse": "<path d=\"M22 12h-4l-3 9L9 3l-3 9H2\"/>", "chart": "<path d=\"M3 3v18h18\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "gears": "<path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/>", "cpu": "<rect width=\"16\" height=\"16\" x=\"4\" y=\"4\" rx=\"2\"/><rect width=\"6\" height=\"6\" x=\"9\" y=\"9\"/><path d=\"M15 2v2\"/><path d=\"M15 20v2\"/><path d=\"M2 15h2\"/><path d=\"M2 9h2\"/><path d=\"M20 15h2\"/><path d=\"M20 9h2\"/><path d=\"M9 2v2\"/><path d=\"M9 20v2\"/>", "lines": "<path d=\"M15 12H3\"/><path d=\"M17 18H3\"/><path d=\"M21 6H3\"/>", "update": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"/>", "file": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/>", "disk": "<line x1=\"22\" x2=\"2\" y1=\"12\" y2=\"12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/><line x1=\"6\" x2=\"6.01\" y1=\"16\" y2=\"16\"/><line x1=\"10\" x2=\"10.01\" y1=\"16\" y2=\"16\"/>", "network": "<rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\"/><path d=\"M12 12V8\"/>", "shieldok": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/>", "lockc": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>", "box": "<path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/>", "kbd": "<path d=\"M10 8h.01\"/><path d=\"M12 12h.01\"/><path d=\"M14 8h.01\"/><path d=\"M16 12h.01\"/><path d=\"M18 8h.01\"/><path d=\"M6 8h.01\"/><path d=\"M7 16h10\"/><path d=\"M8 12h.01\"/><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/>", "code": "<path d=\"m18 16 4-4-4-4\"/><path d=\"m6 8-4 4 4 4\"/><path d=\"m14.5 4-5 16\"/>", "phone": "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>", "log": "<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>"};
+const ic=n=>`<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const $=id=>document.getElementById(id);
+const W=375, RAIL=62, EDGE=26;
+let FULL=Math.round(W*0.82);
+const GROUPS=[['Общее',[['pulse','Обзор'],['chart','Метрики']]],['Система',[['gears','Службы'],['cpu','Процессы'],['lines','Журналы'],['update','Обновления',12]]],['Файловая система',[['file','Файлы'],['disk','Диск']]],['Сеть и защита',[['network','Сеть'],['sliders','Управление'],['shieldok','Файрвол'],['lockc','Безопасность'],['users','Пользователи']]],['Приложения',[['box','Docker',2]]]];
+const SERVERS=[['web-01','Debian 13'],['web-02','Debian 12',1],['db-primary','Ubuntu 24.04'],['db-replica','Ubuntu 24.04',1],['cache-01','Debian 13'],['proxy-01','Debian 12'],['monitoring','Ubuntu 22.04'],['backup-nas','Debian 12']];
+const FOLDERS=[[0,'layers','Все',24,false,true],[0,'folder','Производство',12,true],[1,'folder','Веб-серверы фронтенда',5,true],[2,'folder','Балансировщики нагрузки',2,false],[1,'folder','Базы данных',4,false],[0,'folder','Тестовое окружение',7,false],[0,'folder','Офис и склад',5,false]];
+let st={screen:'server',level:0,section:'Обзор',sel:null};
+// level: 0 closed, 1 icons only (server page), 2 whole, 3 the menu of the application over the server page
+const shiftOf=l=>l===0?0:l===1?RAIL:FULL;
+const tools=()=>`<div class="tools"><div class="tool">${ic(document.body.classList.contains('light')?'sun':'moon')}${document.body.classList.contains('light')?'Молоко':'Графит'}</div><div class="tool">${ic('lang')}RU</div></div>`;
+const cells=(cls,list)=>`<div class="cells">${list.map(([inner,on,bad])=>`<div class="cell ${cls}${on?' on':''}${bad?' bad':''}">${inner}</div>`).join('')}</div>`;
+const sectionPicker=on=>`<div class="block"><div class="cap">Раздел</div>${cells('sec',[['terminal','Консоль','console'],['server','Серверы','list'],['sliders','Настройки','settings']].map(([i,t,k])=>[ic(i)+`<span>${t}</span>`,k===on]))}</div>`;
+const tree=()=>`<div class="block" style="flex:1;min-height:0;display:flex;flex-direction:column"><div class="cap">Папки</div><div class="tree" style="margin-top:0">${FOLDERS.map(([depth,i,n,c,kids,on])=>`<div class="node${on?' on':''}" style="padding-left:${4+depth*18}px"><span class="tw">${kids?ic('right'):''}</span>${ic(i)}<span class="n">${n}</span><em>${c}</em></div>`).join('')}</div></div>`;
+// the menu of the application, as ShellMenu draws it
+function appHtml(){
+  const screen=st.screen==='server'?'list':st.screen;
+  if(screen==='settings'){
+    const row=(i,t,on)=>`<div class="row${on?' on':''}">${ic(i)}<span class="lb">${t}</span></div>`;
+    return `<div class="head19">Linager <span class="badge">подключено</span></div><div style="display:flex;flex-direction:column;gap:1px"><div class="cap" style="padding:6px 2px 4px">Приложение</div>${row('sliders','Основное',true)}${row('kbd','Клавиатура')}<div class="cap" style="padding:14px 2px 4px">Сервер</div>${row('users','Пользователи')}${row('code','Сниппеты')}${row('shieldok','Доступ к серверу')}${row('phone','Устройства')}${row('update','Обновления')}${row('log','Журнал')}</div><div style="flex:1"></div>${sectionPicker('settings')}${tools()}`;
+  }
+  const top=screen==='console'
+    ?`<div class="block"><div class="cap">Режим · Терминал</div>${cells('mode',['star','terminal','monitor','buoy','globe'].map(i=>[ic(i),i==='terminal']))}</div>`
+    :`<div class="block"><div class="cap">Показать</div>${cells('f',[['<strong>24</strong><span>Все</span>',true],['<strong>4</strong><span>Проблемы</span>',false,true],['<strong>1</strong><span>Офлайн</span>',false,true]])}</div>`;
+  return top+tree()+sectionPicker(screen)+tools();
+}
+function serverHtml(){
+  let i=0;
+  const next=()=>`style="--i:${i++}"`;
+  let h=`<div class="head19" ${next()}><span class="dw"><span class="dot"></span></span><span class="name">web-01 <span class="mark">L</span><span class="os">Debian 13</span></span></div><div class="row" data-back ${next()}>${ic('left')}<span class="lb">Все серверы</span></div><div class="scroll">`;
+  for(const [g,list] of GROUPS){h+=`<div class="cap gcap" ${next()}><span>${g}</span></div>`;for(const [icon,n,count] of list)h+=`<div class="row${n===st.section?' on':''}" data-name="${n}" ${next()}>${ic(icon)}<span class="lb">${n}</span>${count?`<span class="badge">${count}</span>`:''}</div>`;}
+  return h+'</div>'+tools();
+}
+function mainHtml(){
+  const head=(t,note,extra='')=>`<div class="head"><div class="t">${t}<span>${note}</span></div>${extra}<div class="ib">${ic('menu')}</div></div>`;
+  if(st.screen==='server') return head('<span class="dot"></span>web-01',' <small>Debian 13</small>')+`<div class="card"><b style="color:var(--fg)">Процессор 29%</b><div class="bar"><i style="width:29%"></i></div></div><div class="card"><b style="color:var(--fg)">Память 50%</b><div class="bar"><i style="width:50%"></i></div></div><div class="card"><b style="color:var(--fg)">Диск 41%</b><div class="bar"><i style="width:41%"></i></div></div><div class="card">Раздел: ${st.section}<br>Кнопки «назад» нет: свайп вправо.</div>`;
+  const title={console:'Консоль',list:'Серверы',settings:'Настройки'}[st.screen];
+  if(st.screen==='settings') return head(title,'')+`<div class="card">Основное: тема, язык, о приложении.</div>`;
+  return head(title,'',`<div class="ib">${ic('search')}</div>`)+SERVERS.map(([n,o,w],i)=>`<div class="rec${st.sel===i?' sel':''}" data-i="${i}"><span class="dot${w?' w':''}"></span><span class="n">${n}</span><span class="m">${o}</span></div>`).join('');
+}
+function say(){
+  const n={0:'Меню закрыто',1:'Только значки',2:st.screen==='server'?'Меню сервера целиком':'Меню приложения',3:'Основное меню приложения'}[st.level];
+  $('state').innerHTML=`<b>${n}</b> · ширина ${FULL} из ${W}, видно основного блока ${W-FULL}${st.sel!==null?'<br>Выделена запись '+SERVERS[st.sel][0]:''}`;
+}
+const clamp=v=>Math.max(0,Math.min(1,v));
+// shift: how far the main block stands aside; gone: how far the sections of the server have left to the left (0..1)
+function place(shift,anim,gone){
+  const m=$('main'), s=$('server'), a=$('app');
+  m.classList.toggle('anim',anim);
+  m.style.transform=`translateX(${-shift}px)`;
+  m.style.borderRadius=shift?'30px':'0';
+  const server=st.screen==='server';
+  s.style.display=server?'':'none';
+  s.classList.toggle('anim',anim);
+  a.classList.toggle('anim',anim);
+  s.style.width=a.style.width=FULL+'px';
+  s.style.setProperty('--p',clamp((shift-RAIL)/(FULL-RAIL)));
+  // the left edge of the sections is the edge of the main block: the icons travel with it
+  s.style.transform=`translateX(${W-shift-gone*FULL}px)`;
+  const q=server?1:clamp(shift/FULL);
+  a.style.transform=`translateX(${W-FULL+(1-q)*34}px)`;
+}
+function render(anim=true){
+  $('app').innerHTML=appHtml();
+  $('main').innerHTML=mainHtml();
+  place(shiftOf(st.level),anim,st.level===3?1:0);
+  say();
+}
+function mark(){for(const row of $('server').querySelectorAll('.row[data-name]'))row.classList.toggle('on',row.dataset.name===st.section);}
+function bloom(){const s=$('server');s.classList.remove('bloom');void s.offsetWidth;s.classList.add('bloom');}
+let timer;
+function tick(text){const t=$('tick');t.textContent=text;t.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('on'),700);navigator.vibrate&&navigator.vibrate(12);}
+let drag=null;
+const phone=$('phone');
+phone.addEventListener('pointerdown',e=>{
+  const r=phone.getBoundingClientRect(), x=e.clientX-r.left;
+  const rec=e.target.closest('.rec');
+  drag={x0:e.clientX,y0:e.clientY,from:st.level,rec:rec&&x<r.width-EDGE&&st.level===0?+rec.dataset.i:null,recEl:rec,kind:null,passed:0,target:e.target};
+  phone.setPointerCapture(e.pointerId);
+});
+phone.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag.x0, dy=e.clientY-drag.y0;
+  const server=st.screen==='server';
+  if(!drag.kind){
+    if(Math.hypot(dx,dy)<8)return;
+    if(Math.abs(dx)<Math.abs(dy)*1.2){drag=null;return;}
+    drag.kind=dx<0?(drag.rec!==null?'select':drag.from>=2?'deeper':'open'):(drag.from>0?'close':server?'back':'none');
+  }
+  if(drag.kind==='select'){const v=Math.max(-90,Math.min(0,dx));drag.recEl.style.transform=`translateX(${v}px)`;if(v<-60&&!drag.passed){drag.passed=1;tick('щелчок: выделение');}return;}
+  if(drag.kind==='open'){
+    const s=Math.max(0,Math.min(FULL,shiftOf(drag.from)-dx));
+    place(s,false,0);
+    // the clicks: the icons, then the whole menu; from the icons any further swipe opens the whole menu
+    const level=server?(drag.from===1?(-dx>34?2:1):(s>FULL*.62?2:s>34?1:0)):(s>FULL/2?2:0);
+    if(level>drag.passed&&level>drag.from){if(level===2&&server)bloom();tick(server?(level===1?'щелчок 1: значки':'щелчок 2: всё меню'):'щелчок: меню');}
+    drag.passed=level;drag.level=level;
+  }
+  if(drag.kind==='deeper'&&server&&drag.from===2){const g=clamp(-dx/220);place(FULL,false,g);if(g>.5&&!drag.passed){drag.passed=1;tick('щелчок: основное меню');}drag.level=g>.5?3:2;}
+  if(drag.kind==='close'){const s=Math.max(0,Math.min(shiftOf(drag.from),shiftOf(drag.from)-dx));place(s,false,drag.from===3?1:0);drag.level=dx>shiftOf(drag.from)*.4?0:drag.from;}
+  if(drag.kind==='back'){const v=Math.max(0,dx);const m=$('main');m.classList.remove('anim');m.style.transform=`translateX(${v}px)`;if(v>110&&!drag.passed){drag.passed=1;tick('щелчок: назад');}drag.level=v>110?'back':0;}
+});
+function up(){
+  if(!drag)return;
+  const d=drag;drag=null;
+  if(!d.kind){
+    if(d.target.closest('.ib')&&d.target.closest('.main')&&d.from===0)st.level=2;
+    else if(d.target.closest('.main')&&d.from>0)st.level=0;
+    else{const row=d.target.closest('#server .row[data-name]');if(row){st.section=row.dataset.name;mark();bloom();setTimeout(()=>{st.level=0;render();},260);return;}}
+    render();return;
+  }
+  if(d.kind==='select'){st.sel=d.passed?d.rec:st.sel;render();return;}
+  if(d.kind==='back'){if(d.level==='back'){st.screen='list';setSeg('screen','list');}render();return;}
+  if(d.level!==undefined)st.level=d.level;
+  render();
+}
+phone.addEventListener('pointerup',up);phone.addEventListener('pointercancel',up);
+function setSeg(id,v){[...$(id).children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+for(const id of ['width','screen','theme','zones'])$(id).addEventListener('click',e=>{
+  const v=e.target.dataset.v;if(!v)return;setSeg(id,v);
+  if(id==='theme'){document.body.classList.toggle('light',v==='light');$('server').innerHTML=serverHtml();}
+  // a change of the width or of the screen shows the open menu at once
+  if(id==='width'){FULL=Math.round(W*+v);st.level=2;}
+  if(id==='screen'){st.screen=v;st.level=2;st.sel=null;}
+  if(id==='zones')phone.classList.toggle('zones',v==='on');
+  render(false);
+});
+$('server').innerHTML=serverHtml();
+render(false);
+</script></body></html>

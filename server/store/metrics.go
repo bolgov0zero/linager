@@ -44,7 +44,9 @@ func binExpr(step time.Duration) string {
 }
 
 // Aggregate rolls the finer tier up into the coarser one for the window [from, to].
-// It is idempotent: existing buckets are recomputed.
+// It is idempotent: existing buckets are recomputed, and a row is written only when it got more samples than it has
+// (the source rows never change, so the same count means the same values; fewer means that a part of the source was
+// already dropped).
 func (s *Store) Aggregate(ctx context.Context, src, dst Tier, from, to time.Time) error {
 	from = from.Truncate(dst.Step) // never recompute a bucket from a partial window
 	if err := s.EnsureRange(ctx, dst, from, to); err != nil {
@@ -67,8 +69,8 @@ func (s *Store) Aggregate(ctx context.Context, src, dst Tier, from, to time.Time
 	}
 	q := fmt.Sprintf(`INSERT INTO %s
 		SELECT server_id, %s AS b, %s, %s FROM %s WHERE ts >= $1 AND ts < $2 GROUP BY server_id, b
-		ON CONFLICT (server_id, ts) DO UPDATE SET samples = EXCLUDED.samples, %s`,
-		dst.Table, binExpr(dst.Step), samples, strings.Join(sel, ", "), src.Table, strings.Join(upd, ", "))
+		ON CONFLICT (server_id, ts) DO UPDATE SET samples = EXCLUDED.samples, %s WHERE EXCLUDED.samples > %s.samples`,
+		dst.Table, binExpr(dst.Step), samples, strings.Join(sel, ", "), src.Table, strings.Join(upd, ", "), dst.Table)
 	_, err := s.Pool.Exec(ctx, q, from, to)
 	return err
 }
