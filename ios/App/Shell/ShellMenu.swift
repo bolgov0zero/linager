@@ -218,6 +218,7 @@ extension ShellMenu {
                 settingsRow(icon: "shieldok", title: "acc.title", on: shell.settingsPage == .access, dot: shell.access.dirty) { shell.settingsPage = .access }
                 settingsRow(icon: "phone", title: "dev.title", on: shell.settingsPage == .devices, dot: shell.devices.waiting > 0) { shell.settingsPage = .devices }
                 settingsRow(icon: "update", title: "upd.title", on: shell.settingsPage == .updates, dot: shell.updates.needsLook) { shell.settingsPage = .updates }
+                settingsRow(icon: "log", title: "audit.title", on: shell.settingsPage == .journal, dot: false) { shell.settingsPage = .journal }
             }
         }
     }

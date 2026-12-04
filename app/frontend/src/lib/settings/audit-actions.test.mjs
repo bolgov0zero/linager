@@ -24,3 +24,12 @@ test('every known action and group of the filter is translated in both languages
     assert.deepEqual(groups.filter((k) => !d[k]), [], l);
   }
 });
+
+test('the journal of the iPhone application has the same actions and groups', () => {
+  const strings = JSON.parse(read('../../../../../ios/App/Localizable.xcstrings')).strings;
+  const groups = [...read('./audit-actions.ts').matchAll(/key: 'st\.audit\.group\.([a-z]+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...known].filter((a) => !strings[`audit.action.${a}`]), []);
+  assert.deepEqual(groups.filter((g) => !strings[`audit.group.${g}`]), []);
+  const page = read('../../../../../ios/App/Admin/JournalPage.swift');
+  assert.deepEqual(groups.filter((g) => !page.includes(`"${g}")`)), []);
+});

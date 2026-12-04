@@ -370,6 +370,21 @@ actor DemoAPI: LinagerAPI {
         }
     }
 
+    func audit(_ query: AuditQuery) async throws -> AuditPage {
+        let t = now
+        let all = [AuditItem(id: 9, ts: t - 120, actor: "admin", action: "auth.login", targetType: "user", targetName: "admin", clientIP: "203.0.113.7", details: "{\n  \"method\" : \"password+totp\"\n}"),
+                   AuditItem(id: 8, ts: t - 900, actor: "p.orlov", action: "service.restart", targetType: "server", targetName: "web-01", clientIP: "198.51.100.23"),
+                   AuditItem(id: 7, ts: t - 4000, actor: "admin", action: "user.access", targetType: "user", targetName: "p.orlov", clientIP: "203.0.113.7"),
+                   AuditItem(id: 6, ts: t - 9000, actor: "root", action: "auth.login", targetType: "user", targetName: "root", result: "failed", clientIP: "192.0.2.91"),
+                   AuditItem(id: 5, ts: t - 90000, actor: "admin", action: "server.reboot", targetType: "server", targetName: "db-01", clientIP: "203.0.113.7")]
+        let prefixes = query.action.split(separator: ",").map(String.init)
+        return AuditPage(items: all.filter { r in
+            (query.result.isEmpty || r.result == query.result) && (query.actor.isEmpty || r.actor == query.actor)
+                && (prefixes.isEmpty || prefixes.contains { r.action.hasPrefix($0) })
+                && (query.search.isEmpty || r.targetName.localizedCaseInsensitiveContains(query.search) || r.action.localizedCaseInsensitiveContains(query.search))
+        })
+    }
+
     private var deviceState = DevicesState(enabled: true, pending: 1, canEnable: true, devices: [
         DeviceRow(id: 1, userID: 1, user: "admin", platform: "ios", appVersion: "1.7.0", osVersion: "iOS 27.1", model: "iPhone 17 Pro", label: "iPhone Игоря", status: "approved", lastIP: "203.0.113.7", lastSeen: ISO8601DateFormatter().string(from: Date()), current: true),
         DeviceRow(id: 2, userID: 1, user: "admin", platform: "macos", appVersion: "1.7.0", osVersion: "macOS 27", model: "MacBook Pro", status: "approved", lastIP: "203.0.113.7", lastSeen: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-700))),

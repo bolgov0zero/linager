@@ -66,8 +66,11 @@ struct ServerPageView: View {
 
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            LevelDot(level: levelOf(live), size: 10).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-            Text(live.name).font(.ub(30, .bold, relativeTo: .largeTitle)).tracking(-0.6).foregroundStyle(Theme.fg).lineLimit(1).minimumScaleFactor(0.6)
+            // the dot stands in the middle of the line of the name, whatever its size; the note keeps the baseline of the name
+            HStack(alignment: .center, spacing: 10) {
+                LevelDot(level: levelOf(live), size: 10)
+                Text(live.name).font(.ub(30, .bold, relativeTo: .largeTitle)).tracking(-0.6).foregroundStyle(Theme.fg).lineLimit(1).minimumScaleFactor(0.6)
+            }
             Text(shown.titleText).font(.ub(14)).foregroundStyle(Theme.mute).lineLimit(1)
         }
         .accessibilityElement(children: .combine)

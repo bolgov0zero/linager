@@ -37,6 +37,7 @@ struct SettingsScreen: View {
                     case .access: AccessPage(model: shell.access)
                     case .devices: DevicesPage(model: shell.devices)
                     case .updates: UpdatesPage(updates: shell.updates)
+                    case .journal: JournalPage(model: shell.journal)
                     }
                 }
                 .padding(.bottom, shell.connections.minimized.isEmpty ? 40 : 100)
@@ -82,6 +83,7 @@ struct SettingsScreen: View {
         case .access: "acc.title"
         case .devices: "dev.title"
         case .updates: "upd.title"
+        case .journal: "audit.title"
         case nil: "sec.settings"
         }
     }

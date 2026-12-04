@@ -133,6 +133,7 @@ public protocol LinagerAPI: Sendable {
     func appAccessCheck(_ config: AppAccessConfig, testIP: String) async throws -> AppAccessCheck
     func accessResolve(host: String) async throws -> AccessHost
     func appAccessLog(filter: AccessLogFilter, before: Int64) async throws -> [AccessLogRow]
+    func audit(_ query: AuditQuery) async throws -> AuditPage
     func devices() async throws -> DevicesState
     func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState
     func deviceApprove(id: Int64) async throws
@@ -180,6 +181,7 @@ public extension LinagerAPI {
     func appAccessCheck(_ config: AppAccessConfig, testIP: String) async throws -> AppAccessCheck { throw LinagerError.notFound }
     func accessResolve(host: String) async throws -> AccessHost { throw LinagerError.notFound }
     func appAccessLog(filter: AccessLogFilter, before: Int64) async throws -> [AccessLogRow] { throw LinagerError.notFound }
+    func audit(_ query: AuditQuery) async throws -> AuditPage { throw LinagerError.notFound }
     func devices() async throws -> DevicesState { throw LinagerError.notFound }
     func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState { throw LinagerError.notFound }
     func deviceApprove(id: Int64) async throws { throw LinagerError.notFound }
@@ -788,6 +790,8 @@ public actor LinagerClient: LinagerAPI {
         let r: Reply = try await send("GET", "api/app-access/log?filter=\(filter.rawValue)&limit=50" + (before > 0 ? "&before=\(before)" : ""))
         return r.rows ?? []
     }
+
+    public func audit(_ query: AuditQuery) async throws -> AuditPage { try await send("GET", "api/audit?" + query.query) }
 
     public func devices() async throws -> DevicesState { try await send("GET", "api/devices") }
 

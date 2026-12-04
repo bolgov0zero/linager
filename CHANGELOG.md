@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New (iPhone application, administrators): **Settings → Audit log** with a search, filters by result, group of actions and person, and the details of a record.
+- Fix (iPhone application): the status dot on the page of a server stands in the middle of the line of its name.
+
 ## 1.12.4
 
 - Change (Quick Support): **closing the Assistant ends the connection at once**: the person's panel goes, the terminal and the files close, and the next connection is asked about again (before it stayed for 30 seconds). Moving the Assistant to a window of its own asks nothing.

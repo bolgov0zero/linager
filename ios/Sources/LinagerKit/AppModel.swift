@@ -644,6 +644,7 @@ public final class AppModel {
     public func appAccessCheck(_ config: AppAccessConfig, testIP: String = "") async throws -> AppAccessCheck { try await page { try await $0.appAccessCheck(config, testIP: testIP) } }
     public func accessResolve(host: String) async throws -> AccessHost { try await page { try await $0.accessResolve(host: host) } }
     public func appAccessLog(filter: AccessLogFilter, before: Int64 = 0) async throws -> [AccessLogRow] { try await page { try await $0.appAccessLog(filter: filter, before: before) } }
+    public func audit(_ query: AuditQuery) async throws -> AuditPage { try await page { try await $0.audit(query) } }
     public func devices() async throws -> DevicesState { try await page { try await $0.devices() } }
     public func devicesGate(enabled: Bool, keepSessions: Bool) async throws -> DevicesState { try await page { try await $0.devicesGate(enabled: enabled, keepSessions: keepSessions) } }
     public func deviceApprove(id: Int64) async throws { try await page { try await $0.deviceApprove(id: id) } }
