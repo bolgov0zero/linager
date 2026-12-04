@@ -28,11 +28,11 @@ struct AboutPage: View {
             Text(verbatim: "Linager").font(.ub(34, .bold, relativeTo: .largeTitle)).tracking(-0.7).foregroundStyle(Theme.fg).padding(.top, 18)
             Text("about.tagline").font(.ub(15)).foregroundStyle(Theme.fg2).multilineTextAlignment(.center).padding(.top, 6)
             Button {
-                UIPasteboard.general.string = info("CFBundleShortVersionString") + " (" + info("CFBundleVersion") + ")"
+                UIPasteboard.general.string = AppInfo.version + " (" + AppInfo.build + ")"
                 toaster.show(L("common.copied"))
             } label: {
                 HStack(spacing: 8) {
-                    Text(L("about.versionChip", info("CFBundleShortVersionString"), info("CFBundleVersion"))).font(.ubMono(13, relativeTo: .footnote))
+                    Text(L("about.versionChip", AppInfo.version, AppInfo.build)).font(.ubMono(13, relativeTo: .footnote))
                     Icon("copy", 15).foregroundStyle(Theme.mute)
                 }
                 .foregroundStyle(Theme.chipFg)
@@ -57,7 +57,7 @@ struct AboutPage: View {
         VStack(spacing: 0) {
             row("code", "about.source", "GitHub") { open(Self.source) }
             Rectangle().fill(Theme.line).frame(height: 1)
-            row("sparkles", "about.news", info("CFBundleShortVersionString")) { open(Self.source + "/releases") }
+            row("sparkles", "about.news", AppInfo.version) { open(Self.source + "/releases") }
             Rectangle().fill(Theme.line).frame(height: 1)
             row("shieldok", "about.licenses", "Apache 2.0") { licenses = true }
         }

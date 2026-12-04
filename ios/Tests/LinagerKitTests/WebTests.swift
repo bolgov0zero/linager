@@ -20,6 +20,12 @@ struct WebTests {
         #expect(r.name == "" && r.icon == "globe" && r.folderId == nil && !r.online && !r.proxyOn && r.state == "unknown" && !r.reachable)
     }
 
+    @Test func theDotOfAResourceFollowsTheLastCheck() {
+        let level = { (state: String) in WebResource(id: 1, name: "a", state: state).level }
+        #expect(level("ok") == .ok && level("warn") == .warn && level("crit") == .crit && level("off") == .off)
+        #expect(level("unknown") == nil)
+    }
+
     @Test func aFavoriteIsAServerAndAWayToOpenIt() throws {
         let f = try JSONDecoder().decode([Favorite].self, from: Data(#"[{"server_id":"s1","mode":"asst"}]"#.utf8))
         #expect(f == [Favorite(serverId: "s1", mode: "asst")])

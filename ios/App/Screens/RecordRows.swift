@@ -72,7 +72,7 @@ struct QuickSupportRow: View {
     }
 }
 
-/// A web resource: a tile with the icon it was given, the name, the address and the server, the time of the answer.
+/// A web resource: the dot, a tile with the icon it was given, the name, the address and the server, the time of the answer.
 struct WebRecordRow: View {
     let resource: WebResource
     /// The space at the sides: 14 on the tile of a list.
@@ -83,7 +83,13 @@ struct WebRecordRow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
+                // the dot stands first, as in the rows of the other ways to connect; a resource not checked yet keeps its place
+                if let level = resource.level {
+                    LevelDot(level: level)
+                } else {
+                    Color.clear.frame(width: 14, height: 14).accessibilityHidden(true)
+                }
                 WebIcon(name: resource.icon, size: 18)
                     .foregroundStyle(Theme.fg2)
                     .frame(width: 30, height: 30)
@@ -94,7 +100,7 @@ struct WebRecordRow: View {
                         .font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 8)
-                state
+                answer
                 if wayIcon { Icon("globe", 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
             }
             .padding(.horizontal, inset)
@@ -105,13 +111,10 @@ struct WebRecordRow: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder private var state: some View {
+    @ViewBuilder private var answer: some View {
         switch resource.state {
         case "ok":
-            HStack(spacing: 6) {
-                if let ms = resource.ms { Text(L("web.ms", ms)).font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).monospacedDigit() }
-                LevelDot(level: .ok)
-            }
+            if let ms = resource.ms { Text(L("web.ms", ms)).font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).monospacedDigit() }
         case "warn":
             TextBadge(text: resource.ms.map { L("web.ms", $0) } ?? L("st.warn"), tone: .warn)
         case "crit", "off":

@@ -1,8 +1,9 @@
 #!/bin/sh
 # Builds the application for a device without a signature and packs it as build/Linager.ipa.
 # Sideloadly, AltStore or SideStore sign it with your own Apple ID when they install it, so nothing about the signing is kept here.
-# The release workflow sets the version of the application: IOS_MARKETING_VERSION (digits and dots, "0.10.0") and IOS_BUILD_NUMBER (a whole
-# number that only grows); without them the numbers of ios/project.yml are used.
+# The release workflow sets the version of the application: IOS_MARKETING_VERSION (digits and dots, "0.10.0"), LINAGER_VERSION (the whole
+# version, with "-beta.N") and IOS_BUILD_NUMBER (a whole number that only grows). A local build takes the version that follows the newest
+# tag (tools/next-version.sh); LINAGER_VERSION=1.13.0 chooses another one.
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build
@@ -21,6 +22,11 @@ if ! cargo build --release --target aarch64-apple-ios --locked --manifest-path r
   exit 1
 fi
 
+if [ -z "${IOS_MARKETING_VERSION:-}" ]; then
+  LINAGER_VERSION="${LINAGER_VERSION:-$(sh tools/next-version.sh)}"
+  IOS_MARKETING_VERSION="${LINAGER_VERSION%%-*}"
+fi
+
 # numbers given by the release: a wrong shape is refused here, the stores of sideloading tools reject it later and less clearly
 case "${IOS_MARKETING_VERSION:-0.0.0}" in *[!0-9.]*|.*|*.) echo "IOS_MARKETING_VERSION must be digits and dots: ${IOS_MARKETING_VERSION}" >&2; exit 1 ;; esac
 case "${IOS_BUILD_NUMBER:-0}" in *[!0-9]*) echo "IOS_BUILD_NUMBER must be a whole number: ${IOS_BUILD_NUMBER}" >&2; exit 1 ;; esac
@@ -29,7 +35,7 @@ xcodegen generate --quiet
 rm -rf build/dd build/Payload build/Linager.ipa
 if ! xcodebuild -project Linager.xcodeproj -scheme Linager -sdk iphoneos -destination 'generic/platform=iOS' -configuration Release -skipPackagePluginValidation \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -derivedDataPath build/dd \
-  ${IOS_MARKETING_VERSION:+MARKETING_VERSION=$IOS_MARKETING_VERSION} ${IOS_BUILD_NUMBER:+CURRENT_PROJECT_VERSION=$IOS_BUILD_NUMBER} build >build/xcodebuild.log 2>&1; then
+  ${IOS_MARKETING_VERSION:+MARKETING_VERSION=$IOS_MARKETING_VERSION} ${LINAGER_VERSION:+LINAGER_VERSION=$LINAGER_VERSION} ${IOS_BUILD_NUMBER:+CURRENT_PROJECT_VERSION=$IOS_BUILD_NUMBER} build >build/xcodebuild.log 2>&1; then
   grep -E "error:" build/xcodebuild.log | sed 's/\x1b\[[0-9;]*m//g' | sort -u | head -30 >&2
   echo "the build failed (the whole log: ios/build/xcodebuild.log)" >&2
   exit 1
@@ -43,4 +49,4 @@ cp -R "$APP" build/Payload/
 rm -rf build/Payload
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")
 BUILD=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")
-echo "ios/build/Linager.ipa ($VERSION ($BUILD), unsigned, $(du -h build/Linager.ipa | cut -f1))"
+echo "ios/build/Linager.ipa (${LINAGER_VERSION:-$VERSION} ($BUILD), unsigned, $(du -h build/Linager.ipa | cut -f1))"

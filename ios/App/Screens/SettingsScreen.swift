@@ -17,6 +17,8 @@ struct SettingsScreen: View {
     private var isAdmin: Bool { model.session?.role == "admin" }
     @State private var fingerprintOpen = false
     @State private var backgroundShown = false
+    @State private var checking = false
+    @State private var newRelease: AppRelease?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +49,7 @@ struct SettingsScreen: View {
         }
         .animation(Theme.quick, value: page)
         .sheet(isPresented: $backgroundShown) { BackgroundWorkSheet(work: shell.connections.background) }
+        .sheet(item: $newRelease) { NewReleaseSheet(release: $0) }
         .overlay(alignment: .bottom) {
             if selection.on {
                 switch page {
@@ -133,7 +136,9 @@ struct SettingsScreen: View {
             ChoiceRow(title: "settings.language", value: $language, options: [(.system, L("acc.theme.system")), (.ru, "Русский"), (.en, "English")])
         }
         block("settings.app") {
-            LinkRow(title: "about.title", value: version) { withAnimation(Theme.snap) { shell.settingsPage = .about } }
+            LinkRow(title: "about.title", value: AppInfo.version) { withAnimation(Theme.snap) { shell.settingsPage = .about } }
+            LinkRow(title: "appupd.check", value: checking ? L("appupd.checking") : "") { checkForUpdate() }
+                .disabled(checking)
         }
         VStack(alignment: .leading, spacing: 0) {
             DangerRow(title: "acc.signout") {
@@ -178,8 +183,22 @@ struct SettingsScreen: View {
         }
     }
 
-    private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    /// Asks GitHub whether a newer release is out: only on this press.
+    private func checkForUpdate() {
+        guard !checking else { return }
+        checking = true
+        Task {
+            defer { checking = false }
+            do {
+                if let release = try await AppUpdate.check(current: AppInfo.version) {
+                    newRelease = release
+                } else {
+                    toaster.show(L("appupd.none", AppInfo.version.versionLabel))
+                }
+            } catch {
+                toaster.show(L("appupd.failed"))
+            }
+        }
     }
 
     /// "9F:2A…C1": the start and the end of a fingerprint, to know it by.

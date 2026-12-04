@@ -52,7 +52,7 @@ jobs:
         run: |
           v="${VERSION#v}"
           core="${v%%-*}"
-          case "$core" in [0-9]*.[0-9]*.[0-9]*) ;; *) core=0.0.0 ;; esac
+          case "$core" in [0-9]*.[0-9]*.[0-9]*) export LINAGER_VERSION="$v" ;; *) core=0.0.0 ;; esac
           export IOS_MARKETING_VERSION="$core"
           export IOS_BUILD_NUMBER="$GITHUB_RUN_NUMBER"
           make ios-ipa

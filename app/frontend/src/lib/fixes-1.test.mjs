@@ -30,10 +30,16 @@ test('the folder chosen on the Servers page is kept and forgotten when the folde
   assert.match(d, /onselect=\{setGroup\}/);
 });
 
-test('the padding of the terminal is on the .xterm element, which is the only one FitAddon takes off', () => {
+test('the terminal reaches the edges and what is left over has its colour, also after a program changes it', () => {
   const css = read('../app.css');
-  assert.match(css, /\.term-host\{flex:1;min-height:0\}/);
-  assert.match(css, /\.term-host \.xterm\{height:100%;padding:[^}]+\}/);
+  // no padding on the host: FitAddon does not take it off and the last line would be cut
+  assert.match(css, /\.term-host\{flex:1;min-height:0;background:#141619\}/);
+  assert.match(css, /\.term-host \.xterm\{height:100%\}/);
+  assert.match(css, /\.term-host \.xterm \.xterm-viewport\{background:transparent\}/);
+  const t = read('./Terminal.svelte');
+  assert.match(t, /querySelector<HTMLElement>\('\.xterm-scrollable-element'\)/);
+  assert.match(t, /frame\.style\.backgroundColor = surface\?\.style\.backgroundColor/);
+  assert.match(t, /colors\.disconnect\(\)/);
 });
 
 test('the settings of a server have the autorun command, for administrators, saved with the other settings', () => {

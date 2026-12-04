@@ -64,6 +64,17 @@ public struct WebResource: Codable, Hashable, Sendable, Identifiable {
         self.tlsPin = tlsPin
     }
 
+    /// The colour of the dot of the record; nil while there has been no check.
+    public var level: Level? {
+        switch state {
+        case "ok": .ok
+        case "warn": .warn
+        case "crit": .crit
+        case "off": .off
+        default: nil
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, name, icon, address, online, favorite, state, text, ms
         case tlsMode = "tls_mode"

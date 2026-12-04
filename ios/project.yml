@@ -11,6 +11,8 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "66"
+    # the whole version with the label of a beta; given by build-ipa.sh, empty when built from Xcode
+    LINAGER_VERSION: ""
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_EMIT_LOC_STRINGS: YES
 packages:
@@ -50,6 +52,7 @@ targets:
         CFBundleDisplayName: Linager
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LinagerVersion: $(LINAGER_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, ru]
         LSRequiresIPhoneOS: true

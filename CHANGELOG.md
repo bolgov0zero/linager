@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.6
+
+- Change (desktop application, terminal): **no space between the text and the edges of the window**; the black frame around the terminal is gone, and what is left over from the whole rows has the colour of the terminal, also when a program changes it (OSC 11). Cells that a program paints itself do not reach into that remainder.
+- Change (iPhone application): in the list of web resources **the status dot stands at the left**, as with the other ways to connect; the answer time stays at the right.
+- New (iPhone application): **Settings → Check for updates** asks GitHub for a newer release and shows its version and description; nothing is downloaded or installed.
+- Change (iPhone application): a local build is numbered after the newest release instead of 0.1.0.
+- Not checked live yet: the terminal in the built desktop application (the rounded corners of a separate window on macOS), the new screens on an iPhone.
+
 ## 1.12.5
 
 - Fix (desktop application): **the interfaces on the Overview of a server scroll** when there are many.

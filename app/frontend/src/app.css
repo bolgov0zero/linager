@@ -225,9 +225,11 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .term-win{display:flex;flex-direction:column;height:100vh;background:#0a0c0f}
 .term-bar{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-bottom:1px solid #1a1e25;background:#0d1014;color:#9aa0ab;font-size:12px;flex:none}
 .term-bar b{color:#e6e8ec;font-weight:600}
-/* the padding is on the .xterm itself: FitAddon takes off the padding of that element only, so a padding on the host made it count a row too many and the last line was cut */
-.term-host{flex:1;min-height:0}
-.term-host .xterm{height:100%;padding:8px 6px 4px 10px}
+/* no padding: the text reaches the edges. If one comes back, put it on the .xterm itself: FitAddon takes off the padding of that element only, so a padding on the host makes it count a row too many and the last line is cut */
+/* what is left over from the whole rows and columns has the colour of the terminal: the black layer of xterm is made see-through and the host is painted (Terminal.svelte follows a change by the program) */
+.term-host{flex:1;min-height:0;background:#141619}
+.term-host .xterm{height:100%}
+.term-host .xterm .xterm-viewport{background:transparent}
 .term-note{padding:6px 12px;font-size:12px;color:#ff8c86;background:#1a0f0f;border-top:1px solid #3a1c1c}
 .view .tile-v small{margin-left:3px}
 .spacer{flex:1}

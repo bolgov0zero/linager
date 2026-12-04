@@ -49,6 +49,16 @@
     term.loadAddon(fit);
     term.open(host);
     fit.fit();
+    // The host shows around the rows and columns: it takes the colour that xterm paints under the text, also when a program
+    // changes that colour (OSC 11) or gives it back (OSC 111).
+    const surface = host.querySelector<HTMLElement>('.xterm-scrollable-element');
+    const frame = host;
+    const paint = (): void => {
+      frame.style.backgroundColor = surface?.style.backgroundColor ?? '';
+    };
+    paint();
+    const colors = new MutationObserver(paint);
+    if (surface) colors.observe(surface, { attributes: true, attributeFilter: ['style'] });
     // The selection is xterm's own (it lives in the terminal, not in the page), so it is copied from there by hand: the copy of the web
     // view takes the text of the page and ends with a word, or with nothing, when a long text is selected.
     const copy = async (): Promise<void> => {
@@ -158,6 +168,7 @@
       osc.dispose();
       menu = null;
       ro.disconnect();
+      colors.disconnect();
       data.dispose();
       size.dispose();
       ws.close();
