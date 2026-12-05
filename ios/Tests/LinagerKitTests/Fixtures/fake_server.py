@@ -73,6 +73,7 @@ class H(BaseHTTPRequestHandler):
         if p.startswith('/api/servers/') and p.split('?')[0].endswith('/stream'): return self.terminal(p)
         if p.startswith('/api/servers/') and p.split('?')[0].endswith('/assistant'): return self.assistant(p)
         if p.startswith('/api/servers/') and p.split('?')[0].endswith('/desktop'): return self.desktop(p)
+        if p.startswith('/api/web/resources/') and p.endswith('/tunnel'): return self.tunnel(p)
         if p.startswith('/api/servers/'): 
             if self.server_page(p): return
         if p.startswith('/api/servers/') and p.endswith('/assistant/settings'): return self.send(200, json.dumps(SETTINGS).encode())
@@ -231,6 +232,28 @@ class H(BaseHTTPRequestHandler):
                     if data == b'drop':
                         w.write(ws_frame(8, struct.pack('>H', 1011) + b'cannot open the remote desktop')); w.flush(); return
                     w.write(ws_frame(2, b'echo:' + data)); w.flush()
+        except EOFError:
+            return
+
+    def tunnel(self, p):
+        # the tunnel of a web resource: bytes both ways; resource 9 has no intermediary, "bye" ends the connection after a last message
+        if p.split('/')[4] == '9': return self.err(409, 'proxy_off')
+        key = self.headers.get('Sec-WebSocket-Key')
+        accept = base64.b64encode(hashlib.sha1((key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest()).decode()
+        self.send_response(101)
+        self.send_header('Upgrade', 'websocket'); self.send_header('Connection', 'Upgrade'); self.send_header('Sec-WebSocket-Accept', accept)
+        self.end_headers()
+        w, r = self.wfile, self.rfile
+        self.close_connection = True
+        try:
+            while True:
+                op, data = ws_read(r)
+                if op == 8: w.write(ws_frame(8, data[:2])); w.flush(); return
+                if op == 9: w.write(ws_frame(10, data)); w.flush(); continue
+                if op == 2:
+                    if data == b'bye':
+                        w.write(ws_frame(2, b'last')); w.write(ws_frame(8, struct.pack('>H', 1000))); w.flush(); return
+                    w.write(ws_frame(2, data)); w.flush()
         except EOFError:
             return
 

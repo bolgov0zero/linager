@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { ApiError, serverApi2, type FileConflictMode, type FileEntry } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk, promptAsk } from '../dialogs.svelte';
@@ -10,16 +11,25 @@
   import { fmtBytes } from '../status';
   import { DRAG_TYPE, type DragPayload } from '../files-drag';
 
-  let { id, title, nativeWindows, start = '/root', win = false, dual = null, onpath, ontransfer, ondropped }: {
+  let { id, title, nativeWindows, start = '/root', win = false, dual = null, side = 'main', lead, sub = '', onpath, ontransfer, ondropped, onchange }: {
     id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean;
-    /** The second panel: whether it is open, the button that opens and closes it, and whether it has a folder to send files to. */
-    dual?: { on: boolean; toggle: () => void; peerReady: boolean } | null;
+    /** The two panels: whether both are there, the button that opens and closes the second one (the first panel has it), and whether the
+     *  other one has a folder to send files to. */
+    dual?: { on: boolean; toggle?: () => void; peerReady: boolean } | null;
+    /** Which of the two this is: "peer" is the left one. */
+    side?: DragPayload['side'];
+    /** What stands at the start of the bar of the left panel: the choice of what it shows. */
+    lead?: Snippet;
+    /** A few words after the path of that line. */
+    sub?: string;
     /** The folder shown changed (the transfers start from it). */
     onpath?: (p: string) => void;
     /** "Transfer": send these names to the other panel. */
     ontransfer?: (names: string[]) => void;
     /** Something from the other panel was dropped on this one. */
     ondropped?: (p: DragPayload) => void;
+    /** Files were made, changed or removed here (the other panel may show the same folder). */
+    onchange?: () => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -44,6 +54,8 @@
   const join = (p: string, n: string): string => (p === '/' ? '/' + n : p + '/' + n);
   const parent = (p: string): string => p.replace(/\/[^/]+\/?$/, '') || '/';
   const crumbs = $derived(path.split('/').filter(Boolean));
+  // with two panels both are headed alike: what the panel shows (and the buttons), then the path on a line of its own
+  const split = $derived(!!lead || !!dual?.on);
   const chosen = $derived(entries.filter((e) => sel[e.name]));
   const clip = $derived(clipboard.clip && clipboard.clip.serverId === id ? clipboard.clip : null);
 
@@ -152,6 +164,7 @@
       say(t('files.created', { name }));
       await go(path, true);
       if (kind === 'dir') kids[path] = entries.filter((x) => x.type === 'dir').map((x) => x.name).sort();
+      onchange?.();
     } catch (e) {
       say(why(e), true);
     }
@@ -164,6 +177,7 @@
       await serverApi2.fileRename(id, join(path, e.name), name);
       say(t('files.renamed', { name }));
       await go(path);
+      onchange?.();
     } catch (er) {
       say(why(er), true);
     }
@@ -187,6 +201,7 @@
     }
     if (done > 0) say(list.length === 1 ? t('files.deleted', { name: one.name }) : t('files.deletedMany', { n: done }));
     await go(path);
+    onchange?.();
   }
 
   // ---- clipboard ----
@@ -224,6 +239,7 @@
     if (c.mode === 'cut') clipboard.clip = null;
     say(failed.length ? t('files.paste.failed', { list: failed.join(', ') }) : t('files.paste.done', { n: done }), failed.length > 0);
     await go(path);
+    onchange?.();
   }
 
   // ---- download and upload ----
@@ -256,6 +272,7 @@
     }
     upload = null;
     await go(path, true);
+    onchange?.();
   }
   function onPick(): void {
     const f = [...(picker?.files ?? [])];
@@ -270,7 +287,7 @@
       // from the other panel
       try {
         const p = JSON.parse(raw) as DragPayload;
-        if (p.side === 'peer') ondropped?.(p);
+        if (p.side !== side) ondropped?.(p);
       } catch {
         // not ours
       }
@@ -287,7 +304,7 @@
       sel = { [e.name]: true };
       anchor = e.name;
     }
-    const payload: DragPayload = { side: 'main', names: chosen.filter((x) => x.type === 'dir' || x.type === 'file').map((x) => x.name) };
+    const payload: DragPayload = { side, names: chosen.filter((x) => x.type === 'dir' || x.type === 'file').map((x) => x.name) };
     ev.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(payload));
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
   }
@@ -300,7 +317,7 @@
       if (one) items.push({ key: 'open', label: t('files.menu.open'), icon: one.type === 'dir' ? 'folder' : 'file-text', disabled: one.type !== 'dir' && one.type !== 'file', onselect: () => openEntry(one) });
       if (one && one.type !== 'dir') items.push({ key: 'dl', label: t('files.menu.download'), icon: 'download', disabled: one.type !== 'file', onselect: () => void download(one) });
       else items.push({ key: 'zip', label: t('files.menu.downloadZip'), icon: 'download', onselect: () => void downloadZip(list) });
-      if (dual?.peerReady) items.push({ key: 'transfer', label: t('files.menu.transfer'), icon: 'arrow-left-right', separated: true, onselect: () => ontransfer?.(list.filter((e) => e.type === 'dir' || e.type === 'file').map((e) => e.name)) });
+      if (dual?.peerReady) items.push({ key: 'transfer', label: t(side === 'main' ? 'files.menu.transfer' : 'files.menu.transferBack'), icon: 'arrow-left-right', separated: true, onselect: () => ontransfer?.(list.filter((e) => e.type === 'dir' || e.type === 'file').map((e) => e.name)) });
       items.push({ key: 'cut', label: t('files.menu.cut'), icon: 'scissors', separated: !dual?.peerReady, onselect: () => setClip('cut') });
       items.push({ key: 'copy', label: t('files.menu.copy'), icon: 'copy', onselect: () => setClip('copy') });
       if (clip) {
@@ -358,18 +375,23 @@
   {#if open[p]}{#each kids[p] ?? [] as k (k)}{@render node(join(p, k), k, depth + 1)}{/each}{/if}
 {/snippet}
 
+{#snippet way()}
+  <div class="crumbs"><button type="button" onclick={() => go('/')}>/</button>{#each crumbs as c, i (i)}<i>/</i><button type="button" onclick={() => go('/' + crumbs.slice(0, i + 1).join('/'))}>{c}</button>{/each}</div>
+{/snippet}
+
 <div class="fmv" class:fm-win={win}>
   <div class="fm-bar">
-    <div class="crumbs"><button type="button" onclick={() => go('/')}>/</button>{#each crumbs as c, i (i)}<i>/</i><button type="button" onclick={() => go('/' + crumbs.slice(0, i + 1).join('/'))}>{c}</button>{/each}</div>
+    {#if lead}{@render lead()}{:else if split}<span class="pe-name" {title}>{title}</span>{:else}{@render way()}{/if}
     <span class="grow"></span>
     <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.up')} aria-label={t('files.up')} disabled={path === '/'} onclick={() => go(parent(path))}><Icon name="folder-up" size={14} />{#if !dual?.on}{t('files.up')}{/if}</button>
     <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.newFolder')} aria-label={t('files.newFolder')} onclick={() => create('dir')}><Icon name="folder-plus" size={14} />{#if !dual?.on}{t('files.newFolder')}{/if}</button>
     <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.newFile')} aria-label={t('files.newFile')} onclick={() => create('file')}><Icon name="file-plus" size={14} />{#if !dual?.on}{t('files.newFile')}{/if}</button>
     <button class="btn sm" class:icon={dual?.on} type="button" title={t('files.upload')} aria-label={t('files.upload')} disabled={!!upload} onclick={() => picker?.click()}><Icon name="upload" size={14} />{#if !dual?.on}{t('files.upload')}{/if}</button>
     <button class="btn sm icon" type="button" title={t('files.refresh')} aria-label={t('files.refresh')} onclick={() => go(path, true)}><Icon name="refresh-cw" size={14} /></button>
-    {#if dual}<button class="btn sm icon" type="button" aria-pressed={dual.on} title={dual.on ? t('files.dual.off') : t('files.dual.on')} aria-label={dual.on ? t('files.dual.off') : t('files.dual.on')} onclick={dual.toggle}><Icon name="columns-2" size={14} /></button>{/if}
+    {#if dual?.toggle}<button class="btn sm icon" type="button" aria-pressed={dual.on} title={dual.on ? t('files.dual.off') : t('files.dual.on')} aria-label={dual.on ? t('files.dual.off') : t('files.dual.on')} onclick={dual.toggle}><Icon name="columns-2" size={14} /></button>{/if}
     <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
   </div>
+  {#if split}<div class="fm-note pe-path">{@render way()}{#if sub}<span class="dim">{sub}</span>{/if}</div>{/if}
   {#if upload}<div class="fm-note"><span>{t('files.uploading', { name: upload.name, index: upload.index, total: upload.total })}</span><span class="bar"><i style="width:{upload.pct}%"></i></span></div>
   {:else if note}<div class="fm-note" class:bad={note.bad}><span>{note.text}</span></div>{/if}
   <div class="fm-split">
@@ -396,4 +418,4 @@
   </div>
 </div>
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
-{#if propsPath}<FileProps {id} path={propsPath} onclose={() => (propsPath = '')} ondone={() => void go(path, true)} />{/if}
+{#if propsPath}<FileProps {id} path={propsPath} onclose={() => (propsPath = '')} ondone={() => void go(path, true).then(() => onchange?.())} />{/if}

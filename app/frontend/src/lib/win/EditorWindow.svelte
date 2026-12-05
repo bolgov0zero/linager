@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { serverApi2 } from '../api';
   import { t } from '../i18n.svelte';
+  import CodeEditor from '../editor/CodeEditor.svelte';
 
   let { id, path }: { id: string; path: string } = $props();
 
@@ -10,11 +11,15 @@
   let mtime = 0;
   let status = $state<'loading' | 'ready' | 'saved' | 'error' | 'conflict' | 'toobig'>('loading');
   let busy = $state(false);
-  let ta = $state<HTMLTextAreaElement | null>(null);
-  let gutter = $state<HTMLDivElement | null>(null);
+  // long lines are wrapped or scrolled sideways; the choice is remembered for every file
+  const WRAP = 'linager.editor.wrap';
+  let wrap = $state(localStorage.getItem(WRAP) === '1');
+  function toggleWrap(): void {
+    wrap = !wrap;
+    localStorage.setItem(WRAP, wrap ? '1' : '0');
+  }
 
   const dirty = $derived(status !== 'loading' && text !== orig);
-  const lines = $derived(Array.from({ length: text.split('\n').length }, (_, i) => i + 1).join('\n'));
   const name = $derived(path.split('/').pop() ?? path);
 
   onMount(async () => {
@@ -49,12 +54,12 @@
 
 <div class="edw win-full">
   <div class="ed-bar"><span class="mono ed-path">{path}</span>{#if dirty}<span class="ed-mod">{t('win.editor.changed')}</span>{/if}<span class="grow"></span>
+    <button class="btn sm" class:on={wrap} type="button" aria-pressed={wrap} onclick={toggleWrap}>{t('files.editor.wrap')}</button>
     <button class="btn sm primary" type="button" disabled={!dirty || busy} onclick={save}>{t('win.editor.save')}</button></div>
   <div class="ed">
-    <div class="ed-g mono" bind:this={gutter}>{lines}</div>
-    <textarea bind:this={ta} bind:value={text} spellcheck="false" wrap="off" disabled={status === 'loading' || status === 'toobig'} aria-label={name}
-      onscroll={() => gutter && ta && (gutter.scrollTop = ta.scrollTop)}
-      onkeydown={(e) => { if (e.key === 'Tab') { e.preventDefault(); const t0 = e.currentTarget; t0.setRangeText('    ', t0.selectionStart, t0.selectionEnd, 'end'); text = t0.value; } }}></textarea>
+    {#if status !== 'loading' && status !== 'toobig'}
+      <CodeEditor bind:value={text} {path} label={name} {wrap} />
+    {/if}
   </div>
   <div class="ed-s mono">
     <span>UTF-8</span>

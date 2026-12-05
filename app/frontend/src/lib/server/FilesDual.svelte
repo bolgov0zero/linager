@@ -50,12 +50,14 @@
   {#if two}
     <!-- this computer (or another server) on the left, the server of the window on the right -->
     <div class="fm-side">
-      <FilesPane2 bind:this={peer} thisServer={id} onstate={(s) => (peerAt = s)} ontransfer={(names) => void move('peer', names)} ondropped={(p) => dropped('peer', p)} />
+      <FilesPane2 bind:this={peer} thisServer={id} {nativeWindows} {win} ready={!!mainPath} onstate={(s) => (peerAt = s)}
+        ontransfer={(names) => void move('peer', names)} ondropped={(p) => dropped('peer', p)} onchange={() => void main?.reload()} />
     </div>
   {/if}
   <div class="fm-main">
     <FilesView bind:this={main} {id} {title} {nativeWindows} {start} {win} dual={{ on: two, toggle, peerReady: two && !!peerAt.path }}
-      onpath={(p) => (mainPath = p)} ontransfer={(names) => void move('main', names)} ondropped={(p) => dropped('main', p)} />
+      onpath={(p) => (mainPath = p)} ontransfer={(names) => void move('main', names)} ondropped={(p) => dropped('main', p)}
+      onchange={() => void peer?.reload()} />
   </div>
 </div>
 <TransferBar />

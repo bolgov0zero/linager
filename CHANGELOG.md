@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0
+
+- New: **an application for Android** (`linager-android.apk`, Android 8.0 and newer), repeating the iPhone one: servers and the Console, server management, terminal, Assistant, RDP, web resources, keys, administration. No signing key of our own: an APK of a new release does not install over an earlier one (remove the application first).
+- New (desktop, iPhone and Android applications): **syntax highlighting and a "Wrap lines" button in the file editor** (they were lost with the web panel).
+- Fix (desktop application): **the left panel of the file manager** has all the buttons, the full context menu and a clickable path line, as the right one; the two panels are laid out alike, and the "Transfer" item names the panel the files go to.
+- Not checked live yet: the editors on the desktop and on the phones, the file panels against a real server, the Android application's keys with biometrics and its administration pages.
+
 ## 1.13.2
 
 - Fix (agent): **an LXC container (Proxmox) showed the CPU load of its host.** CPU is now read from the cgroup of the container, 100% being all its cores (update the agents). A `cpulimit` lower than the number of cores cannot be seen from inside.

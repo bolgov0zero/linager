@@ -5,8 +5,17 @@ This product includes the Ubuntu and Ubuntu Mono fonts, licensed under the
 Ubuntu Font Licence 1.0. See app/frontend/public/fonts/UFL.txt and ios/App/Fonts/UFL.txt.
 The icons are from Lucide (https://lucide.dev), ISC licence.
 
+The file editor of the desktop application uses CodeMirror 6 and Lezer (https://codemirror.net), MIT licence,
+Copyright Marijn Haverbeke and others.
+
 The iPhone application includes SwiftTerm (https://github.com/migueldeicaza/SwiftTerm),
 MIT licence, and IronRDP (https://github.com/Devolutions/IronRDP), MIT or Apache-2.0.
+
+The Android application includes Jetpack Compose and AndroidX (https://developer.android.com/jetpack), OkHttp
+(https://square.github.io/okhttp/), the Kotlin libraries kotlinx.coroutines and kotlinx.serialization, all Apache-2.0,
+and ConnectBot's terminal component termlib (https://github.com/connectbot/termlib), Apache-2.0, with libvterm
+(Copyright Paul Evans), MIT licence. Its remote desktop uses IronRDP (see above) through the Rust bindings jni
+(https://github.com/jni-rs/jni-rs), MIT or Apache-2.0.
 
 This product includes icons from Pixelarticons 2.4.2 (https://pixelarticons.com), licensed under the MIT License.
 See web/src/lib/ui/pixelarticons-LICENSE.txt.

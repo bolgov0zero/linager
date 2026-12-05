@@ -122,7 +122,8 @@ private struct FileEditorContent: View {
     @State private var failure: LinagerError?
     @State private var saving = false
     @State private var note: String?
-    @State private var selection: TextSelection?
+    @State private var editor = CodeEditorProxy()
+    @AppStorage("editor.wrap") private var wrap = true
 
     private var name: String { (path as NSString).lastPathComponent }
     private var dirty: Bool { loaded && text != original }
@@ -147,32 +148,18 @@ private struct FileEditorContent: View {
 
     @ViewBuilder private var content: some View {
         if loaded {
-            TextEditor(text: $text, selection: $selection)
-                .font(.ubMono(15))
-                .foregroundStyle(Theme.fg)
-                .tint(Theme.accent)
-                .scrollContentBackground(.hidden)
-                .background(Theme.term)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .scrollDismissesKeyboard(.interactively)
-                .overlay(alignment: .bottom) {
-                    if let note {
-                        Text(note).font(.ub(13.5)).foregroundStyle(Theme.bg).padding(.horizontal, 16).padding(.vertical, 10)
-                            .background(Capsule(style: .continuous).fill(Theme.fg)).padding(.bottom, 14)
-                            .transition(.opacity)
+            VStack(spacing: 0) {
+                CodeEditor(text: $text, language: Highlight.language(for: path), wrap: wrap, proxy: editor)
+                    .background(Theme.term)
+                    .overlay(alignment: .bottom) {
+                        if let note {
+                            Text(note).font(.ub(13.5)).foregroundStyle(Theme.bg).padding(.horizontal, 16).padding(.vertical, 10)
+                                .background(Capsule(style: .continuous).fill(Theme.fg)).padding(.bottom, 14)
+                                .transition(.opacity)
+                        }
                     }
-                }
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Button { insertTab() } label: { Icon("arrowr", 20) }.accessibilityLabel(Text("srv.edit.tab"))
-                        Spacer()
-                        Text(L("srv.edit.lines", text.split(separator: "\n", omittingEmptySubsequences: false).count)).font(.ub(12))
-                        Spacer()
-                        Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } label: { Icon("down", 20) }
-                            .accessibilityLabel(Text("srv.edit.hideKeyboard"))
-                    }
-                }
+                bar
+            }
         } else if let failure {
             if failure == .notText || failure == .tooLarge {
                 EmptyNote(icon: "file", title: LocalizedStringKey(title(failure)))
@@ -182,6 +169,28 @@ private struct FileEditorContent: View {
         } else {
             ProgressView().tint(Theme.mute).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// Under the text: a tab, the number of lines, the wrapping of long lines, hiding the keyboard.
+    private var bar: some View {
+        HStack(spacing: 8) {
+            Button { editor.insertTab() } label: { Icon("arrowr", 20).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .accessibilityLabel(Text("srv.edit.tab"))
+            Text(L("srv.edit.lines", text.split(separator: "\n", omittingEmptySubsequences: false).count)).font(.ub(12)).foregroundStyle(Theme.mute)
+                .lineLimit(1).frame(maxWidth: .infinity)
+            Button { wrap.toggle() } label: {
+                Text("srv.edit.wrap").font(.ub(13.5)).foregroundStyle(wrap ? Theme.accentT : Theme.chipFg).lineLimit(1)
+                    .padding(.horizontal, 13).frame(height: 34)
+                    .background(Capsule(style: .continuous).fill(wrap ? Theme.accentSoft : Theme.chip))
+            }
+            .accessibilityAddTraits(wrap ? .isSelected : [])
+            Button { editor.hideKeyboard() } label: { Icon("down", 20).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .accessibilityLabel(Text("srv.edit.hideKeyboard"))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.fg)
+        .padding(.horizontal, 8)
+        .background(Theme.bg)
     }
 
     private func reload() { Task { await load() } }
@@ -226,14 +235,6 @@ private struct FileEditorContent: View {
         } catch {
             flash(failText(error))
         }
-    }
-
-    /// A tab at the cursor (the keyboard has none): replaces the selection.
-    private func insertTab() {
-        guard let sel = selection, case .selection(let r) = sel.indices else { text += "\t"; return }
-        let at = text.distance(from: text.startIndex, to: r.lowerBound)
-        text.replaceSubrange(r, with: "\t")
-        selection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: at + 1))
     }
 
     private func flash(_ s: String) {

@@ -416,9 +416,8 @@ input{cursor:text}
 .edw{display:flex;flex-direction:column;flex:1;min-height:0}
 .ed-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border);flex:none}
 .ed-path{font-size:12px;color:var(--text2)}.ed-mod{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--warn-t)}.ed-mod[hidden]{display:none}
-.ed{display:flex;flex:1;min-height:0;background:#0a0c0f;color:#d7dbe3}
-.ed-g{padding:10px 8px 10px 12px;text-align:right;color:#4b5260;font-size:12.5px;line-height:1.55;white-space:pre;overflow:hidden;user-select:none;border-right:1px solid #1a1e25;flex:none;min-width:40px}
-.ed textarea{flex:1;min-width:0;border:0;outline:0;resize:none;background:none;color:inherit;font:12.5px/1.55 var(--mono);padding:10px 12px;white-space:pre;overflow:auto;tab-size:4}
+.ed{display:flex;flex:1;min-height:0;background:var(--surface);color:var(--text)}
+.ed-bar .btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-t)}
 .ed-s{display:flex;gap:14px;padding:4px 12px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text3);flex:none;background:var(--bg2)}
 .nd{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:2px}
 .note-w textarea{flex:1;border:0;outline:0;resize:none;background:var(--input-bg);color:var(--text);font:13px/1.55 var(--sans);padding:12px 14px}
@@ -522,10 +521,10 @@ input[type=checkbox]:disabled{opacity:.4}
 /* two panels: a gutter of its own between them (a darker strip with a hairline on each side), so that the panels read as two */
 .fm-dual.two{gap:8px;background:var(--bg2)}.fm-dual.two .fm-side,.fm-dual.two .fm-main{background:var(--bg);border:0}.fm-dual.two .fm-side{border-right:1px solid var(--border-h)}.fm-dual.two .fm-main{border-left:1px solid var(--border-h)}
 .fm-wrap{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
-/* with two panels the folder tree of the first one makes room (a folder is entered by a double click) */
-.fm-dual.two .fm-main .fm-tree{display:none}.fm-dual.two .fm-main .fm-list .tbl th:nth-child(2),.fm-dual.two .fm-main .fm-list .tbl td:nth-child(2),.fm-dual.two .fm-main .fm-list .tbl th:nth-child(3),.fm-dual.two .fm-main .fm-list .tbl td:nth-child(3){display:none}
-.fm-peer .pe-sel{min-width:160px;max-width:260px}.fm-peer .pe-path{font-size:11.5px;gap:8px;overflow:hidden}.fm-peer .pe-path .mono{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fm-peer .fm-bar{flex-wrap:nowrap}
+/* with two panels the folder tree and the columns of rights and owner make room (a folder is entered by a double click) */
+.fm-dual.two .fm-tree{display:none}.fm-dual.two .fm-split .fm-list .tbl th:nth-child(2),.fm-dual.two .fm-split .fm-list .tbl td:nth-child(2),.fm-dual.two .fm-split .fm-list .tbl th:nth-child(3),.fm-dual.two .fm-split .fm-list .tbl td:nth-child(3){display:none}
+.fm-bar .pe-sel{min-width:130px;max-width:260px;flex:0 1 160px}.fm-bar .pe-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.fm-note.pe-path{gap:8px;overflow:hidden;padding-left:7px;min-height:27px}.pe-path>span{white-space:nowrap;font-size:11.5px}
 /* the transfers: a line for every job under the panels */
 .xf-bar{flex:none;border-top:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;max-height:140px;overflow:auto}
 .xf-row{display:flex;align-items:center;gap:10px;padding:5px 12px;font-size:12px}.xf-row+.xf-row{border-top:1px solid var(--border)}

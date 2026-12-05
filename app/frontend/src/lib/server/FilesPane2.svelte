@@ -1,25 +1,34 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, serverApi2 } from '../api';
+  import { api } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { promptAsk } from '../dialogs.svelte';
   import CustomSelect from '../CustomSelect.svelte';
   import Icon from '../Icon.svelte';
+  import FilesView from './FilesView.svelte';
+  import { localCrumbs } from './path-crumbs';
   import { t } from '../i18n.svelte';
   import { native, type FsEntry } from '../native';
   import { getPref, setPref } from '../prefs';
   import { fmtBytes } from '../status';
   import { DRAG_TYPE, type DragPayload } from '../files-drag';
 
-  // The second panel of the file manager: the disk of this computer, or the files of another server. Files are dragged out of it (or
-  // sent with "Transfer") into the first panel, and dragged into it from there; the application moves them (internal/xfer).
-  let { thisServer, ontransfer, ondropped, onstate }: {
+  // The second panel of the file manager: the disk of this computer, or the files of another server (the same view as the first panel,
+  // with all its actions). Files are dragged out of it (or sent with "Transfer") into the first panel, and dragged into it from there;
+  // the application moves them (internal/xfer).
+  let { thisServer, nativeWindows, win = false, ready, ontransfer, ondropped, onstate, onchange }: {
     /** The server of the first panel (offered too: copying inside one server goes through the panel as well). */
     thisServer: string;
+    nativeWindows: boolean;
+    win?: boolean;
+    /** The first panel has a folder to send files to. */
+    ready: boolean;
     ontransfer: (names: string[]) => void;
     ondropped: (p: DragPayload) => void;
     /** Where the panel is now: the side and its folder (the first panel needs it to start a transfer). */
     onstate: (s: { kind: 'local' | 'server'; id: string; path: string }) => void;
+    /** Files of a server were made, changed or removed here. */
+    onchange: () => void;
   } = $props();
 
   const KEY = 'linager.files.peer';
@@ -28,6 +37,9 @@
   let path = $state('');
   let sep = $state('/');
   let parent = $state('');
+  let view = $state<FilesView | null>(null);
+  // the first folder of the chosen server ('' while another one is being chosen)
+  let first = $state('');
   let entries = $state<FsEntry[]>([]);
   let servers = $state<{ id: string; name: string; os: string; online: boolean }[]>([]);
   let error = $state('');
@@ -43,25 +55,17 @@
     ...servers.filter((s) => s.online).map((s) => ({ v: `s:${s.id}`, t: s.name, i: 'server' })),
   ]);
   const isWin = (os: string): boolean => os.startsWith('Windows');
+  const serverName = $derived(servers.find((s) => s.id === serverId)?.name ?? '');
+  const same = $derived(thisServer === serverId ? t('files.peer.same') : '');
 
   async function load(p: string): Promise<boolean> {
     loading = true;
     error = '';
     try {
-      if (kind === 'local') {
-        const r = await native.fsList(p);
-        path = r.path;
-        parent = r.parent;
-        entries = r.entries;
-      } else {
-        const r = await serverApi2.files(serverId, p);
-        path = p;
-        parent = p === '/' ? '' : p.replace(/\/[^/]+\/?$/, '') || '/';
-        entries = r.entries
-          .filter((e) => e.type === 'dir' || e.type === 'file')
-          .map((e) => ({ name: e.name, dir: e.type === 'dir', size: e.size, mtime: e.mtime }));
-      }
-      entries = entries.slice().sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
+      const r = await native.fsList(p);
+      path = r.path;
+      parent = r.parent;
+      entries = r.entries.slice().sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
       sel = {};
       onstate({ kind, id: serverId, path });
       return true;
@@ -73,27 +77,22 @@
     }
   }
 
-  async function startAt(): Promise<string> {
-    if (kind === 'local') {
-      const h = await native.fsHome();
-      sep = h.sep;
-      return h.home;
-    }
-    const s = servers.find((x) => x.id === serverId);
-    return s && isWin(s.os) ? '/C:/' : '/root';
-  }
-
   async function choose(v: string): Promise<void> {
+    setPref(KEY, v);
     if (v === 'local') {
       kind = 'local';
       serverId = '';
-    } else {
-      kind = 'server';
-      serverId = v.slice(2);
+      onstate({ kind: 'local', id: '', path: '' });
+      const h = await native.fsHome();
+      sep = h.sep;
+      await load(h.home);
+      return;
     }
-    setPref(KEY, v);
-    const p = await startAt();
-    if (!(await load(p)) && kind === 'server') await load('/');
+    kind = 'server';
+    serverId = v.slice(2);
+    onstate({ kind: 'server', id: serverId, path: '' });
+    const s = servers.find((x) => x.id === serverId);
+    first = s && isWin(s.os) ? '/C:/' : '/root';
   }
 
   onMount(async () => {
@@ -109,10 +108,11 @@
 
   /** Reads the folder again (the first panel calls it when a transfer is over). */
   export function reload(): Promise<boolean> {
+    if (kind === 'server') return view?.reload() ?? Promise.resolve(false);
     return load(path);
   }
 
-  const join = (dir: string, name: string): string => (kind === 'local' ? (dir.endsWith(sep) ? dir + name : dir + sep + name) : dir === '/' ? '/' + name : dir + '/' + name);
+  const join = (dir: string, name: string): string => (dir.endsWith(sep) ? dir + name : dir + sep + name);
   const fmtDate = (s: number): string => new Date(s * 1000).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   function pick(e: FsEntry, ev: MouseEvent): void {
@@ -130,8 +130,7 @@
     });
     if (name === null) return;
     try {
-      if (kind === 'local') await native.fsMkdir(join(path, name));
-      else await serverApi2.fileMkdir(serverId, join(path, name));
+      await native.fsMkdir(join(path, name));
       await load(path);
     } catch {
       error = t('files.err');
@@ -141,6 +140,8 @@
   function menuFor(list: FsEntry[], ev: MouseEvent): void {
     ev.preventDefault();
     const items: CtxItem[] = [];
+    const one = list.length === 1 ? list[0] : null;
+    if (one?.dir) items.push({ key: 'open', label: t('files.menu.open'), icon: 'folder', onselect: () => open(one) });
     if (list.length > 0) items.push({ key: 'send', label: t('files.menu.transferBack'), icon: 'arrow-left-right', onselect: () => ontransfer(list.map((x) => x.name)) });
     items.push({ key: 'mkdir', label: t('files.newFolder'), icon: 'folder-plus', separated: list.length > 0, onselect: () => void mkdir() });
     items.push({ key: 'refresh', label: t('files.refresh'), icon: 'refresh-cw', onselect: () => void load(path) });
@@ -170,18 +171,29 @@
       // not ours
     }
   }
-  const crumb = $derived(kind === 'server' && thisServer === serverId ? t('files.peer.same') : '');
 </script>
 
-<div class="fmv fm-peer">
+{#snippet choice()}
+  <div class="pe-sel"><CustomSelect value={value} {options} icon="" small onchange={(v) => void choose(v)} /></div>
+{/snippet}
+
+{#if kind === 'server'}
+  {#key serverId}
+    <FilesView bind:this={view} id={serverId} title={serverName} {nativeWindows} {win} start={first} side="peer" lead={choice} sub={same}
+      dual={{ on: true, peerReady: ready }} onpath={(p) => onstate({ kind: 'server', id: serverId, path: p })} {ontransfer} {ondropped} {onchange} />
+  {/key}
+{:else}
+<div class="fmv">
   <div class="fm-bar">
-    <div class="pe-sel"><CustomSelect value={value} {options} icon="" small onchange={(v) => void choose(v)} /></div>
+    {@render choice()}
     <span class="grow"></span>
     <button class="btn sm icon" type="button" title={t('files.up')} aria-label={t('files.up')} disabled={!parent} onclick={() => void load(parent)}><Icon name="folder-up" size={14} /></button>
     <button class="btn sm icon" type="button" title={t('files.newFolder')} aria-label={t('files.newFolder')} onclick={() => void mkdir()}><Icon name="folder-plus" size={14} /></button>
     <button class="btn sm icon" type="button" title={t('files.refresh')} aria-label={t('files.refresh')} onclick={() => void load(path)}><Icon name="refresh-cw" size={14} /></button>
   </div>
-  <div class="fm-note pe-path"><span class="mono" title={path}>{path}</span>{#if crumb}<span class="dim">{crumb}</span>{/if}</div>
+  <div class="fm-note pe-path" title={path}>
+    <div class="crumbs">{#each localCrumbs(path, sep) as c, i (c.path)}{#if i > 0}<i>{sep}</i>{/if}<button type="button" onclick={() => void load(c.path)}>{c.name}</button>{/each}</div>
+  </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="fm-list" class:drop={dragging} tabindex="0" oncontextmenu={(ev) => { sel = {}; menuFor([], ev); }} onclick={(e) => e.target === e.currentTarget && (sel = {})}
     ondragover={(e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); dragging = true; } }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
@@ -202,4 +214,5 @@
     </table>
   </div>
 </div>
+{/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

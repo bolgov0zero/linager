@@ -1,0 +1,203 @@
+# Android application
+
+A client for Android that repeats the iOS application ([ios.md](ios.md), mockup `docs/design/ios/`). It connects to a Linager server, shows live data, opens a terminal, the Assistant, Remote Desktop (RDP) and web resources, takes logins from your keys, and manages the servers and the Linager server itself. Since version 1.14.0 the APK (`linager-android.apk`) comes with the releases (see "Installing" and "Signing").
+
+## What is there
+
+- **Connection**: the address and the application port, the fingerprint of the certificate, its pinning. The application accepts no other certificate.
+- **Sign-in**: login and password, a 2FA or a backup code, waiting for the approval of the device ([devices.md](devices.md)), sign-out and "Forget the server".
+- **Servers and Console**: cards, folders, filters, search, web resources, the badges of agent updates (for an administrator). A swipe to the left picks a record: open it, add it to the favorites or take it out, go to its page, copy the address or the name, and in Servers an administrator can restart it.
+- **The page of a server**: "Overview" (load, disks, the network over the last hour, the system, "needs attention", web resources, tags, the note) and the sections of management, see below.
+- Refresh on the events of the server and by pulling down; without a connection the last data stays, marked as such.
+- **Terminal**, **Assistant**, **RDP**, **web resources**, **keys** and the sections of the **administrator**: see below.
+- The "Milk" and "Graphite" themes, Russian and English, the side menu at the right, swipes, the Android "Back".
+
+## What is missing compared with the iPhone
+
+"Check for updates" of the application itself: a new APK is downloaded from the release by hand. There is no "Background work" setting either; Android has a service with a notification instead (see "Terminal").
+
+## Management of a server
+
+The sections are those of the iPhone and open from the side menu on the page of a server. Shown are the ones the agent of the server has and the account has the right to.
+
+- **Metrics**: processor, memory, network and disks over an hour, a day, 7 and 30 days, averages and peaks, events. The chart is the one of the iPhone, and the same one stands on the overview: holding or drawing a finger along it brings up the time and the values, a tap leaves them until the next tap.
+- **Services and processes**: start, stop, restart, autostart; ending processes (TERM and KILL). Dangerous actions ask again.
+- **Journals** (Linux): the stream of journalctl, narrowed by unit, priority and the kernel.
+- **Updates**: checking and installing with apt, package by package; on Windows, Windows Update.
+- **Files**: folders, search, hidden files, an editor of texts up to 1 MB (syntax highlighting and a "Wrap lines" button, see below), creating, renaming, moving and copying, deleting, permissions and the owner, uploading from the phone (files, photos and video), opening, "Share" and "Save to the phone".
+- **Disk**: file systems, the forecast of filling up, cleanup.
+- **Docker**: containers and images, updating images, logs, pulling and removing.
+- **Network** and **firewall**: changes go into a draft, an apply is confirmed within 30 seconds, or the agent returns what was (the agent does the rollback, no connection with the phone is needed for it).
+- **Security** (Linux): the checks of SSH, fail2ban with its bans and settings, sign-ins, keys.
+- **Users**: the accounts of Linux and Windows, sessions.
+- **Management** (Windows): Remote Desktop, Ctrl+Alt+Del for the Assistant, sessions.
+- **Restart**: confirmed with a fingerprint or a face, and without them or by choice with the name of the server typed (before Android 11 always with the name).
+
+Picking a record with a swipe to the left and the panel of actions at the bottom work as on the iPhone; in files and updates several can be picked.
+
+Differences from the iPhone:
+
+- A file is not shown inside the application: it is handed to an application of the phone that can open it. The copy lies in the cache of the application and is erased at the next start.
+- With the lock on, the application is not closed while the file picker of the system is open; it closes after two minutes away.
+- Android cuts the connections of an application in the background: the journal is opened anew on the way back, and the upload of a large file may break. An installation of updates goes on at the server, the page picks it up again.
+
+**The file editor.** Syntax highlighting by the name of the file: shell, nginx, Dockerfile, YAML, JSON, TOML, ini and other settings, PHP, HTML, XML, CSS, JavaScript, TypeScript, Python, SQL, Markdown. It marks comments, strings, numbers, keywords and keys; it does not parse the language. Files longer than 100,000 characters are shown without highlighting. The "Wrap lines" button at the bottom is on by default; with it off long lines scroll sideways; the choice is remembered. The rules are the same as on the iPhone.
+
+## Terminal
+
+Opens from the Console (the "Terminal" mode and favorites) and by the button on the page of a server. As on the iPhone: a head with the server and the account, the choice of the user, copying by a long press and pasting, copying on the request of a program (OSC 52), the size of the letters by a pinch (6–22), a double tap of two fingers brings back 13, "Connection closed" with reconnecting. Links in the output are not opened. "Back" puts the keyboard away, and with the keyboard away minimizes the terminal: a chance gesture ends no session.
+
+**The extra keyboard** repeats iOS (`docs/design/ios/keyboard.md`): a bar of 46 points over the system keyboard with three blocks of four keys and the buttons "all keys" and "hide", the full set in the place of the keyboard and as tall. Ctrl, Alt and Shift hold until the next key, one typed on the system keyboard included. Arrows and the deleting keys repeat while held. The blocks are kept by the server in the account (`api/keyboard`), so they are the same on the iPhone and on Android. The last copy stays on the phone, so the bar is right without a connection too.
+
+**Settings → Keyboard**, as on the iPhone: the three places of the bar, one's own blocks and the presets, a tap puts a block on the chosen place, a preset can be copied, one's own block has an editor (a name of up to 24 characters, 4 keys of the catalog), deleting and returning to the default set with a confirmation. No more than 40 blocks of one's own.
+
+**Snippets** are a button in the head of the terminal: a tap types the command with Enter, a swipe to the left only types it. The server writes the run into the audit log.
+
+The colour of the bar is the one of the iPhone and may not match an Android keyboard.
+
+**Minimized connections.** The "Minimize" button (in the head of a terminal and of a web resource, on the panel of the Assistant and of RDP) puts a connection into a round button at the lower right corner; a tap on it opens the list, a tap on a row brings the terminal back with what was on it, a swipe to the left closes it. There is one terminal, one Assistant and one RDP for a server and one page for a web resource: opening it again brings the minimized one back. The "drop" animation of iOS is a button that turns red here.
+
+**In the background** Android cuts the connections of an application within tens of seconds, so while terminals, sessions of the Assistant or of RDP or web resources are open a service runs with the notification "Open connections: N" (no names of servers: it is seen on a locked phone). The notification goes with the last session. Swiping the application out of the recent ones closes the sessions. A hard battery saver of some phones may still cut the connection.
+
+## Assistant
+
+The screen of the computer on the whole screen of the phone, as on the iPhone ([ios.md](ios.md)). Opens from the Console (the "Assistant" mode and favorites), by the tile on the page of a server and from a Windows session in "Management". Offered for Windows and for Linux with a graphical console. On connecting the phone turns sideways and the system bars are hidden.
+
+- **The panel**: close, minimize, keyboard, keys (Ctrl+Alt+Del, Win, Alt+Tab, task manager, Esc, copy and paste), mouse, zoom, clipboard, monitor, quality and statistics, and on a sign-in screen "type on the sign-in screen". It folds into a round button that can be dragged. The panel is smaller than on the iPhone (buttons of 36 points instead of 44).
+- **Touches**: a tap is a left click; a long press or a tap of two fingers a right one; a double tap held and moved drags with the button down; two fingers are the wheel; a pinch zooms; three fingers move a picture that does not fit. The modes "direct touch", "touchpad" and "selection".
+- **Keyboard**: the one of the system and the same extra bar as in the terminal (with Win). Latin letters and digits go as keys of the US layout, the rest through the clipboard of the computer and Ctrl+V. Keyboards attached to the phone work too.
+- The session connects again by itself after a sign-in on the computer and when the connection is lost for a short while. While it is not looked at (minimized, locked, the application in the background) the picture is paused.
+- **Quick Support**: its [computers](quicksupport.md) stand as the first group in the "Assistant" and "Favorites" modes, and the button of the menu carries the "QS" mark. Until the person at the computer allows it, the screen says it is waiting.
+
+Differences from the iPhone:
+
+- Choosing the zoom that is already marked in the menu takes away what a pinch has set.
+- On some phones a gesture of three fingers takes a screenshot; the picture cannot be moved with it then.
+
+## RDP
+
+The Remote Desktop of Windows, as on the iPhone ([ios.md](ios.md)). Opens from the Console (the "RDP" mode and favorites) and by the tile on the page of a server; Remote Desktop must be on at the computer ([windows.md](windows.md)). First the Windows login, the password and the domain are asked. The login is remembered on the phone for that computer, the password is kept nowhere and lives while the session is open. Then it is the screen of the Assistant: touches, touchpad, zoom, keyboard; Ctrl+Alt+End stands in for Ctrl+Alt+Del. Characters the US layout does not have go as they are (RDP carries them), with no clipboard in between.
+
+"From a key" fills in the login, the domain and the password (see "Keys").
+
+There is no clipboard and no sound, as on the iPhone. The server opens no second RDP to the same computer. Errors of the protocol come from the library in English.
+
+The protocol is handled by the library of the iPhone ([IronRDP](https://github.com/Devolutions/IronRDP), `ios/rdp`); `android/rdp` only connects it to the application.
+
+## Web resources
+
+A web interface that only an agent reaches ([web.md](web.md)) opens inside the application: from the Console (the "Web" mode and favorites) and from the page of a server. The intermediary of the server must be on and the agent connected.
+
+- **The head**: close, minimize, the name and the address (a tap opens the card of the connection), reload, the menu: the scale "− 100% +" (kept for the resource), reload, favorite, copy the link, go to the server. A pinch zooms pages that forbid it too.
+- **The certificate** of https is judged on the phone as the administrator has set it: a pinned fingerprint, by the trusted authorities, or not at all. "By the trusted authorities" means those of the system of the phone; authorities installed by the user by hand do not count (on the iPhone those trusted in the settings do).
+- **Sign-in** with HTTP Basic and Digest: the "Sign-in needed" window; the name and the password can be taken from a key. What was typed lives while the resource is open.
+- **The key** in the head fills in the sign-in form of the page (see "Keys").
+- **Links** to the resource itself go through the same channel; going or posting a form to another address is not done. Pictures and scripts of other addresses the page loads directly, as on the iPhone.
+- Choosing a file in a form works. The application cannot download files from a page.
+- "Back" goes back in the page, and at its beginning minimizes the resource.
+
+**How it works and how it is guarded.** The application listens on a port of the phone itself and carries every connection over the protected channel server → agent → resource. On Android other applications of the phone can reach such a port, so a request is taken only with a secret cookie that the window of the application gets when the resource is opened; without it the answer is "403" and nothing is opened to the server. Every resource has a name of its own (`r<number>.localhost`), so the cookies of resources do not mix. Plain http is allowed to the application only towards the phone itself. Cookies and the data of pages are erased when the last resource is closed and before the first one is opened. Safe Browsing and the metrics of the web view are off: Google learns nothing of the pages.
+
+## Keys
+
+The same personal `.lvault` file as in the desktop application and on the iPhone ([keys.md](keys.md)). Settings → Keys: the file is picked in the window of the system (the storage of the phone or a cloud drive); the phone remembers its place and reads it again at every opening, without copying it into the application. It opens with the passphrase. Keys are made and edited in the desktop application only.
+
+- A list with search and a filter (RDP, UAC, Web, "Any"); a key shows the login, the domain, the password (hidden, shown for 10 seconds), the note and what it is bound to. A copied password is marked as a secret and goes from the clipboard after a minute; if Android has put the application to sleep by then, when it is back. Android gives no way to keep the keyboard of the phone from seeing the clipboard.
+- **Assistant**: on a sign-in or lock screen and on a UAC prompt, a button with a key. "Sign in" types the login, Tab, the password, Enter; under "…" the login or the password alone; "Type by hand…" for the rest. The audit log gets the name of the key, no text.
+- **RDP** and the "Sign-in needed" window of a web resource: "From a key". **Web resource**: the key in the head fills in the form of the page and presses its sign-in button.
+- **Opening with biometrics** (optional, a box at opening): the passphrase is encrypted with a key of the Android Keystore that works only right after the biometrics and is gone when a new finger is added. Android 11 and "strong" biometrics are needed: usually that is the fingerprint; face unlock does not qualify on many phones.
+- **Locking**: an open vault is in memory only and is forgotten on leaving the server and after the chosen time in the background (5 minutes by default; at once, 1, 5, 15, 30 minutes or never). With the lock of the application on it is not locked apart. Unlike on the iPhone, the keys do not open by themselves as you get into the application: the fingerprint is asked when they are first needed.
+
+The decryption (Argon2id and AES-256-GCM) is written anew in Kotlin and checked against values and files made by the code of the desktop application.
+
+## Administration
+
+For administrators only: the group "Server" in the side menu of the Settings, as on the iPhone. The same calls as the desktop application makes; a swipe to the left picks a record and brings up the actions. Dots in the menu: on "Devices" when one waits, on "Access to the server" when changes are not applied, on "Updates" when there is something to update.
+
+- **Users**: a filter by role, creating, "Role and access" (servers and folders, tags, web resources, modules, Quick Support, the notice), resetting the password and 2FA, disabling, deleting.
+- **Snippets**: adding, editing, deleting, ordering by dragging the handle at the right.
+- **Access to the server**: the mode of the application port, lists of addresses, networks and names (DDNS) as a draft, checking an address, applying with a confirmation, the log of connections. The server does not let a draft be applied that would lock you out.
+- **Devices**: "Approve devices", requests, names, removing. The page asks the server every ten seconds.
+- **Updates**: the server (step by step; while it restarts the phone waits and goes on by itself), the agents (all or picked ones, the order and stopping on an error), the cache of releases, the history, the channel.
+- **Journal**: what was done on the server, with search and filters, and the details of a record.
+
+## Lock
+
+Settings → Biometric lock. After the background the application is covered by "Linager is locked" and opens with the fingerprint, the face or the code of the phone (before Android 11 with the code screen of the phone). Its content does not appear in the recent applications; before Android 13 screenshots are refused along with that. A screen lock of the phone is needed; if it is removed, the application opens without asking.
+
+The emulator of the terminal is ConnectBot's [termlib](https://github.com/connectbot/termlib) (Apache 2.0, libvterm inside, MIT), pinned to a version.
+
+## Connecting to a server
+
+The application port is needed ([connection.md](connection.md)):
+
+```bash
+linager server app-port
+```
+
+The command prints two fingerprints: "Certificate fingerprint" (Ed25519) and "Fingerprint for iPhone and iPad" (ECDSA). Which of the two the phone gets depends on what its version of Android can verify; usually it is ECDSA. The fingerprint the phone shows must be the same as one of them in full. If after an update of Android the application reports a changed certificate while nothing changed on the server, the new fingerprint must be the other of these two lines.
+
+If the server restricts access by address ([access.md](access.md)), the address of the phone must be allowed.
+
+**Permissions.** Internet access. Notifications (asked with the first terminal; sessions are held without them too), a foreground service and biometrics. On Android 17 and newer, for a server in the local network the system asks for access to nearby devices: without it such a connection is not made.
+
+## What is kept on the phone
+
+The address of the server, the fingerprint, the login, the session and the token of the device. They are encrypted (AES-GCM) with a key of the Android Keystore that never leaves it. The password is not kept. The settings of the screens are kept unencrypted: themes, scales, the Windows logins for RDP by computer, the place and the name of the file of keys. What is in the keys is not kept. Backups and moving to another phone are off for the application.
+
+## Building
+
+JDK 17, the Android SDK (platform 37.2, build-tools 37, NDK 28.2) and Rust by rustup (for the RDP library) are needed:
+
+```bash
+brew install openjdk@17
+```
+
+```bash
+brew install --cask android-commandlinetools
+```
+
+```bash
+/opt/homebrew/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager --sdk_root="$HOME/Library/Android/sdk" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" "ndk;28.2.13676358"
+```
+
+`sdkmanager` asks to accept the licence of the Android SDK. The targets of Rust for the processors of the phones:
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi
+```
+
+Then:
+
+```bash
+make android-apk
+```
+
+The command runs the tests and puts the package into `android/dist/`. The job `android-release.yml` of a release builds the APK with the same script: when it fails the release is not published. The build number (`versionCode`) comes from the version: 1.14.0 gives 11400. The tests of the client need `python3` and `openssl`: they start the stand-in server of the iOS tests (`ios/Tests/LinagerKitTests/Fixtures`). The output of Gradle is in `~/.cache/linager-android`, not in the working tree.
+
+## Installing
+
+Download `linager-android.apk` from the release on GitHub (its checksum is in `SHA256SUMS`) or build it yourself.
+
+Copy the APK to the phone (Android 8.0 or newer), open it and allow installing from that source. Or from the computer, with USB debugging on:
+
+```bash
+~/Library/Android/sdk/platform-tools/adb install -r android/dist/Linager-1.14.0.apk
+```
+
+## Signing
+
+Android installs signed packages only, so the APK is signed with the Android debug key of the machine that built it. There is no key of our own. A build from another machine does not install over this one: remove the application first. The releases are built by GitHub, each with a key of its own that is used once: **the APK of a new release does not install over the earlier one**; the application is removed (the address of the server, the sign-in and the settings of the screens go with it) and installed anew.
+
+## Layout
+
+Kotlin and Jetpack Compose in `android/`.
+
+- `core/`: the client (OkHttp, certificate pinning), the state model, the answers of the server, the folder tree, the stream of the terminal, the keys and their sequences. A port of `ios/Sources/LinagerKit`; thresholds and rules must stay the same.
+- `data/`: the encrypted store, the bridge to the RDP library, the judgement of the system on certificates of web resources.
+- `ui/`: the screens. The palette in `ui/Theme.kt` repeats `ios/App/UI/Theme.swift`.
+- `rdp/`: a library in Rust over `ios/rdp`; `rdp/build.sh` builds it for arm64 and 32-bit ARM.
+
+Icons, texts, the Ubuntu font and the logo are not copied by hand: `python3 android/tools/gen.py` takes them from `docs/design/icons/icons.json` and the iOS catalogs. Texts only Android has are in `android/tools/strings.json`.
+
+The Ubuntu font is distributed under the Ubuntu Font Licence 1.0, its text is in the package (`assets/UFL.txt`).

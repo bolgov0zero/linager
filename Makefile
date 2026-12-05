@@ -7,7 +7,7 @@ LDFLAGS := -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PK
 # Architectures of the release binaries (GOARCH values); `make build ARCHES=amd64` builds one.
 ARCHES ?= amd64 arm64
 
-.PHONY: all build build-windows test lint clean ios-test ios-ipa
+.PHONY: all build build-windows test lint clean ios-test ios-ipa android-apk
 
 all: build
 
@@ -32,6 +32,10 @@ ios-test:
 
 ios-ipa:
 	ios/build-ipa.sh
+
+# The Android client (android/); the release builds it with the same script (.github/workflows/android-release.yml).
+android-apk:
+	android/build-apk.sh
 
 lint:
 	golangci-lint run

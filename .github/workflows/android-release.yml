@@ -1,0 +1,52 @@
+name: android-release
+# The Android application for the release, packed as linager-android.apk. There is no signing key of our own yet: the package is signed
+# with a debug key made on the runner, a new one for every build, so it does not install over the APK of an earlier release (the old one is
+# removed first). Called by the release workflow; can also be run by hand to try the build. A failure here stops the release: it is
+# published only with every build in it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, for example v1.14.0
+        default: v0.0.0-dev
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ inputs.version || 'v0.0.0-dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Tools
+        run: |
+          # the versions the project is built with (android/build-apk.sh); the licences are accepted on the runner already
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;28.2.13676358" >/dev/null
+          rustup toolchain install stable --profile minimal -t aarch64-linux-android -t armv7-linux-androideabi
+      - name: Tests and the APK
+        run: |
+          v="${VERSION#v}"
+          case "${v%%-*}" in [0-9]*.[0-9]*.[0-9]*) ;; *) v=0.0.1 ;; esac
+          # the NDK of the project, not the one the runner names in its environment
+          unset ANDROID_NDK_HOME
+          LINAGER_VERSION="$v" sh android/build-apk.sh
+          cp "android/dist/Linager-$v.apk" linager-android.apk
+      - name: Check the APK
+        run: |
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify linager-android.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging linager-android.apk | grep -E "^package|native-code"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: linager-android.apk

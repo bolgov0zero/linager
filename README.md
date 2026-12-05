@@ -192,6 +192,7 @@ Details and known limits: [docs/en/security.md](docs/en/security.md). To report 
 | Installation | [install](docs/en/install.md) | [установка](docs/ru/install.md) |
 | The application (macOS, Windows, Linux) | [app](docs/en/app.md) | [приложение](docs/ru/app.md) |
 | The iPhone application | [ios](docs/en/ios.md) | [iPhone](docs/ru/ios.md) |
+| The Android application | [android](docs/en/android.md) | [Android](docs/ru/android.md) |
 | Server access | [access](docs/en/access.md) | [доступ к серверу](docs/ru/access.md) |
 | Agent and application ports | [connection](docs/en/connection.md) | [подключение](docs/ru/connection.md) |
 | Devices | [devices](docs/en/devices.md) | [устройства](docs/ru/devices.md) |

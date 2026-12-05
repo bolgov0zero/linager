@@ -1,0 +1,74 @@
+{
+  "droid.trust.text": {
+    "en": "The server %s is not known yet. The application will remember this certificate. Compare the fingerprint with the two lines that the command linager server app-port prints on the server: \"Certificate fingerprint\" and \"Fingerprint for iPhone and iPad\". Which of the two the phone gets depends on its version of Android; it must be the same as one of them in full.",
+    "ru": "Сервер %s ещё не известен. Приложение запомнит этот сертификат. Сверьте отпечаток с двумя строками, которые печатает на сервере команда linager server app-port: «Certificate fingerprint» и «Fingerprint for iPhone and iPad». Какой из двух получит телефон, зависит от версии Android; он должен полностью совпасть с одним из них."
+  },
+  "droid.term.lost": {
+    "en": "The connection was lost. Android cuts the connections of an application that is in the background.",
+    "ru": "Связь прервалась. Android обрывает соединения приложения, когда оно в фоне."
+  },
+  "droid.sessions": {
+    "en": "Open connections: %d",
+    "ru": "Открытых подключений: %d"
+  },
+  "droid.sessions.channel": {
+    "en": "Open sessions",
+    "ru": "Открытые сеансы"
+  },
+  "droid.lock": {
+    "en": "Biometric lock",
+    "ru": "Блокировка по биометрии"
+  },
+  "droid.lock.noCode": {
+    "en": "Set a screen lock in the settings of the phone first.",
+    "ru": "Сначала включите блокировку экрана в настройках телефона."
+  },
+  "droid.localDenied": {
+    "en": "The server is in the local network, and access to it is not allowed: Settings of the phone, Apps, Linager, Permissions, Nearby devices.",
+    "ru": "Сервер в локальной сети, а доступ к ней не разрешён: настройки телефона, «Приложения», Linager, «Разрешения», «Устройства поблизости»."
+  },
+  "droid.files.save": {
+    "en": "Save to the phone",
+    "ru": "Сохранить на телефон"
+  },
+  "droid.files.saved": {
+    "en": "Saved to the phone",
+    "ru": "Сохранено на телефон"
+  },
+  "droid.files.noApp": {
+    "en": "No application on the phone opens this file",
+    "ru": "На телефоне нет приложения, которое откроет этот файл"
+  },
+  "droid.rdp.unavailable": {
+    "en": "The remote desktop is not built for the processor of this phone",
+    "ru": "Удалённый рабочий стол не собран для процессора этого телефона"
+  },
+  "keys.intro": {
+    "ru": "Ключи это ваш личный зашифрованный файл с логинами и паролями. Он остаётся там, где вы его храните (память телефона или облачный диск), а создаётся и правится в приложении Linager для компьютера.",
+    "en": "Keys are your own encrypted file of logins and passwords. It stays where you keep it (the storage of the phone or a cloud drive); it is made and edited in the Linager application for the desktop."
+  },
+  "keys.autolock.app": {
+    "ru": "Отдельно не блокируются: само приложение защищено блокировкой",
+    "en": "Not locked apart: the application itself is locked"
+  },
+  "keys.faceid.off": {
+    "ru": "Не открывать по биометрии",
+    "en": "Stop opening with biometrics"
+  },
+  "keys.faceid.remember": {
+    "ru": "Запомнить фразу за биометрией",
+    "en": "Keep the passphrase behind biometrics"
+  },
+  "keys.file.forget.text": {
+    "ru": "Телефон забудет, где лежит файл, и фразу за биометрией. Сам файл останется на месте.",
+    "en": "The phone forgets where the file is and the passphrase behind the biometrics. The file itself stays."
+  },
+  "keys.unlock.faceid": {
+    "ru": "Открыть по биометрии",
+    "en": "Open with biometrics"
+  },
+  "keys.faceid.failed": {
+    "ru": "Не получилось запомнить фразу за биометрией",
+    "en": "The passphrase could not be kept behind the biometrics"
+  }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "linager-rdp-jni"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The RDP core of Linager (ios/rdp) behind the interface Android calls"
+
+[lib]
+name = "linager_rdp_jni"
+crate-type = ["cdylib"]
+
+# The core is the one of the iPhone application: its protocol is not written twice. Cargo.lock starts as a copy of ios/rdp/Cargo.lock, so
+# that both applications are built from the same versions.
+[dependencies]
+linager-rdp = { path = "../../ios/rdp" }
+jni = "0.21"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

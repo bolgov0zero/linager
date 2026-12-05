@@ -14,9 +14,11 @@ const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem
     { text: t.connection, link: `${p}/connection` },
     { text: t.app, link: `${p}/app` },
     { text: t.ios, link: `${p}/ios` },
+    { text: t.android, link: `${p}/android` },
     { text: t.modules, link: `${p}/modules` },
     { text: t.menu, link: `${p}/menu` },
     { text: t.console, link: `${p}/console` },
+    { text: t.quicksupport, link: `${p}/quicksupport` },
     { text: t.web, link: `${p}/web` },
     { text: t.keys, link: `${p}/keys` },
     { text: t.windows, link: `${p}/windows` },
@@ -28,7 +30,7 @@ const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem
   { text: t.ref, items: [{ text: t.architecture, link: `${p}/architecture` }] },
 ];
 
-const docsMatch = (p: string) => `^${p}/(introduction|install|access|devices|connection|app|ios|modules|menu|console|web|keys|windows|updates|security|architecture)`;
+const docsMatch = (p: string) => `^${p}/(introduction|install|access|devices|connection|app|ios|android|modules|menu|console|quicksupport|web|keys|windows|updates|security|architecture)`;
 
 export default defineConfig({
   srcDir: 'content',
@@ -57,7 +59,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('', {
           start: 'Getting started', guides: 'Guides', ops: 'Operations', ref: 'Reference',
-          introduction: 'Introduction', install: 'Installation', access: 'Server access', devices: 'Devices', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application',
+          introduction: 'Introduction', install: 'Installation', access: 'Server access', devices: 'Devices', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application', android: 'The Android application', quicksupport: 'Quick Support',
           modules: 'Agent modules', menu: 'Terminal menu', console: 'The Console view', web: 'Web resources', keys: 'Keys', windows: 'Windows agent', updates: 'Updates and backups', security: 'Security', architecture: 'Architecture',
         }),
         outline: { label: 'On this page', level: [2, 3] },
@@ -78,7 +80,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('/ru', {
           start: 'Начало работы', guides: 'Руководства', ops: 'Эксплуатация', ref: 'Справочник',
-          introduction: 'Введение', install: 'Установка', access: 'Доступ к серверу', devices: 'Устройства', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS',
+          introduction: 'Введение', install: 'Установка', access: 'Доступ к серверу', devices: 'Устройства', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS', android: 'Приложение для Android', quicksupport: 'Quick Support',
           modules: 'Модули агента', menu: 'Меню в терминале', console: 'Вид «Консоль»', web: 'Веб-ресурсы', keys: 'Ключи', windows: 'Агент для Windows', updates: 'Обновления и бэкапы', security: 'Безопасность', architecture: 'Архитектура',
         }),
         outline: { label: 'На этой странице', level: [2, 3] },

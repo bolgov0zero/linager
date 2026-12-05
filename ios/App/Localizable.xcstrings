@@ -16559,6 +16559,23 @@
         }
       }
     },
+    "srv.edit.wrap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrap lines"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перенос строк"
+          }
+        }
+      }
+    },
     "srv.ev.failed": {
       "extractionState": "manual",
       "localizations": {

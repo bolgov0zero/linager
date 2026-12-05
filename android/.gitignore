@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+dist/
+
+# the RDP library is built by rdp/build.sh
+app/src/main/jniLibs/

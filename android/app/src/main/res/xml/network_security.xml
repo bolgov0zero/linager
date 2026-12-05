@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything goes over TLS. The one exception: a web resource is shown from a port of the phone itself (core/WebProxy.kt), whose bytes leave
+     the phone only inside the connection to the server. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -192,6 +192,7 @@ flowchart LR
 | Установка | [установка](docs/ru/install.md) | [install](docs/en/install.md) |
 | Приложение (macOS, Windows, Linux) | [приложение](docs/ru/app.md) | [app](docs/en/app.md) |
 | Приложение для iPhone | [iPhone](docs/ru/ios.md) | [ios](docs/en/ios.md) |
+| Приложение для Android | [Android](docs/ru/android.md) | [android](docs/en/android.md) |
 | Доступ к серверу | [доступ к серверу](docs/ru/access.md) | [access](docs/en/access.md) |
 | Порты агентов и приложения | [подключение](docs/ru/connection.md) | [connection](docs/en/connection.md) |
 | Устройства | [устройства](docs/ru/devices.md) | [devices](docs/en/devices.md) |

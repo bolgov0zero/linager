@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { localCrumbs } from './path-crumbs.ts';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -13,13 +14,30 @@ test('the file manager has a second panel: the disk of this computer or another 
   for (const f of ['./FilesTab.svelte', '../win/FilesWindow.svelte']) assert.match(read(f), /<FilesDual /, f);
   const view = read('./FilesView.svelte');
   assert.match(view, /draggable=\{dual\?\.peerReady \? 'true' : undefined\}/, 'rows are dragged only when there is a place to drag to');
-  assert.match(view, /label: t\('files\.menu\.transfer'\)/);
-  assert.match(view, /if \(p\.side === 'peer'\) ondropped\?\.\(p\)/);
+  assert.match(view, /if \(p\.side !== side\) ondropped\?\.\(p\)/);
   assert.match(view, /\|\| e\.dataTransfer\?\.files|sendFiles\(\[\.\.\.\(e\.dataTransfer\?\.files \?\? \[\]\)\]\)/, 'files of the system still go up');
   const pane = read('./FilesPane2.svelte');
   assert.match(pane, /native\.fsList\(p\)/);
-  assert.match(pane, /serverApi2\.files\(serverId, p\)/);
   assert.match(pane, /if \(p\.side === 'main'\) ondropped\(p\)/);
+});
+
+test('a server in the left panel has the view of the right one: the same buttons, menu and path line', () => {
+  const pane = read('./FilesPane2.svelte');
+  assert.match(pane, /\{#key serverId\}\s*<FilesView [\s\S]*side="peer" lead=\{choice\}/);
+  assert.match(pane, /dual=\{\{ on: true, peerReady: ready \}\}/, 'no button of the second panel here: there is no toggle');
+  const view = read('./FilesView.svelte');
+  assert.match(view, /\{#if dual\?\.toggle\}/);
+  assert.match(view, /const split = \$derived\(!!lead \|\| !!dual\?\.on\)/, 'with two panels both are headed alike');
+  assert.match(view, /\{#if split\}<div class="fm-note pe-path">\{@render way\(\)\}/);
+  assert.match(view, /side === 'main' \? 'files\.menu\.transfer' : 'files\.menu\.transferBack'/, 'the menu names the panel the files go to');
+  assert.equal((view.match(/onchange\?\.\(\)/g) ?? []).length, 6, 'new, rename, delete, paste, upload, properties');
+});
+
+test('the path line of the disk of this computer', () => {
+  assert.deepEqual(localCrumbs('/', '/'), [{ name: '/', path: '/' }]);
+  assert.deepEqual(localCrumbs('/Users/anna', '/'), [{ name: '/', path: '/' }, { name: 'Users', path: '/Users' }, { name: 'anna', path: '/Users/anna' }]);
+  assert.deepEqual(localCrumbs('C:\\Users\\anna', '\\'), [{ name: 'C:', path: 'C:\\' }, { name: 'Users', path: 'C:\\Users' }, { name: 'anna', path: 'C:\\Users\\anna' }]);
+  assert.match(read('./FilesPane2.svelte'), /localCrumbs\(path, sep\)/);
 });
 
 test('a transfer is a job of the application: started with the token of the sign-in, watched by polling, a name that is there is asked about', () => {
