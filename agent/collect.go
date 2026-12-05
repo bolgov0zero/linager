@@ -215,6 +215,10 @@ type linuxCollector struct {
 	prevNet   map[string]netCounters
 	prevTime  time.Time
 
+	lxc          bool          // CPU comes from the cgroup of the container
+	prevCgroup   time.Duration // CPU time of the container at prevCgroupAt
+	prevCgroupAt time.Time
+
 	slow struct { // values refreshed outside the 5 s loop
 		sync.Mutex
 		failed   int
@@ -227,7 +231,7 @@ type linuxCollector struct {
 // NewCollector returns the /proc-based collector and starts background refreshers
 // for the slow-changing values (failed services, apt updates).
 func NewCollector(ctx context.Context) Collector {
-	c := &linuxCollector{}
+	c := &linuxCollector{lxc: inLXC()}
 	c.slow.updates = -1
 	go c.refreshSlow(ctx)
 	return c
@@ -335,11 +339,25 @@ func (c *linuxCollector) Collect(now time.Time) protocol.Sample {
 	defer c.mu.Unlock()
 	s := protocol.Sample{TS: now.Unix(), Updates: -1}
 
-	if busy, total, ok := parseCPU(read("/proc/stat")); ok {
+	stat := read("/proc/stat")
+	if busy, total, ok := parseCPU(stat); ok {
 		if c.prevTotal > 0 && total > c.prevTotal {
 			s.CPU = float64(busy-c.prevBusy) / float64(total-c.prevTotal) * 100
 		}
 		c.prevBusy, c.prevTotal = busy, total
+	}
+	if c.lxc {
+		if used, ok := cgroupCPUUsage(read); ok {
+			s.CPU = 0 // never the host's figure, not even on the first reading
+			if !c.prevCgroupAt.IsZero() {
+				cores := countCPUs(stat)
+				if cores == 0 {
+					cores = runtime.NumCPU()
+				}
+				s.CPU = containerCPUPct(c.prevCgroup, used, now.Sub(c.prevCgroupAt), cores)
+			}
+			c.prevCgroup, c.prevCgroupAt = used, now
+		}
 	}
 
 	m := parseMeminfo(read("/proc/meminfo"))
@@ -379,6 +397,11 @@ func (c *linuxCollector) Collect(now time.Time) protocol.Sample {
 		}
 		if _, tot, ok := strings.Cut(f[3], "/"); ok {
 			s.Procs, _ = strconv.Atoi(tot)
+		}
+	}
+	if c.lxc {
+		if own := countThreads(); isHostLoadavg(s.Procs, own) {
+			s.HostLoad, s.Procs = true, own
 		}
 	}
 	if f := strings.Fields(read("/proc/uptime")); len(f) >= 1 {

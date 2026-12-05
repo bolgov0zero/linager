@@ -2827,6 +2827,7 @@
   "srv.ov.net": "Network · in",
   "srv.ov.netOut": "↑ out {rate}",
   "srv.ov.load": "load average: {values}",
+  "srv.ov.hostLoad": "host load average: {values}",
   "srv.ov.memTotal": "total {total} · swap {swap}",
   "srv.ov.disks": "Disks",
   "srv.ov.noDisks": "No disk data",

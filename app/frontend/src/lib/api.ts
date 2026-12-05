@@ -48,6 +48,8 @@ export interface Sample {
   swap_used?: number;
   swap_total?: number;
   load?: [number, number, number];
+  /** An LXC container: `load` is the load average of its host. */
+  host_load?: boolean;
   boot_time?: number;
   security_updates?: number;
   disks?: Disk[];

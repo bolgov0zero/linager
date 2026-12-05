@@ -179,7 +179,7 @@ struct OverviewSection: View {
         if let v = detail?.agentVersion, !v.isEmpty { FactRow("srv.agent", v) }
         if let f = model.folders.first(where: { $0.id == card.folderId }) { FactRow("srv.folder", f.name) }
         if let s = sample, card.online {
-            if s.load.count >= 3 { FactRow("srv.loadAvg", String(format: "%.2f · %.2f · %.2f", s.load[0], s.load[1], s.load[2])) }
+            if s.load.count >= 3 { FactRow(s.hostLoad ? "srv.loadAvgHost" : "srv.loadAvg", String(format: "%.2f · %.2f · %.2f", s.load[0], s.load[1], s.load[2])) }
             if s.procs > 0 { FactRow("srv.procs", "\(s.procs)") }
             if s.swapTotal > 0 { FactRow("srv.swap", "\(Fmt.bytes(s.swapUsed)) / \(Fmt.bytes(s.swapTotal))") }
         }

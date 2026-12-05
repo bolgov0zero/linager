@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.2
+
+- Fix (agent): **an LXC container (Proxmox) showed the CPU load of its host.** CPU is now read from the cgroup of the container, 100% being all its cores (update the agents). A `cpulimit` lower than the number of cores cannot be seen from inside.
+- Change (agent, server, desktop and iPhone applications): in an LXC container whose load average is the host's, the Overview says so ("host load average"); the number of processes is counted in the container. The server and the applications have to be updated for the mark.
+- Not checked live yet: a real LXC container on Proxmox.
+
 ## 1.13.1
 
 - New (server, desktop application): **Settings → Metrics**: how long the rolled-up metrics are kept (every layer from 1 minute to 1 hour, with the sets Compact, Standard and Maximum), what they take and will take, the free space of the database disk, what the charts will show. A shorter retention asks for a confirmation and applies without a restart. Chart periods no layer covers are hidden; a period whose usual layer is gone is read from a coarser one.

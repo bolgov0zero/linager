@@ -37,7 +37,7 @@
 <div class="mcs">
   <div class="mc lv-{off ? 'ok' : meter(sm!.cpu)}">
     <div class="mc-h">CPU</div><div class="mc-v">{off ? '—' : Math.round(sm!.cpu)}{#if !off}<small>%</small>{/if}</div>
-    <div class="mc-s">{#if sm?.load}load average: {sm.load.map((x) => x.toFixed(2)).join(' · ')}{/if}</div>
+    <div class="mc-s">{#if sm?.load}{t(sm.host_load ? 'srv.ov.hostLoad' : 'srv.ov.load', { values: sm.load.map((x) => x.toFixed(2)).join(' · ') })}{/if}</div>
     {#if cpu.line}<svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><path class="sa" d={cpu.area} /><path class="sl" d={cpu.line} vector-effect="non-scaling-stroke" /></svg>{/if}
   </div>
   <div class="mc lv-{off ? 'ok' : meter(sm!.mem_pct)}">

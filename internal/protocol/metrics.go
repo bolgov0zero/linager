@@ -41,6 +41,7 @@ type Sample struct {
 	RxBps           float64    `json:"rx_bps"`
 	TxBps           float64    `json:"tx_bps"`
 	Load            [3]float64 `json:"load"`
+	HostLoad        bool       `json:"host_load,omitempty"` // an LXC container: Load is the load average of its host
 	Uptime          int64      `json:"uptime"`
 	BootTime        int64      `json:"boot_time"`
 	FailedServices  int        `json:"failed_services"`

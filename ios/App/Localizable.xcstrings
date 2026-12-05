@@ -19279,6 +19279,23 @@
         }
       }
     },
+    "srv.loadAvgHost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host load"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нагрузка хоста"
+          }
+        }
+      }
+    },
     "srv.log.closed": {
       "extractionState": "manual",
       "localizations": {

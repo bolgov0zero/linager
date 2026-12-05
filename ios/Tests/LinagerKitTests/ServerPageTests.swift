@@ -11,6 +11,9 @@ struct ServerPageModelTests {
         #expect(full.name == "web" && full.online)
         #expect(full.sample?.cpu == 41.5 && full.sample?.load == [1, 2, 3] && full.sample?.disks.first?.mount == "/")
         #expect(full.system?.cpuCores == 4 && full.modules == ["files"])
+        #expect(full.sample?.hostLoad == false)
+        let lxc = try JSONDecoder().decode(ServerDetail.self, from: Data(#"{"id":"c","sample":{"load":[1,2,3],"host_load":true}}"#.utf8))
+        #expect(lxc.sample?.hostLoad == true)
         // a bare answer: nothing is required but the id
         let bare = try JSONDecoder().decode(ServerDetail.self, from: Data(#"{"id":"b"}"#.utf8))
         #expect(bare.name == "b" && !bare.online && bare.sample == nil && bare.spark.isEmpty && bare.tags.isEmpty)

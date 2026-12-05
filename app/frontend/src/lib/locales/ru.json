@@ -2828,6 +2828,7 @@
   "srv.ov.net": "Сеть · приём",
   "srv.ov.netOut": "↑ отдача {rate}",
   "srv.ov.load": "load average: {values}",
+  "srv.ov.hostLoad": "load average хоста: {values}",
   "srv.ov.memTotal": "всего {total} · swap {swap}",
   "srv.ov.disks": "Диски",
   "srv.ov.noDisks": "Данных о дисках нет",

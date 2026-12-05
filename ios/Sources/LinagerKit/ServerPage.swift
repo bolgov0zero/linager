@@ -79,6 +79,8 @@ public struct SampleDetail: Decodable, Hashable, Sendable {
     public var rxBps: Double
     public var txBps: Double
     public var load: [Double]
+    /// An LXC container: `load` is the load average of its host.
+    public var hostLoad: Bool
     public var uptime: Int64
     public var procs: Int
     public var failedServices: Int
@@ -101,6 +103,7 @@ public struct SampleDetail: Decodable, Hashable, Sendable {
         case rebootRequired = "reboot_required"
         case securityUpdates = "security_updates"
         case imageUpdates = "image_updates"
+        case hostLoad = "host_load"
     }
 
     public init(from decoder: Decoder) throws {
@@ -116,6 +119,7 @@ public struct SampleDetail: Decodable, Hashable, Sendable {
         rxBps = try c.decodeIfPresent(Double.self, forKey: .rxBps) ?? 0
         txBps = try c.decodeIfPresent(Double.self, forKey: .txBps) ?? 0
         load = try c.decodeIfPresent([Double].self, forKey: .load) ?? []
+        hostLoad = try c.decodeIfPresent(Bool.self, forKey: .hostLoad) ?? false
         uptime = try c.decodeIfPresent(Int64.self, forKey: .uptime) ?? 0
         procs = try c.decodeIfPresent(Int.self, forKey: .procs) ?? 0
         failedServices = try c.decodeIfPresent(Int.self, forKey: .failedServices) ?? 0
