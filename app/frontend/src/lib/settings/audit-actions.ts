@@ -17,7 +17,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'stream.open', 'stream.close',
   'desktop.open', 'desktop.close', 'desktop.files', 'desktop.enable', 'desktop.disable',
   'assistant.open', 'assistant.close', 'assistant.settings', 'assistant.operators', 'assistant.sas', 'connection.limits',
-  'metrics.export',
+  'metrics.export', 'metrics.retention', 'metrics.guard.drop', 'metrics.guard.pause', 'metrics.guard.resume',
   'dashboard.add', 'dashboard.remove', 'dashboard.reorder',
   'group.create', 'group.rename', 'group.delete', 'group.assign', 'group.move',
   'access.update', 'access.retention', 'access.reset',

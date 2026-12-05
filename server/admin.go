@@ -48,6 +48,7 @@ type Admin struct {
 	Access  *AccessGuard
 	Conn    *Connection // the ports (nil in tests that do not start the listeners)
 	SSH     *SSHInstaller
+	Disk    DiskProbe // the disk of the database (nil when it cannot be measured, and in tests)
 	sshL    *ipLimiter
 
 	loginL *ipLimiter
@@ -186,6 +187,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/updates/server", "admin", a.updatesServer)
 	a.route(mux, "POST /api/updates/agents", "admin", a.updatesAgents)
 	a.route(mux, "GET /api/audit", "admin", a.auditList)
+	a.route(mux, "GET /api/metrics/settings", "admin", a.metricsSettingsGet)
+	a.route(mux, "PUT /api/metrics/settings", "admin", a.metricsSettingsPut)
 	a.route(mux, "GET /api/connection", "admin", a.connGet)
 	a.route(mux, "PUT /api/connection", "admin", a.connPut)
 	a.route(mux, "POST /api/connection/close-old", "admin", a.connCloseOld)

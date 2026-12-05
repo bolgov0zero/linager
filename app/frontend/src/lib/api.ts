@@ -171,6 +171,19 @@ export interface ConnMove { from: number; to: number; moved: number; total: numb
 /** Terminals and remote desktops of one computer, operators of one session in the Assistant; max is the most of each. */
 export interface ConnectionLimits { terminal: number; desktop: number; assistant: number; max: number }
 
+/** Settings, Metrics: how long the rolled-up metrics are kept (days) and the disk guard. */
+export interface MetricsValues { m1: number; m5: number; m15: number; h1: number; warn_pct: number; drop_oldest: boolean }
+export interface MetricsLimit { min: number; max: number }
+export interface MetricsTier { id: string; bytes: number; bytes_per_day: number; partition_days: number }
+export interface MetricsState extends MetricsValues {
+  limits: Record<string, MetricsLimit>;
+  servers: number;
+  tiers: MetricsTier[];
+  /** Null when the server cannot measure the disk of the database. */
+  disk: { total: number; avail: number } | null;
+  guard: { last: { at: number; bytes: number; dropped: { tier: string; until: number }[] } | null; paused_since: number };
+}
+
 export interface ConnectionState {
   agent_port: number;
   /** 0: the application listener is off. */
@@ -475,6 +488,8 @@ export const api = {
   /** An administrator: how many connections of each kind may be open at once (Settings, Connection). */
   connectionLimits: () => request<ConnectionLimits>('GET', 'api/connection/limits'),
   setConnectionLimits: (l: Omit<ConnectionLimits, 'max'>) => request<ConnectionLimits>('PUT', 'api/connection/limits', l),
+  metricsSettings: () => request<MetricsState>('GET', 'api/metrics/settings'),
+  setMetricsSettings: (v: MetricsValues & { confirm: boolean }) => request<MetricsState>('PUT', 'api/metrics/settings', v),
   audit: (params: { before?: number; limit?: number; action?: string; actor?: string; result?: string; q?: string } = {}) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '' && v !== 0) q.set(k, String(v));
@@ -582,6 +597,8 @@ export interface History {
   points: HistoryPoint[];
   stats: Record<MetricKey, MetricStats>;
   events: HistoryEvent[];
+  /** The periods the kept data can fill and the interval of their points (absent on an older server). */
+  periods?: { id: Period; step: number }[];
 }
 
 export interface ServiceUnit {

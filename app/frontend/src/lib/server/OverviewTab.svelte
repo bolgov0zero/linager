@@ -52,9 +52,11 @@
   </div>
   <div class="mc disks">
     <div class="mc-h">{t('sp.disks')}</div>
-    {#each (sm?.disks ?? []).slice(0, 2) as d (d.mount)}
-      <div class="dk"><div><span class="mono">{d.mount}</span><b class="mono">{Math.round(d.pct)}%</b></div><span class="bar lv-{meter(d.pct)}"><i style="width:{Math.min(100, d.pct)}%"></i></span><small>{fmtBytes(d.used)} / {fmtBytes(d.total)}</small></div>
-    {/each}
+    <div class="dk-list">
+      {#each sm?.disks ?? [] as d (d.mount)}
+        <div class="dk"><div><span class="mono">{d.mount}</span><b class="mono">{Math.round(d.pct)}%</b></div><span class="bar lv-{meter(d.pct)}"><i style="width:{Math.min(100, d.pct)}%"></i></span><small>{fmtBytes(d.used)} / {fmtBytes(d.total)}</small></div>
+      {/each}
+    </div>
   </div>
 </div>
 

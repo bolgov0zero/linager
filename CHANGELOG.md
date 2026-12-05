@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.1
+
+- New (server, desktop application): **Settings → Metrics**: how long the rolled-up metrics are kept (every layer from 1 minute to 1 hour, with the sets Compact, Standard and Maximum), what they take and will take, the free space of the database disk, what the charts will show. A shorter retention asks for a confirmation and applies without a restart. Chart periods no layer covers are hidden; a period whose usual layer is gone is read from a coarser one.
+- New (server): **disk guard**. Below 5% free the oldest metrics are deleted (detailed ones first, never within the shortest retention) and the new ones keep being written; writing pauses only when nothing is left to delete and the disk is nearly full. It is **on by default**: a server whose disk is already almost full loses old metrics right after the update.
+- Fix (agent): **more file systems are listed**: `/boot/efi` and other vfat, NTFS/exFAT through FUSE, NFS, CIFS, mergerfs, sshfs and others. Network shares do not count into the disk percentage of a server, and a hung one can no longer stop the metrics (update the agents).
+- Fix (desktop and iPhone applications): the Overview of a server lists all its disks (it showed two, one on the iPhone).
+- Fix (iPhone application): **the swipe back** shows where it goes to and takes the page all the way off, without the bounce.
+- Change (iPhone application): the compact menu opens at once; the whole one has to be pulled to 90% with clicks that grow. The Settings have a compact menu too.
+- Change (iPhone application): the way of connecting and "Show" stand above the sections; the Favorites of the Console show statistics instead of the tree of folders.
+- Not checked live yet: a real server with its disk, real agents with the added file systems, the iPhone (the gestures and the haptics).
+
 ## 1.13.0
 
 - Change (server): **three pools of database connections** instead of one: the interface, the agents and the maintenance no longer take each other's connections. Commits of what the agents send do not wait for the disk (`synchronous_commit=off` on their pool). `pool_max_conns` in the DSN no longer changes the size. A pool that ran short is written to the log.

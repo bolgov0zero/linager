@@ -98,19 +98,63 @@ type MetricStats struct {
 	Max float64 `json:"max"`
 }
 
-// HistoryQuery reads bars from a tier. bin is the bar width.
-func (s *Store) HistoryQuery(ctx context.Context, serverID string, tr Tier, from, to time.Time, bin time.Duration) ([]HistoryPoint, map[string]MetricStats, error) {
+// Segment is a stretch of time that is read from one tier.
+type Segment struct {
+	Tier     Tier
+	From, To time.Time
+}
+
+// HasData reports whether a tier holds something of a server in [from, to).
+func (s *Store) HasData(ctx context.Context, serverID string, tr Tier, from, to time.Time) (bool, error) {
+	var ok bool
+	err := s.Pool.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS(SELECT 1 FROM %s WHERE server_id=$1 AND ts >= $2 AND ts < $3)`, tr.Table), serverID, from, to).Scan(&ok)
+	return ok, err
+}
+
+// historySource is the rows of the segments as one table with the columns of the rolled-up tiers. The times are numbers
+// the server made itself, so they are written into the text.
+func historySource(segs []Segment) string {
+	var parts []string
+	for i, g := range segs {
+		var cols []string
+		for _, m := range metricNames {
+			if g.Tier.Name == "raw" {
+				cols = append(cols, fmt.Sprintf("%[1]s AS %[1]s_avg, %[1]s AS %[1]s_min, %[1]s AS %[1]s_max, %[1]s AS %[1]s_p95", m))
+			} else {
+				cols = append(cols, fmt.Sprintf("%[1]s_avg, %[1]s_min, %[1]s_max, %[1]s_p95", m))
+			}
+		}
+		samples := "samples"
+		if g.Tier.Name == "raw" {
+			samples = "1"
+		}
+		// the newest segment (the first) takes its end too
+		end := "<"
+		if i == 0 {
+			end = "<="
+		}
+		parts = append(parts, fmt.Sprintf(`SELECT server_id, ts, %s AS samples, %s FROM %s WHERE server_id=$1 AND ts >= to_timestamp(%f) AND ts %s to_timestamp(%f)`,
+			samples, strings.Join(cols, ", "), g.Tier.Table, float64(g.From.UnixMicro())/1e6, end, float64(g.To.UnixMicro())/1e6))
+	}
+	return "(" + strings.Join(parts, " UNION ALL ") + ") src"
+}
+
+// HistoryQuery reads bars from the segments, the newest first. bin is the bar width.
+func (s *Store) HistoryQuery(ctx context.Context, serverID string, segs []Segment, bin time.Duration) ([]HistoryPoint, map[string]MetricStats, error) {
+	src := historySource(segs)
+	// across tiers a coarse row stands for more samples than a fine one
+	avg := func(m string) string {
+		if len(segs) > 1 {
+			return fmt.Sprintf("sum(%s_avg::float8 * samples) / nullif(sum(samples),0)", m)
+		}
+		return fmt.Sprintf("avg(%s_avg)", m)
+	}
 	var sel []string
 	for _, m := range metricNames {
-		if tr.Name == "raw" {
-			sel = append(sel, fmt.Sprintf("avg(%[1]s), max(%[1]s)", m))
-		} else {
-			sel = append(sel, fmt.Sprintf("avg(%[1]s_avg), max(%[1]s_max)", m))
-		}
+		sel = append(sel, fmt.Sprintf("coalesce(%s,0), max(%s_max)", avg(m), m))
 	}
-	q := fmt.Sprintf(`SELECT extract(epoch FROM %s)::bigint AS b, %s FROM %s WHERE server_id=$1 AND ts >= $2 AND ts <= $3 GROUP BY b ORDER BY b`,
-		binExprAs(bin), strings.Join(sel, ", "), tr.Table)
-	rows, err := s.Pool.Query(ctx, q, serverID, from, to)
+	q := fmt.Sprintf(`SELECT extract(epoch FROM %s)::bigint AS b, %s FROM %s GROUP BY b ORDER BY b`, binExpr(bin), strings.Join(sel, ", "), src)
+	rows, err := s.Pool.Query(ctx, q, serverID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -129,21 +173,14 @@ func (s *Store) HistoryQuery(ctx context.Context, serverID string, tr Tier, from
 	stats := map[string]MetricStats{}
 	for _, m := range metricNames {
 		var st MetricStats
-		var q2 string
-		if tr.Name == "raw" {
-			q2 = fmt.Sprintf(`SELECT coalesce(min(%[1]s),0), coalesce(avg(%[1]s),0), coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY %[1]s),0), coalesce(max(%[1]s),0) FROM %[2]s WHERE server_id=$1 AND ts >= $2 AND ts <= $3`, m, tr.Table)
-		} else {
-			q2 = fmt.Sprintf(`SELECT coalesce(min(%[1]s_min),0), coalesce(avg(%[1]s_avg),0), coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY %[1]s_p95),0), coalesce(max(%[1]s_max),0) FROM %[2]s WHERE server_id=$1 AND ts >= $2 AND ts <= $3`, m, tr.Table)
-		}
-		if err := s.Pool.QueryRow(ctx, q2, serverID, from, to).Scan(&st.Min, &st.Avg, &st.P95, &st.Max); err != nil {
+		q2 := fmt.Sprintf(`SELECT coalesce(min(%[1]s_min),0), coalesce(%[2]s,0), coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY %[1]s_p95),0), coalesce(max(%[1]s_max),0) FROM %[3]s`, m, avg(m), src)
+		if err := s.Pool.QueryRow(ctx, q2, serverID).Scan(&st.Min, &st.Avg, &st.P95, &st.Max); err != nil {
 			return nil, nil, err
 		}
 		stats[m] = st
 	}
 	return pts, stats, nil
 }
-
-func binExprAs(step time.Duration) string { return binExpr(step) }
 
 // Event is a notable moment on a server's timeline.
 type Event struct {

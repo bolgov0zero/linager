@@ -113,8 +113,8 @@ func listFilesystems() []fsInfo {
 	b, _ := os.ReadFile("/proc/mounts")
 	var out []fsInfo
 	for _, mt := range parseMounts(string(b)) {
-		var st unix.Statfs_t
-		if unix.Statfs(mt.point, &st) != nil || st.Blocks == 0 {
+		st, ok := statfs.stat(mt.point)
+		if !ok || st.Blocks == 0 {
 			continue
 		}
 		bs := uint64(st.Bsize) //nolint:gosec // block size is positive

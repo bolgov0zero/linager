@@ -7,6 +7,7 @@ import (
 	"math"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bolgov0zero/linager/internal/protocol"
@@ -41,7 +42,13 @@ type Metrics struct {
 
 	mu     sync.Mutex
 	states map[string]*serverState
+
+	// paused: the disk is full, nothing is added to the history (the live values still go to the screens).
+	paused atomic.Bool
 }
+
+// Pause stops or resumes the writing of the history.
+func (m *Metrics) Pause(on bool) { m.paused.Store(on) }
 
 // NewMetrics creates the ingest service.
 func NewMetrics(db *store.Store, live *Live, log *slog.Logger) *Metrics {
@@ -186,7 +193,7 @@ func (m *Metrics) Ingest(ctx context.Context, serverID string, b *protocol.Metri
 	}
 	sort.Slice(samples, func(i, j int) bool { return samples[i].TS < samples[j].TS })
 
-	if len(samples) > 0 {
+	if len(samples) > 0 && !m.paused.Load() {
 		raw := make([]store.RawPoint, 0, len(samples))
 		for _, s := range samples {
 			raw = append(raw, store.RawPoint{TS: time.Unix(s.TS, 0), CPU: float32(s.CPU), Mem: float32(s.MemPct), Disk: float32(s.DiskPct),

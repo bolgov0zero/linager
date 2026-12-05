@@ -3,7 +3,12 @@
 package agent
 
 import (
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/bolgov0zero/linager/internal/protocol"
 )
@@ -34,10 +39,40 @@ func TestParseNetDev(t *testing.T) {
 }
 
 func TestParseMounts(t *testing.T) {
-	in := "/dev/vda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/vda1 /var/lib/docker/x ext4 rw 0 0\n/dev/sdb1 /data xfs rw 0 0\ntmpfs /run tmpfs rw 0 0\noverlay /merged overlay rw 0 0\n"
-	m := parseMounts(in)
-	if len(m) != 2 || m[0].point != "/" || m[1].point != "/data" {
-		t.Fatalf("%+v", m)
+	in := "/dev/vda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/vda1 /var/lib/docker/x ext4 rw 0 0\n/dev/sdb1 /data xfs rw 0 0\ntmpfs /run tmpfs rw 0 0\noverlay /merged overlay rw 0 0\n" +
+		"/dev/vda2 /boot/efi vfat rw 0 0\n/dev/sdc1 /mnt/usb fuseblk rw 0 0\nnas:/export /mnt/nas nfs4 rw 0 0\n//nas/share /mnt/share cifs rw 0 0\n/dev/loop0 /snap/x squashfs ro 0 0\n/dev/sr0 /media/cd iso9660 ro 0 0\n"
+	var got []string
+	for _, m := range parseMounts(in) {
+		got = append(got, m.point)
+	}
+	if want := "/ /data /boot/efi /mnt/usb /mnt/nas /mnt/share"; strings.Join(got, " ") != want {
+		t.Fatalf("got %q, want %q", strings.Join(got, " "), want)
+	}
+}
+
+// A share whose server went away must not stop the collector, and the call that hangs is not repeated.
+func TestStatfsHang(t *testing.T) {
+	release := make(chan struct{})
+	var calls atomic.Int32
+	p := &statProber{calls: map[string]*statCall{}, wait: 20 * time.Millisecond, call: func(path string, st *unix.Statfs_t) error {
+		if path == "/hung" {
+			calls.Add(1)
+			<-release
+		}
+		st.Blocks = 1
+		return nil
+	}}
+	for range 3 {
+		if _, ok := p.stat("/hung"); ok {
+			t.Fatal("a hung call must be reported as unknown")
+		}
+	}
+	if st, ok := p.stat("/"); !ok || st.Blocks != 1 {
+		t.Fatal("other file systems are still read")
+	}
+	close(release)
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("the hung call was started %d times", n)
 	}
 }
 

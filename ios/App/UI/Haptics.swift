@@ -7,12 +7,28 @@ enum Haptics {
     private static let selection = UISelectionFeedbackGenerator()
     private static let light = UIImpactFeedbackGenerator(style: .light)
     private static let soft = UIImpactFeedbackGenerator(style: .soft)
+    private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
+    private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
 
     /// A swipe or a touch is about to begin: the motor is woken.
     static func prepare() {
         selection.prepare()
         light.prepare()
         soft.prepare()
+        rigid.prepare()
+        heavy.prepare()
+    }
+
+    /// One click of the pull of a menu towards its whole: the stronger, the nearer.
+    static func tension(_ strength: Double) {
+        rigid.impactOccurred(intensity: strength)
+        rigid.prepare()
+    }
+
+    /// The pull has won: the menu gives in.
+    static func breakthrough() {
+        heavy.impactOccurred(intensity: 1)
+        heavy.prepare()
     }
 
     /// A switch has changed: the mode, the section, the filter, the theme, the language, a choice among chips.

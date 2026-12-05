@@ -12,12 +12,12 @@ struct Shell: View {
     var body: some View {
         @Bindable var shell = shell
         @Bindable var connections = shell.connections
-        // on the page of a server the menu has a rail of icons, and one more swipe slides its sections away and uncovers the menu of the
-        // application that lies under them
+        // on the page of a server and in the Settings the menu has a rail of icons; on the page of a server one more swipe slides its sections
+        // away and uncovers the menu of the application that lies under them
         Drawer(open: $shell.menuOpen, compact: $shell.menuCompact, swipe: !selection.on && !connections.dockOpen,
-               rail: shell.pageID == nil ? nil : ShellModel.menuRail,
+               rail: shell.hasRail ? ShellModel.menuRail : nil,
                deeper: shell.pageID == nil ? nil : DrawerDeeper(move: { shell.serverSlide = $0 }, end: { shell.leaveServerMenu($0) }),
-               back: shell.back, onWhole: { shell.menuBloom += 1 }) {
+               back: shell.back == nil ? nil : { shell.backNow() }, onWhole: { shell.menuBloom += 1 }) {
             ShellMenu()
         } main: {
             // the dock of the minimized connections lies on the main block (the menu slides it aside with everything else)
@@ -69,17 +69,22 @@ struct ShellMain: View {
     @Environment(Selection.self) private var selection
 
     var body: some View {
+        let card = shell.pageID.flatMap { id in model.cards.first { $0.id == id } }
         ZStack {
-            if let id = shell.pageID, let card = model.cards.first(where: { $0.id == id }) {
-                ServerPageView(card: card)
-                    .id(id)
-                    .transition(.opacity)
-            } else {
+            // the screen of the section stays under the page of a server: the way back shows it, as it was left
+            ZStack {
                 switch shell.section {
                 case .console: ConsoleScreen().transition(.opacity)
                 case .servers: ServersScreen().transition(.opacity)
                 case .settings: SettingsScreen().transition(.opacity)
                 }
+            }
+            .modifier(BackUnder(covered: card != nil))
+            if let card {
+                ServerPageView(card: card)
+                    .modifier(BackPage())
+                    .id(card.id)
+                    .transition(.opacity)
             }
         }
         .animation(Theme.quick, value: shell.pageID)

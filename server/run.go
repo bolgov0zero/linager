@@ -127,7 +127,9 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 	admin.Conn = conn
 	conn.ssh = admin.SSH
 	admin.SSH.SetPort(strconv.Itoa(conn.State().AgentPort)) // the port the panel stored wins over server.yaml
-	go (&Scheduler{DB: maintDB, Log: log}).Run(ctx)
+	disk := databaseDisk(ctx, maintDB, cfg.DataDir)
+	admin.Disk = disk
+	go (&Scheduler{DB: maintDB, Log: log, Disk: disk, Pause: metrics.Pause}).Run(ctx)
 	go admin.Access.Run(ctx)
 
 	// the API is served on the application port (and nowhere else): the interface is the desktop application

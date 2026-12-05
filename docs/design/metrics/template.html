@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: макет раздела «Метрики»</title>
+<!-- Mockup. Ubuntu Font Licence 1.0: app/frontend/public/fonts/UFL.txt. index.html is made by docs/design/build.py. -->
+<style>/*FONTS*//*APPCSS*/
+body{overflow:auto;background:#101113}
+:root[data-theme=light] body{background:#d9d6cc}
+.mk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1040px;margin:14px auto 10px;padding:0 12px;font-size:12px;color:var(--text2)}
+.win{position:relative;max-width:1040px;height:860px;margin:0 auto 24px;border:1px solid var(--border-h);border-radius:12px;overflow:hidden;box-shadow:var(--shadow-pop)}
+.win .set{height:100%}
+.set-sec{max-width:780px}
+.set-sec .panel{flex:none}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 14px 12px}
+.tri .mc{min-height:0}
+.disk{padding:0 14px 14px}
+.disk .track{display:flex;height:8px;border-radius:99px;background:var(--track);overflow:hidden}
+.disk .track i{display:block;height:100%}
+.disk .keys{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:11.5px;color:var(--text3)}
+.disk .keys span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--k)}
+.head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
+.head-row h4{margin:0}
+.layer{display:grid;grid-template-columns:minmax(0,1fr) 90px 150px;align-items:center;gap:16px;padding:10px 14px;border-top:1px solid var(--border)}
+.layer .sz{text-align:right;font:500 12px var(--mono);color:var(--text2)}
+.layer .field{width:150px;justify-content:space-between}
+.layer .field input{font-family:var(--mono);text-align:right}
+.layer .field.bad{border-color:var(--crit)}
+.layer .fixed{justify-self:end;width:150px;text-align:right;color:var(--text3);font-size:12.5px;padding-right:10px}
+.bad-t{color:var(--crit-t)!important}
+.gone td{color:var(--text3)}
+.mk-veil{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:5}
+.mk-veil .panel-card{width:420px;gap:10px}
+.mk-veil ul{margin:0;padding-left:18px;font-size:12.5px}
+.msg{margin:0 14px 12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="mk-bar">
+  <b>Макет</b>
+  <div class="seg sm" id="mk-state"><button data-v="ok" class="on">Всё в порядке</button><button data-v="low">Прогноз не помещается</button><button data-v="full">Старое удалено</button></div>
+  <div class="seg sm" id="mk-theme"><button data-v="dark" class="on">Графит</button><button data-v="light">Молоко</button></div>
+  <span>Числа примерные: 500 серверов, 212 байт на строку.</span>
+</div>
+<div class="win">
+  <div class="set">
+    <nav class="set-nav"><h2>Настройки</h2><div id="nav" style="display:contents"></div><div class="set-foot">w/ ❤️ by bolgov0zero</div></nav>
+    <div class="set-body">
+      <div class="set-sec">
+        <h3>Метрики</h3>
+        <p class="dim">Сколько сервер хранит историю нагрузки агентов. Подробные точки занимают больше места, поэтому старые укрупняются.</p>
+
+        <section class="panel cfg">
+          <h4 class="ph">Место на диске сервера</h4>
+          <div class="tri">
+            <div class="mc"><div class="mc-h">Метрики сейчас</div><div class="mc-v" id="v-now"></div><div class="mc-s">по размеру таблиц PostgreSQL</div></div>
+            <div class="mc"><div class="mc-h">Будет при этих сроках</div><div class="mc-v" id="v-then"></div><div class="mc-s" id="v-per"></div></div>
+            <div class="mc"><div class="mc-h">Свободно</div><div class="mc-v" id="v-free"></div><div class="mc-s">из 80 ГБ</div></div>
+          </div>
+          <div class="disk">
+            <div class="track"><i id="b-other" style="background:var(--off)"></i><i id="b-met" style="background:var(--accent)"></i><i id="b-grow" style="background:color-mix(in srgb,var(--accent) 40%,transparent)"></i></div>
+            <div class="keys"><span style="--k:var(--off)">другое</span><span style="--k:var(--accent)">метрики</span><span style="--k:color-mix(in srgb,var(--accent) 40%,transparent)">ещё вырастут</span><span style="--k:var(--track)">свободно</span></div>
+          </div>
+          <div class="warnbox warn msg" id="m-low" role="status" hidden></div>
+          <div class="warnbox warn msg" id="m-full" role="status" hidden>Сегодня в 14:20 свободно стало меньше 5%: удалены самые старые подробные метрики (минутные до 4 декабря, 5-минутные до 1 ноября), освобождено 2,6 ГБ. Свежие метрики пишутся. Чтобы это не повторялось, сократите сроки или добавьте диск.</div>
+        </section>
+
+        <section class="panel cfg">
+          <div class="head-row">
+            <h4 class="ph" style="padding:0">Сроки хранения</h4>
+            <div class="seg sm" id="presets"><button data-v="eco">Экономно</button><button data-v="std">Стандарт</button><button data-v="max">Максимум</button><button data-v="own">Свои</button></div>
+          </div>
+          <div class="layer">
+            <span class="cfg-name"><b>Каждые 5 секунд</b><small>График за час и мини-графики. Нужны для укрупнения.</small></span>
+            <span class="sz" id="s-raw"></span><span class="fixed">1 час, не меняется</span>
+          </div>
+          <div id="layers"></div>
+          <div class="err msg" id="m-bad" role="alert" style="margin-top:10px" hidden></div>
+          <div class="cfg-foot">
+            <small>Данные удаляются целыми кусками (сутки, неделя, месяц), поэтому живут чуть дольше срока. Увеличение срока удалённое не возвращает.</small>
+            <button class="btn" type="button" id="cancel" hidden>Отмена</button>
+            <button class="btn primary" type="button" id="save" hidden>Сохранить</button>
+          </div>
+        </section>
+
+        <section class="panel flush">
+          <h4 class="ph">Что будет на графиках</h4>
+          <table class="tbl compact"><thead><tr><th>Период</th><th>Одна точка</th><th></th></tr></thead><tbody id="chart"></tbody></table>
+        </section>
+
+        <section class="panel cfg">
+          <h4 class="ph">Если место кончается <span class="badge b-mute">второй этап</span></h4>
+          <div class="cfg-row"><span class="cfg-name"><b>Предупреждать</b><small>В журнале сервера и здесь, когда свободно меньше.</small></span><span class="field port"><input value="15" aria-label="Порог предупреждения"><span>%</span></span></div>
+          <div class="cfg-row"><span class="cfg-name"><b>Удалять самые старые метрики</b><small>Когда свободно меньше 5%, пока не станет 7%. Сначала подробные: за те же даты остаются крупные точки. Свежие метрики пишутся дальше. Каждое удаление попадает в журнал.</small></span><span class="sw"><input type="checkbox" checked aria-label="Удалять самые старые метрики"><i></i></span></div>
+          <div class="cfg-foot"><small>Порядок: минутные, потом 5-минутные, потом 15-минутные и часовые. Меньше минимальных сроков не удаляется. Если удалять уже нечего, а свободно меньше 1 ГБ, запись приостанавливается, чтобы не остановилась вся база.</small></div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="mk-veil" id="veil" hidden>
+    <div class="panel-card" role="dialog" aria-modal="true" aria-label="Подтверждение">
+      <h1>Удалить старые метрики?</h1>
+      <p>Новые сроки короче. Сразу после сохранения будут удалены:</p>
+      <ul id="lost"></ul>
+      <p class="dim">Вернуть их нельзя. Изменение попадёт в журнал аудита.</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="no">Отмена</button><button class="btn danger" type="button" id="yes">Удалить и сохранить</button></div>
+    </div>
+  </div>
+</div>
+<script>
+/*ICONS*/
+const $ = (id) => document.getElementById(id);
+const svg = (n) => `<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
+const NAV = [['sliders-horizontal', 'Приложение'], ['circle-user-round', 'Профиль'], ['users', 'Пользователи'], ['code', 'Сниппеты'], ['folders', 'Папки'], ['tag', 'Теги'], ['life-buoy', 'Quick Support'], ['shield-check', 'Доступ'], ['smartphone', 'Устройства'], ['network', 'Подключение'], ['chart-line', 'Метрики'], ['download', 'Обновления'], ['scroll-text', 'Журнал']];
+$('nav').innerHTML = NAV.map(([i, t]) => `<button class="sn" type="button" aria-current="${t === 'Метрики'}">${svg(i)}<span>${t}</span></button>`).join('');
+
+const SERVERS = 500;
+const ROW = 212, RAW_ROW = 147;
+// id, title, hint, rows a day, partition (days), minimum, maximum
+const LAYERS = [
+  ['m1', 'Каждую минуту', 'Графики за 24 часа и 7 дней. От 1 до 90 дней, удаляется сутками.', 1440, 1, 1, 90],
+  ['m5', 'Каждые 5 минут', 'Графики за 30 и 90 дней. От 7 до 365 дней, удаляется неделями.', 288, 7, 7, 365],
+  ['m15', 'Каждые 15 минут', 'График за 180 дней. От 30 до 730 дней, удаляется месяцами.', 96, 30, 30, 730],
+  ['h1', 'Каждый час', 'График за 360 дней. От 30 до 1825 дней, удаляется месяцами.', 24, 30, 30, 1825],
+];
+const PRESETS = { eco: [2, 14, 30, 90], std: [7, 90, 180, 360], max: [30, 180, 360, 1080] };
+const PERIODS = [['1 час', 1 / 24, -1], ['24 часа', 1, 0], ['7 дней', 7, 0], ['30 дней', 30, 1], ['90 дней', 90, 1], ['180 дней', 180, 2], ['360 дней', 360, 3]];
+const STEP = ['1 минута', '5 минут', '15 минут', '1 час'];
+
+let saved = [...PRESETS.std];
+let draft = [...saved];
+let state = 'ok';
+
+const gb = (b) => (b / 1e9).toLocaleString('ru', { maximumFractionDigits: b < 1e10 ? 1 : 0 }) + ' ГБ';
+const layerBytes = (i, days) => (days + LAYERS[i][4] / 2) * LAYERS[i][3] * ROW * SERVERS;
+const rawBytes = 1.5 * 720 * RAW_ROW * SERVERS;
+const total = (d) => d.reduce((n, days, i) => n + layerBytes(i, days), rawBytes);
+
+function problems(d) {
+  const out = [];
+  d.forEach((v, i) => {
+    const [, name, , , , min, max] = LAYERS[i];
+    if (!(v >= min && v <= max)) out.push({ i, text: `«${name}»: от ${min} до ${max} дней.` });
+    else if (i > 0 && v < d[i - 1]) out.push({ i, text: `«${name}» не может храниться меньше, чем «${LAYERS[i - 1][1]}».` });
+  });
+  return out;
+}
+
+function paint() {
+  const bad = problems(draft);
+  LAYERS.forEach((l, i) => {
+    const el = $('f-' + l[0]);
+    el.classList.toggle('bad', bad.some((b) => b.i === i));
+    const inp = el.querySelector('input');
+    if (document.activeElement !== inp) inp.value = draft[i] || '';
+    $('s-' + l[0]).textContent = '≈ ' + gb(layerBytes(i, draft[i] || 0));
+  });
+  $('s-raw').textContent = '≈ ' + gb(rawBytes);
+  $('m-bad').hidden = bad.length === 0;
+  $('m-bad').textContent = bad.map((b) => b.text).join(' ');
+
+  const name = Object.keys(PRESETS).find((k) => PRESETS[k].join() === draft.join()) || 'own';
+  document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.v === name));
+
+  const disk = 80e9;
+  const now = total(saved) * 0.96 - (state === 'full' ? 2.6e9 : 0);
+  const free = state === 'ok' ? 31e9 : state === 'low' ? 5e9 : 6e9;
+  const then = total(draft);
+  const grow = Math.max(0, then - now);
+  $('v-now').textContent = gb(now);
+  $('v-then').textContent = gb(then);
+  $('v-per').textContent = `${SERVERS} серверов, ${Math.round(then / SERVERS / 1e6)} МБ на сервер`;
+  $('v-free').textContent = gb(free);
+  const pc = (v) => (v / disk) * 100 + '%';
+  $('b-other').style.width = pc(disk - free - now);
+  $('b-met').style.width = pc(now);
+  $('b-grow').style.width = pc(Math.min(grow, free));
+  const short = grow > free * 0.85;
+  $('m-low').hidden = !(short && state !== 'full');
+  $('m-low').textContent = `Метрики вырастут ещё на ${gb(grow)}, а свободно ${gb(free)}. Сократите сроки, например пресетом «Экономно», или добавьте диск.`;
+  $('m-full').hidden = state !== 'full';
+
+  $('chart').innerHTML = PERIODS.map(([label, span, base]) => {
+    if (base < 0) return `<tr><td>${label}</td><td>5 секунд</td><td></td></tr>`;
+    let t = base;
+    while (t < 4 && draft[t] < span) t++;
+    if (t === 4) return `<tr class="gone"><td>${label}</td><td>нет данных</td><td>кнопка периода скрыта</td></tr>`;
+    return `<tr><td>${label}</td><td>${STEP[t]}</td><td>${t !== base ? '<span class="badge b-warn">грубее, чем обычно</span>' : ''}</td></tr>`;
+  }).join('');
+
+  const dirty = draft.join() !== saved.join();
+  $('save').hidden = $('cancel').hidden = !dirty;
+  $('save').disabled = bad.length > 0;
+}
+
+$('layers').innerHTML = LAYERS.map(([id, name, hint]) => `<label class="layer"><span class="cfg-name"><b>${name}</b><small>${hint}</small></span><span class="sz" id="s-${id}"></span><span class="field" id="f-${id}"><input inputmode="numeric" maxlength="4" aria-label="${name}"><span>дней</span></span></label>`).join('');
+LAYERS.forEach((l, i) => $('f-' + l[0]).querySelector('input').addEventListener('input', (e) => { draft[i] = Number(e.target.value.replace(/\D/g, '')); paint(); }));
+$('presets').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; if (PRESETS[v]) draft = [...PRESETS[v]]; else $('f-m1').querySelector('input').focus(); paint(); };
+$('cancel').onclick = () => { draft = [...saved]; paint(); };
+$('save').onclick = () => {
+  const cut = draft.map((v, i) => (v < saved[i] ? `<li><b>${LAYERS[i][1].toLowerCase()}</b>: всё старше ${v} ${v % 10 === 1 && v % 100 !== 11 ? 'дня' : 'дней'}, около ${gb(layerBytes(i, saved[i]) - layerBytes(i, v))}</li>` : '')).join('');
+  if (!cut) { saved = [...draft]; paint(); return; }
+  $('lost').innerHTML = cut;
+  $('veil').hidden = false;
+};
+$('no').onclick = () => { $('veil').hidden = true; };
+$('yes').onclick = () => { $('veil').hidden = true; saved = [...draft]; paint(); };
+$('mk-state').onclick = (e) => {
+  const v = e.target.dataset.v; if (!v) return;
+  state = v;
+  document.querySelectorAll('#mk-state button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  draft = v === 'low' ? [...PRESETS.max] : [...saved];
+  paint();
+};
+$('mk-theme').onclick = (e) => {
+  const v = e.target.dataset.v; if (!v) return;
+  document.documentElement.dataset.theme = v;
+  document.querySelectorAll('#mk-theme button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+};
+paint();
+</script>
+</body>
+</html>

@@ -1,9 +1,10 @@
 import LinagerKit
 import SwiftUI
 
-/// The menu under the main block. What it holds follows the screen: on the console the way of connecting, on the servers the filter, in both the
-/// tree of the folders; on a page of a server the sections of the server in groups. At the bottom: the part of the application, and the theme
-/// and the language.
+/// The menu under the main block. What it holds follows the screen: on the console and on the servers the tree of the folders (the favorites
+/// of the console: how many of each kind there are), under it the way of connecting or the filter; in the Settings their pages; on a page of a
+/// server the sections of the server in groups. At the bottom: the part of the application, and the theme and the language. The menus of the
+/// Settings and of a server may be open as their icons alone.
 struct ShellMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(ShellModel.self) private var shell
@@ -16,18 +17,22 @@ struct ShellMenu: View {
         let card = shell.pageID.flatMap { id in model.cards.first { $0.id == id } }
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                panel {
+                Group {
                     if shell.section == .settings {
-                        settingsHead
-                        settingsGroups
-                        Spacer(minLength: 0)
-                        SectionPicker(underPage: card != nil)
-                        ToolsRow()
+                        // its left edge is the edge of the main block: the icons travel with it
+                        SettingsMenu(underPage: card != nil)
+                            .padding(.horizontal, 8)
+                            .padding(.top, insets.top + 10)
+                            .padding(.bottom, insets.bottom + 10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            .offset(x: card == nil ? reveal.full - reveal.shift : 0)
                     } else {
-                        top
-                        tree
-                        SectionPicker(underPage: card != nil)
-                        ToolsRow()
+                        panel {
+                            if shell.section == .console && mode == .favorites { FavoritesCount() } else { tree }
+                            top
+                            SectionPicker(underPage: card != nil)
+                            ToolsRow()
+                        }
                     }
                 }
                 .allowsHitTesting(card == nil)
@@ -196,56 +201,159 @@ struct ShellMenu: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
 
-    // MARK: the head of the settings
+/// How many of each kind the favorites of the console hold, in the place of the tree of the folders (the list keeps the folders itself).
+struct FavoritesCount: View {
+    @Environment(AppModel.self) private var model
 
-    private var settingsHead: some View {
-        HStack(spacing: 10) {
-            Text("Linager").font(.ub(19, .bold)).foregroundStyle(Theme.fg)
-            TextBadge(text: model.offline ? L("st.off") : L("settings.connected"), tone: model.offline ? .warn : .ok)
+    private struct Line: Identifiable {
+        let id: ConsoleMode
+        let count: Int
+    }
+
+    var body: some View {
+        let records = Records.console(model, mode: .favorites, query: "")
+        // the computers of Quick Support stand in the favorites too, while they are connected
+        let quick = model.quickSupport.count
+        let lines = Records.modes(model).filter { $0 != .favorites }.map { m in
+            Line(id: m, count: m == .web ? records.filter { $0.web != nil }.count
+                : records.filter { $0.kind == m.kind }.count + (m == .assistant ? quick : 0))
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+        let total = records.count + quick
+        let online = records.filter { $0.card?.online ?? $0.web?.online ?? false }.count + quick
+        let most = max(1, lines.map(\.count).max() ?? 1)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Caption("menu.favorites").padding(.horizontal, 2)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(total)").font(.ub(34, .bold)).foregroundStyle(Theme.fg).monospacedDigit()
+                    Text("menu.favorites.records").font(.ub(13)).foregroundStyle(Theme.mute)
+                }
+                .padding(.horizontal, 4).padding(.top, 6).padding(.bottom, 8)
+                .accessibilityElement(children: .combine)
+                ForEach(lines) { line in
+                    HStack(spacing: 10) {
+                        Icon(line.id.icon, 18).foregroundStyle(Theme.accentT)
+                        VStack(spacing: 5) {
+                            HStack {
+                                Text(line.id.title).font(.ub(15)).foregroundStyle(Theme.fg)
+                                Spacer(minLength: 8)
+                                Text("\(line.count)").font(.ub(13)).foregroundStyle(Theme.mute).monospacedDigit()
+                            }
+                            GeometryReader { geo in
+                                Capsule().fill(Theme.chip)
+                                    .overlay(alignment: .leading) { Capsule().fill(Theme.accent).frame(width: geo.size.width * CGFloat(line.count) / CGFloat(most)) }
+                            }
+                            .frame(height: 4)
+                        }
+                    }
+                    .padding(.horizontal, 4).padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
+                }
+                HStack(spacing: 6) {
+                    cell(online, "menu.favorites.online", Theme.okT)
+                    cell(total - online, "menu.favorites.offline", total > online ? Theme.critT : Theme.fg)
+                }
+                .padding(.top, 10)
+            }
+        }
+        .scrollIndicators(.hidden)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func cell(_ n: Int, _ title: LocalizedStringKey, _ tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text("\(n)").font(.ub(17, .medium)).foregroundStyle(tint).monospacedDigit()
+            Text(title).font(.ub(11)).foregroundStyle(Theme.fg2)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: Theme.rSeg, style: .continuous).fill(Theme.chip))
+        .accessibilityElement(children: .combine)
     }
 }
 
-extension ShellMenu {
-    /// What the menu of the Settings holds: the application, and for an administrator the server (its updates, with a dot when something waits).
-    @ViewBuilder fileprivate var settingsGroups: some View {
-        let admin = model.session?.role == "admin"
-        VStack(alignment: .leading, spacing: 1) {
-            Caption("menu.settings.app").padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
-            settingsRow(icon: "sliders", title: "menu.settings.main", on: shell.settingsPage == nil || !(SettingsPage.server + [.keyboard]).contains(shell.settingsPage!), dot: false) { shell.settingsPage = nil }
-            settingsRow(icon: "kbd", title: "kbd.title", on: shell.settingsPage == .keyboard, dot: false) { shell.settingsPage = .keyboard }
-            if admin {
-                Caption("menu.settings.server").padding(.horizontal, 2).padding(.top, 14).padding(.bottom, 4)
-                settingsRow(icon: "users", title: "users.title", on: shell.settingsPage == .users, dot: false) { shell.settingsPage = .users }
-                settingsRow(icon: "code", title: "snip.title", on: shell.settingsPage == .snippets, dot: false) { shell.settingsPage = .snippets }
-                settingsRow(icon: "shieldok", title: "acc.title", on: shell.settingsPage == .access, dot: shell.access.dirty) { shell.settingsPage = .access }
-                settingsRow(icon: "phone", title: "dev.title", on: shell.settingsPage == .devices, dot: shell.devices.waiting > 0) { shell.settingsPage = .devices }
-                settingsRow(icon: "update", title: "upd.title", on: shell.settingsPage == .updates, dot: shell.updates.needsLook) { shell.settingsPage = .updates }
-                settingsRow(icon: "log", title: "audit.title", on: shell.settingsPage == .journal, dot: false) { shell.settingsPage = .journal }
+/// The menu of the Settings: the application, and for an administrator the server (its updates, with a dot when something waits). Open by a
+/// short swipe it shows its icons alone, as the menu of a server.
+struct SettingsMenu: View {
+    /// A page of a server lies over the Settings: this menu is under the sections of the server.
+    var underPage = false
+    @Environment(AppModel.self) private var model
+    @Environment(ShellModel.self) private var shell
+    @Environment(\.drawerReveal) private var reveal
+
+    private struct Entry: Identifiable {
+        let page: SettingsPage?
+        let icon: String
+        let title: LocalizedStringKey
+        var dot = false
+        var id: String { icon }
+    }
+
+    var body: some View {
+        // under the sections of a server it is whole, whatever stands over it
+        let whole: CGFloat = underPage ? 1 : reveal.whole
+        let app = [Entry(page: nil, icon: "sliders", title: "menu.settings.main"), Entry(page: .keyboard, icon: "kbd", title: "kbd.title")]
+        let server = model.session?.role == "admin" ? [
+            Entry(page: .users, icon: "users", title: "users.title"),
+            Entry(page: .snippets, icon: "code", title: "snip.title"),
+            Entry(page: .access, icon: "shieldok", title: "acc.title", dot: shell.access.dirty),
+            Entry(page: .devices, icon: "phone", title: "dev.title", dot: shell.devices.waiting > 0),
+            Entry(page: .updates, icon: "update", title: "upd.title", dot: shell.updates.needsLook),
+            Entry(page: .journal, icon: "log", title: "audit.title"),
+        ] : []
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 0) {
+                Circle().fill(model.offline ? Theme.warn : Theme.ok).frame(width: 9, height: 9).frame(width: RailRow.column).accessibilityHidden(true)
+                RailLate(line: 0) {
+                    HStack(spacing: 10) {
+                        Text("Linager").font(.ub(19, .bold)).foregroundStyle(Theme.fg)
+                        TextBadge(text: model.offline ? L("st.off") : L("settings.connected"), tone: model.offline ? .warn : .ok)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 4)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 1) {
+                    RailGroup(title: "menu.settings.app", line: 1)
+                    rows(app, from: 2)
+                    if !server.isEmpty {
+                        RailGroup(title: "menu.settings.server", line: 2 + app.count)
+                        rows(server, from: 3 + app.count)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .frame(maxHeight: .infinity, alignment: .top)
+
+            // they have no place in the rail
+            VStack(spacing: 12) {
+                SectionPicker(underPage: underPage)
+                ToolsRow()
+            }
+            .padding(.horizontal, 8)
+            .opacity(whole)
+            .allowsHitTesting(whole > 0.9)
+        }
+        .environment(\.drawerReveal, underPage ? DrawerReveal(shift: reveal.full, full: reveal.full, rail: reveal.rail) : reveal)
+    }
+
+    private func rows(_ entries: [Entry], from line: Int) -> some View {
+        ForEach(Array(entries.enumerated()), id: \.element.id) { n, e in
+            let on = isOn(e.page)
+            RailRow(icon: e.icon, title: e.title, line: line + n, on: on, dot: e.dot) {
+                if !on { Haptics.choose() }
+                shell.change { shell.settingsPage = e.page }
             }
         }
     }
 
-    private func settingsRow(icon: String, title: LocalizedStringKey, on: Bool, dot: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            if !on { Haptics.choose() }
-            shell.change(action)
-        } label: {
-            HStack(spacing: 14) {
-                Icon(icon, 20).foregroundStyle(Theme.accentT)
-                Text(title).font(.ub(16.5, on ? .medium : .regular)).foregroundStyle(on ? Theme.accentT : Theme.fg)
-                Spacer(minLength: 8)
-                if dot { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
-            }
-            .padding(.horizontal, 12).frame(height: 46)
-            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(on ? Theme.accentSoft : .clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SoftPress(radius: 15))
-        .accessibilityAddTraits(on ? .isSelected : [])
+    /// The pages the list leads to (the keys, the page about the application) belong to "Main".
+    private func isOn(_ page: SettingsPage?) -> Bool {
+        guard let page else { return shell.settingsPage.map { !(SettingsPage.server + [.keyboard]).contains($0) } ?? true }
+        return shell.settingsPage == page
     }
 }
 

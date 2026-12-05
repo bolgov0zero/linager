@@ -47,9 +47,16 @@
   const marks = $derived(h ? h.events.map((e) => ({ x: (e.ts - h!.from) / Math.max(1, h!.to - h!.from), kind: e.kind })).filter((m) => m.x >= 0 && m.x <= 1) : []);
   const evTime = (ts: number): string => new Date(ts * 1000).toLocaleString(i18n.locale);
   const stepText = (sec: number): string => (sec < 60 ? t('st.upd.dur.s', { n: sec }) : sec < 3600 ? `${sec / 60} ${t('unit.min')}` : `${sec / 3600} ${t('unit.h')}`);
-  const POLICY: { periods: Period[]; step: number }[] = [
-    { periods: ['1h'], step: 5 }, { periods: ['24h', '7d'], step: 60 }, { periods: ['30d', '90d'], step: 300 }, { periods: ['180d'], step: 900 }, { periods: ['360d'], step: 3600 },
-  ];
+  /** What the server keeps decides the periods; an older server says nothing and keeps the usual ones. */
+  const kept = $derived(h?.periods ?? [
+    { id: '1h' as Period, step: 5 }, { id: '24h' as Period, step: 60 }, { id: '7d' as Period, step: 60 }, { id: '30d' as Period, step: 300 },
+    { id: '90d' as Period, step: 300 }, { id: '180d' as Period, step: 900 }, { id: '360d' as Period, step: 3600 },
+  ]);
+  const shown = $derived(PERIODS.filter((p) => kept.some((k) => k.id === p)));
+  const policy = $derived([...new Set(kept.map((k) => k.step))].map((step) => ({ step, periods: kept.filter((k) => k.step === step).map((k) => k.id) })));
+  $effect(() => {
+    if (shown.length > 0 && !shown.includes(period)) period = shown[shown.length - 1];
+  });
 
   const CHARTS: { key: MetricKey; title: string; pct: boolean }[] = [
     { key: 'cpu', title: 'CPU', pct: true },
@@ -100,7 +107,7 @@
 </script>
 
 <div class="sp-tools">
-  <div class="seg sm">{#each PERIODS as p (p)}<button type="button" class:on={period === p} aria-pressed={period === p} onclick={() => (period = p)}>{t(`srv.period.${p}`)}</button>{/each}</div>
+  <div class="seg sm">{#each shown as p (p)}<button type="button" class:on={period === p} aria-pressed={period === p} onclick={() => (period = p)}>{t(`srv.period.${p}`)}</button>{/each}</div>
   <label class="ck"><input type="checkbox" bind:checked={sync} />{t('sp.metrics.sync')}</label>
   <span class="dim">{t('sp.metrics.hint')}</span>
   <span class="grow"></span>
@@ -152,7 +159,7 @@
     </Fold>
     <Fold title={t('srv.policy.title')} bind:open={polOpen}>
       <table class="tbl compact"><thead><tr><th>{t('srv.policy.period')}</th><th>{t('srv.policy.precision')}</th></tr></thead>
-        <tbody>{#each POLICY as row (row.step)}<tr><td>{row.periods.map((p) => t(`srv.period.${p}`)).join(', ')}</td><td>{stepText(row.step)}</td></tr>{/each}</tbody></table>
+        <tbody>{#each policy as row (row.step)}<tr><td>{row.periods.map((p) => t(`srv.period.${p}`)).join(', ')}</td><td>{stepText(row.step)}</td></tr>{/each}</tbody></table>
       <p class="dim">{t('srv.policy.note')}</p>
     </Fold>
   </div>

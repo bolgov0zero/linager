@@ -107,20 +107,80 @@ func parseNetDev(s string) map[string]netCounters {
 
 type mount struct{ device, point, fs string }
 
-var realFS = map[string]bool{"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true, "f2fs": true, "jfs": true, "reiserfs": true, "ntfs": true, "ntfs3": true, "exfat": true}
+// realFS are the file systems on the disks of the server that are listed. Read-only images (iso9660, squashfs, udf) are
+// left out on purpose: they are always full.
+var realFS = map[string]bool{"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true, "f2fs": true, "jfs": true,
+	"reiserfs": true, "ntfs": true, "ntfs3": true, "exfat": true, "vfat": true, "fuseblk": true, "bcachefs": true, "nilfs2": true,
+	"fuse.mergerfs": true}
+
+// netFS are the file systems that come over the network. They are listed, but a share that is full does not make the
+// server look full (it is left out of DiskPct).
+var netFS = map[string]bool{"nfs": true, "nfs4": true, "cifs": true, "smb3": true, "ceph": true, "glusterfs": true, "ocfs2": true,
+	"gfs2": true, "fuse.ceph": true, "fuse.glusterfs": true, "fuse.sshfs": true, "fuse.rclone": true, "fuse.s3fs": true}
 
 func parseMounts(s string) []mount {
 	var out []mount
 	seen := map[string]bool{}
 	for _, line := range strings.Split(s, "\n") {
 		f := strings.Fields(line)
-		if len(f) < 3 || !realFS[f[2]] || seen[f[0]] {
+		if len(f) < 3 || (!realFS[f[2]] && !netFS[f[2]]) || seen[f[0]] {
 			continue
 		}
 		seen[f[0]] = true
 		out = append(out, mount{device: f[0], point: strings.ReplaceAll(f[1], `\040`, " "), fs: f[2]})
 	}
 	return out
+}
+
+// statfsWait is how long the usage of one file system is waited for: statfs on a share whose server went away can block
+// for good, and the metrics must not stop with it.
+const statfsWait = 2 * time.Second
+
+type statCall struct {
+	done    chan struct{}
+	started time.Time
+	st      unix.Statfs_t
+	err     error
+}
+
+// statProber runs statfs aside, one call at a time for a mount point: callers share the call that is running, and one that
+// is already late is not waited for again.
+type statProber struct {
+	mu    sync.Mutex
+	calls map[string]*statCall
+	call  func(string, *unix.Statfs_t) error
+	wait  time.Duration
+}
+
+var statfs = &statProber{calls: map[string]*statCall{}, call: unix.Statfs, wait: statfsWait}
+
+func (p *statProber) stat(path string) (unix.Statfs_t, bool) {
+	p.mu.Lock()
+	c := p.calls[path]
+	if c == nil {
+		c = &statCall{done: make(chan struct{}), started: time.Now()}
+		p.calls[path] = c
+		go func() {
+			c.err = p.call(path, &c.st)
+			p.mu.Lock()
+			delete(p.calls, path)
+			p.mu.Unlock()
+			close(c.done)
+		}()
+	}
+	p.mu.Unlock()
+	late := time.NewTimer(max(0, p.wait-time.Since(c.started)))
+	defer late.Stop()
+	select {
+	case <-c.done:
+	case <-late.C:
+		select {
+		case <-c.done:
+		default:
+			return unix.Statfs_t{}, false
+		}
+	}
+	return c.st, c.err == nil
 }
 
 func virtualIface(name string) bool {
@@ -291,8 +351,8 @@ func (c *linuxCollector) Collect(now time.Time) protocol.Sample {
 	s.SwapUsed = m.swapTotal - min(m.swapFree, m.swapTotal)
 
 	for _, mt := range parseMounts(read("/proc/mounts")) {
-		var st unix.Statfs_t
-		if unix.Statfs(mt.point, &st) != nil || st.Blocks == 0 {
+		st, ok := statfs.stat(mt.point)
+		if !ok || st.Blocks == 0 {
 			continue
 		}
 		bs := uint64(st.Bsize) //nolint:gosec // block size is positive
@@ -304,7 +364,7 @@ func (c *linuxCollector) Collect(now time.Time) protocol.Sample {
 			pct = float64(used) / float64(used+avail) * 100 // same basis as df
 		}
 		s.Disks = append(s.Disks, protocol.Disk{Mount: mt.point, Device: mt.device, FS: mt.fs, Total: total, Used: used, Pct: pct})
-		if pct > s.DiskPct {
+		if pct > s.DiskPct && !netFS[mt.fs] {
 			s.DiskPct = pct
 		}
 	}

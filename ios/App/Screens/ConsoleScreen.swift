@@ -67,7 +67,7 @@ struct ConsoleScreen: View {
             if selection.on { panel(all) }
         }
         // the mark of Quick Support blinks until a list with its computers has been on the screen
-        .onChange(of: listsQuickSupport ? model.quickSupport.map(\.id) : [], initial: true) { _, ids in
+        .onChange(of: listsQuickSupport && shell.pageID == nil ? model.quickSupport.map(\.id) : [], initial: true) { _, ids in
             if !ids.isEmpty { model.markQuickSupportSeen() }
         }
     }

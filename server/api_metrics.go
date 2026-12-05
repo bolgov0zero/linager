@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -17,7 +18,11 @@ type periodDef struct {
 	tier string
 }
 
-// periods maps the UI period to its span and storage tier (see ui-spec).
+// periodOrder lists the periods of the charts, the shortest first.
+var periodOrder = []string{"1h", "24h", "7d", "30d", "90d", "180d", "360d"}
+
+// periods maps the UI period to its span and the storage tier it is read from while that tier is kept long enough
+// (see ui-spec).
 var periods = map[string]periodDef{
 	"1h":   {time.Hour, "raw"},
 	"24h":  {24 * time.Hour, "1m"},
@@ -29,6 +34,70 @@ var periods = map[string]periodDef{
 }
 
 const targetBars = 120
+
+// tierFor is the tier a period is read from: the usual one, or a coarser one when the usual one is not kept for the
+// whole period. ok is false when no tier is; then the coarsest one is returned.
+func tierFor(p periodDef, set store.MetricsSettings) (index int, ok bool) {
+	i := slices.IndexFunc(store.Tiers, func(t store.Tier) bool { return t.Name == p.tier })
+	if p.tier == "raw" {
+		return i, true
+	}
+	for ; i < len(store.Tiers); i++ {
+		if set.Keep(store.Tiers[i]) >= p.d {
+			return i, true
+		}
+	}
+	return len(store.Tiers) - 1, false
+}
+
+type periodView struct {
+	ID string `json:"id"`
+	// Step is the interval of the stored points behind the period, in seconds.
+	Step int64 `json:"step"`
+}
+
+// availablePeriods are the periods the kept data can fill.
+func availablePeriods(set store.MetricsSettings) []periodView {
+	out := []periodView{}
+	for _, id := range periodOrder {
+		if i, ok := tierFor(periods[id], set); ok {
+			out = append(out, periodView{ID: id, Step: int64(store.Tiers[i].Step / time.Second)})
+		}
+	}
+	return out
+}
+
+// historySegments says what to read for a period: the tier of the period, and for the dates it no longer holds (the
+// disk guard dropped them, or the retention was made longer again) the coarser ones.
+func (a *Admin) historySegments(ctx context.Context, serverID string, p periodDef, set store.MetricsSettings, to time.Time) ([]store.Segment, error) {
+	i, _ := tierFor(p, set)
+	from := to.Add(-p.d)
+	segs := []store.Segment{{Tier: store.Tiers[i], From: from, To: to}}
+	if p.tier == "raw" {
+		return segs, nil
+	}
+	for j := i + 1; j < len(store.Tiers); j++ {
+		last := &segs[len(segs)-1]
+		parts, err := a.DB.Partitions(ctx, last.Tier)
+		if err != nil {
+			return nil, err
+		}
+		if len(parts) == 0 || !parts[0].Start.After(from) {
+			break
+		}
+		border := parts[0].Start
+		has, err := a.DB.HasData(ctx, serverID, store.Tiers[j], from, border)
+		if err != nil {
+			return nil, err
+		}
+		if !has {
+			continue
+		}
+		last.From = border
+		segs = append(segs, store.Segment{Tier: store.Tiers[j], From: from, To: border})
+	}
+	return segs, nil
+}
 
 // recentLen is the number of samples behind the overview bars (the UI shows 60 slots).
 const recentLen = 60
@@ -259,11 +328,22 @@ func (a *Admin) history(w http.ResponseWriter, r *http.Request, _ *store.User) {
 	if !ok {
 		return
 	}
-	tier, _ := store.TierByName(p.tier)
+	set, err := a.DB.MetricsSettings(r.Context())
+	if err != nil {
+		a.Log.Error("metrics settings", "err", err)
+		set = store.DefaultMetricsSettings()
+	}
 	to := time.Now()
 	from := to.Add(-p.d)
-	bin := binFor(p.d, tier.Step)
-	pts, stats, err := a.DB.HistoryQuery(r.Context(), s.ID, tier, from, to, bin)
+	segs, err := a.historySegments(r.Context(), s.ID, p, set, to)
+	if err != nil {
+		a.Log.Error("history", "err", err)
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	tier := segs[0].Tier
+	bin := binFor(p.d, segs[len(segs)-1].Tier.Step) // the coarsest tier read sets the width of the bars
+	pts, stats, err := a.DB.HistoryQuery(r.Context(), s.ID, segs, bin)
 	if err != nil {
 		a.Log.Error("history", "err", err)
 		jsonErr(w, http.StatusInternalServerError, "internal error")
@@ -279,7 +359,7 @@ func (a *Admin) history(w http.ResponseWriter, r *http.Request, _ *store.User) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"period": name, "tier": tier.Name, "step_seconds": int64(bin.Seconds()), "from": from.Unix(), "to": to.Unix(),
-		"points": pts, "stats": stats, "events": events,
+		"points": pts, "stats": stats, "events": events, "periods": availablePeriods(set),
 	})
 }
 
@@ -288,9 +368,16 @@ func (a *Admin) historyCSV(w http.ResponseWriter, r *http.Request, u *store.User
 	if !ok {
 		return
 	}
-	tier, _ := store.TierByName(p.tier)
-	to := time.Now()
-	pts, _, err := a.DB.HistoryQuery(r.Context(), s.ID, tier, to.Add(-p.d), to, tier.Step)
+	set, err := a.DB.MetricsSettings(r.Context())
+	if err != nil {
+		set = store.DefaultMetricsSettings()
+	}
+	segs, err := a.historySegments(r.Context(), s.ID, p, set, time.Now())
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	pts, _, err := a.DB.HistoryQuery(r.Context(), s.ID, segs, segs[0].Tier.Step)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return

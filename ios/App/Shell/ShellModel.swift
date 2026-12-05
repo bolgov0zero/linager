@@ -1,5 +1,6 @@
 import LinagerKit
 import SwiftUI
+import UIKit
 
 /// The three parts of the application (the section picker of the menu).
 enum ShellSection: String, CaseIterable, Hashable {
@@ -254,6 +255,19 @@ final class ShellModel {
         return nil
     }
 
+    /// The way back once the page has gone off the screen by the swipe: nothing moves any more.
+    func backNow() {
+        if pageID != nil {
+            pageID = nil
+            page = nil
+        } else if section == .settings {
+            settingsPage = nil
+        }
+    }
+
+    /// The menu has a rail of icons: the sections of a server, the pages of the Settings.
+    var hasRail: Bool { pageID != nil || section == .settings }
+
     /// Slides the main block back. `after` waits first (the time the new page needs to be drawn under the block that is still aside).
     func closeMenu(after delay: Double = 0) {
         guard delay > 0 else {
@@ -290,6 +304,8 @@ final class ShellModel {
     }
 
     func openPage(_ id: String) {
+        // the list stays under the page: its keyboard must not stay over it
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         serverSlide = 0
         withAnimation(Theme.drawer) {
             pageSection = .overview

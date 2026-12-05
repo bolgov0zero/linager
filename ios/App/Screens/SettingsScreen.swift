@@ -21,29 +21,16 @@ struct SettingsScreen: View {
     @State private var newRelease: AppRelease?
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScreenHeader(icon: page == nil ? "sliders" : nil, title: {
-                ScreenTitle(text: L(title), note: page == nil ? "Linager" : "")
-            }, trailing: { EmptyView() })
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    switch page {
-                    case nil: list
-                    case .about: AboutPage()
-                    case .keys: KeysPage()
-                    case .keyboard: KeyboardPage()
-                    case .users: UsersPage(model: shell.users)
-                    case .snippets: SnippetsPage(model: shell.snippets)
-                    case .access: AccessPage(model: shell.access)
-                    case .devices: DevicesPage(model: shell.devices)
-                    case .updates: UpdatesPage(updates: shell.updates)
-                    case .journal: JournalPage(model: shell.journal)
-                    }
-                }
-                .padding(.bottom, shell.connections.minimized.isEmpty ? 40 : 100)
-                .transition(.opacity)
+        // the list stays under its pages: the way back shows it, scrolled as it was left
+        ZStack {
+            screen(nil)
+                .modifier(BackUnder(covered: page != nil))
+            if let page {
+                screen(page)
+                    .modifier(BackPage())
+                    .id(page)
+                    .transition(.opacity)
             }
-            .scrollIndicators(.hidden)
         }
         .animation(Theme.quick, value: page)
         .sheet(isPresented: $backgroundShown) { BackgroundWorkSheet(work: shell.connections.background) }
@@ -74,7 +61,34 @@ struct SettingsScreen: View {
         }
     }
 
-    private var title: String {
+    /// The head and the content of the list (nil) or of one of its pages.
+    private func screen(_ shown: SettingsPage?) -> some View {
+        VStack(spacing: 0) {
+            ScreenHeader(icon: shown == nil ? "sliders" : nil, title: {
+                ScreenTitle(text: L(title(shown)), note: shown == nil ? "Linager" : "")
+            }, trailing: { EmptyView() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch shown {
+                    case nil: list
+                    case .about: AboutPage()
+                    case .keys: KeysPage()
+                    case .keyboard: KeyboardPage()
+                    case .users: UsersPage(model: shell.users)
+                    case .snippets: SnippetsPage(model: shell.snippets)
+                    case .access: AccessPage(model: shell.access)
+                    case .devices: DevicesPage(model: shell.devices)
+                    case .updates: UpdatesPage(updates: shell.updates)
+                    case .journal: JournalPage(model: shell.journal)
+                    }
+                }
+                .padding(.bottom, shell.connections.minimized.isEmpty ? 40 : 100)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func title(_ page: SettingsPage?) -> String {
         switch page {
         case .about: "about.title"
         case .keys: "keys.title"

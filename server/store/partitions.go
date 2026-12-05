@@ -23,7 +23,7 @@ type Tier struct {
 	Table string
 	Gran  Granularity
 	Step  time.Duration // sample interval of the tier
-	// DefaultRetention is used when no setting overrides it.
+	// DefaultRetention is used until the settings say otherwise (see MetricsSettings).
 	DefaultRetention time.Duration
 }
 
@@ -111,37 +111,20 @@ func (s *Store) EnsureRange(ctx context.Context, tr Tier, from, to time.Time) er
 
 // DropExpired drops partitions that lie completely before now-retention.
 func (s *Store) DropExpired(ctx context.Context, tr Tier, retention time.Duration, now time.Time) (int, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT c.relname FROM pg_inherits i
-		JOIN pg_class c ON c.oid=i.inhrelid JOIN pg_class p ON p.oid=i.inhparent WHERE p.relname=$1`, tr.Table)
+	parts, err := s.Partitions(ctx, tr)
 	if err != nil {
 		return 0, err
 	}
-	var names []string
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		names = append(names, n)
-	}
-	rows.Close()
 	cutoff := now.Add(-retention)
 	dropped := 0
-	for _, n := range names {
-		suffix := n[len(tr.Table)+1:]
-		start, err := time.Parse(layouts[tr.Gran], suffix)
-		if err != nil {
+	for _, p := range parts {
+		if p.End.After(cutoff) {
 			continue
 		}
-		_, end := tr.Gran.Bounds(start)
-		if end.Before(cutoff) || end.Equal(cutoff) {
-			if _, err := s.Pool.Exec(ctx, "DROP TABLE IF EXISTS "+n); err != nil {
-				return dropped, err
-			}
-			s.ensured.Delete(n)
-			dropped++
+		if err := s.DropPartition(ctx, p); err != nil {
+			return dropped, err
 		}
+		dropped++
 	}
 	return dropped, nil
 }

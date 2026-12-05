@@ -129,10 +129,13 @@ struct OverviewSection: View {
         VStack(spacing: 0) {
             meterRow("m.cpu", "\(Int(s.cpu.rounded()))%", s.cpu)
             meterRow("m.ram", s.memTotal > 0 ? "\(Int(s.memPct.rounded()))% · \(Fmt.bytes(s.memUsed)) / \(Fmt.bytes(s.memTotal))" : "\(Int(s.memPct.rounded()))%", s.memPct)
-            if let d = s.disks.first {
-                meterRow("m.disk", "\(Int(d.pct.rounded()))% · \(d.mount)", d.pct)
-            } else {
+            if s.disks.isEmpty {
                 meterRow("m.disk", "\(Int(s.diskPct.rounded()))%", s.diskPct)
+            } else {
+                // every file system of the server, as the section of the disks has them
+                ForEach(s.disks, id: \.mount) { d in
+                    meterRow("m.disk", "\(Int(d.pct.rounded()))% · \(d.mount)", d.pct)
+                }
             }
             HStack {
                 Text("m.net").font(.ub(13)).foregroundStyle(Theme.mute)

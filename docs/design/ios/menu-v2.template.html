@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager iPhone: меню и жесты</title>
+<!-- Mockup. Ubuntu Font Licence 1.0: app/frontend/public/fonts/UFL.txt. menu-v2.html is made by docs/design/build.py. -->
+<style>/*FONTS*/
+:root{--bg:#1e2024;--menu:#141517;--fg:#eceae8;--fg2:#b2b2af;--mute:#7c7f86;--line:#2b2d32;--chip:#2a2c31;--accent:#6f9cff;--accentT:#6fa8ff;--soft:rgba(111,156,255,.16);--ok:#34c98b;--okS:rgba(52,201,139,.12);--warn:#f0a93b;--crit:#f2615f;--critT:#f78785;--tile:#282a2e;--page:#0d0e10;--shadow:rgba(0,0,0,.65)}
+:root[data-theme=light]{--bg:#f9f8f5;--menu:#e8e6df;--fg:#24231f;--fg2:#5b5951;--mute:#97948a;--line:#e6e3da;--chip:#eeece5;--accent:#2f6fed;--accentT:#1d4fd8;--soft:rgba(47,111,237,.11);--ok:#139a64;--okS:rgba(19,154,100,.1);--warn:#c9800a;--crit:#d93f3d;--critT:#b42b29;--tile:#efeeeb;--page:#d9d6cc;--shadow:rgba(30,28,20,.26)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font:400 14px/1.45 Ubuntu,system-ui,sans-serif;padding:16px}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}
+p{margin:0}
+.wrap{max-width:1040px;margin:0 auto}
+.dim{color:var(--mute)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button{padding:7px 12px;border-radius:13px;background:var(--chip);color:var(--fg2);font-size:13px}
+.tabs button.on{background:var(--soft);color:var(--accentT)}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.side{flex:1;min-width:280px;display:grid;gap:14px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card b.t{display:block;margin-bottom:6px}
+.card ul{margin:0;padding-left:18px;color:var(--fg2)}
+.card li{margin:3px 0}
+.gauge{position:relative;height:14px;border-radius:99px;background:var(--chip);margin:22px 0 8px}
+.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent);width:0}
+.gauge s{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--mute);margin-left:-1px}
+.gauge s.hit{background:var(--warn)}
+.gauge em{position:absolute;top:-20px;font-style:normal;font-size:11px;color:var(--mute);transform:translateX(-50%)}
+
+.slot{width:var(--w);height:var(--h);flex:none}
+.phone{position:relative;width:390px;height:780px;border-radius:48px;overflow:hidden;background:var(--menu);box-shadow:0 0 0 8px #000,0 0 0 9px #333,0 24px 60px var(--shadow);transform:scale(var(--s,1));transform-origin:top left;user-select:none;touch-action:none;margin:0}
+.phone.beat{animation:beat .12s ease-out}
+.phone.beat::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 var(--k,2px) var(--warn);z-index:20;pointer-events:none}
+@keyframes beat{50%{translate:var(--j,1px) 0}}
+.menu,.main,.under,.srv{position:absolute;top:0;bottom:0;overflow:hidden}
+.panel,.srv{display:flex;flex-direction:column;gap:12px;padding:52px 16px 18px}
+.panel{position:absolute;right:0;top:0;bottom:0;width:273px}
+.srv{width:273px;background:var(--menu);padding-left:8px;padding-right:8px}
+.main,.under{left:0;width:390px;background:var(--bg)}
+.under .shade{position:absolute;inset:0;background:#000;pointer-events:none}
+.anim .main,.anim .srv,.anim .under,.anim .shade,.anim .fade,.anim .mark{transition:all .38s cubic-bezier(.22,1,.36,1)}
+
+.ic{display:block;flex:none}
+.head{display:flex;align-items:center;gap:8px;padding:52px 18px 8px}
+.head b{font-size:28px;letter-spacing:-.6px}
+.head .note{color:var(--mute);font-size:13px;align-self:flex-end;padding-bottom:5px}
+.head .mbtn{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--fg2)}
+.gh{display:flex;gap:8px;align-items:baseline;padding:16px 20px 6px;font-weight:700;font-size:16px}
+.gh span{color:var(--mute);font-weight:400;font-size:12.5px}
+.rec{display:flex;align-items:center;gap:10px;margin:3px 14px;padding:11px 12px;border-radius:14px;background:var(--tile)}
+.rec .d,.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.rec b{font-weight:500}.rec small{margin-left:auto;color:var(--mute);font-size:12px}
+
+.cap{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);padding:0 2px;white-space:nowrap}
+.cells{display:flex;gap:4px;margin-top:6px}
+.cell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:46px;padding:7px 0;border-radius:14px;color:var(--fg2);font-size:11px}
+.cell.on{background:var(--soft);color:var(--accentT)}
+.cell strong{font-size:18px;font-weight:500}
+.tools{display:flex;gap:6px;padding-top:2px}
+.tools span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:16px;background:var(--chip);color:var(--fg2);font-size:13px}
+.tree{flex:1;min-height:0;overflow:hidden}
+.node{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-radius:13px;font-size:15px}
+.node.on{background:var(--soft);color:var(--accentT)}
+.node span{margin-left:auto;color:var(--mute);font-size:12.5px}
+.stats{flex:1;min-height:0}
+.big{display:flex;align-items:baseline;gap:8px;padding:6px 4px 10px}
+.big strong{font-size:34px;font-weight:700;letter-spacing:-1px}
+.stat{display:grid;grid-template-columns:20px 1fr auto;gap:4px 10px;align-items:center;padding:8px 4px}
+.stat .ic{color:var(--accentT)}
+.stat i{grid-column:2/4;height:4px;border-radius:99px;background:var(--chip);overflow:hidden}
+.stat i u{display:block;height:100%;background:var(--accent);border-radius:99px}
+.stat em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+.sum{display:flex;gap:6px;margin-top:10px}
+.sum span{flex:1;text-align:center;padding:9px 0;border-radius:14px;background:var(--chip);font-size:11px;color:var(--fg2)}
+.sum strong{display:block;font-size:17px;font-weight:500;color:var(--fg)}
+
+.title{display:flex;align-items:center;gap:9px;height:26px}
+.col{width:46px;flex:none;display:grid;place-items:center}
+.badge{font-size:11.5px;padding:2px 8px;border-radius:8px;background:var(--okS);color:var(--ok)}
+.list{flex:1;min-height:0;overflow:hidden}
+.row{position:relative;display:flex;align-items:center;gap:14px;height:42px;padding:0 13px;font-size:16px;white-space:nowrap}
+.row .ic{color:var(--accentT);position:relative}
+.row .lbl{position:relative}
+.row.on{color:var(--accentT);font-weight:500}
+.mark{position:absolute;left:1px;top:0;bottom:0;border-radius:15px;background:var(--soft)}
+.row .pip{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.grp{position:relative;height:24px;margin-top:8px}
+.grp .cap{position:absolute;left:10px;top:5px}
+.grp i{position:absolute;left:11px;top:11px;width:24px;height:1.5px;background:var(--line)}
+
+.frames{display:flex;flex-wrap:wrap;gap:26px 22px;padding:10px 8px}
+.frames figure{margin:0;width:var(--w)}
+.frames figcaption{margin-top:18px;font-size:13px;color:var(--fg2);text-align:center}
+.frames .phone,.frames .phone *{cursor:default}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Меню и жесты на iPhone</h1>
+  <p class="dim">Верхний телефон живой: тяните мышью или пальцем. Ниже новые меню по порядку.</p>
+  <div class="tabs">
+    <span class="tabs" style="margin:0" id="screens"><button data-v="server" class="on">Страница сервера</button><button data-v="settings">Настройки</button><button data-v="console">Консоль</button><button data-v="fav">Консоль: Избранные</button><button data-v="servers">Серверы</button></span>
+  </div>
+  <div class="tabs" style="margin-top:0">
+    <button id="t-old">«Назад»: как сейчас</button><button id="t-sound">Щелчки вместо вибрации</button><button id="t-theme">Тема</button>
+  </div>
+  <div class="stage">
+    <div class="slot" style="--w:390px;--h:780px"><div class="phone" id="live"></div></div>
+    <div class="side">
+      <div class="card">
+        <b class="t">Тяга до полного меню: <span id="pct">0%</span></b>
+        <div class="gauge" id="gauge"><i></i></div>
+        <p class="dim" id="state">Меню закрыто</p>
+      </div>
+      <div class="card"><b class="t">Компактное и полное меню</b><ul>
+        <li>Короткое движение влево сразу открывает значки.</li>
+        <li>Дальше меню идёт туже пальца.</li>
+        <li>От 70% до 90% щелчки всё чаще и сильнее.</li>
+        <li>На 90% меню «проваливается» в полное, сильный удар.</li>
+        <li>Отпустили раньше 90%: отскок к значкам. Рывок пальцем полное меню не открывает.</li>
+        <li>Кнопка ≡ открывает полное меню, как сейчас.</li>
+      </ul></div>
+      <div class="card"><b class="t">Жест «назад»</b><ul>
+        <li>Под страницей лежит список, откуда пришли, а не меню.</li>
+        <li>Отпустили за порогом: страница уезжает за край до конца, без смены содержимого на лету.</li>
+        <li>Не дотянули: страница возвращается на место.</li>
+        <li>Потяните вправо на странице сервера или в «Устройствах».</li>
+      </ul></div>
+    </div>
+  </div>
+  <h2>Новые меню</h2>
+  <div class="frames" id="frames"></div>
+</div>
+<script>
+/*ICONS*/
+const IOS = {server:'server',terminal:'terminal',sliders:'sliders-horizontal',star:'star',monitor:'monitor',buoy:'life-buoy',globe:'globe',folder:'folder',layers:'layers',right:'chevron-right',down:'chevron-down',left:'chevron-left',moon:'moon',lang:'languages',kbd:'keyboard',users:'users',code:'code',shieldok:'shield-check',phone:'smartphone',update:'download',log:'scroll-text',menu:'menu',pulse:'activity',chart:'chart-line',gears:'settings-2',cpu:'cpu',lines:'align-left',file:'file',disk:'hard-drive',network:'network',lockc:'lock',box:'box'};
+const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[IOS[n]] || ''}</svg>`;
+// the names the build script looks for: 'server' 'terminal' 'sliders-horizontal' 'star' 'monitor' 'life-buoy' 'globe' 'folder' 'layers' 'chevron-right' 'chevron-down' 'chevron-left' 'moon' 'languages' 'keyboard' 'users' 'code' 'shield-check' 'smartphone' 'download' 'scroll-text' 'menu' 'activity' 'chart-line' 'settings-2' 'cpu' 'align-left' 'file' 'hard-drive' 'network' 'lock' 'box'
+
+const W = 390, FULL = W * 0.7, RAIL = 62;
+const TICKS = [[0.70, 0.35], [0.755, 0.45], [0.80, 0.55], [0.84, 0.68], [0.87, 0.80], [0.89, 0.9]];
+const BREAK = 0.90;
+
+// ---------- menus ----------
+const cells = (items) => `<div class="cells">${items.map(([i, t, on, n]) => `<div class="cell${on ? ' on' : ''}">${n === undefined ? ic(i, t ? 20 : 22) : `<strong>${n}</strong>`}${t ? `<span>${t}</span>` : ''}</div>`).join('')}</div>`;
+const section = (s) => `<div><div class="cap">Раздел</div>${cells([['terminal', 'Консоль', s === 'console'], ['server', 'Серверы', s === 'servers'], ['sliders', 'Настройки', s === 'settings']])}</div>`;
+const tools = () => `<div class="tools"><span>${ic('moon', 18)}Графит</span><span>${ic('lang', 18)}RU</span></div>`;
+const tree = (all) => `<div class="tree"><div class="cap">Папки</div><div style="height:6px"></div>
+  <div class="node on">${ic('layers', 17)}Все<span>${all}</span></div>
+  ${[['Продакшен', 8], ['Офис', 5], ['Клиенты', 6], ['Тестовые', 2]].map(([n, c]) => `<div class="node">${ic('folder', 17)}${n}<span>${c}</span></div>`).join('')}</div>`;
+const modes = (m) => `<div><div class="cap">Режим · ${m === 'fav' ? 'Избранные' : 'Терминал'}</div>${cells([['star', '', m === 'fav'], ['terminal', '', m !== 'fav'], ['monitor', ''], ['buoy', ''], ['globe', '']])}</div>`;
+const stats = () => `<div class="stats"><div class="cap">В избранном</div>
+  <div class="big"><strong>11</strong><span class="dim">записей</span></div>
+  ${[['terminal', 'Терминал', 5], ['monitor', 'RDP', 2], ['buoy', 'Помощник', 1], ['globe', 'Веб', 3]].map(([i, t, n]) => `<div class="stat">${ic(i, 18)}<span>${t}</span><em>${n}</em><i><u style="width:${n / 5 * 100}%"></u></i></div>`).join('')}
+  <div class="sum"><span><strong style="color:var(--ok)">9</strong>в сети</span><span><strong style="color:var(--critT)">2</strong>не в сети</span></div></div>`;
+
+const PANEL = {
+  console: () => tree(21) + modes('term') + section('console') + tools(),
+  fav: () => stats() + modes('fav') + section('console') + tools(),
+  servers: () => tree(21) + `<div><div class="cap">Показать</div>${cells([['', 'Все', true, 21], ['', 'Проблемы', false, 2], ['', 'Офлайн', false, 1]])}</div>` + section('servers') + tools(),
+};
+
+const late = (html) => `<span class="fade lbl">${html}</span>`;
+const row = (i, t, on, pip) => `<div class="row${on ? ' on' : ''}">${on ? '<span class="mark"></span>' : ''}${ic(i)}${late(t)}${pip ? '<span class="pip fade"></span>' : ''}</div>`;
+const group = (t) => `<div class="grp"><span class="cap fade">${t}</span><i class="unfade"></i></div>`;
+const SRV = {
+  server: () => `<div class="title"><span class="col"><span class="dot"></span></span>${late('<b style="font-size:19px">web-01</b> <span class="dim" style="font-size:13px">Debian 12</span>')}</div>
+    <div class="row">${ic('left')}${late('Все серверы')}</div>
+    <div class="list">${group('Общее')}${row('pulse', 'Обзор', true)}${row('chart', 'Метрики')}${group('Система')}${row('gears', 'Службы')}${row('cpu', 'Процессы')}${row('lines', 'Журналы')}${row('update', 'Обновления')}${group('Файловая система')}${row('file', 'Файлы')}${row('disk', 'Диск')}${group('Сеть и защита')}${row('network', 'Сеть')}${row('shieldok', 'Файрвол')}${row('lockc', 'Безопасность')}${row('users', 'Пользователи')}</div>
+    <div class="fade">${tools()}</div>`,
+  settings: () => `<div class="title"><span class="col"><span class="dot"></span></span>${late('<b style="font-size:19px">Linager</b> <span class="badge">подключено</span>')}</div>
+    <div class="list">${group('Приложение')}${row('sliders', 'Основное', true)}${row('kbd', 'Клавиатура')}${group('Сервер')}${row('users', 'Пользователи')}${row('code', 'Сниппеты')}${row('shieldok', 'Доступ к серверу')}${row('phone', 'Устройства', false, true)}${row('update', 'Обновления', false, true)}${row('log', 'Журнал')}</div>
+    <div class="fade">${section('settings')}</div><div class="fade">${tools()}</div>`,
+};
+const hasRail = (s) => !!SRV[s];
+
+// ---------- main block ----------
+const head = (title, note, icon) => `<div class="head">${icon ? `<span style="color:var(--accent)">${ic(icon, 26)}</span>` : ''}<b>${title}</b><span class="note">${note}</span><button class="mbtn" aria-label="Меню">${ic('menu', 22)}</button></div>`;
+const recs = (list) => list.map(([g, items]) => `<div class="gh">${g}<span>${items.length}</span></div>` + items.map(([n, v]) => `<div class="rec"><span class="d"></span><b>${n}</b><small>${v}</small></div>`).join('')).join('');
+const LIST = [['Продакшен', [['web-01', 'Debian 12'], ['web-02', 'Debian 12'], ['db-01', 'Debian 13']]], ['Офис', [['office-pc', 'Windows 11'], ['nas', 'Ubuntu 24.04']]], ['Клиенты', [['shop', 'Ubuntu 22.04'], ['mail', 'Debian 13']]]];
+const setList = () => head('Настройки', 'Linager', 'sliders') + recs([['Подключение', [['Адрес', '10.0.0.5:8443'], ['Состояние', 'подключено']]], ['Безопасность', [['Блокировка', 'вкл.'], ['Ключи', 'закрыты']]]]);
+const MAIN = {
+  server: () => head('web-01', 'Обзор') + recs([['Нагрузка', [['CPU', '12%'], ['Память', '48% · 3,8 ГБ'], ['Диск /', '61%']]], ['Подключиться', [['Терминал', ''], ['RDP', ''], ['Помощник', '']]]]),
+  settings: () => head('Устройства', '') + recs([['Подтверждённые', [['iPhone', 'сегодня'], ['MacBook', 'вчера']]], ['Ждут', [['PC-4F2A', '5 мин назад']]]]),
+  console: () => head('Консоль', 'Терминал', 'terminal') + recs(LIST),
+  fav: () => head('Консоль', 'Избранные', 'terminal') + recs(LIST),
+  servers: () => head('Серверы', '21', 'server') + recs(LIST),
+};
+const UNDER = { server: () => head('Серверы', '21', 'server') + recs(LIST), settings: setList };
+
+// ---------- one phone ----------
+function build(el, screen) {
+  const rail = hasRail(screen);
+  const panel = screen === 'server' ? PANEL.servers() : screen === 'settings' ? '' : PANEL[screen]();
+  el.innerHTML = `<div class="menu" style="left:0;right:0"><div class="panel">${panel}</div>${rail ? `<div class="srv">${SRV[screen]()}</div>` : ''}</div>
+    <div class="under" hidden>${UNDER[screen] ? UNDER[screen]() : ''}<div class="shade"></div></div>
+    <div class="main">${MAIN[screen]()}</div>`;
+}
+
+/** Draws the block `shift` to the left; `away` is the page dragged right on the way back. */
+function draw(el, screen, shift, away = 0, old = false) {
+  const main = el.querySelector('.main'), under = el.querySelector('.under'), srv = el.querySelector('.srv');
+  const round = Math.min(1, shift / (hasRail(screen) ? RAIL : FULL));
+  main.style.transform = `translateX(${away - shift}px)`;
+  main.style.borderRadius = `${30 * round}px`;
+  main.style.boxShadow = shift > 0 || away > 0 ? '10px 0 30px var(--shadow)' : 'none';
+  const q = Math.min(1, away / W);
+  under.hidden = old || away <= 0 || !UNDER[screen];
+  under.style.transform = `translateX(${-0.3 * W * (1 - q)}px)`;
+  under.querySelector('.shade').style.opacity = 0.28 * (1 - q);
+  if (srv) {
+    const whole = Math.max(0, Math.min(1, (shift - RAIL) / (FULL - RAIL)));
+    // on the way back as it is now, the sections stand off the screen and the menu of the application shows
+    srv.style.transform = `translateX(${W - shift}px)`;
+    if (shift === 0) srv.style.transform = `translateX(${W}px)`;
+    el.querySelector('.panel').style.visibility = screen === 'settings' ? 'hidden' : 'visible';
+    srv.querySelectorAll('.fade').forEach((f) => { f.style.opacity = whole; });
+    srv.querySelectorAll('.unfade').forEach((f) => { f.style.opacity = 1 - whole; });
+    srv.querySelectorAll('.mark').forEach((m) => { m.style.width = `${44 + 195 * whole}px`; });
+  }
+}
+
+// ---------- the live phone ----------
+const live = document.getElementById('live');
+let screen = 'server', mode = 0 /* 0 closed, 1 rail, 2 full */, old = false, sound = false, audio;
+let drag = null, ticked = 0;
+const gauge = document.getElementById('gauge');
+gauge.insertAdjacentHTML('beforeend', TICKS.map(([p]) => `<s style="left:${p * 100}%"></s>`).join('') + `<s style="left:90%;width:4px"></s><em style="left:70%">70%</em><em style="left:90%">90%</em>`);
+
+const rest = () => (mode === 0 ? 0 : mode === 1 ? RAIL : FULL);
+function meter(p) {
+  gauge.querySelector('i').style.width = `${Math.min(1, p) * 100}%`;
+  document.getElementById('pct').textContent = `${Math.round(Math.min(1, p) * 100)}%`;
+  gauge.querySelectorAll('s').forEach((s) => s.classList.toggle('hit', parseFloat(s.style.left) <= p * 100 + 0.01));
+}
+function status() {
+  document.getElementById('state').textContent = ['Меню закрыто', 'Компактное меню', 'Полное меню'][mode];
+}
+function beat(power) {
+  live.style.setProperty('--k', `${1 + power * 5}px`);
+  live.style.setProperty('--j', `${power * 3}px`);
+  live.classList.remove('beat'); void live.offsetWidth; live.classList.add('beat');
+  clearTimeout(beat.off); beat.off = setTimeout(() => live.classList.remove('beat'), 130);
+  if (sound) {
+    audio ||= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 90 + power * 90; g.gain.value = power * 0.35;
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.025 + power * 0.02);
+  }
+}
+function settle(next) {
+  mode = next;
+  live.classList.add('anim');
+  draw(live, screen, rest());
+  meter(mode === 2 ? 1 : mode === 1 ? RAIL / FULL : 0);
+  status();
+}
+function show(s) {
+  screen = s; mode = 0; drag = null;
+  live.classList.remove('anim');
+  build(live, s);
+  draw(live, s, 0);
+  meter(0); status();
+  document.querySelectorAll('#screens button').forEach((b) => b.classList.toggle('on', b.dataset.v === s));
+}
+
+const x = (e) => (e.clientX * W) / live.getBoundingClientRect().width;
+live.addEventListener('pointerdown', (e) => { drag = { x: x(e), from: mode, kind: null, away: 0, moved: false }; ticked = 0; live.setPointerCapture(e.pointerId); });
+live.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const t = x(e) - drag.x; // right is positive
+  if (!drag.kind) {
+    if (Math.abs(t) < 6) return;
+    drag.moved = true;
+    if (drag.from === 0) drag.kind = t < 0 ? 'open' : UNDER[screen] ? 'back' : 'none';
+    else if (t > 0) drag.kind = 'close';
+    else drag.kind = drag.from === 1 ? 'open' : 'none';
+  }
+  if (drag.kind === 'back') {
+    live.classList.remove('anim');
+    drag.away = Math.max(0, t);
+    draw(live, screen, 0, drag.away, old);
+  } else if (drag.kind === 'close') {
+    live.classList.remove('anim');
+    drag.shift = Math.max(0, Math.min(FULL, rest() - t));
+    draw(live, screen, drag.shift);
+  } else if (drag.kind === 'open' && !hasRail(screen)) {
+    live.classList.remove('anim');
+    drag.shift = Math.max(0, Math.min(FULL, -t));
+    draw(live, screen, drag.shift);
+    meter(drag.shift / FULL);
+  } else if (drag.kind === 'open') {
+    const start = drag.from === 1 ? RAIL : 0;
+    const p = (start - t) / FULL;
+    if (drag.broke) { if (p < 0.6) { drag.broke = false; settle(1); } return; }
+    if (-t > 14 && mode === 0) { settle(1); beat(0.3); }
+    if (p >= BREAK) { drag.broke = true; settle(2); beat(1); return; }
+    while (ticked < TICKS.length && p >= TICKS[ticked][0]) { beat(TICKS[ticked][1]); ticked++; }
+    while (ticked > 0 && p < TICKS[ticked - 1][0] - 0.015) ticked--;
+    if (mode === 1 && p > RAIL / FULL) {
+      // the block gives way slower than the finger goes: it feels tight
+      live.classList.remove('anim');
+      draw(live, screen, RAIL + (p * FULL - RAIL) * 0.5);
+    }
+    meter(p);
+    document.getElementById('state').textContent = p >= 0.7 ? 'Тяните дальше: почти' : 'Компактное меню';
+  }
+});
+function up(e) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) {
+    const r = live.getBoundingClientRect(), k = r.width / W;
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).some((n) => n.classList?.contains('mbtn'));
+    if (mode === 0 && hit) settle(2);
+    else if (mode > 0 && (e.clientX - r.left) / k < W - rest()) settle(0);
+    return;
+  }
+  const t = x(e) - d.x;
+  if (d.kind === 'back') {
+    const go = t > 100;
+    live.classList.add('anim');
+    if (!go) { draw(live, screen, 0, 0, old); return; }
+    if (old) { // as it is now: the page comes back and changes on the way
+      draw(live, screen, 0, 0, true);
+      live.querySelector('.main').innerHTML = UNDER[screen]();
+    } else {
+      draw(live, screen, 0, W, false);
+    }
+    setTimeout(() => show(screen), 1500);
+  } else if (d.kind === 'close') {
+    settle(t > rest() / 2 ? 0 : d.from);
+  } else if (d.kind === 'open' && !hasRail(screen)) {
+    settle(d.shift > FULL / 2 ? 2 : 0);
+  } else if (d.kind === 'open') {
+    settle(d.broke ? 2 : mode === 2 ? 2 : -t > 14 || d.from === 1 ? 1 : 0);
+  }
+}
+live.addEventListener('pointerup', up);
+live.addEventListener('pointercancel', up);
+
+document.getElementById('screens').onclick = (e) => { const v = e.target.dataset.v; if (v) show(v); };
+document.getElementById('t-old').onclick = (e) => { old = !old; e.target.classList.toggle('on', old); };
+document.getElementById('t-sound').onclick = (e) => { sound = !sound; e.target.classList.toggle('on', sound); };
+document.getElementById('t-theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; };
+
+// ---------- the frames ----------
+const SCALE = 0.62;
+[['console', 2, 'Консоль: режимы над разделами'], ['fav', 2, 'Избранные: статистика вместо дерева'], ['servers', 2, 'Серверы: «Показать» над разделами'],
+ ['settings', 2, 'Настройки: полное'], ['settings', 1, 'Настройки: компактное'], ['server', 1, 'Сервер: компактное']].forEach(([s, m, caption]) => {
+  const fig = document.createElement('figure');
+  fig.style.setProperty('--w', `${W * SCALE}px`);
+  fig.innerHTML = `<div class="slot" style="--w:${W * SCALE}px;--h:${780 * SCALE}px"><div class="phone" style="--s:${SCALE}"></div></div><figcaption>${caption}</figcaption>`;
+  document.getElementById('frames').appendChild(fig);
+  const el = fig.querySelector('.phone');
+  build(el, s);
+  draw(el, s, m === 1 ? RAIL : FULL);
+});
+
+if (location.hash === '#light') document.documentElement.dataset.theme = 'light';
+show('server');
+</script>
+</body>
+</html>
