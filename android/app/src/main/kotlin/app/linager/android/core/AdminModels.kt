@@ -240,6 +240,8 @@ class AccessModel(server: AdminServer, private val scope: CoroutineScope) : Admi
 
     fun setMode(mode: String) = changed(draft.copy(mode = mode))
 
+    fun setInterval(seconds: Int) = changed(draft.copy(interval = seconds))
+
     fun remove(entries: List<String>) = changed(draft.withRules(draft.rules.filter { it.cidr !in entries }))
 
     fun setNote(entry: String, note: String) {

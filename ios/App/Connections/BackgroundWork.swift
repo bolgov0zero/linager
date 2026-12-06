@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// Keeps the application running in the background while there are connections, by way of the location (UIBackgroundModes "location"):
+/// Keeps the application running in the background while there are connections or the DDNS update is on, by way of the location (UIBackgroundModes "location"):
 /// iOS does not suspend an application that follows the location. The positions are thrown away as they come: nothing reads, keeps or sends
 /// them. It needs the permission "While Using the App", asked from the Settings only.
 @MainActor
@@ -23,6 +23,7 @@ final class BackgroundWork: NSObject {
     /// The location is running now.
     @ObservationIgnored private(set) var holding = false
     @ObservationIgnored private var connections = 0
+    @ObservationIgnored private var ddns = false
     @ObservationIgnored private let manager = CLLocationManager()
 
     var state: BackgroundWorkState { BackgroundWorkState(access: access, wanted: wanted) }
@@ -46,6 +47,16 @@ final class BackgroundWork: NSObject {
         apply()
     }
 
+    /// The DDNS update is on and filled in: it needs the application alive as well.
+    func update(ddns on: Bool) {
+        ddns = on
+        apply()
+    }
+
+    /// What is held now, for the window of the Settings.
+    var connectionCount: Int { connections }
+    var ddnsOn: Bool { ddns }
+
     private func read(_ status: CLAuthorizationStatus) {
         switch status {
         case .notDetermined: access = .notAsked
@@ -62,7 +73,7 @@ final class BackgroundWork: NSObject {
     }
 
     private func apply() {
-        let hold = holdsInBackground(access: access, wanted: wanted, connections: connections)
+        let hold = holdsInBackground(access: access, wanted: wanted, connections: connections, ddns: ddns)
         guard hold != holding else { return }
         holding = hold
         if hold {
@@ -106,6 +117,7 @@ struct BackgroundWorkSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     card
+                    uses
                     if work.access == .allowed {
                         ToggleRow(title: "bg.keep", isOn: $work.wanted).padding(.horizontal, -20).padding(.bottom, 6)
                     }
@@ -152,6 +164,32 @@ struct BackgroundWorkSheet: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.chip))
         .padding(.bottom, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What the work in the background holds now: the connections and the DDNS update. One that is held is marked in green.
+    private var uses: some View {
+        HStack(spacing: 8) {
+            useTile("terminal", "bg.use.connections", work.connectionCount > 0 ? L("bg.use.open", work.connectionCount) : L("bg.use.none"),
+                    held: work.state == .on && work.connectionCount > 0)
+            useTile("globe", "DDNS", L(work.ddnsOn ? "bg.use.on" : "bg.use.off"), held: work.state == .on && work.ddnsOn)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func useTile(_ icon: String, _ title: LocalizedStringKey, _ value: String, held: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Icon(icon, 15)
+                Text(title).font(.ub(13))
+            }
+            .foregroundStyle(held ? Theme.okT : Theme.mute)
+            Text(value).font(.ub(15, .medium)).foregroundStyle(Theme.fg)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(held ? Theme.okS : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(held ? Theme.ok.opacity(0.4) : Theme.line, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 

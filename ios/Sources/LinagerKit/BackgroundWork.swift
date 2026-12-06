@@ -22,7 +22,13 @@ public enum BackgroundWorkState: Sendable, Equatable {
     }
 }
 
-/// Whether the location must be running now: only when it is allowed and wanted, and there is a connection to hold.
-public func holdsInBackground(access: LocationAccess, wanted: Bool, connections: Int) -> Bool {
-    access == .allowed && wanted && connections > 0
+/// Whether the location must be running now: only when it is allowed and wanted, and there is something to hold: a connection, or the DDNS
+/// update (it is on and filled in).
+public func holdsInBackground(access: LocationAccess, wanted: Bool, connections: Int, ddns: Bool = false) -> Bool {
+    access == .allowed && wanted && (connections > 0 || ddns)
+}
+
+extension BackgroundWorkState {
+    /// The work in the background is not in order: the DDNS page shows a row for it then.
+    public var needsLook: Bool { self != .on }
 }

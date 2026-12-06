@@ -104,3 +104,23 @@ func TestAppAccessHostNames(t *testing.T) {
 		t.Errorf("an unresolved name: %+v", p)
 	}
 }
+
+func TestAppAccessInterval(t *testing.T) {
+	for _, n := range []int{0, minHostInterval, 60, maxHostInterval} {
+		if _, _, err := compileAppAccess(AppAccessConfig{Mode: AccessOff, Interval: n}, nil); err != nil {
+			t.Errorf("interval %d must be accepted: %v", n, err)
+		}
+	}
+	for _, n := range []int{-1, minHostInterval - 1, maxHostInterval + 1} {
+		if _, _, err := compileAppAccess(AppAccessConfig{Mode: AccessOff, Interval: n}, nil); err == nil {
+			t.Errorf("interval %d must be refused", n)
+		}
+	}
+	g := newAccessGuard(nil, nil)
+	if got := g.AppCurrent().Interval; got != 60 {
+		t.Errorf("default interval = %d", got)
+	}
+	if g.hostEvery() != defaultHostEvery {
+		t.Errorf("default every = %v", g.hostEvery())
+	}
+}

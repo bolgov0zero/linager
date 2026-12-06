@@ -87,11 +87,17 @@ object Reorder {
 
 // access to the port of the application
 
+const val DEFAULT_LOOKUP = 60
+/** The ways to choose how often the names are looked up. */
+val LOOKUP_STEPS = listOf(5, 10, 30, 60, 300)
+
 @Serializable data class AccessRule(val cidr: String, val note: String = "")
 
-/** `mode`: "off", "white" or "black". */
+/** `mode`: "off", "white" or "black". `interval`: how often the server asks DNS about the names of the lists, in seconds (5 to 300; a server that has not got it says 60). */
 @Serializable
-data class AccessConfig(val mode: String = "off", val white: List<AccessRule> = emptyList(), val black: List<AccessRule> = emptyList()) {
+data class AccessConfig(
+    val mode: String = "off", val white: List<AccessRule> = emptyList(), val black: List<AccessRule> = emptyList(), val interval: Int = DEFAULT_LOOKUP,
+) {
     val rules get() = if (mode == "white") white else if (mode == "black") black else emptyList()
     fun withRules(list: List<AccessRule>) = if (mode == "white") copy(white = list) else if (mode == "black") copy(black = list) else this
 }

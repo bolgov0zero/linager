@@ -147,6 +147,12 @@ fun AdminAccessPage(state: ShellState) {
                 PageButton(L("acc.add"), "plus") { sheet = AccessSheet.Add }
                 if (draft.mode == "white") PageButton(L("acc.rfc")) { state.say(L(if (model.addPrivateNetworks(L("acc.rfc.note"))) "acc.toast.rfc" else "acc.toast.rfcHave")) }
             }
+            // how often the server asks DNS about the names of the list: a part of the draft, applied with it
+            SectionCaption(L("droid.acc.interval"))
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LOOKUP_STEPS.forEach { seconds -> Chip(L("droid.acc.int.$seconds"), draft.interval == seconds) { model.setInterval(seconds) } }
+            }
+            PageNote(L("droid.acc.interval.hint"))
         }
         TopActions { PageButton(L("acc.test"), "search") { sheet = AccessSheet.Test } }
         FootNote(L("acc.foot"))

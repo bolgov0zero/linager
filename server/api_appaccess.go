@@ -98,7 +98,7 @@ func (a *Admin) appAccessPut(w http.ResponseWriter, r *http.Request, u *store.Us
 		return
 	}
 	a.Access.persistHosts(r.Context(), a.Access.trackedHosts())
-	a.audit(r, u, "appaccess.update", "access", "", norm.Mode, "ok", map[string]any{"mode": norm.Mode, "white": len(norm.White), "black": len(norm.Black)})
+	a.audit(r, u, "appaccess.update", "access", "", norm.Mode, "ok", map[string]any{"mode": norm.Mode, "white": len(norm.White), "black": len(norm.Black), "interval": norm.Interval})
 	writeJSON(w, http.StatusOK, a.appAccessState(r))
 }
 

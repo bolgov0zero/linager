@@ -174,6 +174,8 @@ final class Connections {
             },
         ]
         watch()
+        // the DDNS update is held in the background by the same location as the connections
+        DdnsModel.shared.onActiveChange = { [weak self] on in self?.background.update(ddns: on) }
     }
 
     private var all: [LiveConnection] { (active.map { [$0] } ?? []) + shelf.items.filter { $0 !== active } }

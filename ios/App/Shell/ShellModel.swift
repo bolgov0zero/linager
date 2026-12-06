@@ -25,7 +25,7 @@ enum ShellSection: String, CaseIterable, Hashable {
 
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
-    case about, keys, keyboard, users, snippets, access, devices, updates, journal
+    case about, keys, keyboard, ddns, users, snippets, access, devices, updates, journal
 
     /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
     static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .updates, .journal]

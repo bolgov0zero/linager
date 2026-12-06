@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.linager.android.BuildConfig
 import app.linager.android.R
+import app.linager.android.core.DdnsState
 import app.linager.android.core.VaultState
 
 @Composable
@@ -43,6 +44,8 @@ fun SettingsScreen(state: ShellState) {
 private fun SettingsScreenOf(state: ShellState, page: SettingsPage?) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(state, if (page == null) "sliders" else null, { ScreenTitle(L(page?.key ?: "sec.settings"), if (page == null) "Linager" else "") })
+        // the page of DDNS lays itself out too (a bar stands over it), and it is for everyone
+        if (page == SettingsPage.DDNS) return@Column DdnsPage(state)
         // the pages of the administrator lay themselves out: they have actions and a bar that stand over what scrolls
         if (page != null && state.isAdmin) {
             when (page) {
@@ -80,6 +83,7 @@ private fun SettingsList(state: ShellState) {
     val model = state.model
     var fingerprintOpen by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf<String?>(null) }
+    var backgroundShown by remember { mutableStateOf(false) }
     Column {
         Block(L("settings.connection")) {
             FactRow(L("acc.address"), model.endpoint?.display ?: "—", mono = true)
@@ -115,6 +119,13 @@ private fun SettingsList(state: ShellState) {
                 LinkRow(L("keys.title"), keys) { state.settingsPage = SettingsPage.KEYS }
             }
         }
+        run {
+            val app = LocalContext.current.applicationContext as app.linager.android.LinagerApp
+            val context = LocalContext.current
+            Block(L("settings.sessions")) {
+                LinkRow(L("droid.bg.title"), L(backgroundLook(context, app.background).row), onClick = { backgroundShown = true })
+            }
+        }
         Block(L("settings.look")) {
             ChoiceRow(
                 L("acc.theme"), state.themeChoice,
@@ -126,6 +137,13 @@ private fun SettingsList(state: ShellState) {
             ) { state.language = it }
         }
         Block(L("settings.app")) {
+            val ddns = (LocalContext.current.applicationContext as app.linager.android.LinagerApp).ddns
+            LinkRow(L("droid.ddns.title"), L(if (!ddns.on) "droid.ddns.row.off" else when (ddns.state) {
+                DdnsState.OK -> "droid.ddns.state.ok"
+                DdnsState.ERROR -> "droid.ddns.state.error"
+                DdnsState.WAITING -> "droid.ddns.state.waiting"
+                DdnsState.UNSET -> "droid.ddns.state.unset"
+            })) { state.settingsPage = SettingsPage.DDNS }
             LinkRow(L("about.title"), BuildConfig.VERSION_NAME) { state.settingsPage = SettingsPage.ABOUT }
         }
         Spacer(Modifier.height(18.dp))
@@ -134,6 +152,7 @@ private fun SettingsList(state: ShellState) {
         }
         Txt("w/ ❤️ by bolgov0zero", 11.5f, theme.mute, Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 10.dp), align = TextAlign.Center)
     }
+    if (backgroundShown) BackgroundSheet(state, LocalContext.current.applicationContext as app.linager.android.LinagerApp) { backgroundShown = false }
     when (asking) {
         "acc.signout" -> Confirm(L("acc.signout.title"), null, L("acc.signout"), { asking = null }) { model.signOut() }
         "acc.forget" -> Confirm(L("acc.forget.title"), L("acc.forget.text"), L("acc.forget"), { asking = null }) { model.forgetServer() }

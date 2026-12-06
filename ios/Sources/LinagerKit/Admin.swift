@@ -188,11 +188,18 @@ public struct AppAccessConfig: Codable, Hashable, Sendable {
     public var mode: AccessMode
     public var white: [AccessRule]
     public var black: [AccessRule]
+    /// How often the server asks DNS about the host names of the lists, in seconds; 60 for a server that does not say.
+    public var interval: Int
 
-    public init(mode: AccessMode = .off, white: [AccessRule] = [], black: [AccessRule] = []) {
+    /// The choices of the page, in seconds (the server takes 5 to 300).
+    public static let intervals = [5, 10, 30, 60, 300]
+    public static let defaultInterval = 60
+
+    public init(mode: AccessMode = .off, white: [AccessRule] = [], black: [AccessRule] = [], interval: Int = AppAccessConfig.defaultInterval) {
         self.mode = mode
         self.white = white
         self.black = black
+        self.interval = interval
     }
 
     public init(from decoder: Decoder) throws {
@@ -200,9 +207,11 @@ public struct AppAccessConfig: Codable, Hashable, Sendable {
         mode = (try? c.decodeIfPresent(AccessMode.self, forKey: .mode)) ?? .off
         white = try c.decodeIfPresent([AccessRule].self, forKey: .white) ?? []
         black = try c.decodeIfPresent([AccessRule].self, forKey: .black) ?? []
+        let seconds = try c.decodeIfPresent(Int.self, forKey: .interval) ?? 0
+        interval = seconds > 0 ? seconds : Self.defaultInterval
     }
 
-    enum Keys: String, CodingKey { case mode, white, black }
+    enum Keys: String, CodingKey { case mode, white, black, interval }
 
     /// The list the current mode uses (the one that is edited); empty when the restriction is off.
     public var rules: [AccessRule] {

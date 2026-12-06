@@ -19,7 +19,9 @@ import (
 // hostStaleAfter: a name that has been gone for longer must not keep an address open for ever.
 
 const (
-	hostRefreshEvery  = time.Minute
+	defaultHostEvery  = time.Minute
+	minHostInterval   = 5   // seconds: the shortest time between two lookups of the names
+	maxHostInterval   = 300 // seconds
 	hostStaleAfter    = 24 * time.Hour
 	hostLookupTimeout = 5 * time.Second
 	hostCheckMaxAge   = 30 * time.Second // a draft check does not ask DNS again for a name looked up this recently
@@ -288,7 +290,7 @@ func (g *AccessGuard) refreshHosts(ctx context.Context) {
 }
 
 func (g *AccessGuard) hostLoop(ctx context.Context) {
-	t := time.NewTicker(hostRefreshEvery)
+	t := time.NewTimer(g.hostEvery())
 	defer t.Stop()
 	g.refreshHosts(ctx)
 	for {
@@ -297,7 +299,9 @@ func (g *AccessGuard) hostLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			g.refreshHosts(ctx)
+		case <-g.hostWake: // the interval was changed
 		}
+		t.Reset(g.hostEvery())
 	}
 }
 

@@ -119,6 +119,7 @@
   "download": "download",
   "enter": "corner-down-left",
   "eye": "eye",
+  "eyeoff": "eye-off",
   "file": "file",
   "filenew": "file-plus",
   "folder": "folder",

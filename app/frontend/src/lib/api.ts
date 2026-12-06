@@ -154,7 +154,8 @@ export interface AccessRule { cidr: string; note: string }
 export type AccessMode = 'off' | 'white' | 'black';
 export interface AccessProblem { code: string; ip?: string; reason?: string; host?: string }
 /** The restriction of the application port: its own lists. */
-export interface AppAccessConfig { mode: AccessMode; white: AccessRule[]; black: AccessRule[] }
+/** `interval` is how often the server asks DNS about the host names, in seconds (5 to 300; an older server does not send it, 60 then). */
+export interface AppAccessConfig { mode: AccessMode; white: AccessRule[]; black: AccessRule[]; interval?: number }
 /** What a host name of a list points to now (checked_at: unix time of the last good lookup, 0 when there was none). */
 export interface AccessHost { ips: string[]; checked_at: number; failing: boolean; expired: boolean; error?: string }
 export interface AppAccessState { config: AppAccessConfig; you?: { ip: string; allowed: boolean; reason: string }; denied_24h: number; hosts: Record<string, AccessHost> }

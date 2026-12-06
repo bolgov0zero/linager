@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/netip"
 	"sort"
+	"time"
 )
 
 // The lists of the application port: the white or the black list set in the application (Settings, "Server access"). Host
@@ -14,13 +15,19 @@ import (
 
 const appAccessSetting = "app_access"
 
-var errUnknownMode = errors.New("unknown mode")
+var (
+	errUnknownMode = errors.New("unknown mode")
+	errBadInterval = errors.New("bad interval")
+)
 
 // AppAccessConfig is the restriction of the application port as the administrator edits and stores it.
 type AppAccessConfig struct {
 	Mode  string       `json:"mode"`
 	White []AccessRule `json:"white"`
 	Black []AccessRule `json:"black"`
+	// Interval is how often (seconds) DNS is asked about the host names of the lists. 0 in a request means "keep the one in
+	// force" (an older client does not send it); what is stored and returned is always within minHostInterval..maxHostInterval.
+	Interval int `json:"interval,omitempty"`
 }
 
 // appAccessSnapshot is the config in force; nil in the guard means "nothing saved: the port is open".
@@ -77,6 +84,9 @@ func compileAppAccess(cfg AppAccessConfig, hosts hostAddrs) (AppAccessConfig, *a
 	default:
 		return cfg, nil, errUnknownMode
 	}
+	if cfg.Interval != 0 && (cfg.Interval < minHostInterval || cfg.Interval > maxHostInterval) {
+		return cfg, nil, errBadInterval
+	}
 	ar := &accessRules{mode: cfg.Mode}
 	var err error
 	var whiteHosts, blackHosts []string
@@ -123,9 +133,21 @@ func (g *AccessGuard) decideApp(peer netip.Addr) verdict {
 // AppCurrent is the restriction in force (off when nothing is saved).
 func (g *AccessGuard) AppCurrent() AppAccessConfig {
 	if s := g.app.Load(); s != nil {
-		return s.cfg
+		cfg := s.cfg
+		if cfg.Interval == 0 {
+			cfg.Interval = int(defaultHostEvery / time.Second)
+		}
+		return cfg
 	}
-	return AppAccessConfig{Mode: AccessOff, White: []AccessRule{}, Black: []AccessRule{}}
+	return AppAccessConfig{Mode: AccessOff, White: []AccessRule{}, Black: []AccessRule{}, Interval: int(defaultHostEvery / time.Second)}
+}
+
+// hostEvery is how often DNS is asked about the host names of the lists now.
+func (g *AccessGuard) hostEvery() time.Duration {
+	if s := g.app.Load(); s != nil && s.cfg.Interval > 0 {
+		return time.Duration(s.cfg.Interval) * time.Second
+	}
+	return defaultHostEvery
 }
 
 func (g *AccessGuard) loadApp(ctx context.Context) {
@@ -151,6 +173,11 @@ func (g *AccessGuard) loadApp(ctx context.Context) {
 func (g *AccessGuard) SaveApp(ctx context.Context, cfg AppAccessConfig) error {
 	g.applyMu.Lock()
 	defer g.applyMu.Unlock()
+	if cfg.Interval == 0 { // not sent: the interval in force stays
+		if s := g.app.Load(); s != nil {
+			cfg.Interval = s.cfg.Interval
+		}
+	}
 	norm, rules, err := compileAppAccess(cfg, g.addrs())
 	if err != nil {
 		return err
@@ -163,6 +190,10 @@ func (g *AccessGuard) SaveApp(ctx context.Context, cfg AppAccessConfig) error {
 		return err
 	}
 	g.app.Store(&appAccessSnapshot{cfg: norm, rules: rules})
+	select { // the loop that asks DNS takes the new interval at once
+	case g.hostWake <- struct{}{}:
+	default:
+	}
 	return nil
 }
 

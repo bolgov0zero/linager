@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import app.linager.android.core.*
+import app.linager.android.data.DdnsData
 import app.linager.android.data.SecureStore
 import app.linager.android.data.VaultFiles
 import app.linager.android.data.VaultPrefs
@@ -35,6 +36,12 @@ class LinagerApp : Application() {
         private set
     lateinit var vaultSecret: VaultSecret
         private set
+    /** DDNS: the address of the phone for the name at DuckDNS; it lives with the process, whatever server is open. */
+    lateinit var ddns: DdnsModel
+        private set
+    /** The one switch of the background work: the open connections and DDNS. */
+    lateinit var background: BackgroundWork
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -61,20 +68,28 @@ class LinagerApp : Application() {
                 }
             }
         }
-        // the service runs while there is a connection to hold
+        ddns = DdnsModel(DdnsData(this, store), DuckDns.fetch)
+        val switches = getSharedPreferences("background", Context.MODE_PRIVATE)
+        background = BackgroundWork(switches.getBoolean("wanted", true)) { switches.edit().putBoolean("wanted", it).apply() }
+        // the address is told to DuckDNS while there is something to tell and the process lives
+        val watcher = DdnsWatcher(this, ddns, scope)
+        scope.launch { snapshotFlow { ddns.active }.distinctUntilChanged().collect { if (it) watcher.start() else watcher.stop() } }
+        // the service runs while there is a connection to hold or DDNS to keep, and the person allows the background work
         scope.launch {
-            snapshotFlow { connections.all.count { it.alive } }.distinctUntilChanged().collect(::hold)
+            snapshotFlow { Triple(connections.all.count { it.alive }, ddns.active, background.wanted) }.distinctUntilChanged()
+                .collect { (shells, address, wanted) -> hold(if (wanted) shells else 0, wanted && address) }
         }
     }
 
     private var holding = false
 
-    private fun hold(shells: Int) {
-        if (shells == 0 && !holding) return
-        holding = shells > 0
-        val intent = Intent(this, TerminalService::class.java).putExtra(TerminalService.COUNT, shells)
+    private fun hold(shells: Int, address: Boolean) {
+        val keep = shells > 0 || address
+        if (!keep && !holding) return
+        holding = keep
+        val intent = Intent(this, TerminalService::class.java).putExtra(TerminalService.COUNT, shells).putExtra(TerminalService.DDNS, address)
         // The service ends itself on a zero: stopping it from here could come before it has shown its notification, which the system
         // punishes. From the background the system may refuse to start a service: the shell then lives as long as the process is let to.
-        runCatching { if (shells > 0) startForegroundService(intent) else startService(intent) }
+        runCatching { if (keep) startForegroundService(intent) else startService(intent) }
     }
 }

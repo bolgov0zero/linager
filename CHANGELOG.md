@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0
+
+- New (iPhone and Android applications): **Settings → DDNS** keeps a DuckDNS name pointing at the phone. Enter the name and the token (DuckDNS has no sign-in for applications: the token is copied from its site), switch it on, and the address is updated at the start of the application, by the button, when the network changes and, while the application is kept alive, every five minutes. The page shows the state, the current IP, the time of the last update and the last four updates. The token never leaves the phone except in the request to DuckDNS.
+- Change (iPhone and Android applications): **"Work in the background" is one shared switch** for the connections and for DDNS. With DDNS on, the application is kept alive all the time (on the iPhone: the location indicator and a higher battery use; on Android: a notification), not only while connections are open.
+- New (server, desktop, iPhone and Android applications): **the interval of the lookups of the host names (DDNS) in "Server access"**: 5 s, 10 s, 30 s, 1 min (as before) or 5 min. It is part of the same draft as the lists and takes effect at once. A new address still arrives no faster than the TTL of the record in the DNS cache.
+- Not checked live yet: DDNS on a phone (the background on iOS and Android, a real DuckDNS name), the shorter interval against a real DDNS name.
+
 ## 1.14.0
 
 - New: **an application for Android** (`linager-android.apk`, Android 8.0 and newer), repeating the iPhone one: servers and the Console, server management, terminal, Assistant, RDP, web resources, keys, administration. No signing key of our own: an APK of a new release does not install over an earlier one (remove the application first).

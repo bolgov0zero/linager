@@ -15,6 +15,9 @@
   type Filter = (typeof FILTERS)[number];
   const RFC1918 = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
   const MODES: AccessMode[] = ['off', 'white', 'black'];
+  /** How often the server asks DNS about the host names (seconds). */
+  const INTERVALS = [5, 10, 30, 60, 300];
+  const intervalLabel = (s: number): string => (s >= 60 ? t('aa.int.m', { n: s / 60 }) : t('aa.int.s', { n: s }));
 
   let srv = $state<AppAccessState | null>(null);
   let draft = $state<AppAccessConfig | null>(null);
@@ -346,7 +349,14 @@
                 {/each}
               </tbody>
             </table></div>
-            {#if hasHosts}<p class="warnbox warn">{t('aa.host.note')}</p>{/if}
+            {#if hasHosts}
+              <div class="row ival">
+                <span>{t('aa.host.interval')}</span>
+                <span class="seg" role="radiogroup" aria-label={t('aa.host.interval')}>{#each INTERVALS as s (s)}<button type="button" role="radio" aria-checked={(draft.interval ?? 60) === s} class:on={(draft.interval ?? 60) === s} onclick={() => { if (draft) draft.interval = s; }}>{intervalLabel(s)}</button>{/each}</span>
+                <small class="dim">{t('aa.host.interval.hint')}</small>
+              </div>
+              <p class="warnbox warn">{t('aa.host.note')}</p>
+            {/if}
           {:else}
             <p class="dim">{t('aa.empty')}</p>
           {/if}

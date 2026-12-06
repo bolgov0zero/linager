@@ -936,6 +936,74 @@
         }
       }
     },
+    "acc.interval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name lookups"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Опрос имён"
+          }
+        }
+      }
+    },
+    "acc.interval.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How often the server asks DNS about the names of the lists. The address cannot change faster than the TTL of the record."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как часто сервер спрашивает DNS об именах списков. Быстрее срока записи (TTL) адрес не обновится."
+          }
+        }
+      }
+    },
+    "acc.interval.m": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld мин"
+          }
+        }
+      }
+    },
+    "acc.interval.s": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld с"
+          }
+        }
+      }
+    },
     "acc.lead": {
       "extractionState": "manual",
       "localizations": {
@@ -6263,13 +6331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep connections"
+            "value": "Work in the background"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удерживать подключения"
+            "value": "Работать в фоне"
           }
         }
       }
@@ -6297,13 +6365,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS shows the location indicator and uses more battery. It is not a guarantee: iOS may still break a connection."
+            "value": "iOS shows the location indicator and the battery use is higher; with DDNS on that is all the time. It is no guarantee: iOS may still stop the work."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS покажет значок геопозиции, расход батареи будет выше. Это не гарантия: iOS всё равно может прервать подключение."
+            "value": "iOS покажет значок геопозиции, расход батареи будет выше; с включённым DDNS так будет всё время. Это не гарантия: iOS всё равно может прервать работу."
           }
         }
       }
@@ -6314,13 +6382,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "So that iOS does not suspend the app, Linager uses the location. The terminal, RDP, the Assistant and the web then stay connected."
+            "value": "So that iOS does not suspend the application, Linager uses the location. Then the terminal, RDP, the Assistant and the web do not drop, and DDNS keeps the address up to date."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Чтобы iOS не приостановила приложение, Linager пользуется геопозицией. Тогда терминал, RDP, Помощник и веб не обрываются."
+            "value": "Чтобы iOS не приостановила приложение, Linager пользуется геопозицией. Тогда терминал, RDP, Помощник и веб не обрываются, а DDNS обновляет адрес."
           }
         }
       }
@@ -6348,13 +6416,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The location is on only while there are open connections."
+            "value": "The location is on while there are open connections or DDNS is on."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Геолокация включена, только пока есть открытые подключения."
+            "value": "Геолокация включена, пока есть открытые подключения или включён DDNS."
           }
         }
       }
@@ -6501,13 +6569,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connections break about 30 seconds after you leave the app."
+            "value": "30 seconds after you leave the application the connections drop, and DDNS updates only when the application is open."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Через 30 секунд после выхода из приложения подключения обрываются."
+            "value": "Через 30 секунд после выхода из приложения подключения обрываются, а DDNS обновляется только при открытии."
           }
         }
       }
@@ -6535,13 +6603,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The permission is given, but connections are not held."
+            "value": "Allowed, but nothing works in the background."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешение есть, но подключения не удерживаются."
+            "value": "Разрешение есть, но в фоне ничего не работает."
           }
         }
       }
@@ -6569,13 +6637,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connections are held while the app is in the background."
+            "value": "Connections and DDNS keep working while the application is minimized."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключения удерживаются, пока приложение свёрнуто."
+            "value": "Подключения и DDNS работают, пока приложение свёрнуто."
           }
         }
       }
@@ -6627,6 +6695,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Работа в фоне"
+          }
+        }
+      }
+    },
+    "bg.use.connections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключения"
+          }
+        }
+      }
+    },
+    "bg.use.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "none"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "нет"
+          }
+        }
+      }
+    },
+    "bg.use.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "off"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "выключен"
+          }
+        }
+      }
+    },
+    "bg.use.on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "включён"
+          }
+        }
+      }
+    },
+    "bg.use.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld open"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld открыто"
           }
         }
       }
@@ -7511,6 +7664,533 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск по имени или IP"
+          }
+        }
+      }
+    },
+    "ddns.account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DuckDNS account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт DuckDNS"
+          }
+        }
+      }
+    },
+    "ddns.ago.d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld d ago"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld д назад"
+          }
+        }
+      }
+    },
+    "ddns.ago.h": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld h ago"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ч назад"
+          }
+        }
+      }
+    },
+    "ddns.ago.m": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min ago"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld мин назад"
+          }
+        }
+      }
+    },
+    "ddns.ago.now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "just now"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "только что"
+          }
+        }
+      }
+    },
+    "ddns.ago.s": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s ago"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld с назад"
+          }
+        }
+      }
+    },
+    "ddns.background": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фон"
+          }
+        }
+      }
+    },
+    "ddns.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновляю…"
+          }
+        }
+      }
+    },
+    "ddns.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the address"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновлять адрес"
+          }
+        }
+      }
+    },
+    "ddns.err.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name: letters, digits and hyphens"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя: латиница, цифры и дефис"
+          }
+        }
+      }
+    },
+    "ddns.err.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot reach DuckDNS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет связи с DuckDNS"
+          }
+        }
+      }
+    },
+    "ddns.err.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token or the name was not accepted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен или имя не подошли"
+          }
+        }
+      }
+    },
+    "ddns.fill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the name and the token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя и токен"
+          }
+        }
+      }
+    },
+    "ddns.history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last updates"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние обновления"
+          }
+        }
+      }
+    },
+    "ddns.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя"
+          }
+        }
+      }
+    },
+    "ddns.name.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "myphone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "myphone"
+          }
+        }
+      }
+    },
+    "ddns.newIP": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New address"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый адрес"
+          }
+        }
+      }
+    },
+    "ddns.notDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось"
+          }
+        }
+      }
+    },
+    "ddns.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off. The address is not updated."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключено. Адрес не обновляется."
+          }
+        }
+      }
+    },
+    "ddns.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update now"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить сейчас"
+          }
+        }
+      }
+    },
+    "ddns.src.background": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in the background"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "в фоне"
+          }
+        }
+      }
+    },
+    "ddns.src.launch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "at start"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "при запуске"
+          }
+        }
+      }
+    },
+    "ddns.src.manual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by hand"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "вручную"
+          }
+        }
+      }
+    },
+    "ddns.src.network": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "network change"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "смена сети"
+          }
+        }
+      }
+    },
+    "ddns.state.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        }
+      }
+    },
+    "ddns.state.idle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set up"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не настроено"
+          }
+        }
+      }
+    },
+    "ddns.state.ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает"
+          }
+        }
+      }
+    },
+    "ddns.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DDNS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DDNS"
+          }
+        }
+      }
+    },
+    "ddns.token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен"
+          }
+        }
+      }
+    },
+    "ddns.token.show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать токен"
+          }
+        }
+      }
+    },
+    "ddns.updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновлено · %@"
           }
         }
       }

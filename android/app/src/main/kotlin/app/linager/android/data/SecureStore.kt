@@ -18,6 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 private const val KEY_ALIAS = "linager.store"
 private const val PROFILE = "profile"
+private const val DDNS_TOKEN = "ddns:token"
 
 /**
  * The pin, the session and the tokens of the device in the preferences of the application, encrypted (AES-GCM) with a key that the Android
@@ -67,6 +68,13 @@ class SecureStore(context: Context) : ProfileStore {
     }
 
     override fun forgetDeviceToken(endpoint: Endpoint) = prefs.edit().remove("device:" + endpoint.display).apply()
+
+    /** The token of DuckDNS (Settings, DDNS): empty when there is none. */
+    fun ddnsToken(): String = get(DDNS_TOKEN).orEmpty()
+
+    fun saveDdnsToken(token: String) {
+        if (token.isEmpty()) prefs.edit().remove(DDNS_TOKEN).apply() else put(DDNS_TOKEN, token)
+    }
 
     // no secret is in it: the names of keys
     private val plain = context.getSharedPreferences("keyboard", Context.MODE_PRIVATE)

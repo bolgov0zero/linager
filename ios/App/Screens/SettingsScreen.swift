@@ -47,6 +47,8 @@ struct SettingsScreen: View {
                 }
             } else if page == .access && shell.access.dirty {
                 AccessDirtyBar(model: shell.access)
+            } else if page == .ddns && DdnsModel.shared.state.enabled {
+                DdnsBar()
             }
         }
         .task(id: isAdmin) {
@@ -74,6 +76,7 @@ struct SettingsScreen: View {
                     case .about: AboutPage()
                     case .keys: KeysPage()
                     case .keyboard: KeyboardPage()
+                    case .ddns: DdnsPage()
                     case .users: UsersPage(model: shell.users)
                     case .snippets: SnippetsPage(model: shell.snippets)
                     case .access: AccessPage(model: shell.access)
@@ -93,6 +96,7 @@ struct SettingsScreen: View {
         case .about: "about.title"
         case .keys: "keys.title"
         case .keyboard: "kbd.title"
+        case .ddns: "ddns.title"
         case .users: "users.title"
         case .snippets: "snip.title"
         case .access: "acc.title"

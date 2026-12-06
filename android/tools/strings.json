@@ -12,8 +12,8 @@
     "ru": "Открытых подключений: %d"
   },
   "droid.sessions.channel": {
-    "en": "Open sessions",
-    "ru": "Открытые сеансы"
+    "en": "Background work",
+    "ru": "Работа в фоне"
   },
   "droid.lock": {
     "en": "Biometric lock",
@@ -70,5 +70,233 @@
   "keys.faceid.failed": {
     "ru": "Не получилось запомнить фразу за биометрией",
     "en": "The passphrase could not be kept behind the biometrics"
+  },
+  "droid.ddns.title": {
+    "en": "DDNS",
+    "ru": "DDNS"
+  },
+  "droid.ddns.switch": {
+    "en": "Update the address",
+    "ru": "Обновлять адрес"
+  },
+  "droid.ddns.off": {
+    "en": "Off. The address is not updated.",
+    "ru": "Выключено. Адрес не обновляется."
+  },
+  "droid.ddns.row.off": {
+    "en": "off",
+    "ru": "выключено"
+  },
+  "droid.ddns.state.unset": {
+    "en": "Not set up",
+    "ru": "Не настроено"
+  },
+  "droid.ddns.state.waiting": {
+    "en": "Waiting for an update",
+    "ru": "Ожидает обновления"
+  },
+  "droid.ddns.state.ok": {
+    "en": "Working",
+    "ru": "Работает"
+  },
+  "droid.ddns.state.error": {
+    "en": "Error",
+    "ru": "Ошибка"
+  },
+  "droid.ddns.err.rejected": {
+    "en": "The token or the name was not accepted",
+    "ru": "Токен или имя не подошли"
+  },
+  "droid.ddns.err.offline": {
+    "en": "Cannot reach DuckDNS",
+    "ru": "Нет связи с DuckDNS"
+  },
+  "droid.ddns.recent": {
+    "en": "Recent updates",
+    "ru": "Последние обновления"
+  },
+  "droid.ddns.account": {
+    "en": "DuckDNS account",
+    "ru": "Аккаунт DuckDNS"
+  },
+  "droid.ddns.name": {
+    "en": "Name",
+    "ru": "Имя"
+  },
+  "droid.ddns.token": {
+    "en": "Token",
+    "ru": "Токен"
+  },
+  "droid.ddns.src.start": {
+    "en": "at start",
+    "ru": "при запуске"
+  },
+  "droid.ddns.src.manual": {
+    "en": "manual",
+    "ru": "вручную"
+  },
+  "droid.ddns.src.network": {
+    "en": "network change",
+    "ru": "смена сети"
+  },
+  "droid.ddns.src.background": {
+    "en": "in the background",
+    "ru": "в фоне"
+  },
+  "droid.ddns.ago.now": {
+    "en": "just now",
+    "ru": "только что"
+  },
+  "droid.ddns.ago.s": {
+    "en": "%d s ago",
+    "ru": "%d с назад"
+  },
+  "droid.ddns.ago.m": {
+    "en": "%d min ago",
+    "ru": "%d мин назад"
+  },
+  "droid.ddns.ago.h": {
+    "en": "%d h ago",
+    "ru": "%d ч назад"
+  },
+  "droid.ddns.ago.d": {
+    "en": "%d d ago",
+    "ru": "%d д назад"
+  },
+  "droid.ddns.updated": {
+    "en": "Updated · %s",
+    "ru": "Обновлено · %s"
+  },
+  "droid.ddns.busy": {
+    "en": "Updating…",
+    "ru": "Обновляю…"
+  },
+  "droid.ddns.failed": {
+    "en": "Failed",
+    "ru": "Не удалось"
+  },
+  "droid.ddns.fill": {
+    "en": "Enter the name and the token",
+    "ru": "Введите имя и токен"
+  },
+  "droid.ddns.running": {
+    "en": "Updating the DDNS address",
+    "ru": "Обновление адреса DDNS"
+  },
+  "droid.bg.caption": {
+    "en": "Background",
+    "ru": "Фон"
+  },
+  "droid.bg.title": {
+    "en": "Background work",
+    "ru": "Работа в фоне"
+  },
+  "droid.bg.keep": {
+    "en": "Work in the background",
+    "ru": "Работать в фоне"
+  },
+  "droid.bg.on": {
+    "en": "On",
+    "ru": "Включена"
+  },
+  "droid.bg.on.text": {
+    "en": "Connections and DDNS keep working while the app is minimized.",
+    "ru": "Подключения и DDNS работают, пока приложение свёрнуто."
+  },
+  "droid.bg.off": {
+    "en": "Off",
+    "ru": "Выключена"
+  },
+  "droid.bg.off.text": {
+    "en": "Nothing runs in the background: connections drop, DDNS updates only when the app is opened.",
+    "ru": "В фоне ничего не работает: подключения обрываются, DDNS обновляется только при открытии приложения."
+  },
+  "droid.bg.ask": {
+    "en": "Permission needed",
+    "ru": "Нужно разрешение"
+  },
+  "droid.bg.ask.text": {
+    "en": "Without the permission for notifications Android will not show that the app works in the background. Open the settings of Android.",
+    "ru": "Без разрешения на уведомления Android не покажет, что приложение работает в фоне. Откройте настройки Android."
+  },
+  "droid.bg.row.on": {
+    "en": "on",
+    "ru": "включена"
+  },
+  "droid.bg.row.off": {
+    "en": "off",
+    "ru": "выключена"
+  },
+  "droid.bg.row.ask": {
+    "en": "permission needed",
+    "ru": "нужно разрешение"
+  },
+  "droid.bg.tile.conn": {
+    "en": "Connections",
+    "ru": "Подключения"
+  },
+  "droid.bg.tile.conn.n": {
+    "en": "%d open",
+    "ru": "%d открыто"
+  },
+  "droid.bg.tile.none": {
+    "en": "none",
+    "ru": "нет"
+  },
+  "droid.bg.tile.on": {
+    "en": "on",
+    "ru": "включён"
+  },
+  "droid.bg.tile.off": {
+    "en": "off",
+    "ru": "выключен"
+  },
+  "droid.bg.p1": {
+    "en": "So that Android does not cut the connections of the app, Linager keeps a service with a permanent notification. Then the terminal, RDP, the Assistant and the web do not drop, and DDNS updates the address.",
+    "ru": "Чтобы Android не обрывал соединения приложения, Linager держит службу с постоянным уведомлением. Тогда терминал, RDP, Помощник и веб не обрываются, а DDNS обновляет адрес."
+  },
+  "droid.bg.p2": {
+    "en": "No location is used. The notification does not name the servers.",
+    "ru": "Геолокация не нужна. Уведомление не называет серверы."
+  },
+  "droid.bg.p3": {
+    "en": "The service runs while there are open connections or DDNS is on.",
+    "ru": "Служба работает, пока есть открытые подключения или включён DDNS."
+  },
+  "droid.bg.p4": {
+    "en": "The battery will be used more; with DDNS on the service runs all the time. This is no guarantee: Android may still stop the app.",
+    "ru": "Расход батареи будет выше; с включённым DDNS служба работает всё время. Это не гарантия: Android всё равно может остановить приложение."
+  },
+  "droid.bg.openSettings": {
+    "en": "Open Android settings",
+    "ru": "Открыть настройки Android"
+  },
+  "droid.acc.interval": {
+    "en": "Name lookup",
+    "ru": "Опрос имён"
+  },
+  "droid.acc.interval.hint": {
+    "en": "How often the server asks DNS about the names. There is no point in asking faster than the record is renewed at DNS.",
+    "ru": "Как часто сервер спрашивает DNS об адресах имён. Быстрее, чем обновляется запись у DNS, смысла нет."
+  },
+  "droid.acc.int.5": {
+    "en": "5 s",
+    "ru": "5 с"
+  },
+  "droid.acc.int.10": {
+    "en": "10 s",
+    "ru": "10 с"
+  },
+  "droid.acc.int.30": {
+    "en": "30 s",
+    "ru": "30 с"
+  },
+  "droid.acc.int.60": {
+    "en": "1 min",
+    "ru": "1 мин"
+  },
+  "droid.acc.int.300": {
+    "en": "5 min",
+    "ru": "5 мин"
   }
 }

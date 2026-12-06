@@ -304,6 +304,7 @@ private fun SettingsMenu(state: ShellState) {
                 state.change { state.settingsPage = null }
             }
             RailRow(SettingsPage.KEYBOARD.icon, L(SettingsPage.KEYBOARD.key), page == SettingsPage.KEYBOARD) { state.change { state.settingsPage = SettingsPage.KEYBOARD } }
+            RailRow(SettingsPage.DDNS.icon, L(SettingsPage.DDNS.key), page == SettingsPage.DDNS) { state.change { state.settingsPage = SettingsPage.DDNS } }
             if (state.isAdmin) {
                 RailGroup(L("menu.settings.server"))
                 listOf(SettingsPage.USERS, SettingsPage.SNIPPETS, SettingsPage.ACCESS, SettingsPage.DEVICES, SettingsPage.UPDATES, SettingsPage.JOURNAL).forEach { p ->

@@ -29,6 +29,8 @@ struct LinagerApp: App {
                 .task {
                     AppLanguage.apply(language)
                     vault.appLockOn = lock.enabled
+                    DdnsModel.shared.inBackground = { UIApplication.shared.applicationState == .background }
+                    DdnsModel.shared.start()
                     await model.launch()
                 }
                 .onChange(of: lock.enabled) { _, on in vault.appLockOn = on }
@@ -40,7 +42,9 @@ struct LinagerApp: App {
                     lock.phaseChanged(new)
                     vault.scenePhaseChanged(new)
                     switch new {
-                    case .active: model.startLive()
+                    case .active:
+                        model.startLive()
+                        DdnsModel.shared.becameActive()
                     case .background: model.stopLive()
                     default: break
                     }

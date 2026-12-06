@@ -225,12 +225,13 @@ type AccessGuard struct {
 
 	hmu          sync.Mutex // the host names: what is known about each, and what was stored last
 	hosts        map[string]*hostEntry
+	hostWake     chan struct{} // told when the interval of the lookups changes
 	persistedKey string
 	persistedAt  time.Time
 }
 
 func newAccessGuard(db *store.Store, log *slog.Logger) *AccessGuard {
-	return &AccessGuard{db: db, log: log, lastDeny: map[string]time.Time{}, hosts: map[string]*hostEntry{}}
+	return &AccessGuard{db: db, log: log, lastDeny: map[string]time.Time{}, hosts: map[string]*hostEntry{}, hostWake: make(chan struct{}, 1)}
 }
 
 // Load reads the stored restriction.

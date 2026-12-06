@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
             App(this, state, app.lock, unlocker, localDenied) { address, port -> reaching(Endpoint.parse(address, port)?.host) { model.connect(address, port) } }
         }
         lifecycleScope.launch {
-            snapshotFlow { app.connections.all.isNotEmpty() }.collect { open ->
+            snapshotFlow { app.connections.all.isNotEmpty() || app.ddns.active }.collect { open ->
                 if (open && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.vault.returned()
         model.appear()
+        // the application was opened: DuckDNS is told where the phone is (not oftener than every 20 seconds)
+        app.scope.launch { app.ddns.refresh(DdnsSource.START) }
     }
 
     override fun onResume() {

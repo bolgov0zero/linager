@@ -173,7 +173,7 @@ class AdminTest {
         advanceTimeBy(400)
         runCurrent()
         assertEquals(1, server.asked.size)
-        assertTrue(server.asked[0], server.asked[0].startsWith("""POST api/app-access/check {"config":{"mode":"white","white":[{"cidr":"203.0.113.7","note":"home"},{"cidr":"198.51.100.0/24","note":"office"}],"black":[]},"test_ip":""}"""))
+        assertTrue(server.asked[0], server.asked[0].startsWith("""POST api/app-access/check {"config":{"mode":"white","white":[{"cidr":"203.0.113.7","note":"home"},{"cidr":"198.51.100.0/24","note":"office"}],"black":[],"interval":60},"test_ip":""}"""))
         // an answer of the server does not take the draft away
         model.load(quiet = true)
         assertTrue(model.dirty)

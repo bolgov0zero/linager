@@ -87,6 +87,11 @@ final class AccessModel {
         changed()
     }
 
+    func setInterval(_ seconds: Int) {
+        draft.interval = seconds
+        changed()
+    }
+
     func remove(_ cidrs: [String]) {
         draft.rules.removeAll { cidrs.contains($0.cidr) }
         changed()
@@ -331,8 +336,33 @@ struct AccessPage: View {
         }
         PageButton(title: L("acc.test"), icon: "search") { model.sheet = .test }
             .padding(.horizontal, 16).padding(.top, 8)
+        if (d.white + d.black).contains(where: { AccessAddress.isHost($0.cidr) }) { interval(d.interval) }
         Text("acc.foot").font(.ub(11.5)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 22).padding(.horizontal, 20)
     }
+}
+
+extension AccessPage {
+    /// How often the server asks DNS about the names of the lists: the chips of the seconds, part of the same draft as the lists.
+    @ViewBuilder fileprivate func interval(_ current: Int) -> some View {
+        let options = Set(AppAccessConfig.intervals + [current]).sorted()
+        VStack(alignment: .leading, spacing: 0) {
+            Caption("acc.interval").padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 8)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(options, id: \.self) { s in
+                        CountChip(title: intervalTitle(s), on: current == s) { model.setInterval(s) }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden)
+            Text("acc.interval.hint").font(.ub(12.5)).foregroundStyle(Theme.mute).padding(.horizontal, 20).padding(.top, 8)
+        }
+    }
+}
+
+func intervalTitle(_ seconds: Int) -> String {
+    seconds % 60 == 0 ? L("acc.interval.m", seconds / 60) : L("acc.interval.s", seconds)
 }
 
 /// A name's line under its address: when it was looked up, or what is wrong.

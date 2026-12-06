@@ -14,7 +14,7 @@ A client for Android that repeats the iOS application ([ios.md](ios.md), mockup 
 
 ## What is missing compared with the iPhone
 
-"Check for updates" of the application itself: a new APK is downloaded from the release by hand. There is no "Background work" setting either; Android has a service with a notification instead (see "Terminal").
+"Check for updates" of the application itself: a new APK is downloaded from the release by hand. "Background work" on Android uses no location: the process is held by a service with a permanent notification (see "Terminal" and "DDNS").
 
 ## Management of a server
 
@@ -58,6 +58,23 @@ The colour of the bar is the one of the iPhone and may not match an Android keyb
 **Minimized connections.** The "Minimize" button (in the head of a terminal and of a web resource, on the panel of the Assistant and of RDP) puts a connection into a round button at the lower right corner; a tap on it opens the list, a tap on a row brings the terminal back with what was on it, a swipe to the left closes it. There is one terminal, one Assistant and one RDP for a server and one page for a web resource: opening it again brings the minimized one back. The "drop" animation of iOS is a button that turns red here.
 
 **In the background** Android cuts the connections of an application within tens of seconds, so while terminals, sessions of the Assistant or of RDP or web resources are open a service runs with the notification "Open connections: N" (no names of servers: it is seen on a locked phone). The notification goes with the last session. Swiping the application out of the recent ones closes the sessions. A hard battery saver of some phones may still cut the connection.
+
+**Background work** (Settings → "Sessions" → "Background work") is one switch for the connections and for DDNS, on by default. The window shows the state ("On", "Off", "Permission needed": on Android 13 and later the permission for notifications is missing and the service is not seen), two tiles ("Connections: N open" and "DDNS: on") and a few words: no location is needed, the notification names no servers, the battery is used more. The service runs while connections are open or DDNS is on and set up; with the switch off it is off for both.
+
+## DDNS
+
+Settings → "Application" → "DDNS" (and in the side menu). The phone tells DuckDNS its current address, so the name `name.duckdns.org` that is in the list of "Access to the server" (see [access.md](access.md)) always points to it. It looks as on the iPhone ([ios.md](ios.md), the mockup `docs/design/ios/ddns.html`, variant A).
+
+- **Update the address**: the master switch. When it is off nothing is sent and the rest is hidden.
+- **The card**: the state ("Working", "Error", "Not set up", "Waiting for an update"), the current address in large type (IPv4, or IPv6 when there is none) and the name with a copy button.
+- **Recent updates**: four lines (time, address, cause, a dot where the address changed). The causes: at start, manual, network change, in the background.
+- **DuckDNS account**: the name (the whole `name.duckdns.org` may be pasted: the rest is dropped, case does not matter) and the token (hidden, the eye shows it). DuckDNS has no sign-in for applications; the token is taken on duckdns.org. The token lies in the store encrypted with a Keystore key and is never shown or written elsewhere.
+- **The bar below**: "N min ago" and "Updated · time" with a round button "Update now".
+- **Background work**: a row with the state is shown only when the background is not as it should be (off, or no permission for notifications).
+
+When it updates: at every opening of the application, by the button, when the network changes (after two seconds) and every five minutes while the process lives (with "Background work" on, the service holds it). Calls that nobody asked for are at least 20 seconds apart. The history gets a line for a start and for a press always, and for a network change or the timer only when the address changed; the time of the last update moves with every good call. The call goes straight to `https://www.duckdns.org/update` (system trust), not through the Linager server, with `verbose=true`; DuckDNS detects IPv4 by itself, the application sends no IPv6. "KO" is shown as "The token or the name was not accepted", no connection as "Cannot reach DuckDNS" (a short loss of the network does not turn a page that worked red, except at the button).
+
+Mind CGNAT: a mobile carrier shares one address among many, so a list that holds such an address lets in everyone behind it (the password sign-in remains), and the phone may reach DuckDNS and your server from different addresses.
 
 ## Assistant
 
@@ -116,7 +133,7 @@ For administrators only: the group "Server" in the side menu of the Settings, as
 
 - **Users**: a filter by role, creating, "Role and access" (servers and folders, tags, web resources, modules, Quick Support, the notice), resetting the password and 2FA, disabling, deleting.
 - **Snippets**: adding, editing, deleting, ordering by dragging the handle at the right.
-- **Access to the server**: the mode of the application port, lists of addresses, networks and names (DDNS) as a draft, checking an address, applying with a confirmation, the log of connections. The server does not let a draft be applied that would lock you out.
+- **Access to the server**: the mode of the application port, lists of addresses, networks and names (DDNS) as a draft, "Name lookup" (how often the server asks DNS about the names: 5, 10, 30 seconds, 1 or 5 minutes; a part of the same draft, a minute by default), checking an address, applying with a confirmation, the log of connections. The server does not let a draft be applied that would lock you out.
 - **Devices**: "Approve devices", requests, names, removing. The page asks the server every ten seconds.
 - **Updates**: the server (step by step; while it restarts the phone waits and goes on by itself), the agents (all or picked ones, the order and stopping on an error), the cache of releases, the history, the channel.
 - **Journal**: what was done on the server, with search and filters, and the details of a record.
@@ -143,7 +160,7 @@ If the server restricts access by address ([access.md](access.md)), the address 
 
 ## What is kept on the phone
 
-The address of the server, the fingerprint, the login, the session and the token of the device. They are encrypted (AES-GCM) with a key of the Android Keystore that never leaves it. The password is not kept. The settings of the screens are kept unencrypted: themes, scales, the Windows logins for RDP by computer, the place and the name of the file of keys. What is in the keys is not kept. Backups and moving to another phone are off for the application.
+The address of the server, the fingerprint, the login, the session, the token of the device and the token of DuckDNS. They are encrypted (AES-GCM) with a key of the Android Keystore that never leaves it. The password is not kept. The settings of the screens are kept unencrypted: themes, scales, the name, the address and the history of DDNS, the switch of the background work, the Windows logins for RDP by computer, the place and the name of the file of keys. What is in the keys is not kept. Backups and moving to another phone are off for the application.
 
 ## Building
 

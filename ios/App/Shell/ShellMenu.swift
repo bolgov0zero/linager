@@ -293,7 +293,7 @@ struct SettingsMenu: View {
     var body: some View {
         // under the sections of a server it is whole, whatever stands over it
         let whole: CGFloat = underPage ? 1 : reveal.whole
-        let app = [Entry(page: nil, icon: "sliders", title: "menu.settings.main"), Entry(page: .keyboard, icon: "kbd", title: "kbd.title")]
+        let app = [Entry(page: nil, icon: "sliders", title: "menu.settings.main"), Entry(page: .keyboard, icon: "kbd", title: "kbd.title"), Entry(page: .ddns, icon: "globe", title: "ddns.title")]
         let server = model.session?.role == "admin" ? [
             Entry(page: .users, icon: "users", title: "users.title"),
             Entry(page: .snippets, icon: "code", title: "snip.title"),
@@ -352,7 +352,7 @@ struct SettingsMenu: View {
 
     /// The pages the list leads to (the keys, the page about the application) belong to "Main".
     private func isOn(_ page: SettingsPage?) -> Bool {
-        guard let page else { return shell.settingsPage.map { !(SettingsPage.server + [.keyboard]).contains($0) } ?? true }
+        guard let page else { return shell.settingsPage.map { !(SettingsPage.server + [.keyboard, .ddns]).contains($0) } ?? true }
         return shell.settingsPage == page
     }
 }
