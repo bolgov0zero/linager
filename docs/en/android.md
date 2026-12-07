@@ -1,13 +1,13 @@
 # Android application
 
-A client for Android that repeats the iOS application ([ios.md](ios.md), mockup `docs/design/ios/`). It connects to a Linager server, shows live data, opens a terminal, the Assistant, Remote Desktop (RDP) and web resources, takes logins from your keys, and manages the servers and the Linager server itself. Since version 1.14.0 the APK (`linager-android.apk`) comes with the releases (see "Installing" and "Signing").
+A client for Android that repeats the iOS application ([ios.md](ios.md), mockup `docs/design/ios/`). It connects to a Linager server, shows live data, opens a terminal, the Assistant, Remote Desktop (RDP) and web resources, takes logins from your keys, and manages the devices and the Linager server itself. Since version 1.14.0 the APK (`linager-android.apk`) comes with the releases (see "Installing" and "Signing").
 
 ## What is there
 
 - **Connection**: the address and the application port, the fingerprint of the certificate, its pinning. The application accepts no other certificate.
-- **Sign-in**: login and password, a 2FA or a backup code, waiting for the approval of the device ([devices.md](devices.md)), sign-out and "Forget the server".
-- **Servers and Console**: cards, folders, filters, search, web resources, the badges of agent updates (for an administrator). In the Console a web resource has its name alone, without the address and the server. A swipe to the left picks a record: open it, add it to the favorites or take it out, go to its page, copy the address or the name, and in Servers an administrator can restart it.
-- **The page of a server**: "Overview" (load, disks, the network over the last hour, the system, "needs attention", web resources, tags, the note) and the sections of management, see below.
+- **Sign-in**: login and password, a 2FA or a backup code, waiting for the approval of the client ([devices.md](devices.md)), sign-out and "Forget the server".
+- **Devices and Console**: cards, folders, filters, search, web resources, the badges of agent updates (for an administrator). In the Console a web resource has its name alone, without the address and the device. A swipe to the left picks a record: open it, add it to the favorites or take it out, go to its page, copy the address or the name, and in Devices an administrator can restart it.
+- **The page of a device**: "Overview" (load, disks, the network over the last hour, the system, "needs attention", web resources, tags, the note) and the sections of management, see below.
 - Refresh on the events of the server and by pulling down; without a connection the last data stays, marked as such.
 - **Terminal**, **Assistant**, **RDP**, **web resources**, **keys** and the sections of the **administrator**: see below.
 - The "Milk" and "Graphite" themes, Russian and English, the side menu at the right, swipes, the Android "Back".
@@ -16,9 +16,9 @@ A client for Android that repeats the iOS application ([ios.md](ios.md), mockup 
 
 "Check for updates" of the application itself: a new APK is downloaded from the release by hand. "Background work" on Android uses no location: the process is held by a service with a permanent notification (see "Terminal" and "DDNS").
 
-## Management of a server
+## Management of a device
 
-The sections are those of the iPhone and open from the side menu on the page of a server. Shown are the ones the agent of the server has and the account has the right to.
+The sections are those of the iPhone and open from the side menu on the page of a device. Shown are the ones the agent of the device has and the account has the right to.
 
 - **Metrics**: processor, memory, network and disks over an hour, a day, 7 and 30 days, averages and peaks, events. The chart is the one of the iPhone, and the same one stands on the overview: holding or drawing a finger along it brings up the time and the values, a tap leaves them until the next tap.
 - **Services and processes**: start, stop, restart, autostart; ending processes (TERM and KILL). Dangerous actions ask again.
@@ -32,7 +32,7 @@ The sections are those of the iPhone and open from the side menu on the page of 
 - **Security** (Linux): the checks of SSH, fail2ban with its bans and settings, sign-ins, keys.
 - **Users**: the accounts of Linux and Windows, sessions.
 - **Management** (Windows): Remote Desktop, Ctrl+Alt+Del for the Assistant, sessions.
-- **Restart**: confirmed with a fingerprint or a face, and without them or by choice with the name of the server typed (before Android 11 always with the name).
+- **Restart**: confirmed with a fingerprint or a face, and without them or by choice with the name of the device typed (before Android 11 always with the name).
 
 Picking a record with a swipe to the left and the panel of actions at the bottom work as on the iPhone; in files and updates several can be picked.
 
@@ -40,13 +40,13 @@ Differences from the iPhone:
 
 - A file is not shown inside the application: it is handed to an application of the phone that can open it. The copy lies in the cache of the application and is erased at the next start.
 - With the lock on, the application is not closed while the file picker of the system is open; it closes after two minutes away.
-- Android cuts the connections of an application in the background: the journal is opened anew on the way back, and the upload of a large file may break. An installation of updates goes on at the server, the page picks it up again.
+- Android cuts the connections of an application in the background: the journal is opened anew on the way back, and the upload of a large file may break. An installation of updates goes on at the device, the page picks it up again.
 
 **The file editor.** Syntax highlighting by the name of the file: shell, nginx, Dockerfile, YAML, JSON, TOML, ini and other settings, PHP, HTML, XML, CSS, JavaScript, TypeScript, Python, SQL, Markdown. It marks comments, strings, numbers, keywords and keys; it does not parse the language. Files longer than 100,000 characters are shown without highlighting. The "Wrap lines" button at the bottom is on by default; with it off long lines scroll sideways; the choice is remembered. The rules are the same as on the iPhone.
 
 ## Terminal
 
-Opens from the Console (the "Terminal" mode and favorites) and by the button on the page of a server. As on the iPhone: a head with the server and the account, the choice of the user, copying by a long press and pasting, copying on the request of a program (OSC 52), the size of the letters by a pinch (6–22), a double tap of two fingers brings back 13, "Connection closed" with reconnecting. Links in the output are not opened. "Back" puts the keyboard away, and with the keyboard away minimizes the terminal: a chance gesture ends no session.
+Opens from the Console (the "Terminal" mode and favorites) and by the button on the page of a device. As on the iPhone: a head with the device and the account, the choice of the user, copying by a long press and pasting, copying on the request of a program (OSC 52), the size of the letters by a pinch (6–22), a double tap of two fingers brings back 13, "Connection closed" with reconnecting. Links in the output are not opened. "Back" puts the keyboard away, and with the keyboard away minimizes the terminal: a chance gesture ends no session.
 
 **The extra keyboard** repeats iOS (`docs/design/ios/keyboard.md`): a bar of 46 points over the system keyboard with three blocks of four keys and the buttons "all keys" and "hide", the full set in the place of the keyboard and as tall. Ctrl, Alt and Shift hold until the next key, one typed on the system keyboard included. Arrows and the deleting keys repeat while held. The blocks are kept by the server in the account (`api/keyboard`), so they are the same on the iPhone and on Android. The last copy stays on the phone, so the bar is right without a connection too.
 
@@ -56,11 +56,11 @@ Opens from the Console (the "Terminal" mode and favorites) and by the button on 
 
 The colour of the bar is the one of the iPhone and may not match an Android keyboard.
 
-**Minimized connections.** The "Minimize" button (in the head of a terminal and of a web resource, on the panel of the Assistant and of RDP) puts a connection into a round button at the lower right corner; a tap on it opens the list, a tap on a row brings the terminal back with what was on it, a swipe to the left closes it. There is one terminal, one Assistant and one RDP for a server and one page for a web resource: opening it again brings the minimized one back. The "drop" animation of iOS is a button that turns red here.
+**Minimized connections.** The "Minimize" button (in the head of a terminal and of a web resource, on the panel of the Assistant and of RDP) puts a connection into a round button at the lower right corner; a tap on it opens the list, a tap on a row brings the terminal back with what was on it, a swipe to the left closes it. There is one terminal, one Assistant and one RDP for a device and one page for a web resource: opening it again brings the minimized one back. The "drop" animation of iOS is a button that turns red here.
 
-**In the background** Android cuts the connections of an application within tens of seconds, so while terminals, sessions of the Assistant or of RDP or web resources are open a service runs with the notification "Open connections: N" (no names of servers: it is seen on a locked phone). The notification goes with the last session. Swiping the application out of the recent ones closes the sessions. A hard battery saver of some phones may still cut the connection.
+**In the background** Android cuts the connections of an application within tens of seconds, so while terminals, sessions of the Assistant or of RDP or web resources are open a service runs with the notification "Open connections: N" (no names of devices: it is seen on a locked phone). The notification goes with the last session. Swiping the application out of the recent ones closes the sessions. A hard battery saver of some phones may still cut the connection.
 
-**Background work** (Settings → "Sessions" → "Background work") is one switch for the connections and for DDNS, on by default. The window shows the state ("On", "Off", "Permission needed": on Android 13 and later the permission for notifications is missing and the service is not seen), two tiles ("Connections: N open" and "DDNS: on") and a few words: no location is needed, the notification names no servers, the battery is used more. The service runs while connections are open or DDNS is on and set up; with the switch off it is off for both.
+**Background work** (Settings → "Sessions" → "Background work") is one switch for the connections and for DDNS, on by default. The window shows the state ("On", "Off", "Permission needed": on Android 13 and later the permission for notifications is missing and the service is not seen), two tiles ("Connections: N open" and "DDNS: on") and a few words: no location is needed, the notification names no devices, the battery is used more. The service runs while connections are open or DDNS is on and set up; with the switch off it is off for both.
 
 ## DDNS
 
@@ -79,7 +79,7 @@ Mind CGNAT: a mobile carrier shares one address among many, so a list that holds
 
 ## Assistant
 
-The screen of the computer on the whole screen of the phone, as on the iPhone ([ios.md](ios.md)). Opens from the Console (the "Assistant" mode and favorites), by the tile on the page of a server and from a Windows session in "Management". Offered for Windows and for Linux with a graphical console. On connecting the phone turns sideways and the system bars are hidden.
+The screen of the computer on the whole screen of the phone, as on the iPhone ([ios.md](ios.md)). Opens from the Console (the "Assistant" mode and favorites), by the tile on the page of a device and from a Windows session in "Management". Offered for Windows and for Linux with a graphical console. On connecting the phone turns sideways and the system bars are hidden.
 
 - **The panel**: close, minimize, keyboard, keys (Ctrl+Alt+Del, Win, Alt+Tab, task manager, Esc, copy and paste), mouse, zoom, clipboard, monitor, quality and statistics, and on a sign-in screen "type on the sign-in screen". It folds into a round button that can be dragged. The panel is smaller than on the iPhone (buttons of 36 points instead of 44).
 - **Touches**: a tap is a left click; a long press or a tap of two fingers a right one; a double tap held and moved drags with the button down; two fingers are the wheel; a pinch zooms; three fingers move a picture that does not fit. The modes "direct touch", "touchpad" and "selection".
@@ -94,7 +94,7 @@ Differences from the iPhone:
 
 ## RDP
 
-The Remote Desktop of Windows, as on the iPhone ([ios.md](ios.md)). Opens from the Console (the "RDP" mode and favorites) and by the tile on the page of a server; Remote Desktop must be on at the computer ([windows.md](windows.md)). First the Windows login, the password and the domain are asked. The login is remembered on the phone for that computer, the password is kept nowhere and lives while the session is open. Then it is the screen of the Assistant: touches, touchpad, zoom, keyboard; Ctrl+Alt+End stands in for Ctrl+Alt+Del. Characters the US layout does not have go as they are (RDP carries them), with no clipboard in between.
+The Remote Desktop of Windows, as on the iPhone ([ios.md](ios.md)). Opens from the Console (the "RDP" mode and favorites) and by the tile on the page of a device; Remote Desktop must be on at the computer ([windows.md](windows.md)). First the Windows login, the password and the domain are asked. The login is remembered on the phone for that computer, the password is kept nowhere and lives while the session is open. Then it is the screen of the Assistant: touches, touchpad, zoom, keyboard; Ctrl+Alt+End stands in for Ctrl+Alt+Del. Characters the US layout does not have go as they are (RDP carries them), with no clipboard in between.
 
 "From a key" fills in the login, the domain and the password (see "Keys").
 
@@ -104,9 +104,9 @@ The protocol is handled by the library of the iPhone ([IronRDP](https://github.c
 
 ## Web resources
 
-A web interface that only an agent reaches ([web.md](web.md)) opens inside the application: from the Console (the "Web" mode and favorites) and from the page of a server. The intermediary of the server must be on and the agent connected.
+A web interface that only an agent reaches ([web.md](web.md)) opens inside the application: from the Console (the "Web" mode and favorites) and from the page of a device. The intermediary of the device must be on and the agent connected.
 
-- **The head**: close, minimize, the name and the address (a tap opens the card of the connection), reload, the menu: the scale "− 100% +" (kept for the resource), reload, favorite, copy the link, go to the server. A pinch zooms pages that forbid it too.
+- **The head**: close, minimize, the name and the address (a tap opens the card of the connection), reload, the menu: the scale "− 100% +" (kept for the resource), reload, favorite, copy the link, go to the device. A pinch zooms pages that forbid it too.
 - **The certificate** of https is judged on the phone as the administrator has set it: a pinned fingerprint, by the trusted authorities, or not at all. "By the trusted authorities" means those of the system of the phone; authorities installed by the user by hand do not count (on the iPhone those trusted in the settings do).
 - **Sign-in** with HTTP Basic and Digest: the "Sign-in needed" window; the name and the password can be taken from a key. What was typed lives while the resource is open.
 - **The key** in the head fills in the sign-in form of the page (see "Keys").
@@ -130,12 +130,12 @@ The decryption (Argon2id and AES-256-GCM) is written anew in Kotlin and checked 
 
 ## Administration
 
-For administrators only: the group "Server" in the side menu of the Settings, as on the iPhone. The same calls as the desktop application makes; a swipe to the left picks a record and brings up the actions. Dots in the menu: on "Devices" when one waits, on "Access to the server" when changes are not applied, on "Updates" when there is something to update.
+For administrators only: the group "Server" in the side menu of the Settings, as on the iPhone. The same calls as the desktop application makes; a swipe to the left picks a record and brings up the actions. Dots in the menu: on "Clients" when one waits, on "Access to the server" when changes are not applied, on "Updates" when there is something to update.
 
-- **Users**: a filter by role, creating, "Role and access" (servers and folders, tags, web resources, modules, Quick Support, the notice), resetting the password and 2FA, disabling, deleting.
+- **Users**: a filter by role, creating, "Role and access" (devices and folders, tags, web resources, modules, Quick Support, the notice), resetting the password and 2FA, disabling, deleting.
 - **Snippets**: adding, editing, deleting, ordering by dragging the handle at the right.
 - **Access to the server**: the mode of the application port, lists of addresses, networks and names (DDNS) as a draft, "Name lookup" (how often the server asks DNS about the names: 5, 10, 30 seconds, 1 or 5 minutes; a part of the same draft, a minute by default), checking an address, applying with a confirmation, the log of connections. The server does not let a draft be applied that would lock you out.
-- **Devices**: "Approve devices", requests, names, removing. The page asks the server every ten seconds.
+- **Clients**: "Approve clients", requests, names, removing. The page asks the server every ten seconds.
 - **Updates**: the server (step by step; while it restarts the phone waits and goes on by itself), the agents (all or picked ones, the order and stopping on an error), the cache of releases, the history, the channel.
 - **Journal**: what was done on the server, with search and filters, and the details of a record.
 
@@ -161,7 +161,7 @@ If the server restricts access by address ([access.md](access.md)), the address 
 
 ## What is kept on the phone
 
-The address of the server, the fingerprint, the login, the session, the token of the device and the token of DuckDNS. They are encrypted (AES-GCM) with a key of the Android Keystore that never leaves it. The password is not kept. The settings of the screens are kept unencrypted: themes, scales, the name, the address and the history of DDNS, the switch of the background work, the Windows logins for RDP by computer, the place and the name of the file of keys. What is in the keys is not kept. Backups and moving to another phone are off for the application.
+The address of the server, the fingerprint, the login, the session, the token of the client and the token of DuckDNS. They are encrypted (AES-GCM) with a key of the Android Keystore that never leaves it. The password is not kept. The settings of the screens are kept unencrypted: themes, scales, the name, the address and the history of DDNS, the switch of the background work, the Windows logins for RDP by computer, the place and the name of the file of keys. What is in the keys is not kept. Backups and moving to another phone are off for the application.
 
 ## Building
 

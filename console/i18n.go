@@ -79,8 +79,8 @@ var dict = map[installer.Lang]map[string]string{
 		"u.d": "д", "u.h": "ч", "u.min": "мин", "u.lessmin": "меньше минуты",
 		"u.ago": "%s назад", "u.justnow": "только что",
 
-		"s.service": "Служба", "s.db": "PostgreSQL", "s.admin": "Порт приложения", "s.agents": "Порт клиентов",
-		"s.clients": "Клиенты", "s.backup": "Бэкап", "s.access": "Доступ к серверу", "s.update": "Версия",
+		"s.service": "Служба", "s.db": "PostgreSQL", "s.admin": "Порт приложения", "s.agents": "Порт устройств",
+		"s.clients": "Устройства", "s.backup": "Бэкап", "s.access": "Доступ к серверу", "s.update": "Версия",
 		"s.server": "Сервер", "s.modules": "Модули", "s.agentver": "Версия",
 
 		"v.loading": "…", "v.running": "работает", "v.since": "работает %s",
@@ -97,7 +97,7 @@ var dict = map[installer.Lang]map[string]string{
 
 		"m.s.update": "Обновить Linager", "m.s.backup": "Сделать бэкап", "m.s.restore": "Восстановить из бэкапа",
 		"m.s.password": "Пароль администратора", "m.s.access": "Снять ограничение доступа к серверу",
-		"m.s.fp": "Отпечаток сервера и подключение клиентов", "m.s.restart": "Перезапустить службу", "m.s.logs": "Логи",
+		"m.s.fp": "Отпечаток сервера и подключение устройств", "m.s.restart": "Перезапустить службу", "m.s.logs": "Логи",
 		"m.a.enroll": "Подключить к серверу", "m.a.update": "Обновить агент", "m.a.restart": "Перезапустить службу",
 		"m.a.logs": "Логи", "m.a.uninstall": "Удалить агент",
 		"m.i.server": "Установить сервер", "m.i.agent": "Установить агент",
@@ -113,12 +113,12 @@ var dict = map[installer.Lang]map[string]string{
 		"o.purge":     "Удалить агент вместе с ключами и настройкой",
 
 		"f.pw.title": "Пароль администратора", "f.login": "Логин", "f.password": "Новый пароль", "f.repeat": "Повторите пароль",
-		"f.enroll.title": "Подключение к серверу", "f.server": "Адрес клиентского порта (host:port)",
+		"f.enroll.title": "Подключение к серверу", "f.server": "Адрес порта устройств (host:port)",
 		"f.fp":       "Отпечаток сервера SHA256:… (можно пропустить)",
 		"f.required": "Поле обязательно", "f.mismatch": "Пароли не совпадают",
 
-		"i.fp.title": "Подключение клиентов", "i.fp.fp": "Отпечаток", "i.fp.port": "Клиентский порт",
-		"i.fp.cmd": "На клиенте:",
+		"i.fp.title": "Подключение устройств", "i.fp.fp": "Отпечаток", "i.fp.port": "Порт устройств",
+		"i.fp.cmd": "На устройстве:",
 
 		"pause":    "Нажмите Enter, чтобы вернуться в меню",
 		"err.sudo": "Нужны права root, а sudo не найден. Запустите linager от root.",
@@ -146,8 +146,8 @@ var dict = map[installer.Lang]map[string]string{
 		"u.d": "d", "u.h": "h", "u.min": "min", "u.lessmin": "less than a minute",
 		"u.ago": "%s ago", "u.justnow": "just now",
 
-		"s.service": "Service", "s.db": "PostgreSQL", "s.admin": "Application port", "s.agents": "Client port",
-		"s.clients": "Clients", "s.backup": "Backup", "s.access": "Server access", "s.update": "Version",
+		"s.service": "Service", "s.db": "PostgreSQL", "s.admin": "Application port", "s.agents": "Device port",
+		"s.clients": "Devices", "s.backup": "Backup", "s.access": "Server access", "s.update": "Version",
 		"s.server": "Server", "s.modules": "Modules", "s.agentver": "Version",
 
 		"v.loading": "…", "v.running": "running", "v.since": "running %s",
@@ -164,7 +164,7 @@ var dict = map[installer.Lang]map[string]string{
 
 		"m.s.update": "Update Linager", "m.s.backup": "Make a backup", "m.s.restore": "Restore from a backup",
 		"m.s.password": "Administrator password", "m.s.access": "Turn off the server access restriction",
-		"m.s.fp": "Server fingerprint and client enrollment", "m.s.restart": "Restart the service", "m.s.logs": "Logs",
+		"m.s.fp": "Server fingerprint and device enrollment", "m.s.restart": "Restart the service", "m.s.logs": "Logs",
 		"m.a.enroll": "Connect to a server", "m.a.update": "Update the agent", "m.a.restart": "Restart the service",
 		"m.a.logs": "Logs", "m.a.uninstall": "Remove the agent",
 		"m.i.server": "Install the server", "m.i.agent": "Install the agent",
@@ -180,12 +180,12 @@ var dict = map[installer.Lang]map[string]string{
 		"o.purge":     "Remove the agent with its keys and configuration",
 
 		"f.pw.title": "Administrator password", "f.login": "Login", "f.password": "New password", "f.repeat": "Repeat the password",
-		"f.enroll.title": "Connect to a server", "f.server": "Client port address (host:port)",
+		"f.enroll.title": "Connect to a server", "f.server": "Device port address (host:port)",
 		"f.fp":       "Server fingerprint SHA256:… (optional)",
 		"f.required": "This field is required", "f.mismatch": "The passwords do not match",
 
-		"i.fp.title": "Enrolling clients", "i.fp.fp": "Fingerprint", "i.fp.port": "Client port",
-		"i.fp.cmd": "On the client:",
+		"i.fp.title": "Enrolling devices", "i.fp.fp": "Fingerprint", "i.fp.port": "Device port",
+		"i.fp.cmd": "On the device:",
 
 		"pause":    "Press Enter to return to the menu",
 		"err.sudo": "Root is needed and sudo was not found. Run linager as root.",

@@ -4,7 +4,7 @@
 const KINDS: Record<string, { icon: string; tone?: 'term' | 'rdp' | 'asst' | 'web' }> = {
   stream: { icon: 'terminal', tone: 'term' }, desktop: { icon: 'monitor', tone: 'rdp' }, assistant: { icon: 'life-buoy', tone: 'asst' }, web: { icon: 'globe', tone: 'web' },
   auth: { icon: 'log-in' }, user: { icon: 'users' }, hostuser: { icon: 'user' }, snippet: { icon: 'code' }, security: { icon: 'shield' },
-  enroll: { icon: 'server' }, server: { icon: 'server' }, join: { icon: 'link' }, ssh: { icon: 'server' }, win: { icon: 'app-window' },
+  enroll: { icon: 'computer' }, server: { icon: 'computer' }, join: { icon: 'link' }, ssh: { icon: 'computer' }, win: { icon: 'app-window' },
   network: { icon: 'network' }, firewall: { icon: 'shield-check' }, files: { icon: 'folder' }, disk: { icon: 'hard-drive' },
   service: { icon: 'list-checks' }, process: { icon: 'cpu' }, docker: { icon: 'container' }, apt: { icon: 'package' }, update: { icon: 'refresh-cw' },
   virt: { icon: 'boxes' }, health: { icon: 'server-cog' },

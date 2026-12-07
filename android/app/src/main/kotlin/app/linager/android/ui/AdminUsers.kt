@@ -277,7 +277,7 @@ private fun AccessSheet(state: ShellState, user: UserRow, close: () -> Unit) {
             RoleCards(role) { role = it }
             if (role != UserRole.ADMIN) {
                 Caption(L("users.accessCap"), Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 2.dp))
-                ActionRow("server", L("users.servers"), trailing = "${access.servers.size + access.groups.size}") { step = Step.SERVERS }
+                ActionRow("computer", L("users.servers"), trailing = "${access.servers.size + access.groups.size}") { step = Step.SERVERS }
                 ActionRow("tag", L("users.tags"), trailing = "${access.tags.size}") { step = Step.TAGS }
                 if (role == UserRole.OPERATOR) {
                     ActionRow("globe", L("users.web"), trailing = "${access.web.size}") { step = Step.WEB }

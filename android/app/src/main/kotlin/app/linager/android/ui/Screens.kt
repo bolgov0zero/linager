@@ -146,7 +146,7 @@ private fun RecordList(state: ShellState, empty: Boolean, nothing: @Composable C
                 when {
                     model.cards.isEmpty() && model.loading -> Txt("…", 24f, theme.mute, Modifier.fillMaxWidth().padding(top = 60.dp), align = TextAlign.Center)
                     model.cards.isEmpty() && model.offline -> EmptyNote("alert", L("dash.offline.title"), L("dash.offline.empty"))
-                    model.cards.isEmpty() -> EmptyNote("server", L("dash.empty.title"), L("dash.empty.text"))
+                    model.cards.isEmpty() -> EmptyNote("computer", L("dash.empty.title"), L("dash.empty.text"))
                     state.searching && state.query.isNotEmpty() -> EmptyNote("search", L("ui.noResults"))
                     else -> nothing()
                 }
@@ -264,7 +264,7 @@ private fun BoxScope.ConsolePanel(state: ShellState, mode: ConsoleMode, records:
         copyText(context, text)
         finish(L("common.copied"))
     }
-    val page = PanelAction("server", L("ctx.page"), single = true) { ids ->
+    val page = PanelAction("computer", L("ctx.page"), single = true) { ids ->
         val record = picked(ids).firstOrNull() ?: return@PanelAction
         val id = record.card?.id ?: record.web?.serverId ?: return@PanelAction
         finish()
@@ -400,7 +400,7 @@ fun ServersScreen(state: ShellState) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
-                state, "server",
+                state, "computer",
                 {
                     ScreenTitle(
                         L("sec.servers"),
@@ -456,7 +456,7 @@ fun ServersScreen(state: ShellState) {
         ActionPanel(
             selection, popups, actions,
             listOf(
-                PanelAction("server", L("ctx.page"), single = true) { ids -> one(ids) { state.openPage(it.id) } },
+                PanelAction("computer", L("ctx.page"), single = true) { ids -> one(ids) { state.openPage(it.id) } },
                 copy(L("act.copyAddress")) { it.address },
                 copy(L("ctx.copyName")) { it.name },
             ),

@@ -9,7 +9,7 @@ enum ShellSection: String, CaseIterable, Hashable {
     var icon: String {
         switch self {
         case .console: "terminal"
-        case .servers: "server"
+        case .servers: "computer"
         case .settings: "sliders"
         }
     }

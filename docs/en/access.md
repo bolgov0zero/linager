@@ -1,6 +1,6 @@
 # Server access
 
-Settings in the application → **Server access** restricts who may connect to the application port and shows a journal of the connections. This is the only way to the interface, so the restriction applies to all the management. The agent port is not affected, the servers stay connected.
+Settings in the application → **Server access** restricts who may connect to the application port and shows a journal of the connections. This is the only way to the interface, so the restriction applies to all the management. The agent port is not affected, the devices stay connected.
 
 ![The restriction of access](../screenshots/en/access-restriction.png)
 

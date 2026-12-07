@@ -18,7 +18,7 @@ struct ServersScreen: View {
         let rows = Records.rows(all, model: model, root: shell.folder, collapsed: shell.collapsed)
         let totals = summarize(model.cards)
         VStack(spacing: 0) {
-            ScreenHeader(icon: "server", title: {
+            ScreenHeader(icon: "computer", title: {
                 ScreenTitle(text: L("sec.servers"), note: totals.problems > 0 ? L("srv.countProblems", model.cards.count, totals.problems) : "\(model.cards.count)")
             }, trailing: { SearchButton() })
             if shell.searching {
@@ -52,7 +52,7 @@ struct ServersScreen: View {
         } else if model.cards.isEmpty && model.offline {
             EmptyNote(icon: "alert", title: "dash.offline.title", text: "dash.offline.empty", action: ("common.retry", { Task { await model.refresh() } }))
         } else if model.cards.isEmpty {
-            EmptyNote(icon: "server", title: "dash.empty.title", text: "dash.empty.text")
+            EmptyNote(icon: "computer", title: "dash.empty.title", text: "dash.empty.text")
         } else if shell.searching && !shell.query.isEmpty {
             EmptyNote(icon: "search", title: "ui.noResults")
         } else {
@@ -91,7 +91,7 @@ struct ServersScreen: View {
             finish(L("act.favorited"))
             Task { for c in list { try? await model.setFavorite(serverID: c.id, mode: ConnectKind.terminal.favoriteMode, on: true) } }
         }
-        let page = PanelAction(icon: "server", title: L("ctx.page"), single: true) { ids in
+        let page = PanelAction(icon: "computer", title: L("ctx.page"), single: true) { ids in
             guard let c = cards(ids).first else { return }
             finish()
             shell.openPage(c.id)

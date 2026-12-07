@@ -60,7 +60,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('', {
           start: 'Getting started', guides: 'Guides', ops: 'Operations', ref: 'Reference',
-          introduction: 'Introduction', install: 'Installation', access: 'Server access', devices: 'Devices', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application', android: 'The Android application', quicksupport: 'Quick Support',
+          introduction: 'Introduction', install: 'Installation', access: 'Server access', devices: 'Clients', connection: 'Agent and application ports', app: 'The application', ios: 'The iPhone application', android: 'The Android application', quicksupport: 'Quick Support',
           modules: 'Agent modules', menu: 'Terminal menu', console: 'The Console view', web: 'Web resources', keys: 'Keys', windows: 'Windows agent', virtualization: 'Virtual machines', updates: 'Updates and backups', security: 'Security', architecture: 'Architecture',
         }),
         outline: { label: 'On this page', level: [2, 3] },
@@ -81,7 +81,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('/ru', {
           start: 'Начало работы', guides: 'Руководства', ops: 'Эксплуатация', ref: 'Справочник',
-          introduction: 'Введение', install: 'Установка', access: 'Доступ к серверу', devices: 'Устройства', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS', android: 'Приложение для Android', quicksupport: 'Quick Support',
+          introduction: 'Введение', install: 'Установка', access: 'Доступ к серверу', devices: 'Клиенты', connection: 'Порты агентов и приложения', app: 'Приложение', ios: 'Приложение для iOS', android: 'Приложение для Android', quicksupport: 'Quick Support',
           modules: 'Модули агента', menu: 'Меню в терминале', console: 'Вид «Консоль»', web: 'Веб-ресурсы', keys: 'Ключи', windows: 'Агент для Windows', virtualization: 'Виртуальные машины', updates: 'Обновления и бэкапы', security: 'Безопасность', architecture: 'Архитектура',
         }),
         outline: { label: 'На этой странице', level: [2, 3] },

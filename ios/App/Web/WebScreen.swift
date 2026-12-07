@@ -229,7 +229,7 @@ private struct WebContent: View {
                 UIPasteboard.general.string = resource.address
                 toaster.show(L("common.copied"))
             }
-            PopRow(icon: "server", title: L("web.toServer")) { toServer() }
+            PopRow(icon: "computer", title: L("web.toServer")) { toServer() }
         }
     }
 

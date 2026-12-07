@@ -192,7 +192,7 @@ struct KeyDetail: View {
                 if entry.groups.isEmpty && entry.servers.isEmpty {
                     Text("keys.bound.all").font(.ub(14.5)).foregroundStyle(Theme.mute).padding(.horizontal, 20).padding(.vertical, 8)
                 }
-                ForEach(entry.servers, id: \.id) { r in bound("server", r.name, current: model.cards.first { $0.id == r.id }?.name) }
+                ForEach(entry.servers, id: \.id) { r in bound("computer", r.name, current: model.cards.first { $0.id == r.id }?.name) }
                 ForEach(entry.groups, id: \.id) { r in bound("folder", r.name, current: model.folders.first { String($0.id) == r.id }?.name) }
             }
         }

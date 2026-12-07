@@ -535,7 +535,7 @@ fun WebScreen(state: ShellState, handle: WebHandle) {
                     copyText(context, resource.address)
                     handle.say(L("common.copied"))
                 }
-                PopRow(MenuItem("server", L("web.toServer")) {}) {
+                PopRow(MenuItem("computer", L("web.toServer")) {}) {
                     menu = false
                     toServer()
                 }

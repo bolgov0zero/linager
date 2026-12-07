@@ -79,6 +79,6 @@ Set-Content -LiteralPath (Join-Path $dir 'join.token') -Value $token -NoNewline 
 $p = Start-Process -FilePath msiexec.exe -ArgumentList ('/i "' + $msi + '" /qn SERVER=' + $server + ' FINGERPRINT=' + $fp) -Wait -PassThru
 Remove-Item -LiteralPath $msi -Force -ErrorAction SilentlyContinue
 if ($p.ExitCode -ne 0) { throw "The installation failed (code $($p.ExitCode))." }
-'Done. The computer appears in the panel: Add server, tab Confirmations. Confirm it there.'
+'Done. The computer appears in the panel: Add device, tab Confirmations. Confirm it there.'
 `
 }

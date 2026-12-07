@@ -11,7 +11,7 @@ import app.linager.android.data.RdpNative
 import app.linager.android.data.VaultSecret
 import kotlinx.coroutines.CoroutineScope
 
-enum class Section(val icon: String, val key: String) { CONSOLE("terminal", "sec.console"), SERVERS("server", "sec.servers"), SETTINGS("sliders", "sec.settings") }
+enum class Section(val icon: String, val key: String) { CONSOLE("terminal", "sec.console"), SERVERS("computer", "sec.servers"), SETTINGS("sliders", "sec.settings") }
 
 enum class ConsoleMode(val icon: String, val key: String, val kind: ConnectKind? = null) {
     FAVORITES("star", "mode.favorites"), TERMINAL("terminal", "kind.terminal", ConnectKind.TERMINAL), RDP("monitor", "kind.rdp", ConnectKind.RDP),

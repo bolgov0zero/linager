@@ -42,14 +42,14 @@ test('a saved web mode is taken back, and a saved web tab needs the id of its re
   assert.match(s, /mode: isRail\(v\.mode\) \? v\.mode : 'term'/);
 });
 
-test('the texts exist in both languages, and the first section is Servers with the server icon', () => {
+test('the texts exist in both languages, and the first section is Devices with the computer icon', () => {
   const ru = JSON.parse(read('../locales/ru.json')), en = JSON.parse(read('../locales/en.json'));
   for (const k of ['pult.mode.fav', 'pult.mode.web', 'pult.favorite', 'pult.favEmpty', 'nav.web']) {
     assert.ok(ru[k] && en[k], k);
   }
-  assert.equal(ru['nav.dashboard'], 'Серверы');
-  assert.equal(en['nav.dashboard'], 'Servers');
-  assert.match(read('../Shell.svelte'), /<Icon name="server" size=\{15\} \/>\{t\('nav\.dashboard'\)\}/);
+  assert.equal(ru['nav.dashboard'], 'Устройства');
+  assert.equal(en['nav.dashboard'], 'Devices');
+  assert.match(read('../Shell.svelte'), /<Icon name="computer" size=\{15\} \/>\{t\('nav\.dashboard'\)\}/);
 });
 
 test('the empty console says what each mode opens, with the icon of the mode, and the favourites say it for any of them', () => {

@@ -90,7 +90,7 @@ struct ConsoleScreen: View {
         } else if model.cards.isEmpty && model.offline {
             EmptyNote(icon: "alert", title: "dash.offline.title", text: "dash.offline.empty", action: ("common.retry", { Task { await model.refresh() } }))
         } else if model.cards.isEmpty {
-            EmptyNote(icon: "server", title: "dash.empty.title", text: "dash.empty.text")
+            EmptyNote(icon: "computer", title: "dash.empty.title", text: "dash.empty.text")
         } else if shell.searching && !shell.query.isEmpty {
             EmptyNote(icon: "search", title: "ui.noResults")
         } else if mode == .favorites {
@@ -127,7 +127,7 @@ struct ConsoleScreen: View {
             UIPasteboard.general.string = list.joined(separator: "\n")
             finish(L("common.copied"))
         }
-        let page = PanelAction(icon: "server", title: L("ctx.page"), single: true) { ids in
+        let page = PanelAction(icon: "computer", title: L("ctx.page"), single: true) { ids in
             guard let r = first(ids), let id = r.card?.id ?? r.web?.serverId else { return }
             finish()
             shell.openPage(id)

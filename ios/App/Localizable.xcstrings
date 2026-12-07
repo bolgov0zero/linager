@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open server management"
+            "value": "Open device management"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открытое управление серверами"
+            "value": "Открытое управление устройствами"
           }
         }
       }
@@ -1010,13 +1010,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who may connect to the server from the application. The agent port is not touched, the servers stay on line."
+            "value": "Who may connect to the server from the application. The agent port is not touched, the devices stay on line."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кто может подключаться к серверу из приложения. Порт агентов не затрагивается, серверы остаются на связи."
+            "value": "Кто может подключаться к серверу из приложения. Порт агентов не затрагивается, устройства остаются на связи."
           }
         }
       }
@@ -2523,13 +2523,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Users of the server"
+            "value": "Users of the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пользователи сервера"
+            "value": "Пользователи устройства"
           }
         }
       }
@@ -3135,13 +3135,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device: approved"
+            "value": "Client: approved"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство: подтверждено"
+            "value": "Клиент: подтверждён"
           }
         }
       }
@@ -3152,13 +3152,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device: refused"
+            "value": "Client: refused"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство: отклонено"
+            "value": "Клиент: отклонён"
           }
         }
       }
@@ -3169,13 +3169,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmation of devices: turned off"
+            "value": "Confirmation of clients: turned off"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждение устройств: выключено"
+            "value": "Подтверждение клиентов: выключено"
           }
         }
       }
@@ -3186,13 +3186,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmation of devices: turned on"
+            "value": "Confirmation of clients: turned on"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждение устройств: включено"
+            "value": "Подтверждение клиентов: включено"
           }
         }
       }
@@ -3203,13 +3203,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device: named"
+            "value": "Client: named"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство: название"
+            "value": "Клиент: название"
           }
         }
       }
@@ -3220,13 +3220,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device: removed"
+            "value": "Client: removed"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство: удалено"
+            "value": "Клиент: удалён"
           }
         }
       }
@@ -3237,13 +3237,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device: asked for access"
+            "value": "Client: asked for access"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство: запрос доступа"
+            "value": "Клиент: запрос доступа"
           }
         }
       }
@@ -3441,13 +3441,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Client approved"
+            "value": "Device approved"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждение клиента"
+            "value": "Подтверждение устройства"
           }
         }
       }
@@ -3458,13 +3458,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Client: connection request"
+            "value": "Device: connection request"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Клиент: запрос на подключение"
+            "value": "Устройство: запрос на подключение"
           }
         }
       }
@@ -3475,13 +3475,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Client rejected"
+            "value": "Device rejected"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отклонение клиента"
+            "value": "Отклонение устройства"
           }
         }
       }
@@ -3628,13 +3628,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Files: sent to another server"
+            "value": "Files: sent to another device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файлы: передача на другой сервер"
+            "value": "Файлы: передача на другое устройство"
           }
         }
       }
@@ -3798,13 +3798,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folder: assign to server"
+            "value": "Folder: assign to device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка: назначение серверу"
+            "value": "Папка: назначение устройству"
           }
         }
       }
@@ -3951,13 +3951,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User created on a server"
+            "value": "User created on a device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пользователь создан на сервере"
+            "value": "Пользователь создан на устройстве"
           }
         }
       }
@@ -3968,13 +3968,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User deleted from a server"
+            "value": "User deleted from a device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пользователь удалён с сервера"
+            "value": "Пользователь удалён с устройства"
           }
         }
       }
@@ -3985,13 +3985,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server user sessions ended"
+            "value": "Device user sessions ended"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сеансы пользователя сервера завершены"
+            "value": "Сеансы пользователя устройства завершены"
           }
         }
       }
@@ -4002,13 +4002,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server user password changed"
+            "value": "Device user password changed"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пароль пользователя сервера сменён"
+            "value": "Пароль пользователя устройства сменён"
           }
         }
       }
@@ -4019,13 +4019,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User changed on a server"
+            "value": "User changed on a device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пользователь изменён на сервере"
+            "value": "Пользователь изменён на устройстве"
           }
         }
       }
@@ -4546,13 +4546,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SSH key removed from the server"
+            "value": "SSH key removed from the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "SSH-ключ удалён с сервера"
+            "value": "SSH-ключ удалён с устройства"
           }
         }
       }
@@ -4597,13 +4597,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server deleted"
+            "value": "Device deleted"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удаление сервера"
+            "value": "Удаление устройства"
           }
         }
       }
@@ -4614,13 +4614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server note: changed"
+            "value": "Device note: changed"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заметка сервера: изменена"
+            "value": "Заметка устройства: изменена"
           }
         }
       }
@@ -4631,13 +4631,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server intermediary: settings"
+            "value": "Device intermediary: settings"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посредник сервера: настройки"
+            "value": "Посредник устройства: настройки"
           }
         }
       }
@@ -4648,13 +4648,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server rebooted"
+            "value": "Device rebooted"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перезагрузка сервера"
+            "value": "Перезагрузка устройства"
           }
         }
       }
@@ -4665,13 +4665,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server tags: changed"
+            "value": "Device tags: changed"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Теги сервера: изменены"
+            "value": "Теги устройства: изменены"
           }
         }
       }
@@ -5940,13 +5940,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices"
+            "value": "Clients"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройства"
+            "value": "Клиенты"
           }
         }
       }
@@ -6025,13 +6025,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server users"
+            "value": "Device users"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пользователи серверов"
+            "value": "Пользователи устройств"
           }
         }
       }
@@ -6127,13 +6127,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Servers"
+            "value": "Devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серверы"
+            "value": "Устройства"
           }
         }
       }
@@ -7572,13 +7572,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No servers with this connection"
+            "value": "No devices with this connection"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет серверов с таким подключением"
+            "value": "Нет устройств с таким подключением"
           }
         }
       }
@@ -7595,7 +7595,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер %@ сейчас не отвечает. Подключиться нельзя."
+            "value": "Устройство %@ сейчас не отвечает. Подключиться нельзя."
           }
         }
       }
@@ -7640,13 +7640,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server page"
+            "value": "Device page"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Страница сервера"
+            "value": "Страница устройства"
           }
         }
       }
@@ -7657,13 +7657,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server %@ will be removed from Linager with its history and settings."
+            "value": "The device %@ will be removed from Linager with its history and settings."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер %@ будет удалён из Linager вместе с историей и настройками."
+            "value": "Устройство %@ будет удалено из Linager вместе с историей и настройками."
           }
         }
       }
@@ -7674,13 +7674,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove the server %@"
+            "value": "Remove the device %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить сервер %@"
+            "value": "Удалить устройство %@"
           }
         }
       }
@@ -7691,13 +7691,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restart the server %@"
+            "value": "Restart the device %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перезагрузить сервер %@"
+            "value": "Перезагрузить устройство %@"
           }
         }
       }
@@ -7708,13 +7708,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server %@ will restart and be unreachable for a while."
+            "value": "The device %@ will restart and be unreachable for a while."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер %@ перезагрузится и ненадолго станет недоступен."
+            "value": "Устройство %@ перезагрузится и ненадолго станет недоступно."
           }
         }
       }
@@ -7725,13 +7725,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To confirm, type the name of the server: %@"
+            "value": "To confirm, type the name of the device: %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для подтверждения введите имя сервера: %@"
+            "value": "Для подтверждения введите имя устройства: %@"
           }
         }
       }
@@ -7742,13 +7742,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type the name of the server"
+            "value": "Type the name of the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ввести имя сервера"
+            "value": "Ввести имя устройства"
           }
         }
       }
@@ -7776,13 +7776,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect the first server with the agent. The install command is shown in the Linager desktop app."
+            "value": "Connect the first device with the agent. The install command is shown in the Linager desktop app."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключите первый сервер агентом. Команда установки показана в приложении Linager для компьютера."
+            "value": "Подключите первое устройство агентом. Команда установки показана в приложении Linager для компьютера."
           }
         }
       }
@@ -7793,13 +7793,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No servers yet"
+            "value": "No devices yet"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серверов пока нет"
+            "value": "Устройств пока нет"
           }
         }
       }
@@ -8490,13 +8490,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices · %lld"
+            "value": "Clients · %lld"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройства · %lld"
+            "value": "Клиенты · %lld"
           }
         }
       }
@@ -8524,13 +8524,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This application has no device on the server yet (an older server or application). Update both."
+            "value": "This application is not recorded on the server as a client yet (an older server or application). Update both."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У этого приложения ещё нет устройства на сервере (старая версия сервера или приложения). Обновите оба."
+            "value": "Это приложение ещё не записано на сервере как клиент (старая версия сервера или приложения). Обновите оба."
           }
         }
       }
@@ -8541,13 +8541,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete devices: %lld?"
+            "value": "Delete clients: %lld?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить устройства: %lld?"
+            "value": "Удалить клиентов: %lld?"
           }
         }
       }
@@ -8558,13 +8558,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the device you use now. You will be signed out, and with the confirmation on it has to be approved again."
+            "value": "This is the client you use now. You will be signed out, and with the confirmation on it has to be approved again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это устройство, которым вы пользуетесь сейчас. Вы выйдете из системы, а при включённом подтверждении его придётся подтверждать заново."
+            "value": "Это клиент, которым вы пользуетесь сейчас. Вы выйдете из системы, а при включённом подтверждении его придётся подтверждать заново."
           }
         }
       }
@@ -8575,13 +8575,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The device “%@” is signed out and forgotten. At the next sign-in it can ask for access again."
+            "value": "The client “%@” is signed out and forgotten. At the next sign-in it can ask for access again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство «%@» будет выведено из системы и забыто. При следующем входе оно сможет запросить доступ снова."
+            "value": "Клиент «%@» будет выведен из системы и забыт. При следующем входе он сможет запросить доступ снова."
           }
         }
       }
@@ -8592,13 +8592,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The devices are signed out and forgotten. At the next sign-in they can ask for access again."
+            "value": "The clients are signed out and forgotten. At the next sign-in they can ask for access again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройства будут выведены из системы и забыты. При следующем входе они смогут запросить доступ снова."
+            "value": "Клиенты будут выведены из системы и забыты. При следующем входе они смогут запросить доступ снова."
           }
         }
       }
@@ -8609,13 +8609,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete the device?"
+            "value": "Delete the client?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить устройство?"
+            "value": "Удалить клиента?"
           }
         }
       }
@@ -8643,13 +8643,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are no devices yet"
+            "value": "There are no clients yet"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройств пока нет"
+            "value": "Клиентов пока нет"
           }
         }
       }
@@ -8666,7 +8666,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выйти везде, кроме этого устройства"
+            "value": "Выйти везде, кроме этого клиента"
           }
         }
       }
@@ -8745,13 +8745,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "From now on every new device waits for a confirmation. This device stays approved. What to do with the other applications that are signed in now?"
+            "value": "From now on every new client waits for a confirmation. This client stays approved. What to do with the other applications that are signed in now?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "С этого момента каждое новое устройство ждёт подтверждения. Это устройство остаётся подтверждённым. Что сделать с остальными приложениями, которые сейчас вошли?"
+            "value": "С этого момента каждый новый клиент ждёт подтверждения. Этот клиент остаётся подтверждённым. Что сделать с остальными приложениями, которые сейчас вошли?"
           }
         }
       }
@@ -8779,13 +8779,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You cannot deny the device you use."
+            "value": "You cannot deny the client you use."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нельзя отклонить устройство, которым вы пользуетесь."
+            "value": "Нельзя отклонить клиента, которым вы пользуетесь."
           }
         }
       }
@@ -8813,13 +8813,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices did not load"
+            "value": "Clients did not load"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройства не загрузились"
+            "value": "Клиенты не загрузились"
           }
         }
       }
@@ -8949,13 +8949,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm devices"
+            "value": "Confirm clients"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждать устройства"
+            "value": "Подтверждать клиентов"
           }
         }
       }
@@ -8966,13 +8966,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Any device that signs in is let in and put on the list."
+            "value": "Any client that signs in is let in and put on the list."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Любое устройство, которое входит, пускают и заносят в список."
+            "value": "Любого клиента, который входит, пускают и заносят в список."
           }
         }
       }
@@ -8983,13 +8983,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Any device with the right login, password and code will sign in without a confirmation."
+            "value": "Any client with the right login, password and code will sign in without a confirmation."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Любое устройство с верным логином, паролем и кодом будет входить без подтверждения."
+            "value": "Любой клиент с верным логином, паролем и кодом будет входить без подтверждения."
           }
         }
       }
@@ -9017,13 +9017,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every new device waits for the decision of an administrator, even from an allowed address."
+            "value": "Every new client waits for the decision of an administrator, even from an allowed address."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждое новое устройство ждёт решения администратора, даже с разрешённого адреса."
+            "value": "Каждый новый клиент ждёт решения администратора, даже с разрешённого адреса."
           }
         }
       }
@@ -9051,13 +9051,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every installation of an application (mobile or desktop) is a device with its own secret token. The server keeps only its hash."
+            "value": "Every installation of an application (mobile or desktop) is a client with its own secret token. The server keeps only its hash."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждая установка приложения (мобильного или настольного) это устройство со своим секретным токеном. Сервер хранит только его хэш."
+            "value": "Каждая установка приложения (мобильного или настольного) это клиент со своим секретным токеном. Сервер хранит только его хэш."
           }
         }
       }
@@ -9068,13 +9068,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name of the device"
+            "value": "Name of the client"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Название устройства"
+            "value": "Название клиента"
           }
         }
       }
@@ -9102,13 +9102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The chosen devices are approved already"
+            "value": "The chosen clients are approved already"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбранные устройства уже подтверждены"
+            "value": "Выбранные клиенты уже подтверждены"
           }
         }
       }
@@ -9204,13 +9204,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device"
+            "value": "Client"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство"
+            "value": "Клиент"
           }
         }
       }
@@ -9238,13 +9238,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If you lose the only approved device, run on the server:"
+            "value": "If you lose the only approved client, run on the server:"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если потеряете единственное подтверждённое устройство, на сервере выполните:"
+            "value": "Если потеряете единственного подтверждённого клиента, на сервере выполните:"
           }
         }
       }
@@ -9306,13 +9306,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the device you use now."
+            "value": "This is the client you use now."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это устройство, которым вы пользуетесь сейчас."
+            "value": "Это клиент, которым вы пользуетесь сейчас."
           }
         }
       }
@@ -9323,13 +9323,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "this device"
+            "value": "this client"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "это устройство"
+            "value": "этот клиент"
           }
         }
       }
@@ -9340,13 +9340,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices"
+            "value": "Clients"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройства"
+            "value": "Клиенты"
           }
         }
       }
@@ -9363,7 +9363,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство «%@» подтверждено"
+            "value": "Клиент «%@» подтверждён"
           }
         }
       }
@@ -9374,13 +9374,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices approved: %lld"
+            "value": "Clients approved: %lld"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждено устройств: %lld"
+            "value": "Подтверждено клиентов: %lld"
           }
         }
       }
@@ -9397,7 +9397,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство «%@» отклонено"
+            "value": "Клиент «%@» отклонён"
           }
         }
       }
@@ -9408,13 +9408,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices denied: %lld"
+            "value": "Clients denied: %lld"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отклонено устройств: %lld"
+            "value": "Отклонено клиентов: %lld"
           }
         }
       }
@@ -9425,13 +9425,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The confirmation of devices is off"
+            "value": "The confirmation of clients is off"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждение устройств выключено"
+            "value": "Подтверждение клиентов выключено"
           }
         }
       }
@@ -9442,13 +9442,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The confirmation of devices is on"
+            "value": "The confirmation of clients is on"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждение устройств включено"
+            "value": "Подтверждение клиентов включено"
           }
         }
       }
@@ -9459,13 +9459,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The confirmation is on, the other devices are signed out"
+            "value": "The confirmation is on, the other clients are signed out"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтверждение включено, остальные устройства вышли"
+            "value": "Подтверждение включено, остальные клиенты вышли"
           }
         }
       }
@@ -9499,7 +9499,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Устройство «%@» удалено"
+            "value": "Клиент «%@» удалён"
           }
         }
       }
@@ -9510,13 +9510,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices deleted: %lld"
+            "value": "Clients deleted: %lld"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалено устройств: %lld"
+            "value": "Удалено клиентов: %lld"
           }
         }
       }
@@ -9612,13 +9612,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server is offline: there is no shell to open."
+            "value": "The device is offline: there is no shell to open."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер не в сети: открыть оболочку нельзя."
+            "value": "Устройство не в сети: открыть оболочку нельзя."
           }
         }
       }
@@ -9629,13 +9629,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This device is waiting for an administrator to approve it."
+            "value": "This client is waiting for an administrator to approve it."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это устройство ждёт подтверждения администратором."
+            "value": "Этот клиент ждёт подтверждения администратором."
           }
         }
       }
@@ -9714,13 +9714,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An administrator refused this device."
+            "value": "An administrator refused this client."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Администратор отклонил это устройство."
+            "value": "Администратор отклонил этого клиента."
           }
         }
       }
@@ -9737,7 +9737,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер требует, чтобы приложение представлялось устройством. Обновите Linager."
+            "value": "Сервер требует, чтобы приложение представлялось клиентом. Обновите Linager."
           }
         }
       }
@@ -9765,13 +9765,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file was changed on the server after you opened it."
+            "value": "The file was changed on the device after you opened it."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файл изменили на сервере после того, как вы его открыли."
+            "value": "Файл изменили на устройстве после того, как вы его открыли."
           }
         }
       }
@@ -10122,13 +10122,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server metrics"
+            "value": "Device metrics"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Метрики серверов"
+            "value": "Метрики устройств"
           }
         }
       }
@@ -10139,13 +10139,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Servers, users, keys"
+            "value": "Devices, users, keys"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серверы, пользователи, ключи"
+            "value": "Устройства, пользователи, ключи"
           }
         }
       }
@@ -10706,7 +10706,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На панели серверов и в меню в трее. Видят администраторы."
+            "value": "На панели устройств и в меню в трее. Видят администраторы."
           }
         }
       }
@@ -11516,13 +11516,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If it stands on the bar, a preset takes its place. It is kept on all your devices."
+            "value": "If it stands on the bar, a preset takes its place. It is kept in all your applications."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если он стоит на панели, на его место встанет пресет. Это сохранится на всех ваших устройствах."
+            "value": "Если он стоит на панели, на его место встанет пресет. Это сохранится во всех ваших приложениях."
           }
         }
       }
@@ -11754,13 +11754,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The blocks and the choice for the bar are kept on the server in your account: all your devices show the same set."
+            "value": "The blocks and the choice for the bar are kept on the server in your account: all your applications show the same set."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Блоки и выбор для панели хранятся на сервере в вашей учётной записи: на всех ваших устройствах будет один и тот же набор."
+            "value": "Блоки и выбор для панели хранятся на сервере в вашей учётной записи: во всех ваших приложениях будет один и тот же набор."
           }
         }
       }
@@ -12179,13 +12179,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your blocks are deleted and “Control”, “Arrows” and “Navigation” stand on the bar. It is kept on all your devices."
+            "value": "Your blocks are deleted and “Control”, “Arrows” and “Navigation” stand on the bar. It is kept in all your applications."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Свои блоки будут удалены, на панели встанут «Управление», «Стрелки» и «Навигация». Это сохранится на всех ваших устройствах."
+            "value": "Свои блоки будут удалены, на панели встанут «Управление», «Стрелки» и «Навигация». Это сохранится во всех ваших приложениях."
           }
         }
       }
@@ -12825,13 +12825,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All servers"
+            "value": "All devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все серверы"
+            "value": "Все устройства"
           }
         }
       }
@@ -15528,13 +15528,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For all servers"
+            "value": "For all devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для всех серверов"
+            "value": "Для всех устройств"
           }
         }
       }
@@ -15562,13 +15562,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This server"
+            "value": "This device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот сервер"
+            "value": "Это устройство"
           }
         }
       }
@@ -16344,13 +16344,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Servers"
+            "value": "Devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серверы"
+            "value": "Устройства"
           }
         }
       }
@@ -17058,13 +17058,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All servers"
+            "value": "All devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все серверы"
+            "value": "Все устройства"
           }
         }
       }
@@ -17143,13 +17143,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove the server…"
+            "value": "Remove the device…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить сервер…"
+            "value": "Удалить устройство…"
           }
         }
       }
@@ -17177,13 +17177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restart the server…"
+            "value": "Restart the device…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перезагрузить сервер…"
+            "value": "Перезагрузить устройство…"
           }
         }
       }
@@ -17976,13 +17976,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Docker is not on this server"
+            "value": "Docker is not on this device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Docker на этом сервере нет"
+            "value": "Docker на этом устройстве нет"
           }
         }
       }
@@ -18707,13 +18707,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file has changed on the server"
+            "value": "The file has changed on the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файл изменился на сервере"
+            "value": "Файл изменился на устройстве"
           }
         }
       }
@@ -18945,13 +18945,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connection to the server lost"
+            "value": "Connection to the device lost"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Связь с сервером потеряна"
+            "value": "Связь с устройством потеряна"
           }
         }
       }
@@ -18962,13 +18962,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server is online"
+            "value": "The device is online"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер в сети"
+            "value": "Устройство в сети"
           }
         }
       }
@@ -18979,13 +18979,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server rebooted"
+            "value": "The device rebooted"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер перезагрузился"
+            "value": "Устройство перезагрузилось"
           }
         }
       }
@@ -19285,13 +19285,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file is deleted from the server. This cannot be undone."
+            "value": "The file is deleted from the device. This cannot be undone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файл будет удалён с сервера. Это нельзя отменить."
+            "value": "Файл будет удалён с устройства. Это нельзя отменить."
           }
         }
       }
@@ -19319,13 +19319,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The folder and everything in it is deleted from the server. This cannot be undone."
+            "value": "The folder and everything in it is deleted from the device. This cannot be undone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка и всё, что в ней, будут удалены с сервера. Это нельзя отменить."
+            "value": "Папка и всё, что в ней, будут удалены с устройства. Это нельзя отменить."
           }
         }
       }
@@ -20050,13 +20050,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It leaves the draft. The server changes after \"Apply\"."
+            "value": "It leaves the draft. The device changes after \"Apply\"."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оно уйдёт из черновика. Сервер изменится после «Применить»."
+            "value": "Оно уйдёт из черновика. Устройство изменится после «Применить»."
           }
         }
       }
@@ -20713,13 +20713,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There is no nftables on the server"
+            "value": "There is no nftables on the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "nftables на сервере нет"
+            "value": "nftables на устройстве нет"
           }
         }
       }
@@ -23348,13 +23348,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The mode %@ has setuid, setgid or sticky in it. A wrong one can open the server to an attack."
+            "value": "The mode %@ has setuid, setgid or sticky in it. A wrong one can open the device to an attack."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В режиме %@ есть setuid, setgid или sticky. Неверный может открыть сервер для атаки."
+            "value": "В режиме %@ есть setuid, setgid или sticky. Неверный может открыть устройство для атаки."
           }
         }
       }
@@ -25184,13 +25184,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A copy of the file stays on the server"
+            "value": "A copy of the file stays on the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копия файла останется на сервере"
+            "value": "Копия файла останется на устройстве"
           }
         }
       }
@@ -25677,13 +25677,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server says this action is dangerous: it may cut the connection or stop what the server is for."
+            "value": "This action counts as dangerous: it may cut the connection or stop what the device is for."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер считает действие опасным: оно может оборвать связь или остановить то, ради чего сервер нужен."
+            "value": "Действие считается опасным: оно может оборвать связь или остановить то, ради чего устройство нужно."
           }
         }
       }
@@ -26017,13 +26017,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The packages are installed on the server now. Services may restart."
+            "value": "The packages are installed on the device now. Services may restart."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пакеты будут установлены на сервере сейчас. Службы могут перезапуститься."
+            "value": "Пакеты будут установлены на устройстве сейчас. Службы могут перезапуститься."
           }
         }
       }
@@ -26272,13 +26272,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A restart of the server is needed"
+            "value": "A restart of the device is needed"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нужна перезагрузка сервера"
+            "value": "Нужна перезагрузка устройства"
           }
         }
       }
@@ -26799,13 +26799,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account disappears from the server. This cannot be undone."
+            "value": "The account disappears from the device. This cannot be undone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Учётная запись исчезнет с сервера. Действие необратимо."
+            "value": "Учётная запись исчезнет с устройства. Действие необратимо."
           }
         }
       }
@@ -28386,7 +28386,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На сервере %@ уже открыто максимальное число терминалов. Закройте один из них и попробуйте снова."
+            "value": "На устройстве %@ уже открыто максимальное число терминалов. Закройте один из них и попробуйте снова."
           }
         }
       }
@@ -30930,13 +30930,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "servers and tags: %lld"
+            "value": "devices and tags: %lld"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "серверов и тегов: %lld"
+            "value": "устройств и тегов: %lld"
           }
         }
       }
@@ -30964,13 +30964,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "servers and tags: %lld · modules: %lld"
+            "value": "devices and tags: %lld · modules: %lld"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "серверов и тегов: %lld · модулей: %lld"
+            "value": "устройств и тегов: %lld · модулей: %lld"
           }
         }
       }
@@ -31627,13 +31627,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An administrator has full access. An operator works on chosen servers with chosen modules, an auditor only looks."
+            "value": "An administrator has full access. An operator works on chosen devices with chosen modules, an auditor only looks."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Администратор имеет полный доступ. Оператор работает на выбранных серверах и с выбранными модулями, аудитор только смотрит."
+            "value": "Администратор имеет полный доступ. Оператор работает на выбранных устройствах и с выбранными модулями, аудитор только смотрит."
           }
         }
       }
@@ -31678,13 +31678,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The dashboard, the overview and the metrics are always open. The rest opens only for the chosen modules, on all the servers that are reachable."
+            "value": "The dashboard, the overview and the metrics are always open. The rest opens only for the chosen modules, on all the devices that are reachable."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Дашборд, обзор и метрики доступны всегда. Остальное открывается только для выбранных модулей и сразу на всех доступных серверах."
+            "value": "Дашборд, обзор и метрики доступны всегда. Остальное открывается только для выбранных модулей и сразу на всех доступных устройствах."
           }
         }
       }
@@ -31729,13 +31729,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The access to servers and modules is set right after the user is made."
+            "value": "The access to devices and modules is set right after the user is made."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Доступ к серверам и модулям задаётся сразу после создания."
+            "value": "Доступ к устройствам и модулям задаётся сразу после создания."
           }
         }
       }
@@ -31933,13 +31933,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Full access to everything: servers, users, settings."
+            "value": "Full access to everything: devices, users, settings."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Полный доступ ко всему: серверы, пользователи, настройки."
+            "value": "Полный доступ ко всему: устройства, пользователи, настройки."
           }
         }
       }
@@ -31950,13 +31950,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only looks at the dashboard, the overview and the metrics of chosen servers. Changes nothing."
+            "value": "Only looks at the dashboard, the overview and the metrics of chosen devices. Changes nothing."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Только смотрит дашборд, обзор и метрики выбранных серверов. Ничего не меняет."
+            "value": "Только смотрит дашборд, обзор и метрики выбранных устройств. Ничего не меняет."
           }
         }
       }
@@ -31967,13 +31967,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Works on chosen servers and only with chosen modules. Does not change settings, add or remove agents."
+            "value": "Works on chosen devices and only with chosen modules. Does not change settings, add or remove agents."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Работает на выбранных серверах и только с выбранными модулями. Не меняет настройки, не добавляет и не удаляет агентов."
+            "value": "Работает на выбранных устройствах и только с выбранными модулями. Не меняет настройки, не добавляет и не удаляет агентов."
           }
         }
       }
@@ -32001,13 +32001,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Servers and folders"
+            "value": "Devices and folders"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серверы и папки"
+            "value": "Устройства и папки"
           }
         }
       }
@@ -32018,13 +32018,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Servers"
+            "value": "Devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серверы"
+            "value": "Устройства"
           }
         }
       }
@@ -32086,13 +32086,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access to every server with the tag, also to those that come later."
+            "value": "Access to every device with the tag, also to those that come later."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Доступ ко всем серверам с тегом, в том числе к тем, что появятся позже."
+            "value": "Доступ ко всем устройствам с тегом, в том числе к тем, что появятся позже."
           }
         }
       }
@@ -33089,13 +33089,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This server is no hypervisor, or the agent module \"virt\" is off."
+            "value": "This device is no hypervisor, or the agent module \"virt\" is off."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот сервер не гипервизор, или модуль агента «virt» выключен."
+            "value": "Это устройство не гипервизор, или модуль агента «virt» выключен."
           }
         }
       }
@@ -33548,13 +33548,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server is offline. Actions are unavailable, the last data is shown."
+            "value": "The device is offline. Actions are unavailable, the last data is shown."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер не в сети. Действия недоступны, показаны последние данные."
+            "value": "Устройство не в сети. Действия недоступны, показаны последние данные."
           }
         }
       }
@@ -34602,13 +34602,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This screen goes on by itself as soon as the device is approved."
+            "value": "This screen goes on by itself as soon as the client is approved."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Экран продолжит работу сам, как только устройство подтвердят."
+            "value": "Экран продолжит работу сам, как только клиента подтвердят."
           }
         }
       }
@@ -34653,13 +34653,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signing in to %@ has to be approved by an administrator in the desktop application (Settings → Devices)."
+            "value": "Signing in to %@ has to be approved by an administrator in the desktop application (Settings → Clients)."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вход на %@ должен подтвердить администратор в настольном приложении («Настройки» → «Устройства»)."
+            "value": "Вход на %@ должен подтвердить администратор в настольном приложении («Настройки» → «Клиенты»)."
           }
         }
       }
@@ -34840,13 +34840,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An http address: the connection to the resource is not encrypted. Everything, passwords too, goes from the server to the resource in the clear."
+            "value": "An http address: the connection to the resource is not encrypted. Everything, passwords too, goes from the device to the resource in the clear."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Адрес http: соединение с ресурсом не шифруется. Всё, и пароли тоже, идёт от сервера к ресурсу открытым текстом."
+            "value": "Адрес http: соединение с ресурсом не шифруется. Всё, и пароли тоже, идёт от устройства к ресурсу открытым текстом."
           }
         }
       }
@@ -35390,7 +35390,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посредник сервера %@ выключен"
+            "value": "Посредник устройства %@ выключен"
           }
         }
       }
@@ -35452,13 +35452,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to the server"
+            "value": "Go to the device"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перейти к серверу"
+            "value": "Перейти к устройству"
           }
         }
       }

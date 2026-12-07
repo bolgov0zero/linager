@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0-beta.2
+
+- Change (all applications, server menu and installer, documentation): **the managed machines are now called "devices"** (Russian: «устройства»), as they are servers and workstations alike; the section of the top bar and of the phones has a new icon. "Server" keeps meaning the Linager server itself.
+- Change: the section "Devices" of the settings (the applications that are approved to sign in) is now **"Clients"** (Russian: «Клиенты»).
+- The places where the agents were called "clients" (the server menu and the installer: the client port and so on) say "device" now.
+- Only the visible words changed: the API, the database, the audit event codes, `agent.yaml` and the commands (`linager server devices`) are as before, so older agents and applications keep working.
+- Not checked live yet: the new texts in the running applications; the screenshots of the README and the site still show the old names.
+
 ## 1.16.0-beta.1
 
 - New: **virtual machines of Proxmox VE and Hyper-V** (agent module `virt`, a section of a server on the computer, iPhone and Android): the machines by node (QEMU and LXC), start, shutdown, restart, stop, reset (Hyper-V also pause and save), properties, and the tree of snapshots (checkpoints) with create, roll back and delete. What stops or restarts a machine asks first; everything goes to the audit log; an operator needs the module "Virtual machines". See docs/ru/virtualization.md.

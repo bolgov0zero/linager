@@ -114,7 +114,7 @@
 
 <div class="web">
   <aside class="con-side" style:width="{side.w}px">
-    <div class="con-head"><Icon name="server" size={14} />{t('web.servers')}</div>
+    <div class="con-head"><Icon name="computer" size={14} />{t('web.servers')}</div>
     <div class="con-list">
       <button class="con-srv" class:on={sel.t === 'all'} type="button" onclick={() => (sel = { t: 'all' })}><Icon name="globe" size={14} /><span class="nm">{t('web.all')}</span><em>{web.list.length}</em></button>
       {#each rows as e (e.k === 'f' ? 'f' + e.node.id : 's' + e.s.id)}

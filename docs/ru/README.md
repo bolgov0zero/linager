@@ -6,7 +6,7 @@
 - [Приложение Linager](app.md)
 - [Приложение для iOS](ios.md)
 - [Приложение для Android](android.md)
-- [Устройства](devices.md)
+- [Клиенты](devices.md)
 - [Модули агента и конфигурация](modules.md)
 - [Виртуальные машины: Proxmox и Hyper-V](virtualization.md)
 - [Обновления, резервные копии, откат](updates.md)

@@ -119,7 +119,7 @@
       // whoever may both control and watch gets the second as an item of its own: the window that only shows the picture
       if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => { openTab(card.id, card.name, 'asst', true); setSection('console'); } });
     }
-    items.push({ key: 'open', label: t('dash.menu.open'), icon: 'server', separated: items.length > 0, onselect: () => openServer(card.id) });
+    items.push({ key: 'open', label: t('dash.menu.open'), icon: 'computer', separated: items.length > 0, onselect: () => openServer(card.id) });
     if (isAdmin() && editing && groups.length > 0) {
       items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', separated: true, onselect: () => (pickFolderFor = card) });
     }
@@ -341,7 +341,7 @@
 {/if}
 <section class="tiles" aria-label="Summary">
   <div class="tile tone-{totals.offline > 0 ? 'crit' : 'ok'}">
-    <div class="tile-h"><span>{t('dash.tile.online')}</span><Icon name="server" size={14} /></div>
+    <div class="tile-h"><span>{t('dash.tile.online')}</span><Icon name="computer" size={14} /></div>
     <div class="tile-v">{totals.online}<small>/{totals.total}</small></div>
     <div class="tile-s">{t('dash.tile.offline', { n: totals.offline })}</div>
   </div>
@@ -384,7 +384,7 @@
 {:else if failed && cards.length === 0}
   <div class="empty"><Icon name="wifi-off" size={26} /><p>{t('dash.err')}</p></div>
 {:else if cards.length === 0}
-  <div class="empty"><Icon name="server" size={26} /><p>{t('dash.empty')}</p>{#if isAdmin()}<button class="btn primary" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}</button>{/if}</div>
+  <div class="empty"><Icon name="computer" size={26} /><p>{t('dash.empty')}</p>{#if isAdmin()}<button class="btn primary" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}</button>{/if}</div>
 {:else if shown.length === 0}
   <div class="empty"><Icon name="search" size={26} /><p>{t('dash.nothing')}</p></div>
 {:else if layout === 'rows'}

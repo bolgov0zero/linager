@@ -439,7 +439,7 @@ struct UserAccessSheet: View {
                 .padding(.horizontal, 16)
                 if role != .admin {
                     Caption("users.accessCap").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
-                    ActionRow(icon: "server", title: L("users.servers"), trailing: "\(access.servers.count + access.groups.count)") { step = .servers }
+                    ActionRow(icon: "computer", title: L("users.servers"), trailing: "\(access.servers.count + access.groups.count)") { step = .servers }
                     ActionRow(icon: "tag", title: L("users.tags"), trailing: "\(access.tags.count)") { step = .tags }
                     if role == .operator {
                         ActionRow(icon: "globe", title: L("users.web"), trailing: "\(access.web.count)") { step = .web }

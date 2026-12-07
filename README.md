@@ -4,7 +4,7 @@
 
 # Linager
 
-**Open-source server management for Debian, Ubuntu and Windows.**
+**Open-source device management for Debian, Ubuntu and Windows.**
 A desktop application, an iPhone client, a server and a lightweight agent on every host: live metrics, terminal, files, services, apt, firewall, Docker, a remote screen (RDP and the Assistant for Windows and Linux), a Console view for many sessions at once, and signed self-updates.
 
 [![Release](https://img.shields.io/github/v/release/bolgov0zero/linager?style=flat-square&color=2f6fed)](https://github.com/bolgov0zero/linager/releases/latest)
@@ -18,19 +18,19 @@ A desktop application, an iPhone client, a server and a lightweight agent on eve
 
 <br>
 
-<img src="docs/screenshots/en/dashboard.png" alt="The Linager dashboard: servers as cards with a tree of folders" width="900">
+<img src="docs/screenshots/en/dashboard.png" alt="The Linager dashboard: devices as cards with a tree of folders" width="900">
 
 </div>
 
 ## Why Linager
 
 - **One binary, two roles.** `linager` is the server or the agent, picked at install time. No Docker, no Kubernetes, no cloud account. PostgreSQL runs locally next to the server.
-- **A native application.** You manage servers from the Linager application for macOS, Windows and Linux (and an iPhone client). It connects to the server over TLS 1.3 and pins the certificate the way SSH pins a host key, so there is no web interface to expose, and no reverse proxy to run.
+- **A native application.** You manage devices from the Linager application for macOS, Windows and Linux (and an iPhone client). It connects to the server over TLS 1.3 and pins the certificate the way SSH pins a host key, so there is no web interface to expose, and no reverse proxy to run.
 - **Agents connect out.** The agent dials the server over mutual TLS, so managed hosts need no open inbound port. Every message is signed.
 - **Safe by design.** Network and firewall edits are applied with a 30-second rollback timer that lives **on the agent**, so a bad rule that cuts the connection undoes itself. Dangerous actions ask for confirmation, and everything an administrator does lands in an audit log.
 - **Small footprint.** The server runs on Debian and Ubuntu (amd64), the agent also on arm64 (Raspberry Pi 4, 64-bit OS).
 - **Linux and Windows together.** The Windows agent (10/11, Server 2016+) gives metrics, a terminal, services, users, Windows Update and a **remote desktop in the application**.
-- **The screen of a host.** RDP for Windows (nothing to install, port 3389 stays closed) and the **Assistant**: the console of a Windows or Linux (GNOME on Wayland) computer, with the sign-in screen, the lock screen and UAC, with no new session and without pushing the person at the computer out. Everything opens in the **Console** view: the servers on the left, the sessions in tabs.
+- **The screen of a host.** RDP for Windows (nothing to install, port 3389 stays closed) and the **Assistant**: the console of a Windows or Linux (GNOME on Wayland) computer, with the sign-in screen, the lock screen and UAC, with no new session and without pushing the person at the computer out. Everything opens in the **Console** view: the devices on the left, the sessions in tabs.
 - **Russian and English**, the themes **Milk** (light) and **Graphite** (dark), the same in the desktop application and on the iPhone.
 
 ## Screenshots
@@ -43,11 +43,11 @@ The desktop application in the theme Milk (the light one); the screens are made 
 <td width="50%"><img src="docs/screenshots/en/dashboard-dark.png" alt="The same in Graphite, the dark theme"><br><sub>The same in Graphite, the dark theme</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/console.png" alt="The Console: sessions of many servers in tabs"><br><sub>The Console: sessions of many servers in tabs</sub></td>
-<td width="50%"><img src="docs/screenshots/en/web.png" alt="Web resources: pages only a server can reach"><br><sub>Web resources: pages only a server can reach</sub></td>
+<td width="50%"><img src="docs/screenshots/en/console.png" alt="The Console: sessions of many devices in tabs"><br><sub>The Console: sessions of many devices in tabs</sub></td>
+<td width="50%"><img src="docs/screenshots/en/web.png" alt="Web resources: pages only a device can reach"><br><sub>Web resources: pages only a device can reach</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/server-overview.png" alt="A server page with the sections on the left"><br><sub>A server page with the sections on the left</sub></td>
+<td width="50%"><img src="docs/screenshots/en/server-overview.png" alt="A device page with the sections on the left"><br><sub>A device page with the sections on the left</sub></td>
 <td width="50%"><img src="docs/screenshots/en/metrics.png" alt="Metrics: charts, events and reboots on the chart"><br><sub>Metrics: charts, events and reboots on the chart</sub></td>
 </tr>
 <tr>
@@ -60,22 +60,22 @@ The desktop application in the theme Milk (the light one); the screens are made 
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/windows-overview.png" alt="A Windows host in the same application"><br><sub>A Windows host in the same application</sub></td>
-<td width="50%"><img src="docs/screenshots/en/add-server.png" alt="Adding a server: by a link, over SSH or a key"><br><sub>Adding a server: by a link, over SSH or a key</sub></td>
+<td width="50%"><img src="docs/screenshots/en/add-server.png" alt="Adding a device: by a link, over SSH or a key"><br><sub>Adding a device: by a link, over SSH or a key</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/settings-folders.png" alt="Settings: nested folders"><br><sub>Settings: nested folders</sub></td>
-<td width="50%"><img src="docs/screenshots/en/settings-devices.png" alt="Settings: devices and their approval"><br><sub>Settings: devices and their approval</sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings-devices.png" alt="Settings: clients and their approval"><br><sub>Settings: clients and their approval</sub></td>
 </tr>
 </table>
 
 ## The iPhone application
 
-A native client for iOS 26 (SwiftUI) with the same themes, the same Ubuntu font and the same icons as the desktop application. It shows the dashboard with a tree of folders, the Console (the terminal, RDP, the Assistant and web resources), a server page with the metrics, files, services, processes, Docker, logs, disk and updates, and it opens the key file of the desktop application with Face ID. It is installed without a signature (sideloading): the IPA comes with every release. Details: [docs/en/ios.md](docs/en/ios.md).
+A native client for iOS 26 (SwiftUI) with the same themes, the same Ubuntu font and the same icons as the desktop application. It shows the dashboard with a tree of folders, the Console (the terminal, RDP, the Assistant and web resources), a device page with the metrics, files, services, processes, Docker, logs, disk and updates, and it opens the key file of the desktop application with Face ID. It is installed without a signature (sideloading): the IPA comes with every release. Details: [docs/en/ios.md](docs/en/ios.md).
 
 <p align="center">
-<img src="docs/screenshots/en/ios-servers.png" alt="Servers" width="19%">
+<img src="docs/screenshots/en/ios-servers.png" alt="Devices" width="19%">
 <img src="docs/screenshots/en/ios-menu.png" alt="The menu" width="19%">
-<img src="docs/screenshots/en/ios-server.png" alt="A server page" width="19%">
+<img src="docs/screenshots/en/ios-server.png" alt="A device page" width="19%">
 <img src="docs/screenshots/en/ios-dark-terminal.png" alt="The terminal in Graphite" width="19%">
 <img src="docs/screenshots/en/ios-web.png" alt="A web resource" width="19%">
 </p>
@@ -86,13 +86,13 @@ A native client for iOS 26 (SwiftUI) with the same themes, the same Ubuntu font 
 
 | | |
 |---|---|
-| **Dashboard** | Compact cards or rows, a Linux or Windows badge, a tree of folders, tags, filters, search by name or IP. CPU, RAM, disk, network, uptime, pending updates, reboot needed, failed services at a glance. The view switch, "Add server" and the settings live in the top bar; on a server page the same bar carries its name, state, note, reboot and delete. |
-| **Folders and tags** | A server lies in one folder and the folders nest up to 8 levels; tags colour and group servers across folders. Access can be given by a server, a folder or a tag (Settings → Folders, Tags). |
-| **Console** | The third view of the dashboard: a list of servers by folder on the left (a switch decides what a click opens: Terminal, RDP or Assistant), the live sessions in tabs on top, the state is remembered. Floating windows (terminals, Files, Dispatcher) stay on top and are listed in the side list. Many servers in one window. |
+| **Dashboard** | Compact cards or rows, a Linux or Windows badge, a tree of folders, tags, filters, search by name or IP. CPU, RAM, disk, network, uptime, pending updates, reboot needed, failed services at a glance. The view switch, "Add device" and the settings live in the top bar; on a device page the same bar carries its name, state, note, reboot and delete. |
+| **Folders and tags** | A device lies in one folder and the folders nest up to 8 levels; tags colour and group devices across folders. Access can be given by a device, a folder or a tag (Settings → Folders, Tags). |
+| **Console** | The third view of the dashboard: a list of devices by folder on the left (a switch decides what a click opens: Terminal, RDP or Assistant), the live sessions in tabs on top, the state is remembered. Floating windows (terminals, Files, Dispatcher) stay on top and are listed in the side list. Many devices in one window. |
 | **Assistant** | The screen of a computer and its control: the mouse, the keys, the text clipboard, a choice of monitor. **Windows** (Home too): the console or the session of another user, the lock screen, sign-in and UAC, Ctrl+Alt+Del. **Linux** (GNOME on Wayland): the desktop, and below the compositor the GDM sign-in screen, the lock screen and X11. No new session and no question to the person at the computer; every opening goes to the audit log. The picture is set in the "Management" tab: presets, colours, frame rate, traffic limit. |
 | **RDP** | A Windows remote desktop in a tab or in a floating window. The client is part of the application (WebAssembly), nothing to install, port 3389 stays closed: the connection goes through the agent. Clipboard both ways, the resolution follows the window, Ctrl+Alt+Del; on a Mac Cmd works as Ctrl. You sign in with a Windows account, the password is not stored. |
 | **Dispatcher** | Processes and services in a floating window like the Task Manager, for Windows and Linux: search, sorting, end or force end, start, restart, stop. It opens from a button on the bar of any connection, next to **Files**. |
-| **Web resources** | A web interface that only a server can reach (Grafana on `127.0.0.1`, a router of the office) opens in a tab of the Console through the Linager server and the agent, with nothing opened on the network. The certificate of an https resource is pinned or verified, operators get resources one by one, and a key of your vault fills the login form. Details: [docs/en/web.md](docs/en/web.md). |
+| **Web resources** | A web interface that only a device can reach (Grafana on `127.0.0.1`, a router of the office) opens in a tab of the Console through the Linager server and the agent, with nothing opened on the network. The certificate of an https resource is pinned or verified, operators get resources one by one, and a key of your vault fills the login form. Details: [docs/en/web.md](docs/en/web.md). |
 | **Keys** | A personal encrypted file of logins and passwords (Argon2id, AES-256-GCM), made and opened in the application and never stored on the server. Fills the RDP form and the login form of a web resource, and types into the sign-in screen and UAC of the Assistant. Details: [docs/en/keys.md](docs/en/keys.md). |
 | **Windows** | An agent for Windows 10/11 and Server 2016+ (MSI, a service): metrics, a PowerShell terminal, **RDP** and the **Assistant** (nothing to install), services, processes, event logs, files, disk, users and sessions, Windows Update, network settings with a rollback. Installed by one PowerShell command from a link. Details: [docs/en/windows.md](docs/en/windows.md). |
 | **Metrics** | Live values every 5 seconds and history up to 360 days, charts for CPU, RAM, disk and network, events and reboots on the chart, CSV export, synchronized hover across charts. |
@@ -104,12 +104,12 @@ A native client for iOS 26 (SwiftUI) with the same themes, the same Ubuntu font 
 | **Security** | SSH overview for 7 days, password-guessing attempts, `authorized_keys` audit, fail2ban install and management, ending remote sessions, local accounts of a host. |
 | **Docker** | Containers, images, logs, start and stop, "check for newer images", update an image or a whole compose project with a rollback, **edit a container** (name, image, restart policy, command, ports, volumes, variables, limits; what can change in place does, the rest recreates the container with a rollback on failure), ignore updates of single containers. |
 | **Disk** | Partitions, a fill-up forecast, what takes the space, safe cleanup (journal, apt cache, unused images, old kernels). |
-| **Roles and sign-in** | Administrator, operator (chosen servers, folders, tags, modules and web resources) and auditor (read-only). Password with 2FA (TOTP, recovery codes). A session ends 30 days after the sign-in, and an open terminal or desktop ends with the session that opened it. |
-| **Devices** | The applications that sign in to the server are listed with their versions and last address; a new device can wait for an administrator's approval before it works. Details: [docs/en/devices.md](docs/en/devices.md). |
+| **Roles and sign-in** | Administrator, operator (chosen devices, folders, tags, modules and web resources) and auditor (read-only). Password with 2FA (TOTP, recovery codes). A session ends 30 days after the sign-in, and an open terminal or desktop ends with the session that opened it. |
+| **Clients** | The applications that sign in to the server are listed with their versions and last address; a new client can wait for an administrator's approval before it works. Details: [docs/en/devices.md](docs/en/devices.md). |
 | **Server access control** | A white or black list of the addresses that may connect to the application port, by address, network and DDNS name, and a journal of the connections. |
-| **Adding servers** | Three ways: confirm a key shown by the installer, an **install link** (one command on the new host, for Linux and for Windows, the signed release comes from your server, one click or none to approve), or an **install over SSH** from the application (checks, stages, output, rollback on failure). |
+| **Adding devices** | Three ways: confirm a key shown by the installer, an **install link** (one command on the new host, for Linux and for Windows, the signed release comes from your server, one click or none to approve), or an **install over SSH** from the application (checks, stages, output, rollback on failure). |
 | **Self-update** | Signed releases (minisign), a database backup before the update, automatic rollback, staged rollout to agents; the application updates itself from the same signed releases. |
-| **iPhone** | A native client for iOS 26 (SwiftUI): the dashboard with a tree of folders, the Console (terminal, RDP, the Assistant, web resources), a server page (overview, metrics, files, services, processes, Docker, logs, disk, updates), the key file and Face ID. Installed without a signature (sideloading). Details: [docs/en/ios.md](docs/en/ios.md). |
+| **iPhone** | A native client for iOS 26 (SwiftUI): the dashboard with a tree of folders, the Console (terminal, RDP, the Assistant, web resources), a device page (overview, metrics, files, services, processes, Docker, logs, disk, updates), the key file and Face ID. Installed without a signature (sideloading). Details: [docs/en/ios.md](docs/en/ios.md). |
 
 Details per module: [docs/en/modules.md](docs/en/modules.md). History of changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -121,14 +121,14 @@ Details per module: [docs/en/modules.md](docs/en/modules.md). History of changes
 curl -fsSL https://raw.githubusercontent.com/bolgov0zero/linager/main/install.sh | sh
 ```
 
-The wizard asks **Server** or **Client**, then sets up PostgreSQL, the keys, the administrator account and a systemd service. It shows the address and the port of the application and the **fingerprint of the certificate**. When it ends, the **Linager menu** opens (press Enter): the state of the host and numbered actions, the same as typing `linager` ([docs/en/menu.md](docs/en/menu.md)). Prefer to look first? Download, verify and run it yourself: [docs/en/install.md](docs/en/install.md).
+The wizard asks **Server** or **Device**, then sets up PostgreSQL, the keys, the administrator account and a systemd service. It shows the address and the port of the application and the **fingerprint of the certificate**. When it ends, the **Linager menu** opens (press Enter): the state of the host and numbered actions, the same as typing `linager` ([docs/en/menu.md](docs/en/menu.md)). Prefer to look first? Download, verify and run it yourself: [docs/en/install.md](docs/en/install.md).
 
 **2. The application.** Download it from the [releases](https://github.com/bolgov0zero/linager/releases): macOS (Apple Silicon), Windows 10/11 x64 (an installer or a portable archive) or Linux x64. Enter the address and the port, compare the fingerprint with the one the installer showed, confirm and sign in. How to open an unsigned build and what each system needs: [docs/en/app.md](docs/en/app.md).
 
-**3. Managed hosts** ("Add server" in the application), three ways:
+**3. Managed hosts** ("Add device" in the application), three ways:
 
-- **Confirm a key.** Run the same command on the host, pick **Client**, enter the server address. The agent shows a key and a check code; confirm it in the application and the agent receives its certificate.
-- **Install by a link.** The application makes a link (lifetime, number of servers, optional networks and folder) and shows a command for the new host. For Linux it runs as root, with no `sudo` and no `curl` needed:
+- **Confirm a key.** Run the same command on the host, pick **Device**, enter the server address. The agent shows a key and a check code; confirm it in the application and the agent receives its certificate.
+- **Install by a link.** The application makes a link (lifetime, number of devices, optional networks and folder) and shows a command for the new host. For Linux it runs as root, with no `sudo` and no `curl` needed:
 
   ```bash
   wget -nv -O- --no-check-certificate --pinnedpubkey 'sha256//…' 'https://server.example.com:9443/v1/join/lk_…' | sh
@@ -195,7 +195,7 @@ Details and known limits: [docs/en/security.md](docs/en/security.md). To report 
 | The Android application | [android](docs/en/android.md) | [Android](docs/ru/android.md) |
 | Server access | [access](docs/en/access.md) | [доступ к серверу](docs/ru/access.md) |
 | Agent and application ports | [connection](docs/en/connection.md) | [подключение](docs/ru/connection.md) |
-| Devices | [devices](docs/en/devices.md) | [устройства](docs/ru/devices.md) |
+| Clients | [clients](docs/en/devices.md) | [устройства](docs/ru/devices.md) |
 | Agent modules and configuration | [modules](docs/en/modules.md) | [модули](docs/ru/modules.md) |
 | Updates, backups, rollback | [updates](docs/en/updates.md) | [обновления](docs/ru/updates.md) |
 | Terminal menu (`linager`) | [menu](docs/en/menu.md) | [меню](docs/ru/menu.md) |

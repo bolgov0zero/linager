@@ -360,7 +360,7 @@
       const w = r.w;
       menu = { x, y, items: [
         { key: 'mv', label: t('fld.menu.move'), icon: 'folder-input', onselect: () => (pick = { kind: 'w', id: w.id }) },
-        ...(w.own_group_id !== null ? [{ key: 'asrv', label: t('fld.menu.asServer'), icon: 'server', onselect: () => void moveWeb(w.id, null) }] : []),
+        ...(w.own_group_id !== null ? [{ key: 'asrv', label: t('fld.menu.asServer'), icon: 'computer', onselect: () => void moveWeb(w.id, null) }] : []),
       ] };
     }
   }
@@ -666,7 +666,7 @@
               <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
               <span class="ft-sp"></span>
               {#if gs.length}<span class="ft-pill acc" title={t('fld.grants', { users: gs.join(', ') })}><Icon name="user" size={12} />{gs.length}</span>{/if}
-              <span class="ft-pill" title={t('fld.countTitle')}><Icon name="server" size={12} />{counts.get(f.id) ?? 0}</span>
+              <span class="ft-pill" title={t('fld.countTitle')}><Icon name="computer" size={12} />{counts.get(f.id) ?? 0}</span>
               <span class="ft-ra">
                 <button class="btn xs" type="button" data-a="add" title={t('fld.menu.add')} aria-label={t('fld.menu.add')}><Icon name="folder-plus" size={15} /></button>
                 <button class="btn xs" type="button" data-a="ren" title={t('fld.menu.rename')} aria-label={t('fld.menu.rename')}><Icon name="pencil" size={14} /></button>
@@ -682,7 +682,7 @@
             <span class="ft-gr" title={t('fld.drag')}><Icon name="grip-vertical" size={14} /></span>
             {#each Array(r.depth) as _, i (i)}<span class="ft-g"></span>{/each}
             <span class="ft-cv nil"></span>
-            <span class="ft-ico"><Icon name="server" size={15} /></span>
+            <span class="ft-ico"><Icon name="computer" size={15} /></span>
             <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
             <span class="ft-os" class:win={osTag(s) === 'W'} title={osTag(s) === 'W' ? 'Windows' : 'Linux'}>{osTag(s)}</span>
             <span class="ft-addr">{s.address}</span>
@@ -724,7 +724,7 @@
             <span class="ft-ico"><Icon name="folder-input" size={16} /></span>
             <span class="ft-nm">{t('fld.noFolder')}</span>
             <span class="ft-sp"></span>
-            <span class="ft-pill" title={t('fld.noFolderTitle')}><Icon name="server" size={12} />{free.length}</span>
+            <span class="ft-pill" title={t('fld.noFolderTitle')}><Icon name="computer" size={12} />{free.length}</span>
           </div>
         {/if}
       {/each}

@@ -4,7 +4,7 @@
 
 | Port | What is on it | Who connects |
 |---|---|---|
-| Agent port | TLS 1.3, mutual certificate check | agents on the managed servers |
+| Agent port | TLS 1.3, mutual certificate check | agents on the managed devices |
 | Application port | TLS 1.3 with the certificate of the agent port, the API of the server; the only way to the interface | the Linager application |
 
 Both ports use one certificate, so the section shows one fingerprint (SHA-256). The application remembers it on the first connection, the way SSH remembers a host key.
@@ -46,7 +46,7 @@ The block **"Connection limits"** of the same section: how many connections of e
 
 | Kind | Counted per | Default |
 |---|---|---|
-| Terminal | server, all operators together | 4 |
+| Terminal | device, all operators together | 4 |
 | RDP | computer, all operators together | 1 |
 | Assistant | Windows session (always 1 on Linux) | 1 |
 

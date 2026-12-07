@@ -24,7 +24,7 @@ The state is refreshed every 5 seconds. When something cannot be read (the datab
 
 ## Server menu
 
-State: the service and its uptime, PostgreSQL, the application address, the client port, the number of clients and of those waiting for approval, the last backup, the access restriction, the version (and an available update, checked every 30 minutes).
+State: the service and its uptime, PostgreSQL, the application address, the device port, the number of devices and of those waiting for approval, the last backup, the access restriction, the version (and an available update, checked every 30 minutes).
 
 | Item | What it does |
 |---|---|
@@ -33,7 +33,7 @@ State: the service and its uptime, PostgreSQL, the application address, the clie
 | 3 | a list of archives (up to 9), a confirmation, `linager restore <archive> --yes` |
 | 4 | the administrator password: `server create-admin` when there are no users yet, otherwise `server reset-password` |
 | 5 | a confirmation, `linager access reset` |
-| 6 | the server fingerprint, the client port and a ready command for the client |
+| 6 | the server fingerprint, the device port and a ready command for the device |
 | 7 | a confirmation, `systemctl restart linager-server` |
 | 8 | `journalctl -u linager-server -f`; leave the logs with `Ctrl+C` |
 | 0 | back (when the host has two modes) or exit |

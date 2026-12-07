@@ -18,7 +18,7 @@ It needs Windows 10 1809 or newer (x64) and a way from that computer to the agen
 
 A file does not expire. If the address or the agent port of the server changes, issue the files again.
 
-**Quick Support tags** are a list of their own, apart from the tags of servers; they are created on the same page, with a colour. A file gets tags, and an operator gets access by tags. A file without a tag is seen by administrators only.
+**Quick Support tags** are a list of their own, apart from the tags of devices; they are created on the same page, with a colour. A file gets tags, and an operator gets access by tags. A file without a tag is seen by administrators only.
 
 ## Rights
 
@@ -32,7 +32,7 @@ The right "Quick Support" reaches only a computer whose person allowed the conne
 
 The computers stand in the modes **Assistant** and **Favorites** as the very first group, "Quick Support", by name. Next to the name are the tag badges (first letter). Favorites shows them by itself while the program is open, with the icon of the Assistant at the right edge. The dashboard and the other modes do not list them.
 
-While at least one such computer is connected there is a mark **"QS"**: on the "Assistant" button of the rail and, when the Console is not on the screen, on the "Console" button. The iPhone has the mark on the menu button too: while such a computer is connected it stands in place of the red dot of the servers with problems, and without one the dot shows as before. The frame inside the button blinks until you look at the list (Assistant or Favorites); a new computer starts it again. With reduced motion the frame does not blink.
+While at least one such computer is connected there is a mark **"QS"**: on the "Assistant" button of the rail and, when the Console is not on the screen, on the "Console" button. The iPhone has the mark on the menu button too: while such a computer is connected it stands in place of the red dot of the devices with problems, and without one the dot shows as before. The frame inside the button blinks until you look at the list (Assistant or Favorites); a new computer starts it again. With reduced motion the frame does not blink.
 
 The toolbar of the Assistant opens the **task manager**: processes (they can be ended) and services (to look at only). It works once the person allowed the connection.
 
@@ -48,7 +48,7 @@ One operator at a time per computer.
 2. "Ready for a connection". Before a connection a question "&lt;name&gt; wants to connect" with "Allow" and "Decline". No answer within a minute is a refusal.
 3. During a session the window is minimized and a panel "Connected to you" stands in the lower right corner: who is connected and since when, and **Disconnect**. The "–" button folds the panel into an icon.
 4. With the switch on, when the operator opens the terminal or the files the window comes up with "&lt;name&gt; asks for the terminal and files". No answer within a minute is a refusal; after a refusal another request is taken no sooner than 10 seconds later. While the question is on the screen the operator's mouse and keyboard press nothing, so only the person at the computer can answer.
-5. The permission lasts while the Assistant is open. The operator closed it (the tab, the window, "Disconnect"): the connection ends at once, the panel goes, the terminal and the files close, and the next connection is asked about again. If the connection to the operator was lost, the same window has 10 seconds: the application (desktop and iPhone) connects by itself with no question; another window or device, even of the same operator, is asked about again. A silent loss (the network gone, a laptop asleep) is noticed in about 10 seconds, so the panel of the person may then stand for up to 20 seconds. Moving the Assistant from a tab to a window of its own asks nothing. If the program itself broke the connection off, the permission stays 30 seconds for a reconnect. Closing the window of the program ends everything.
+5. The permission lasts while the Assistant is open. The operator closed it (the tab, the window, "Disconnect"): the connection ends at once, the panel goes, the terminal and the files close, and the next connection is asked about again. If the connection to the operator was lost, the same window has 10 seconds: the application (desktop and iPhone) connects by itself with no question; another window or computer, even of the same operator, is asked about again. A silent loss (the network gone, a laptop asleep) is noticed in about 10 seconds, so the panel of the person may then stand for up to 20 seconds. Moving the Assistant from a tab to a window of its own asks nothing. If the program itself broke the connection off, the permission stays 30 seconds for a reconnect. Closing the window of the program ends everything.
 
 ## The rights of the program
 
@@ -93,4 +93,4 @@ The first two give the temporary folder of the person its usual rights back, the
 - **The exe is not signed** with a developer certificate: SmartScreen shows "unknown publisher", and an antivirus or EDR may block the program.
 - Ctrl+Alt+Del cannot be sent to such a computer.
 - No sound. There is no "watch only" mode: a connection always controls.
-- Files cannot be copied directly between such a computer and a server (between it and your computer they can).
+- Files cannot be copied directly between such a computer and a device (between it and your computer they can).
