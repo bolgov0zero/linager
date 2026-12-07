@@ -1,6 +1,6 @@
 # Clients
 
-Settings in the application → **Clients**: the list of the applications (the desktop application, the iPhone and Android applications) that sign in to the server, and the confirmation of new clients. The section is for an administrator only. Until version 1.16.0-beta.2 it was called "Devices"; devices are now the managed machines. The commands, headers and event codes keep the old word `device`.
+Settings in the application → **Clients**: the list of the applications (the desktop application, the iPhone and Android applications) that sign in to the server, and the confirmation of new clients. The section is for an administrator only. Until version 1.16.0 it was called "Devices"; devices are now the managed machines. The commands, headers and event codes keep the old word `device`.
 
 ![Clients in the settings](../screenshots/en/settings-devices.png)
 

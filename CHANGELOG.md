@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.0
+
+- New: **virtual machines of Proxmox VE and Hyper-V** (computer, iPhone and Android): the machines by node (QEMU and LXC), start, shutdown, restart, stop, reset (Hyper-V also pause and save), properties, and the tree of snapshots (checkpoints). What stops or restarts a machine asks first; everything goes to the audit log; an operator needs the module "Virtual machines". Update the agents of the hypervisor hosts.
+- New: **health of the Linager server itself** (Settings → Server, administrators): processor, memory, disks, database, connection pools and the process, a day of history with charts, and limits that put problems on the dashboard, in the tray and in the audit log.
+- Change: **the managed machines are now called "devices"** (they are servers and workstations alike), with a new icon of the section; "server" means the Linager server itself. The section "Devices" of the settings (approved applications) is now **"Clients"**. Only the words changed: the API, the database, the audit codes, `agent.yaml` and the commands are as before.
+- Change (desktop application): **the updates of Windows look like those of Linux**; "Devices" gives back the device you were on after the Console or Web.
+- Change (iPhone and Android applications): a web resource in the Console has its name alone.
+- Fix (desktop application): the progress bar of the updates of Linux was not seen.
+- Not checked live yet: a real Proxmox cluster (the forced stop during a shutdown in particular), any Hyper-V host, the new screens on phones, the updates page against a real Windows. The screenshots of the README and the site still show the old names.
+
 ## 1.16.0-beta.2
 
 - Change (all applications, server menu and installer, documentation): **the managed machines are now called "devices"** (Russian: «устройства»), as they are servers and workstations alike; the section of the top bar and of the phones has a new icon. "Server" keeps meaning the Linager server itself.
