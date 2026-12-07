@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.1
+
+- Fix (Windows agent): **the free Hyper-V Server was shown as Linux** (the badge "L", and the server treated it so): its name does not say "Windows", which is now put in front. Update the agent of such a host.
+- Android: a unit test that failed now and then in the release builds is made steady (no change of the application).
+
 ## 1.16.0
 
 - New: **virtual machines of Proxmox VE and Hyper-V** (computer, iPhone and Android): the machines by node (QEMU and LXC), start, shutdown, restart, stop, reset (Hyper-V also pause and save), properties, and the tree of snapshots (checkpoints). What stops or restarts a machine asks first; everything goes to the audit log; an operator needs the module "Virtual machines". Update the agents of the hypervisor hosts.

@@ -1,6 +1,6 @@
 # Агент для Windows
 
-Агент работает на Windows 10 / 11 и Windows Server 2016 и новее (x64) и подключается к серверу Linager так же, как Linux-агент. **Сервер остаётся на Linux.** В Windows-агенте только модули, которые прямо ложатся на Windows.
+Агент работает на Windows 10 / 11 и Windows Server 2016 и новее (x64), в том числе на бесплатном Hyper-V Server (в приложении он называется «Windows Hyper-V Server»), и подключается к серверу Linager так же, как Linux-агент. **Сервер остаётся на Linux.** В Windows-агенте только модули, которые прямо ложатся на Windows.
 
 ![Компьютер с Windows](../screenshots/ru/windows-overview.png)
 

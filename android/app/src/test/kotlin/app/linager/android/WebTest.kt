@@ -231,7 +231,13 @@ class WebTest {
             } finally {
                 proxy.close()
             }
-            assertThrows(IOException::class.java) { ask(at, "") }
+            // On Linux the listening socket goes a moment after close() has returned, when the thread that waits in accept()
+            // lets it go: a request made in that moment may still connect. The proxy drops it, so what must hold is that
+            // nothing answers and nothing is opened, not that the connection is refused.
+            val before = opened.get()
+            val after = try { ask(at, "Cookie: linager_web_key=secret\r\n") } catch (e: IOException) { "" }
+            assertEquals("a closed proxy answers nothing", "", after)
+            assertEquals("a closed proxy opens nothing", before, opened.get())
         }
     }
 

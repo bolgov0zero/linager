@@ -42,6 +42,8 @@ func TestWindowsName(t *testing.T) {
 		{"Windows 10 Pro", "23H2", "22631", "Windows 11 Pro (23H2, build 22631)"}, // the registry still says 10
 		{"Windows 10 Enterprise", "", "22000", "Windows 11 Enterprise (build 22000)"},
 		{"", "", "", "Windows"},
+		{"Hyper-V Server 2019", "1809", "17763", "Windows Hyper-V Server 2019 (1809, build 17763)"},
+		{"Microsoft Hyper-V Server 2016", "1607", "14393", "Windows Hyper-V Server 2016 (1607, build 14393)"},
 	}
 	for _, c := range cases {
 		if got := windowsName(c.product, c.display, c.build); got != c.want {

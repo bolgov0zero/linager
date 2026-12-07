@@ -35,10 +35,14 @@ func normalizeWinPath(p string) (string, error) {
 func isDriveLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' }
 
 // windowsName builds the name shown in the panel. Windows 11 still reports "Windows 10" as the product name:
-// the build number (22000 and up) tells them apart.
+// the build number (22000 and up) tells them apart. The server and the applications know a Windows host by the name
+// starting with "Windows", and the free Hyper-V Server does not say that word itself: it is put in front.
 func windowsName(product, display, build string) string {
 	if product == "" {
 		product = "Windows"
+	}
+	if !strings.HasPrefix(product, "Windows") {
+		product = "Windows " + strings.TrimPrefix(product, "Microsoft ")
 	}
 	if n, err := strconv.Atoi(build); err == nil && n >= 22000 && len(product) >= 10 && product[:10] == "Windows 10" {
 		product = "Windows 11" + product[10:]
