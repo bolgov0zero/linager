@@ -16,9 +16,9 @@ var AgentModules = ModulesFor(runtime.GOOS)
 // has the modules that map onto Windows directly; the others (apt, firewall, docker, security) are Linux-only.
 func ModulesFor(goos string) []string {
 	if goos == "windows" {
-		return []string{"metrics", "terminal", "desktop", "assistant", "services", "processes", "logs", "files", "disk", "users", "programs", "winupdate", "network", "proxy"}
+		return []string{"metrics", "terminal", "desktop", "assistant", "services", "processes", "logs", "files", "disk", "users", "programs", "winupdate", "network", "proxy", "virt"}
 	}
-	return []string{"metrics", "terminal", "assistant", "services", "apt", "processes", "logs", "files", "disk", "network", "firewall", "security", "users", "docker", "proxy"}
+	return []string{"metrics", "terminal", "assistant", "services", "apt", "processes", "logs", "files", "disk", "network", "firewall", "security", "users", "docker", "proxy", "virt"}
 }
 
 // Agent is /etc/linager/agent.yaml. Every module can be switched off.

@@ -33,6 +33,7 @@ struct ServerPageView: View {
                 case .services: ServicesSection(card: live)
                 case .processes: ProcessesSection(card: live)
                 case .docker: DockerSection(card: live)
+                case .virt: VirtSection(card: live)
                 case .logs: LogsSection(card: live)
                 case .disk: DiskSection(card: live)
                 case .updates:

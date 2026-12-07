@@ -11,10 +11,11 @@
   import { t } from '../i18n.svelte';
   import { hasModule, isAdmin, tabVisible } from '../me.svelte';
   import { native } from '../native';
-  import { openDashboard, openServer } from '../route.svelte';
+  import { leftServerGone, openDashboard, openServer } from '../route.svelte';
   import { assistantOffered, isWindows, levelOf } from '../status';
   import DiskTab from './DiskTab.svelte';
   import DockerTab from './DockerTab.svelte';
+  import VirtTab from './VirtTab.svelte';
   import FirewallTab from './FirewallTab.svelte';
   import NetworkTab from './NetworkTab.svelte';
   import UsersTab from './UsersTab.svelte';
@@ -78,7 +79,8 @@
       ? [{ key: 'network', icon: 'network', label: t('sp.network'), ready: true }, { key: 'manage', icon: 'sliders-horizontal', label: t('srv.tab.manage'), ready: true }, { key: 'users', icon: 'users', label: t('sp.users'), ready: true }]
       : [{ key: 'network', icon: 'network', label: t('sp.network'), ready: true }, { key: 'firewall', icon: 'shield-check', label: t('sp.firewall'), ready: true },
          { key: 'security', icon: 'lock', label: t('sp.security'), ready: true }, { key: 'users', icon: 'users', label: t('sp.users'), ready: true }] },
-    ...(win ? [] : [{ key: 'apps', items: [{ key: 'docker', icon: 'box', label: 'Docker', ready: true }] }]),
+    // a tab whose module the agent does not report is hidden, so a server that is no hypervisor has no "Virtual machines"
+    { key: 'apps', items: [...(win ? [] : [{ key: 'docker', icon: 'box', label: 'Docker', ready: true }]), { key: 'virt', icon: 'boxes', label: t('sp.virt'), ready: true }] },
   ]);
   // what the agent has (its modules) and what the person may use (an operator: the modules given, an auditor: none)
   const groups = $derived(allGroups.map((g) => ({ ...g, items: g.items.filter((it) => tabVisible(it.key, s?.modules ?? [])) })).filter((g) => g.items.length > 0));
@@ -104,7 +106,7 @@
       } else s = d;
       missing = false;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) missing = true;
+      if (e instanceof ApiError && e.status === 404 && !(!s && leftServerGone(id))) missing = true;
     }
   }
 
@@ -207,6 +209,7 @@
           {:else if current.key === 'firewall'}<FirewallTab {s} />
           {:else if current.key === 'manage'}<ManageTab {s} canDesktop={hasModule('desktop') && (s.modules ?? []).includes('desktop')} {nativeWindows} onchanged={() => void load()} />
           {:else if current.key === 'docker'}<DockerTab {s} />
+          {:else if current.key === 'virt'}<VirtTab {s} />
           {/if}
         {/key}
       </div>

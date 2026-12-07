@@ -142,9 +142,9 @@ public enum AdminModules {
         ("system", ["services", "processes", "logs", "apt"]),
         ("fs", ["files", "disk"]),
         ("net", ["network", "firewall", "security", "users"]),
-        ("apps", ["docker"]),
+        ("apps", ["docker", "virt"]),
     ]
-    public static let root: Set<String> = ["terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker"]
+    public static let root: Set<String> = ["terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker", "virt"]
 
     public static func hasRoot(_ modules: [String]) -> Bool { modules.contains { root.contains($0) } }
 }

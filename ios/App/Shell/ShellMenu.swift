@@ -299,6 +299,7 @@ struct SettingsMenu: View {
             Entry(page: .snippets, icon: "code", title: "snip.title"),
             Entry(page: .access, icon: "shieldok", title: "acc.title", dot: shell.access.dirty),
             Entry(page: .devices, icon: "phone", title: "dev.title", dot: shell.devices.waiting > 0),
+            Entry(page: .health, icon: "servercog", title: "health.title", dot: shell.health.needsLook),
             Entry(page: .updates, icon: "update", title: "upd.title", dot: shell.updates.needsLook),
             Entry(page: .journal, icon: "log", title: "audit.title"),
         ] : []

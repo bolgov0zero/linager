@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.0-beta.1
+
+- New: **virtual machines of Proxmox VE and Hyper-V** (agent module `virt`, a section of a server on the computer, iPhone and Android): the machines by node (QEMU and LXC), start, shutdown, restart, stop, reset (Hyper-V also pause and save), properties, and the tree of snapshots (checkpoints) with create, roll back and delete. What stops or restarts a machine asks first; everything goes to the audit log; an operator needs the module "Virtual machines". See docs/ru/virtualization.md.
+- New: **health of the Linager server itself** (Settings → Server, administrators; computer, iPhone and Android): processor, memory, disks, database, connection pools and the process, a day of history with charts, and limits that put problems on the dashboard, in the tray and in the audit log.
+- Change (desktop application): **the updates of Windows look like those of Linux**: one table with the same buttons, filter and marks, every update marked at first, the state of each one during the installation instead of the log.
+- Change (desktop application): **"Servers" gives back the server you were on** after the Console or Web; "← Servers" or a second press leads to the list.
+- Change (iPhone and Android applications): **a web resource in the Console has its name alone**, without the address and the server.
+- Fix (desktop application): the progress bar of the updates of Linux was not seen (it had no colour).
+- The agents get the module `virt` appended to `agent.yaml`; it works only on a hypervisor host.
+- Not checked live yet: a real Proxmox node or cluster (the forced stop during a shutdown in particular), any Hyper-V host, the new screens on an iPhone and an Android phone, the new updates page against a real Windows, and the return to the last server in the running desktop application.
+
 ## 1.15.0
 
 - New (iPhone and Android applications): **Settings → DDNS** keeps a DuckDNS name pointing at the phone. Enter the name and the token (DuckDNS has no sign-in for applications: the token is copied from its site), switch it on, and the address is updated at the start of the application, by the button, when the network changes and, while the application is kept alive, every five minutes. The page shows the state, the current IP, the time of the last update and the last four updates. The token never leaves the phone except in the request to DuckDNS.

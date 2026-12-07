@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: макет вкладки «Виртуальные машины» (компьютер)</title>
+<!-- Mockup. Ubuntu Font Licence 1.0: app/frontend/public/fonts/UFL.txt. desktop.html is made by docs/design/vm/build.py. -->
+<style>/*FONTS*//*APPCSS*/
+/* the page of the mockup */
+body{overflow:auto;background:#101113;display:block;height:auto}
+:root[data-theme=light] body{background:#d9d6cc}
+.mk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1160px;margin:12px auto 10px;padding:0 12px;font-size:12px;color:var(--text2)}
+.mk-bar a{color:var(--accent-t)}
+.win{position:relative;max-width:1160px;margin:0 auto 24px;border:1px solid var(--border-h);border-radius:12px;overflow:hidden;box-shadow:var(--shadow-pop);background:var(--bg);display:flex;height:760px}
+.win .dlg-scrim,.win .ctx{position:absolute}
+.win .dlg.mdl{max-height:calc(100% - 32px)}
+/* what the application has not got yet; everything else is app.css */
+.sp-body.vm-body{overflow:hidden}
+#groups>.proj{flex:0 1 auto;display:flex;flex-direction:column}
+#groups>.proj.down,#groups>.err,#groups>p,#notes>*{flex:none}
+.proj>.proj-h{flex:none}
+.pbody{min-height:0;overflow-y:auto}
+.vm-meter{display:flex;align-items:center;gap:8px;min-width:0}
+.vm-meter .bar{flex:1;height:5px}
+.vm-meter b{font:500 11.5px var(--mono);white-space:nowrap}
+.proj-h .vm-node{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--text3);padding-right:6px}
+.proj-h .vm-node .vm-meter{width:156px}
+.badge.mini.vm-kind{--k:#0e9aa7;min-width:34px;justify-content:center;margin:0 6px 0 0;vertical-align:0;border-color:color-mix(in srgb,var(--k) 40%,transparent);background:color-mix(in srgb,var(--k) 13%,transparent);color:color-mix(in srgb,var(--k) 60%,var(--text))}
+.badge.mini.vm-kind.lxc{--k:var(--accent);color:var(--accent-t)}
+.empty-n{padding:12px 14px;font-size:12.5px;color:var(--text3)}
+/* the window of a machine: a head, the tabs, the pane, and the power actions at the bottom (where the dialog of a container has its actions) */
+.dlg.mdl.vmw{width:min(720px,calc(100% - 32px));height:600px;overflow:hidden}
+.vmw-h{display:flex;align-items:center;gap:12px;flex:none;padding:12px 12px 10px 16px}
+.vmw-ico{--k:#0e9aa7;flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--k) 15%,transparent);color:color-mix(in srgb,var(--k) 65%,var(--text))}
+.vmw-ico.lxc{--k:var(--accent);color:var(--accent-t)}
+.vmw-t{flex:1;min-width:0;display:grid;gap:1px}
+.vmw-t div{display:flex;align-items:center;gap:8px;min-width:0}
+.vmw-t h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vmw-t small{font-size:12px;color:var(--text3)}
+.vmw-tabs{flex:none;padding:0 16px}
+.vmw-busy{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--accent-t)}
+.vmw-pane{flex:1;min-height:0;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.vmw-pane>*{flex:none}
+.vmw-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.vmw-stat{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.vmw-stat .two-l small{font-size:11.5px}
+.vmw-stat .two-l b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.vmw-stat .two-l em{font-style:normal;font-size:11.5px;color:var(--text2)}
+.vmw-ring{--c:var(--accent);flex:none;width:52px;height:52px}
+.vmw-ring.lv-warn{--c:var(--warn)}.vmw-ring.lv-crit{--c:var(--crit)}
+.vmw-ring circle{fill:none;stroke-width:5}
+.vmw-ring .tr2{stroke:var(--track)}
+.vmw-ring .fl2{stroke:var(--c);stroke-linecap:round}
+.vmw-ring text{fill:var(--text);font:500 12px var(--mono)}
+.vmw-disk{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;border:5px solid var(--track);box-sizing:border-box;color:var(--text3)}
+.vmw-card{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel-bg);padding:12px 14px;display:grid;gap:10px}
+.vmw-card h5{margin:0;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
+.vmw-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.vmw-facts div{display:grid;gap:2px;min-width:0}
+.vmw-facts small{font-size:11.5px;color:var(--text3)}
+.vmw-facts span{font-size:13px;overflow-wrap:anywhere}
+.vmw-addr{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.vmw-addr .dim{margin-left:auto}
+.vmw-sh{display:flex;align-items:center;gap:10px}
+.vmw-sh h4{margin:0;font-size:15px;font-weight:650}
+.vmw-sh .grow{flex:1}
+/* the snapshot tree */
+.vmt,.vmt ul{list-style:none;margin:0;padding:0}
+.vmt ul{padding-left:26px}
+.vmt>ul{padding-left:0}
+.vmt>ul>li::before,.vmt>ul>li::after{display:none}
+.vmt li{position:relative;padding-top:6px}
+.vmt ul>li::before{content:"";position:absolute;left:-14px;top:0;bottom:0;border-left:1px solid var(--border-h)}
+.vmt ul>li:last-child::before{bottom:auto;height:30px}
+.vmt ul>li::after{content:"";position:absolute;left:-14px;top:30px;width:14px;border-top:1px solid var(--border-h)}
+.vmt-n{display:grid;gap:10px;padding:7px 8px 7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.vmt-n:hover{border-color:var(--border-hh)}
+.vmt-row{display:flex;align-items:center;gap:10px;min-height:34px}
+.vmt-row>.ic{flex:none;color:var(--text3)}
+.vmt-row .two-l{flex:1}
+.vmt-row .btn.danger{border-color:transparent;background:none}
+.vmt-row .btn.danger:hover:not(:disabled){background:var(--crit-s)}
+.vmt-n.now{border-style:dashed;border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--accent-soft)}
+.vmt-n.now .ic,.vmt-n.now b{color:var(--accent-t)}
+.vmt-n.rolling{border-color:color-mix(in srgb,var(--crit) 45%,transparent)}
+.vmt-form{display:grid;gap:10px;padding:10px 2px 2px;border-top:1px solid var(--border)}
+.vmt-form p{margin:0;font-size:12.5px;line-height:1.5;color:var(--text2)}
+.vm-btns{display:flex;justify-content:flex-end;gap:8px}
+.vm-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.vm-fl .field{width:100%}.vm-fl .field input{width:100%}
+tr.vm-busy{background:var(--accent-soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="mk-bar">
+  <b>Макет</b>
+  <div class="seg sm" id="mk-os"><button data-v="pve">Proxmox</button><button data-v="hv">Hyper-V</button></div>
+  <div class="seg sm" id="mk-state"><button data-v="list">Список</button><button data-v="menu">Меню</button><button data-v="info">Свойства</button><button data-v="snaps">Снимки</button><button data-v="new">Новый снимок</button><button data-v="roll">Откат</button><button data-v="ask">Подтверждение</button><button data-v="task">Операция</button><button data-v="offline">Не в сети</button><button data-v="error">Ошибка</button></div>
+  <div class="seg sm" id="mk-theme"><button data-v="dark">Графит</button><button data-v="light">Молоко</button></div>
+  <a href="ios.html">Макет для iPhone →</a>
+  <span>Макет живой: действия, снимки и поиск работают на выдуманных данных.</span>
+</div>
+<div class="win" id="win">
+  <div class="sp">
+    <aside class="sp-nav">
+      <div class="sp-id" id="sp-id"></div>
+      <div class="sp-groups" id="nav"></div>
+      <div class="sp-foot"><span class="mono">agent 1.16.0</span><button class="btn xs" type="button" id="collapse" aria-label="Свернуть"></button></div>
+    </aside>
+    <section class="sp-content">
+      <div class="sp-ph">
+        <div><small>Приложения</small><h1>Виртуальные машины</h1></div>
+        <span class="grow"></span>
+        <span id="head-btns" style="display:flex;gap:6px"></span>
+      </div>
+      <div class="sp-body vm-body">
+        <div class="sp-fill">
+          <div class="sp-tools">
+            <div class="seg sm" id="kinds"></div>
+            <label class="field sf" style="width:210px" id="search"></label>
+            <span class="dim" id="count"></span>
+            <span class="grow"></span>
+            <span class="dim" id="refr"></span>
+          </div>
+          <div id="notes" style="display:contents"></div>
+          <div id="groups" style="display:contents"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="layer-vm"></div>
+  <div id="layer-top"></div>
+  <div id="layer-menu"></div>
+</div>
+<script>
+/*ICONS*/
+/*MODEL*/
+const $ = (id) => document.getElementById(id);
+const svg = (n, s = 14) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let DB = M.data();
+const G = { os: 'pve', state: 'list', theme: 'dark', filter: 'all', q: '', open: '', tab: 'info', form: null, ask: null, menu: null, note: null, offline: false, error: false };
+let noteTimer;
+
+const list = () => DB[G.os];
+const find = (key) => list().find((v) => v.key === key);
+const main = () => find(G.os === 'hv' ? 'SQL01' : 'gitlab');
+const meter = (p, text) => `<span class="vm-meter"><span class="bar lv-${M.level(p)}"><i style="width:${p}%"></i></span><b>${text}</b></span>`;
+const kind = (v) => `<span class="badge mini vm-kind${v.kind === 'lxc' ? ' lxc' : ''}">${v.kind === 'lxc' ? 'LXC' : 'ВМ'}</span>`;
+const stateOf = (v) => (v.busy ? `<span class="state"><span class="spin"><i></i><i></i></span>${v.busy.text}</span>` : `<span class="state"><span class="dot ${{ ok: '', warn: 'warn', off: 'off' }[M.stateTone(v)]}"></span>${M.stateText(v)}</span>`);
+/** Nothing can be done while the server is away or the machine is busy with a task. */
+const locked = (v) => (G.offline || v.busy ? 'disabled' : '');
+
+function say(text, bad = false) {
+  G.note = { text, bad };
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { G.note = null; paint(); }, bad ? 8000 : 4000);
+  paint();
+}
+
+/** Starting is done at once; what stops or restarts a machine asks first. */
+function run(v, key) {
+  if (locked(v)) return;
+  const go = () => M.perform(v, key, paint, say);
+  if (!M.needsAsk(key)) return go();
+  G.ask = { ...M.question(v, key), run: go };
+  paint();
+}
+
+function chrome() {
+  const hv = G.os === 'hv';
+  $('sp-id').innerHTML = `<button class="btn ghost sm back" type="button">${svg('arrow-left')}<span>Серверы</span></button><div class="sp-name"><span class="dot ${G.offline ? 'off' : ''}"></span><b>${hv ? 'WIN-HV01' : 'pve1'}</b><span class="os${hv ? ' os-windows' : ''}">${hv ? 'W' : 'L'}</span></div><div class="sp-ip mono">${hv ? '10.0.1.2' : '10.0.0.2'}</div>`;
+  $('collapse').innerHTML = svg('panel-left-close', 15);
+  const groups = [
+    ['Общее', [['activity', 'Обзор'], ['chart-line', 'Метрики'], ['terminal', hv ? 'PowerShell' : 'Терминал', 'w'], ...(hv ? [['monitor', 'RDP', 'w']] : [])]],
+    ['Система', [['settings-2', 'Службы'], ['cpu', 'Процессы'], ['align-left', 'Логи', hv ? 'off' : ''], ['download', 'Обновления']]],
+    ['Файловая система', [['file', 'Файлы'], ['hard-drive', 'Диск'], ...(hv ? [['layout-grid', 'Программы']] : [])]],
+    ['Сеть и защита', hv ? [['network', 'Сеть'], ['sliders-horizontal', 'Управление'], ['users', 'Пользователи']] : [['network', 'Сеть'], ['shield-check', 'Файрвол'], ['lock', 'Безопасность'], ['users', 'Пользователи']]],
+    ['Приложения', [['boxes', 'Виртуальные машины']]],
+  ];
+  $('nav').innerHTML = groups.map(([g, items]) => `<div class="sg"><button class="sg-h" type="button"><span>${g}</span>${svg('chevron-down', 13)}</button>${items.map(([i, t, f]) => `<div class="si-row"><button class="si" type="button" aria-current="${t === 'Виртуальные машины'}" ${f === 'off' ? 'disabled' : ''}>${svg(i, 15)}<span>${t}</span></button>${f === 'w' ? `<button class="si-w" type="button" title="В отдельном окне">${svg('app-window', 13)}</button>` : ''}</div>`).join('')}</div>`).join('');
+  $('head-btns').innerHTML = `<button class="btn sm" type="button">${svg('sticky-note')}Заметка</button><button class="btn sm icon" type="button" aria-label="Настройки сервера">${svg('settings')}</button><button class="btn sm" type="button" ${G.offline ? 'disabled' : ''}>${svg('power')}Перезагрузить</button><button class="btn sm danger" type="button" title="Удалить">${svg('trash-2')}</button>`;
+}
+
+const match = (v) => {
+  const q = G.q.trim().toLowerCase();
+  return (G.filter === 'all' || v.kind === G.filter) && (!q || v.name.toLowerCase().includes(q) || v.id.includes(q));
+};
+
+/** The everyday actions of the state stand in the row; all of them are in the menu. */
+function rowButtons(v) {
+  if (v.state === 'tpl') return '';
+  const quick = ['start', 'resume', 'reboot', 'shutdown'].map((k) => M.actions(G.os, v).find((a) => a.key === k)).filter(Boolean);
+  return `${quick.map((a) => `<button class="btn icon sm" type="button" title="${a.label}" aria-label="${a.label}" data-run="${a.key}" data-vm="${v.key}" ${locked(v)}>${svg(a.icon)}</button>`).join('')}<button class="btn icon sm" type="button" title="Ещё" aria-label="Ещё" data-more="${v.key}">${svg('ellipsis')}</button>`;
+}
+
+function paintTools() {
+  const all = list().filter((v) => v.state !== 'tpl');
+  const kinds = [['all', 'Все', all.length], ['vm', 'ВМ', all.filter((v) => v.kind === 'vm').length], ['lxc', 'LXC', all.filter((v) => v.kind === 'lxc').length]];
+  $('kinds').hidden = G.os === 'hv';
+  $('kinds').innerHTML = kinds.map(([k, t, n]) => `<button type="button" data-kind="${k}" aria-pressed="${G.filter === k}">${t} ${n}</button>`).join('');
+  // the field is drawn once for a platform, so that typing keeps the focus
+  const box = $('search');
+  if (box.dataset.os !== G.os) {
+    box.dataset.os = G.os;
+    box.innerHTML = `${svg('search')}<input id="q" placeholder="${G.os === 'hv' ? 'Имя' : 'Имя или номер'}" aria-label="Поиск" spellcheck="false">`;
+  }
+  if ($('q').value !== G.q) $('q').value = G.q;
+  $('count').textContent = `Работает ${all.filter((v) => v.state === 'run').length} из ${all.length}`;
+  $('refr').textContent = `${G.os === 'hv' ? 'Hyper-V' : 'Proxmox VE 8.3 · кластер lab'} · обновлено в 12:04:30`;
+}
+
+function paintNotes() {
+  let html = '';
+  if (G.offline) html += '<div class="banner">Сервер не в сети. Действия недоступны, показаны последние данные.</div>';
+  if (G.note && !G.open) html += `<div class="fm-note${G.note.bad ? ' bad' : ''}"><span>${esc(G.note.text)}</span></div>`;
+  html += list().filter((v) => v.busy).map((v) => `<div class="vm-task"><span class="spin"><i></i><i></i></span><span><b>${v.name}</b>: ${v.busy.text}</span><span class="grow"></span>${v.busy.key === 'shutdown' ? `<button class="btn sm danger" type="button" data-force="${v.key}" ${G.offline ? 'disabled' : ''}>${svg('square')}Остановить принудительно</button>` : ''}</div>`).join('');
+  $('notes').innerHTML = html;
+}
+
+function paintGroups() {
+  const places = Object.fromEntries([...document.querySelectorAll('.pbody')].map((e) => [e.dataset.node, e.scrollTop]));
+  if (G.error) {
+    $('groups').innerHTML = '<div class="err">Не удалось получить список машин: агент не ответил вовремя <button class="btn sm" type="button" data-retry="1">Повторить</button></div>';
+    return;
+  }
+  const found = list().filter(match).length;
+  $('groups').innerHTML = (found === 0 ? '<p class="dim">Ничего не найдено.</p>' : '') + M.NODES[G.os].map((n) => {
+    const items = list().filter((v) => v.node === n.name && match(v));
+    if (!n.up) return found === 0 ? '' : `<section class="proj down"><div class="proj-h"><h4>${n.name}</h4><span class="state"><span class="dot crit"></span><span class="dim">не в сети</span></span></div><div class="empty-n">Узел не отвечает, список его машин сейчас недоступен.</div></section>`;
+    if (!items.length) return '';
+    const real = list().filter((v) => v.node === n.name && v.state !== 'tpl');
+    return `<section class="proj" style="min-height:${48 + Math.min(items.length, 3) * 50}px"><div class="proj-h"><h4>${n.name}</h4><span class="state"><span class="dot"></span><span class="dim">в сети · ${real.filter((v) => v.state === 'run').length} из ${real.length} работают</span></span><span class="grow"></span><span class="vm-node"><span>CPU</span>${meter(n.cpu, n.cpu + '%')}<span>Память</span>${meter(Math.round((n.mem / n.max) * 100), `${n.mem} / ${n.max} ГБ`)}</span></div>
+      <div class="pbody" data-node="${n.name}"><table class="tbl rows tall"><colgroup><col><col style="width:150px"><col style="width:130px"><col style="width:190px"><col style="width:90px"><col style="width:112px"></colgroup><tbody>
+      ${items.map((v) => {
+        const p = Math.round((v.mem / v.max) * 100);
+        return `<tr data-row="${v.key}" tabindex="0" class="${v.state === 'tpl' ? 'dimrow' : ''}${v.busy ? ' vm-busy' : ''}">
+          <td><span class="two-l"><b class="mono">${v.name}</b><small class="mono">${kind(v)}${v.id}</small></span></td>
+          <td>${stateOf(v)}</td>
+          <td title="Процессор">${v.state === 'run' ? meter(v.cpu, v.cpu + '%') : '<span class="dim">—</span>'}</td>
+          <td title="Память">${v.state === 'run' || v.state === 'pause' ? meter(p, `${M.num(v.mem)} / ${M.gb(v.max)}`) : `<span class="dim mono">${M.gb(v.max)}</span>`}</td>
+          <td class="dim" title="Время работы">${v.up || '—'}</td>
+          <td class="end"><span class="hov">${rowButtons(v)}</span></td></tr>`;
+      }).join('')}</tbody></table></div></section>`;
+  }).join('');
+  document.querySelectorAll('.pbody').forEach((e) => (e.scrollTop = places[e.dataset.node] || 0));
+}
+
+const w5 = (v) => v % 10 === 1 && v % 100 !== 11 ? 'ядро' : v % 10 >= 2 && v % 10 <= 4 && (v % 100 < 10 || v % 100 >= 20) ? 'ядра' : 'ядер';
+const ring = (p) => `<svg class="vmw-ring lv-${M.level(p)}" viewBox="0 0 52 52" aria-hidden="true"><circle class="tr2" cx="26" cy="26" r="22"/>${p > 0 ? `<circle class="fl2" cx="26" cy="26" r="22" stroke-dasharray="${(138.2 * p) / 100} 138.2" transform="rotate(-90 26 26)"/>` : ''}<text x="26" y="30" text-anchor="middle">${p > 0 ? p + '%' : '—'}</text></svg>`;
+
+function overview(v) {
+  const run = v.state === 'run';
+  const mp = run || v.state === 'pause' ? Math.round((v.mem / v.max) * 100) : 0;
+  const stat = (pic, label, value, sub) => `<div class="vmw-stat">${pic}<span class="two-l"><small class="dim">${label}</small><b>${value}</b><em>${sub}</em></span></div>`;
+  const item = (k, val) => `<div><small>${k}</small><span>${val}</span></div>`;
+  return `<div class="vmw-stats">
+      ${stat(ring(run ? v.cpu : 0), 'Процессор', run ? v.cpu + '%' : '—', `${v.cores} ${w5(v.cores)}`)}
+      ${stat(ring(mp), 'Память', mp ? M.gb(v.mem) : '—', `из ${M.gb(v.max)}`)}
+      ${stat(`<span class="vmw-disk">${svg('hard-drive', 18)}</span>`, 'Диски', M.gb(v.disk), G.os === 'hv' ? 'файлы VHDX' : 'local-zfs')}
+    </div>
+    <div class="vmw-card"><h5>Параметры</h5><div class="vmw-facts">
+      ${item(G.os === 'hv' ? 'Хост' : 'Узел', v.node)}
+      ${v.id ? item('Номер', `<span class="mono">${v.id}</span>`) : item('Поколение', '2')}
+      ${item('Работает', v.up || '—')}
+      ${item('Система', v.os || '—')}
+      ${item('Автозапуск', 'включён')}
+      ${item('Тип', v.kind === 'lxc' ? 'контейнер LXC' : G.os === 'hv' ? 'ВМ Hyper-V' : 'ВМ QEMU')}
+    </div></div>
+    <div class="vmw-card"><h5>Сеть</h5>
+      <div class="vmw-addr">${svg('network')}<span class="mono">${v.ip || 'адрес неизвестен'}</span>${v.ip ? `<button class="btn xs" type="button" title="Копировать адрес" aria-label="Копировать адрес" data-copy="${v.ip}">${svg('copy', 13)}</button>` : ''}<span class="dim mono">${G.os === 'hv' ? 'внешний коммутатор' : 'net0 · vmbr0 · VLAN 10'}</span></div>
+    </div>
+    ${v.desc || v.tags.length ? `<div class="vmw-card"><h5>Описание</h5>${v.desc ? `<div style="font-size:13px">${esc(v.desc)}</div>` : ''}${v.tags.length ? `<div style="display:flex;gap:6px">${v.tags.map((t) => `<span class="badge b-mute">${t}</span>`).join('')}</div>` : ''}</div>` : ''}`;
+}
+
+function rollForm(v, s) {
+  const f = G.form;
+  return `<div class="vmt-form"><p>${M.rollbackText(v, s)}</p><label class="ck"><input type="checkbox" id="f-first" ${f.first ? 'checked' : ''}>Сначала ${G.os === 'hv' ? 'создать точку' : 'сделать снимок'} текущего состояния</label>${s.mem ? '' : `<label class="ck"><input type="checkbox" id="f-start" ${f.start ? 'checked' : ''}>Запустить после отката</label>`}<div class="vm-btns"><button class="btn sm" type="button" data-close="form">Отмена</button><button class="btn sm danger" type="button" data-doroll="1" ${locked(v)}>Откатить</button></div></div>`;
+}
+
+function branch(v, parent) {
+  const kids = v.snaps.filter((s) => s.parent === parent);
+  const here = parent !== null && v.current === parent;
+  if (!kids.length && !here) return '';
+  const items = kids.map((s) => {
+    const rolling = G.form?.type === 'roll' && G.form.snap === s.name;
+    const mark = G.os === 'hv' ? `<span class="badge mini b-mute">${s.mem ? 'стандартная' : 'производственная'}</span>` : s.mem ? '<span class="badge mini b-info">с памятью</span>' : '';
+    return `<li><div class="vmt-n${rolling ? ' rolling' : ''}"><div class="vmt-row">${svg('camera', 15)}<span class="two-l"><b><span class="mono">${s.name}</span>${mark}</b><small>${s.when} · ${esc(s.desc)}</small></span>${rolling ? '' : `<button class="btn sm" type="button" data-roll="${s.name}" ${locked(v)}>${svg('corner-down-left')}Откатить</button><button class="btn icon sm danger" type="button" title="Удалить" aria-label="Удалить" data-del="${s.name}" ${locked(v)}>${svg('trash-2')}</button>`}</div>${rolling ? rollForm(v, s) : ''}</div>${branch(v, s.name)}</li>`;
+  });
+  if (here) items.push(`<li><div class="vmt-n now"><div class="vmt-row">${svg('monitor', 15)}<span class="two-l"><b>Сейчас</b><small>изменения после «${v.current}»</small></span></div></div></li>`);
+  return `<ul>${items.join('')}</ul>`;
+}
+
+function snapshots(v) {
+  const w = M.words(G.os);
+  const f = G.form?.type === 'new' ? G.form : null;
+  const head = `<div class="vmw-sh"><span class="dim">${G.os === 'hv' ? 'тип задаётся в параметрах машины' : 'Снимки не заменяют резервную копию'}</span><span class="grow"></span>${f ? '' : `<button class="btn sm primary" type="button" data-new="1" ${v.snapOk ? locked(v) : 'disabled'}>${svg('plus')}${w.add}</button>`}</div>`;
+  const form = f ? `<div class="vmw-card"><h5>${w.form}</h5><div class="vm-fields"><label class="fl vm-fl"><span>Имя</span><span class="field"><input class="mono" id="f-name" value="${esc(f.name)}" spellcheck="false" autocomplete="off"></span></label><label class="fl vm-fl"><span>Описание</span><span class="field"><input id="f-desc" value="${esc(f.desc)}" placeholder="необязательно"></span></label></div>
+    ${f.error ? `<div class="err" role="alert">${f.error}</div>` : ''}${M.canKeepMemory(G.os, v) ? `<label class="ck"><input type="checkbox" id="f-mem" ${f.mem ? 'checked' : ''}>Сохранить оперативную память (дольше и занимает место)</label>` : ''}
+    <div class="vm-btns"><button class="btn sm" type="button" data-close="form">Отмена</button><button class="btn sm primary" type="button" data-create="1" ${locked(v)}>${w.add}</button></div></div>` : '';
+  let tree;
+  if (!v.snapOk) tree = `<p class="dim">${M.noSnapText}</p>`;
+  else if (!v.snaps.length) tree = `<p class="dim">${w.none}</p>`;
+  else tree = `<div class="vmt">${branch(v, null)}</div>`;
+  return head + form + tree;
+}
+
+function paintVm() {
+  const v = G.open && find(G.open);
+  if (!v) { $('layer-vm').innerHTML = ''; return; }
+  // the snapshot of an open rollback may be gone (deleted elsewhere): the form closes
+  if (G.form?.type === 'roll' && !v.snaps.some((x) => x.name === G.form.snap)) G.form = null;
+  const w = M.words(G.os);
+  const tpl = v.state === 'tpl';
+  const tab = tpl ? 'info' : G.tab;
+  const scroll = $('layer-vm').querySelector('.vmw-pane')?.scrollTop || 0;
+  const focus = document.activeElement?.id?.startsWith('f-') ? document.activeElement.id : '';
+  const tone = v.busy ? 'b-info' : { ok: 'b-ok', warn: 'b-warn', off: 'b-mute' }[M.stateTone(v)];
+  const state = v.busy ? v.busy.text : M.stateText(v);
+  const tabBtn = (id, label, count) => `<button type="button" class="${tab === id ? 'on' : ''}" data-tab="${id}" aria-current="${tab === id}">${label}${count === undefined ? '' : ` <em>${count}</em>`}</button>`;
+  const tabs = `<div class="vmw-tabs"><div class="upd-tabs">${tabBtn('info', 'Обзор')}${tpl ? '' : tabBtn('snaps', w.many, v.snapOk ? v.snaps.length : undefined)}</div></div>`;
+  const acts = M.actions(G.os, v);
+  const power = (a) => `<button class="btn sm${a.danger ? ' danger' : ''}" type="button" data-run="${a.key}" data-vm="${v.key}" ${locked(v)}>${svg(a.icon)}${a.label}</button>`;
+  // while a task runs the bar says what goes on in place of the buttons
+  let bar = '';
+  if (v.busy) bar = `<span class="vmw-busy"><span class="spin"><i></i><i></i></span>${v.busy.text}</span><span class="grow"></span>${v.busy.key === 'shutdown' ? `<button class="btn sm danger" type="button" data-force="${v.key}" ${G.offline ? 'disabled' : ''}>${svg('square')}Остановить принудительно</button>` : ''}`;
+  else if (acts.length) bar = `${acts.filter((a) => !a.danger).map(power).join('')}<span class="grow"></span>${acts.filter((a) => a.danger).map(power).join('')}`;
+  const note = G.note ? `<div class="fm-note${G.note.bad ? ' bad' : ''}"><span>${esc(G.note.text)}</span></div>` : '';
+  $('layer-vm').innerHTML = `<div class="dlg-scrim"><div class="dlg mdl vmw" role="dialog" aria-modal="true" aria-label="${v.name}">
+    <div class="vmw-h"><span class="vmw-ico${v.kind === 'lxc' ? ' lxc' : ''}">${svg(v.kind === 'lxc' ? 'box' : 'monitor', 20)}</span><div class="vmw-t"><div><h3>${v.name}</h3>${kind(v)}<span class="badge ${tone}">${state}</span></div><small>${[v.id, v.node, v.ip].filter(Boolean).join(' · ')}</small></div><button class="btn xs" type="button" data-close="vm" aria-label="Закрыть">${svg('x')}</button></div>
+    ${tabs}<div class="vmw-pane">${note}${tab === 'info' ? overview(v) : snapshots(v)}</div>${bar ? `<div class="mdl-f"><div class="d-foot-btns">${bar}</div></div>` : ''}</div></div>`;
+  $('layer-vm').querySelector('.vmw-pane').scrollTop = scroll;
+  if (focus) $(focus)?.focus();
+}
+
+/** Over the window stands only a short question, as Confirm.svelte asks it. */
+function paintTop() {
+  const a = G.ask;
+  $('layer-top').innerHTML = a ? `<div class="dlg-scrim" data-scrim="1"><div class="dlg" role="alertdialog" aria-modal="true" aria-label="${esc(a.title)}"><h3>${esc(a.title)}</h3><p>${esc(a.text)}</p><div class="row end"><button class="btn" type="button" data-close="ask">Отмена</button><button class="btn ${a.danger ? 'danger' : 'primary'}" type="button" data-yes="1">${a.ok}</button></div></div></div>` : '';
+}
+
+/** The menu of a record, drawn as ContextMenu.svelte draws it, and kept inside the window. */
+function paintMenu() {
+  const m = G.menu;
+  const v = m && find(m.key);
+  if (!v) { $('layer-menu').innerHTML = ''; return; }
+  const w = M.words(G.os);
+  const item = (attrs, icon, label, cls = '') => `<button type="button" role="menuitem" class="${cls}" ${attrs}><span class="ci">${svg(icon)}</span><span class="lbl">${label}</span></button>`;
+  const acts = M.actions(G.os, v);
+  const parts = [acts.filter((a) => !a.danger), acts.filter((a) => a.danger)].filter((p) => p.length)
+    .map((p) => p.map((a) => item(`data-run="${a.key}" data-vm="${v.key}" ${locked(v)}`, a.icon, a.label, a.danger ? 'danger' : '')).join(''));
+  parts.push((v.state === 'tpl' ? '' : item(`data-open="${v.key}" data-to="snaps"`, 'camera', w.many)) + item(`data-open="${v.key}" data-to="info"`, 'info', 'Свойства') + item(`data-copy="${v.name}"`, 'copy', 'Копировать имя'));
+  $('layer-menu').innerHTML = `<div class="pop ctx" role="menu">${parts.join('<hr>')}</div>`;
+  const el = $('layer-menu').firstChild;
+  const win = $('win').getBoundingClientRect();
+  el.style.left = Math.max(4, Math.min(m.x - win.left, win.width - el.offsetWidth - 6)) + 'px';
+  el.style.top = Math.max(4, Math.min(m.y - win.top, win.height - el.offsetHeight - 6)) + 'px';
+}
+
+function paint() {
+  document.documentElement.dataset.theme = G.theme;
+  const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  mark('mk-os', G.os); mark('mk-state', G.state); mark('mk-theme', G.theme);
+  chrome(); paintTools(); paintNotes(); paintGroups(); paintVm(); paintTop(); paintMenu();
+}
+
+/** Puts the mockup into one of the states of the bar above it. */
+function preset(state) {
+  DB.pve.concat(DB.hv).forEach((v) => clearTimeout(v.timer));
+  DB = M.data();
+  Object.assign(G, { state, q: '', filter: 'all', open: '', tab: 'info', form: null, ask: null, menu: null, note: null, offline: state === 'offline', error: state === 'error' });
+  const v = main();
+  if (['info', 'snaps', 'new', 'roll'].includes(state)) { G.open = v.key; G.tab = state === 'info' ? 'info' : 'snaps'; }
+  if (state === 'new') G.form = { type: 'new', name: 'before-update', desc: '', mem: false };
+  if (state === 'roll') G.form = { type: 'roll', snap: 'after-upgrade', first: false, start: true };
+  if (state === 'ask') G.ask = { ...M.question(v, 'reset'), run: () => M.perform(v, 'reset', paint, say) };
+  if (state === 'task') find(G.os === 'hv' ? 'RDS01' : 'db-prod').busy = { key: 'shutdown', text: 'завершается' };
+  $('layer-vm').innerHTML = '';
+  paint();
+  if (state === 'menu') {
+    const key = G.os === 'hv' ? 'RDS01' : 'db-prod';
+    const r = document.querySelector(`tr[data-row="${key}"]`).getBoundingClientRect();
+    G.menu = { key, x: r.right - 260, y: r.bottom - 8 };
+    paintMenu();
+  }
+}
+
+const closeForm = () => { G.form = null; paintVm(); };
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const bar = t.closest('.mk-bar [data-v]');
+  if (bar) {
+    const k = bar.parentElement.id.slice(3);
+    if (k === 'theme') { G.theme = bar.dataset.v; return paint(); }
+    if (k === 'os') { G.os = bar.dataset.v; return preset('list'); }
+    return preset(bar.dataset.v);
+  }
+  const wasMenu = !!G.menu;
+  if (wasMenu && !t.closest('.ctx')) { G.menu = null; paintMenu(); if (!t.closest('[data-more]')) return; }
+  const on = (sel) => { const el = t.closest(sel); return el && !el.disabled ? el : null; };
+  let el;
+  if (on('[data-yes]')) { const a = G.ask; G.ask = null; paintTop(); a.run(); return paint(); }
+  if ((el = on('[data-close]'))) {
+    const what = el.dataset.close;
+    if (what === 'ask') { G.ask = null; paintTop(); } else if (what === 'form') closeForm(); else { G.open = ''; G.form = null; G.note = null; paint(); }
+    return;
+  }
+  if (t.dataset.scrim) { G.ask = null; return paintTop(); }
+  if ((el = on('[data-more]'))) { const r = el.getBoundingClientRect(); G.menu = { key: el.dataset.more, x: r.right - 220, y: r.bottom + 2 }; return paintMenu(); }
+  if ((el = on('[data-run]'))) { G.menu = null; paintMenu(); run(find(el.dataset.vm), el.dataset.run); return paintTop(); }
+  if ((el = on('[data-force]'))) { const v = find(el.dataset.force); G.ask = { ...M.question(v, 'stop'), run: () => { clearTimeout(v.timer); v.busy = null; M.perform(v, 'stop', paint, say); } }; return paintTop(); }
+  if ((el = on('[data-open]'))) { G.menu = null; G.open = el.dataset.open; G.tab = el.dataset.to; return paint(); }
+  if ((el = on('[data-copy]'))) { G.menu = null; navigator.clipboard?.writeText(el.dataset.copy)?.catch(() => {}); return say(`Скопировано: ${el.dataset.copy}`); }
+  if ((el = on('[data-kind]'))) { G.filter = el.dataset.kind; return paint(); }
+  if (on('[data-retry]')) { G.error = false; return paint(); }
+  if ((el = on('[data-tab]'))) { G.tab = el.dataset.tab; G.form = null; return paint(); }
+  if (on('[data-new]')) { G.form = { type: 'new', name: '', desc: '', mem: false }; paintVm(); return $('f-name').focus(); }
+  if ((el = on('[data-roll]'))) { G.form = { type: 'roll', snap: el.dataset.roll, first: false, start: find(G.open).state === 'run' }; return paintVm(); }
+  if ((el = on('[data-del]'))) {
+    const v = find(G.open), name = el.dataset.del;
+    G.ask = { title: `${M.words(G.os).del} «${name}»?`, text: M.deleteText(G.os), ok: 'Удалить', danger: true, run: () => { M.removeSnap(v, name); say(`Удалено: ${name}`); } };
+    return paintTop();
+  }
+  if (on('[data-create]')) {
+    const v = find(G.open), name = $('f-name').value;
+    Object.assign(G.form, { name, desc: $('f-desc').value, mem: !!$('f-mem')?.checked, error: M.nameError(G.os, v, name) });
+    if (G.form.error) return paintVm();
+    M.addSnap(v, name, G.form.desc, G.form.mem);
+    closeForm();
+    return say(`${M.words(G.os).add}: ${name}`);
+  }
+  if (on('[data-doroll]')) {
+    const v = find(G.open), name = G.form.snap;
+    M.rollback(v, name, { first: !!$('f-first')?.checked, start: !!$('f-start')?.checked });
+    closeForm();
+    return say(`Откат выполнен: ${v.name} → ${name}`);
+  }
+  if (wasMenu) return;
+  const row = t.closest('tr[data-row]');
+  if (row && !t.closest('button')) { G.open = row.dataset.row; G.tab = 'info'; paint(); }
+});
+document.addEventListener('input', (e) => {
+  const field = { 'f-name': 'name', 'f-desc': 'desc', 'f-mem': 'mem', 'f-first': 'first', 'f-start': 'start' }[e.target.id];
+  if (field && G.form) { G.form[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; return; }
+  if (e.target.id !== 'q') return;
+  G.q = e.target.value;
+  paintGroups();
+});
+document.addEventListener('contextmenu', (e) => {
+  const row = e.target.closest('tr[data-row]');
+  if (!row) return;
+  e.preventDefault();
+  G.menu = { key: row.dataset.row, x: e.clientX, y: e.clientY };
+  paintMenu();
+});
+// Escape closes what lies on top first; Enter on a record opens it
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (G.menu) { G.menu = null; return paintMenu(); }
+    if (G.ask) { G.ask = null; return paintTop(); }
+    if (G.form) return closeForm();
+    if (G.open) { G.open = ''; G.form = null; return paint(); }
+    if (G.q) { G.q = ''; return paint(); }
+    return;
+  }
+  const row = e.target.closest?.('tr[data-row]');
+  if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); G.open = row.dataset.row; G.tab = 'info'; paint(); }
+});
+// as ContextMenu.svelte: the menu closes when the pointer leaves it and when a list scrolls
+document.addEventListener('mousemove', (e) => {
+  const el = $('layer-menu').firstChild;
+  if (!el || G.state === 'menu') return;
+  const r = el.getBoundingClientRect();
+  if (e.clientX < r.left - 24 || e.clientX > r.right + 24 || e.clientY < r.top - 24 || e.clientY > r.bottom + 24) { G.menu = null; paintMenu(); }
+});
+document.addEventListener('scroll', (e) => { if (G.menu && e.target.classList?.contains('pbody')) { G.menu = null; paintMenu(); } }, true);
+// #snaps/hv/light opens the page in that state, platform and theme
+{ const [st, os, th] = location.hash.slice(1).split('/'); if (os === 'hv' || os === 'pve') G.os = os; if (th) G.theme = th; preset(st || 'list'); }
+</script>
+</body>
+</html>

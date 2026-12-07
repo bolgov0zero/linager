@@ -71,6 +71,7 @@ make -C app zip      # app/bin/linager-desktop_macos_arm64.zip (x86_64 on Intel)
 ## Users, management, services and processes
 
 - **Settings → Users.** A table: name and login, role, what is open to them, 2FA, the date of creation; a search and a filter by role. A click on a row opens the dialog of the user: the access (servers, folders, tags, web resources and modules by name; "Change"), reset of the password and of 2FA, the notice on the computer, "Disable" and "Delete". Escape closes only the topmost dialog.
+- **The section "Servers" remembers the open server.** Leave its page for the Console or Web and come back to Servers: the same server opens on the same tab (the page is loaded again). The list is reached by "← Servers" and by a second press of "Servers" in the top bar; after that the list opens. Remembered while the application runs; a deleted server gives the list.
 - **Overview of a server.** On top the "passport": the OS, host name, kernel and architecture, whether the server is online, the processor, memory, uptime and the agent.
 - **Management (Windows).** Two tiles with switches (Remote Desktop and Ctrl+Alt+Del) and the list of Windows sessions with the "Assistant" button. Turning RDP off and changing the policy are confirmed.
 - **Accounts of a server (the same for Linux and Windows).** On top, who is signed in now, with "End". On Linux these are the SSH sessions of the Security module; without that module, and for a sign-in that is not SSH, the account is shown with its number of sessions. Below is the table (rights, groups, last sign-in, sessions); the accounts of the system are behind the "System" filter (a search finds them too). A click on a row opens the account with its actions, a right click opens the same menu.
@@ -83,6 +84,14 @@ make -C app zip      # app/bin/linager-desktop_macos_arm64.zip (x86_64 on Intel)
 - **Firewall.** The three chains on one screen, each with its policy and "+ Rule". A click on a rule opens it: **a rule can be edited** (as a line of nft when it says more than the form can), moved to another chain or deleted; everything goes to the draft and is checked by the server. On the right are the cards "Ports", "Journal", "Address lists" and nftables.
 - **Security.** Four cards (SSH and system settings, fail2ban, failed sign-ins, keys), their details and actions in dialogs; below, the SSH sessions and the successful sign-ins.
 - **Docker.** Every compose project is a card with the actions on the project, the containers outside projects have a card of their own; a container opens in a dialog, a right click gives the same menu. The images have **"Remove the unused"**: the images no container uses are removed one by one after a confirmation (the audit log has each).
+
+## Health of the Linager server (Settings → Server)
+
+Administrators only: the machine Linager itself runs on. Every 30 seconds the server measures the processor, the memory, the disks (database, data, backups), the size and parts of the database, the connection pools, its own process, the agents online and the open windows of the applications. A day of history is kept in the memory of the server and starts again after a restart; it is not written to the metric tables of the agents.
+
+**Limits** (by default: less than 15% of a disk free, memory at 90%, processor at 85% for longer than 10 minutes, a pool waiting more than 5 times in an hour). A crossed limit shows in the section, on the dashboard and in the tray menu (to administrators only) and, when switched on, goes to the audit log: `health.problem`, and `health.recovered` after five calm minutes. A change of the limits is logged too (`health.settings`). There are no e-mails or push notifications.
+
+The iPhone and Android applications have the same section: Settings → menu → "Server health".
 
 ## The tray
 

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: макет раздела «Сервер» (компьютер)</title>
+<!-- Mockup. Ubuntu Font Licence 1.0: app/frontend/public/fonts/UFL.txt. desktop.html is made by docs/design/server/build.py. -->
+<style>/*FONTS*//*APPCSS*/
+body{overflow:auto;background:#101113}
+:root[data-theme=light] body{background:#d9d6cc}
+.mk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1120px;margin:14px auto 10px;padding:0 12px;font-size:12px;color:var(--text2)}
+.mk-bar a{color:var(--accent-t)}
+.win{position:relative;max-width:1120px;margin:0 auto 24px;border:1px solid var(--border-h);border-radius:12px;overflow:hidden;box-shadow:var(--shadow-pop)}
+.win .set{height:auto;min-height:760px}
+.set-sec{max-width:830px}
+.set-sec>*{flex:none}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top-row .l{display:flex;align-items:center;gap:10px}
+.upd{font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:6px}
+.mcs4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mcs4 .mc{min-height:98px}
+.mcs4 .mc .spark{position:absolute;right:0;bottom:0;width:52%;height:44px;opacity:.9;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}
+.mcs4 .mc.lv-warn{border-color:color-mix(in srgb,var(--warn) 40%,var(--border))}
+.mcs4 .mc.lv-crit{border-color:color-mix(in srgb,var(--crit) 50%,var(--border))}
+.mcs4 .mc.lv-warn .mc-v{color:var(--warn-t)}.mcs4 .mc.lv-crit .mc-v{color:var(--crit-t)}
+.ck{display:inline-flex;align-items:center;gap:6px;color:var(--text2)}
+/* the same markers as the charts of the server page; the extra marker is the line of a threshold */
+.charts .panel{padding:12px 14px 10px}
+.chart .th{stroke:var(--warn);stroke-width:1;stroke-dasharray:5 4;opacity:.85}
+.ch-tip{top:6px}
+/* issues: one line each */
+.iss-box{border:1px solid color-mix(in srgb,var(--warn) 38%,var(--border));border-radius:var(--radius);background:color-mix(in srgb,var(--warn) 6%,var(--panel-bg));overflow:hidden}
+.iss-box.crit{border-color:color-mix(in srgb,var(--crit) 45%,var(--border));background:color-mix(in srgb,var(--crit) 6%,var(--panel-bg))}
+.iss{display:flex;align-items:center;gap:9px;height:34px;padding:0 12px;font-size:12.5px;white-space:nowrap}
+.iss+.iss{border-top:1px solid var(--border)}
+.iss .ic{flex:none;color:var(--warn)}.iss.c .ic{color:var(--crit)}
+.iss b{font-weight:560;flex:none}
+.iss span{color:var(--text2);overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* database and process, side by side */
+.pair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.pair .panel{margin:0;display:flex;flex-direction:column;gap:12px}
+.pair .panel h4{margin:0}
+.pair .panel h4 small{text-transform:none;letter-spacing:0;font-weight:400;font-size:11.5px;margin-left:6px;color:var(--text3)}
+.big-row{display:flex;align-items:baseline;gap:10px}
+.big-row b{font-size:26px;font-weight:560;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big-row span{font-size:12px;color:var(--text3)}
+.comp{display:flex;height:8px;border-radius:99px;background:var(--track);overflow:hidden;gap:2px}
+.comp i{display:block;height:100%}
+.leg{display:grid;gap:7px;margin:0;padding:0;list-style:none;font-size:12.5px}
+.leg li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 42px;gap:9px;align-items:center}
+.leg li i{width:9px;height:9px;border-radius:3px;background:var(--k)}
+.leg li span:nth-child(3){font-family:var(--mono);font-size:12px}
+.leg li span:last-child{text-align:right;color:var(--text3);font-size:11.5px}
+.sub-h{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);margin:2px 0 -4px;display:flex;justify-content:space-between}
+.sub-h b{font-weight:500;letter-spacing:0;text-transform:none;font-family:var(--mono)}
+.pools{display:grid;gap:9px}
+.pool{display:grid;grid-template-columns:minmax(0,1fr) 84px 50px 84px;gap:10px;align-items:center;font-size:12.5px}
+.pool .nm{min-width:0}
+.pool .nm b{display:block;font:500 12px var(--mono);overflow:hidden;text-overflow:ellipsis}
+.pool .nm small{display:block;color:var(--text3);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pool .bar{height:6px}
+.pool .n{font:12px var(--mono);text-align:right}
+.pool .w{text-align:right;white-space:nowrap}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;flex:1;align-content:space-between}
+.sg div{display:grid;gap:2px;padding-left:10px;border-left:2px solid var(--border)}
+.sg small{font-size:11.5px;color:var(--text3)}
+.sg b{font:500 14.5px var(--mono);letter-spacing:-.01em}
+.sg div.hot{border-left-color:var(--warn)}.sg div.hot b{color:var(--warn-t)}
+.dks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dk2{display:grid;gap:7px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--input-bg)}
+.dk2.lv-warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--border))}.dk2.lv-crit{border-color:color-mix(in srgb,var(--crit) 55%,var(--border))}
+.dk2 .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dk2 .t b{font-weight:560;font-size:13px}
+.dk2 .t span{font:12px var(--mono);color:var(--text2)}
+.dk2 .p{font:11.5px var(--mono);color:var(--text3);margin-top:-4px;overflow:hidden;text-overflow:ellipsis}
+.dk2 .bar{height:6px}
+.dk2 .f{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text3)}
+.dk2.lv-warn .f b{color:var(--warn-t)}.dk2.lv-crit .f b{color:var(--crit-t)}
+.dk2 .f b{font-weight:500;color:var(--text2)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="mk-bar">
+  <b>Макет</b>
+  <div class="seg sm" id="mk-state"><button data-v="ok" class="on">Всё в порядке</button><button data-v="warn">Есть замечания</button><button data-v="crit">Проблема</button></div>
+  <div class="seg sm" id="mk-theme"><button data-v="dark" class="on">Графит</button><button data-v="light">Молоко</button></div>
+  <a href="ios.html">Макет для iPhone →</a>
+  <span>Числа выдуманные: 500 серверов, 8 ГБ памяти, диск 80 ГБ. Наведите указатель на график.</span>
+</div>
+<div class="win">
+  <div class="set">
+    <nav class="set-nav"><h2>Настройки</h2><div id="nav" style="display:contents"></div><div class="set-foot">w/ ❤️ by bolgov0zero</div></nav>
+    <div class="set-body">
+      <div class="set-sec">
+        <div class="top-row">
+          <div class="l"><h3>Сервер</h3><span class="badge" id="b-state"></span></div>
+          <span class="upd"><span class="dot" id="b-dot"></span><span id="b-upd"></span></span>
+        </div>
+        <p class="dim">Состояние машины, где работает Linager: процессор, память, диск, база данных и процесс сервера. Обновляется каждые 30 секунд. Раздел виден только администратору.</p>
+
+        <div class="iss-box" id="issues" hidden></div>
+
+        <div class="mcs4" id="tiles"></div>
+
+        <div class="sp-tools">
+          <div class="seg sm" id="per"><button data-v="h" class="on">1 час</button><button data-v="d">24 часа</button></div>
+          <label class="ck"><input type="checkbox" id="sync" checked>Синхронизировать графики</label>
+          <span class="dim">Наведите на график, чтобы увидеть значение.</span>
+          <span class="grow"></span>
+          <span class="dim" id="prec"></span>
+        </div>
+        <div class="charts" id="charts"></div>
+
+        <div class="pair">
+          <section class="panel">
+            <h4>База данных <small id="db-ver"></small></h4>
+            <div class="big-row"><b id="db-total"></b><span id="db-grow"></span></div>
+            <div class="comp" id="db-track"></div>
+            <ul class="leg" id="db-leg"></ul>
+            <div class="sub-h"><span>Подключения</span><b id="db-conn"></b></div>
+            <div class="pools" id="pools"></div>
+          </section>
+          <section class="panel">
+            <h4>Процесс <small class="mono">linager</small></h4>
+            <div class="sg" id="proc"></div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <h4>Диски</h4>
+          <div class="dks" id="disks"></div>
+        </section>
+
+        <section class="panel cfg">
+          <h4 class="ph">Пороги <span class="badge b-mute">второй этап</span></h4>
+          <div class="cfg-row"><span class="cfg-name"><b>Диск: свободно меньше</b><small>Для диска базы, данных сервера и копий.</small></span><span class="field port"><input value="15" aria-label="Порог диска"><span>%</span></span></div>
+          <div class="cfg-row"><span class="cfg-name"><b>Память: занято больше</b><small>Память машины без кэша файлов.</small></span><span class="field port"><input value="90" aria-label="Порог памяти"><span>%</span></span></div>
+          <div class="cfg-row"><span class="cfg-name"><b>Процессор: больше</b><small>Дольше 10 минут подряд.</small></span><span class="field port"><input value="85" aria-label="Порог процессора"><span>%</span></span></div>
+          <div class="cfg-row"><span class="cfg-name"><b>Пул подключений ждал</b><small>Больше раз за час, чем указано.</small></span><span class="field port"><input value="5" aria-label="Порог ожиданий пула"><span>раз</span></span></div>
+          <div class="cfg-row"><span class="cfg-name"><b>Показывать в списке проблем</b><small>Значок у сервера в меню в трее и на панели. Видят администраторы.</small></span><span class="sw"><input type="checkbox" checked aria-label="Показывать в списке проблем"><i></i></span></div>
+          <div class="cfg-row"><span class="cfg-name"><b>Записывать в журнал аудита</b><small>Когда порог пройден и когда всё вернулось в норму.</small></span><span class="sw"><input type="checkbox" checked aria-label="Записывать в журнал аудита"><i></i></span></div>
+          <div class="cfg-foot"><small>История хранится в памяти сервера 24 часа и после перезапуска начинается заново. Метрики агентов она не трогает.</small></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/*ICONS*/
+const $ = (id) => document.getElementById(id);
+const svg = (n, s = 15) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const NAV = [['sliders-horizontal', 'Приложение'], ['circle-user-round', 'Профиль'], ['users', 'Пользователи'], ['code', 'Сниппеты'], ['folders', 'Папки'], ['tag', 'Теги'], ['life-buoy', 'Quick Support'], ['shield-check', 'Доступ'], ['smartphone', 'Устройства'], ['network', 'Подключение'], ['server-cog', 'Сервер'], ['chart-line', 'Метрики'], ['download', 'Обновления'], ['scroll-text', 'Журнал']];
+$('nav').innerHTML = NAV.map(([i, t]) => `<button class="sn" type="button" aria-current="${t === 'Сервер'}">${svg(i)}<span style="margin-left:8px">${t}</span></button>`).join('');
+
+// a steady random: the same pictures at every reload
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+function series(n, base, noise, bumps = []) {
+  return Array.from({ length: n }, (_, i) => {
+    let v = base + (rnd() - 0.5) * noise;
+    for (const [at, w, h] of bumps) v += h * Math.exp(-(((i / n) - at) ** 2) / (w * w));
+    return Math.max(0, v);
+  });
+}
+const STATE = {
+  ok:   { name: 'Всё в порядке', tone: 'b-ok', dot: '', cpu: 18, mem: 45, free: 31, freeP: 39, db: 4.2, grow: '+38 МБ', pool: [3, 7, 0], waits: 0, issues: [] },
+  warn: { name: 'Есть замечания', tone: 'b-warn', dot: 'warn', cpu: 82, mem: 86, free: 9.8, freeP: 12, db: 4.2, grow: '+38 МБ', pool: [4, 9, 0], waits: 6,
+    issues: [['w', 'circle-alert', 'Память занята на 86%', 'порог 90%'], ['w', 'circle-alert', 'Диск базы: свободно 12%', '9,8 ГБ из 80, защита диска сработает при 5%'], ['w', 'circle-alert', 'Пул «агенты» ждал 6 раз за час', 'порог 5 раз']] },
+  crit: { name: 'Проблема', tone: 'b-crit', dot: 'crit', cpu: 94, mem: 94, free: 3.1, freeP: 4, db: 5.9, grow: '+310 МБ', pool: [10, 10, 2], waits: 14,
+    issues: [['c', 'triangle-alert', 'Диск базы: свободно 4%', '3,1 ГБ из 80, старые метрики уже удаляются'], ['c', 'triangle-alert', 'Память занята на 94%', 'выше порога 90% уже 40 минут'], ['w', 'circle-alert', 'Процессор: 94% дольше 10 минут', 'порог 85%'], ['w', 'circle-alert', 'Пул «агенты» ждал 14 раз за час', 'агенты ждут подключения к базе']] },
+};
+let state = 'ok', per = 'h';
+const NOW = new Date(2026, 11, 6, 12, 4, 30);
+const pad = (n) => String(n).padStart(2, '0');
+const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const gb = (v) => v.toLocaleString('ru', { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' ГБ';
+const pct = (v) => Math.round(v) + '%';
+const lv = (v, w, c) => (v >= c ? 'lv-crit' : v >= w ? 'lv-warn' : '');
+
+let CH = []; // the charts on the screen: what the tooltip needs
+
+function pathOf(vals, max, w = 640, ht = 150) {
+  const step = w / (vals.length - 1);
+  const line = 'M' + vals.map((v, i) => `${(i * step).toFixed(1)},${(ht - (Math.min(v, max) / max) * (ht - 14) - 7).toFixed(1)}`).join(' L');
+  return { line, area: `${line} L${w},${ht} L0,${ht}Z` };
+}
+const spark = (vals, max) => { const { line } = pathOf(vals, max, 100, 30); return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="${line}" fill="none" stroke="var(--sc,var(--accent))" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`; };
+
+function paint() {
+  const s = STATE[state];
+  seed = 7;
+  const N = per === 'h' ? 120 : 288;
+  const stepSec = per === 'h' ? 30 : 300;
+  const bump = state === 'ok' ? [[0.7, 0.06, 8]] : state === 'warn' ? [[0.8, 0.12, 30]] : [[0.4, 0.2, 50]];
+  const mk = (avg, up, cap = Infinity) => { avg = avg.map((v) => Math.min(v, cap)); return { avg, max: avg.map((v) => Math.min(cap, v + Math.abs(rnd()) * up)) }; };
+  const cpu = mk(series(N, s.cpu - 6, 8, bump), 9, 100);
+  const mem = mk(series(N, s.mem - 2, 2).map((v, i, a) => v + (state === 'ok' ? 0 : (i / a.length) * 6)), 1.5, 100);
+  const conn = mk(series(N, s.pool[0] + s.pool[1] + 2, 4), 5);
+  const free = mk(Array.from({ length: N }, (_, i) => s.freeP + (state === 'ok' ? 0.4 : 3) * (1 - i / N) + (rnd() - 0.5) * 0.3), 0);
+  free.max = free.avg.map((v) => v + 0.2);
+
+  $('b-state').className = 'badge ' + s.tone;
+  $('b-state').textContent = s.name;
+  $('b-dot').className = 'dot ' + s.dot;
+  $('b-upd').textContent = 'обновлено в 12:04:30';
+  $('prec').textContent = `Точность: ${per === 'h' ? '30 секунд' : '5 минут'}`;
+  document.querySelectorAll('#per button').forEach((b) => b.classList.toggle('on', b.dataset.v === per));
+
+  $('issues').hidden = s.issues.length === 0;
+  $('issues').className = 'iss-box' + (state === 'crit' ? ' crit' : '');
+  $('issues').innerHTML = s.issues.map(([c, i, t, d]) => `<div class="iss ${c}">${svg(i, 15)}<b>${t}</b><span>${d}</span></div>`).join('');
+
+  const cpuL = lv(s.cpu, 85, 90), memL = lv(s.mem, 85, 92), diskL = s.freeP <= 5 ? 'lv-crit' : s.freeP <= 15 ? 'lv-warn' : '';
+  const tone = (l) => (l === 'lv-crit' ? 'var(--crit)' : l === 'lv-warn' ? 'var(--warn)' : 'var(--accent)');
+  $('tiles').innerHTML = [
+    ['Процессор', s.cpu + '%', 'нагрузка 0,72 · 4 ядра', cpuL, cpu.avg, 100],
+    ['Память', s.mem + '%', `${(8 * s.mem / 100).toLocaleString('ru', { maximumFractionDigits: 1 })} из 8 ГБ`, memL, mem.avg, 100],
+    ['Диск базы', gb(s.free), `свободно ${s.freeP}% из 80 ГБ`, diskL, free.avg, 45],
+    ['База данных', gb(s.db), s.grow + ' за сутки', '', series(30, 40, 4).map((v, i) => v + i * 0.8), 80],
+  ].map(([h, v, sub, l, d, m]) => `<div class="mc ${l}" style="--sc:${tone(l)}"><div class="mc-h">${h}</div><div class="mc-v">${v}</div><div class="mc-s">${sub}</div>${spark(d, m)}</div>`).join('');
+
+  const ticks = Array.from({ length: 4 }, (_, i) => hm(new Date(NOW.getTime() - (N - 1) * stepSec * 1000 * (1 - i / 3))));
+  CH = [
+    { title: 'Процессор', d: cpu, max: 100, fmt: pct, th: 85, l: cpuL },
+    { title: 'Память', d: mem, max: 100, fmt: pct, th: 90, l: memL },
+    { title: 'Подключения к базе, из 100', d: conn, max: 40, fmt: (v) => String(Math.round(v)), th: 0, l: '' },
+    { title: 'Свободно на диске базы', d: free, max: 45, fmt: (v) => v.toFixed(1).replace('.', ',') + '%', th: 15, l: diskL, low: true },
+  ];
+  $('charts').innerHTML = CH.map((c, k) => {
+    const { line, area } = pathOf(c.d.avg, c.max);
+    const all = c.d.avg, sorted = [...all].sort((a, b) => a - b);
+    const st = { min: sorted[0], avg: all.reduce((a, b) => a + b, 0) / all.length, p95: sorted[Math.floor(sorted.length * 0.95)], peak: Math.max(...c.d.max) };
+    const thY = c.th ? 150 - (c.th / c.max) * 136 - 7 : null;
+    return `<section class="panel" style="--sc:${tone(c.l)}"><div class="ch-h"><h4>${c.title}</h4><b class="mono">${c.fmt(st.avg)} <span class="dim">сред.</span> · ${c.fmt(st.peak)} <span class="dim">пик</span></b></div>
+    <div class="ch-wrap" data-k="${k}"><svg class="chart" viewBox="0 0 640 150" preserveAspectRatio="none" aria-hidden="true">${[0.25, 0.5, 0.75].map((f) => `<line class="gl" x1="0" x2="640" y1="${150 * f}" y2="${150 * f}" vector-effect="non-scaling-stroke"/>`).join('')}${thY !== null ? `<line class="th" x1="0" x2="640" y1="${thY.toFixed(1)}" y2="${thY.toFixed(1)}" vector-effect="non-scaling-stroke"/>` : ''}<path class="sa" d="${area}"/><path class="sl" d="${line}" vector-effect="non-scaling-stroke"/></svg><i class="ch-cur" hidden></i><div class="ch-tip" hidden></div></div>
+    <div class="ch-x mono dim">${ticks.map((t) => `<span>${t}</span>`).join('')}</div>
+    <p class="stats"><span>мин <b>${c.fmt(st.min)}</b></span><span>сред. <b>${c.fmt(st.avg)}</b></span><span>p95 <b>${c.fmt(st.p95)}</b></span><span>пик <b>${c.fmt(st.peak)}</b></span>${c.th ? `<span style="margin-left:auto">порог <b>${c.low ? '<' : '>'} ${c.th}%</b></span>` : ''}</p></section>`;
+  }).join('');
+  CH.N = N; CH.step = stepSec;
+
+  // database
+  const others = Math.max(0.2, s.db - 2.6 - 0.9);
+  const parts = [['Метрики серверов', 2.6, 'var(--accent)'], ['Журнал аудита', 0.9, 'color-mix(in srgb,var(--accent) 45%,transparent)'], ['Серверы, пользователи, ключи', others, 'var(--off)']];
+  $('db-ver').textContent = 'PostgreSQL 16.4';
+  $('db-total').textContent = gb(s.db);
+  $('db-grow').textContent = state === 'crit' ? `растёт быстро: ${s.grow} за сутки` : `${s.grow} за сутки`;
+  $('db-track').innerHTML = parts.map(([, v, c]) => `<i style="width:${(v / s.db) * 100}%;background:${c}"></i>`).join('');
+  $('db-leg').innerHTML = parts.map(([t, v, c]) => `<li style="--k:${c}"><i></i><span>${t}</span><span>${gb(v)}</span><span>${Math.round((v / s.db) * 100)}%</span></li>`).join('');
+  const used = s.pool[0] + s.pool[1] + s.pool[2] + 2;
+  $('db-conn').textContent = `${used} из 100`;
+  const POOLS = [['linager-admin', 'приложения администраторов', 10, s.pool[0], 0], ['linager-agents', 'метрики и команды агентов', 10, s.pool[1], s.waits], ['linager-maintenance', 'свёртка и удаление метрик', 3, s.pool[2], 0]];
+  $('pools').innerHTML = POOLS.map(([n, t, max, u, w]) => `<div class="pool"><div class="nm"><b>${n}</b><small>${t}</small></div><span class="bar ${u >= max ? 'lv-warn' : ''}"><i style="width:${(u / max) * 100}%"></i></span><span class="n">${u} из ${max}</span><span class="w">${w ? `<span class="badge ${w > 10 ? 'b-crit' : 'b-warn'}" title="Столько раз подключение пришлось ждать за 24 часа">ждали ${w}</span>` : '<span class="dim" style="font-size:11.5px">без ожиданий</span>'}</span></div>`).join('');
+
+  // process
+  const crit = state === 'crit';
+  $('proc').innerHTML = [['Версия', '1.15.0'], ['Работает', '12 дн. 4 ч'], ['Процессор процесса', crit ? '41%' : '2,1%', crit], ['Память (RSS)', crit ? '388 МБ' : '214 МБ'], ['Горутины', crit ? '3 120' : '612', crit], ['Открытых файлов', '540 из 65 536'], ['Агентов онлайн', crit ? '431 из 500' : '487 из 500', crit], ['Окон приложения', '3 · 1 админ.'], ['Самый долгий запрос', crit ? '48 с' : '0,3 с', crit], ['Запись метрик', crit ? 'приостановлена' : 'идёт', crit]].map(([k, v, hot]) => `<div class="${hot ? 'hot' : ''}"><small>${k}</small><b>${v}</b></div>`).join('');
+
+  // disks
+  const D = [['База данных', '/var/lib/postgresql', 100 - s.freeP, s.free, s.freeP], ['Данные и ключи', '/var/lib/linager', 22, 62, 78], ['Резервные копии', '/var/backups/linager', 41, 47, 59]];
+  $('disks').innerHTML = D.map(([n, p, u, f, fp]) => { const l = fp <= 5 ? 'lv-crit' : fp <= 15 ? 'lv-warn' : 'lv-ok'; return `<div class="dk2 ${l}"><div class="t"><b>${n}</b><span>${u}%</span></div><div class="p">${p}</div><span class="bar ${l}"><i style="width:${u}%"></i></span><div class="f"><span>занято ${gb(80 * u / 100)}</span><b>свободно ${gb(f)}</b></div></div>`; }).join('');
+}
+
+// the pointer over a chart: the marker and the tooltip, as on the page of a server; "sync" moves every chart
+function hover(e) {
+  const w = e.target.closest('.ch-wrap');
+  const sync = $('sync').checked;
+  if (!w) return;
+  const r = w.getBoundingClientRect();
+  const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  document.querySelectorAll('.ch-wrap').forEach((el) => {
+    const show = sync || el === w;
+    const cur = el.querySelector('.ch-cur'), tip = el.querySelector('.ch-tip');
+    cur.hidden = tip.hidden = !show;
+    if (!show) return;
+    const c = CH[+el.dataset.k];
+    const i = Math.round(frac * (CH.N - 1));
+    const f = i / (CH.N - 1);
+    const t = new Date(NOW.getTime() - (CH.N - 1 - i) * CH.step * 1000);
+    const time = per === 'h' ? `${hm(t)}:${pad(t.getSeconds())}` : `${pad(t.getDate())}.${pad(t.getMonth() + 1)} ${hm(t)}`;
+    cur.style.left = f * 100 + '%';
+    tip.innerHTML = `<small>${time}</small><span>${c.fmt(c.d.avg[i])} <small>сред.</small> · ${c.fmt(c.d.max[i])} <small>пик</small></span>`;
+    tip.style.cssText = f > 0.6 ? `right:${(1 - f) * 100}%;margin-right:8px` : `left:${f * 100}%;margin-left:8px`;
+  });
+}
+document.addEventListener('pointermove', (e) => { if (e.target.closest('.ch-wrap')) hover(e); else document.querySelectorAll('.ch-cur,.ch-tip').forEach((x) => (x.hidden = true)); });
+$('per').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; per = v; paint(); };
+$('mk-state').onclick = (e) => {
+  const v = e.target.dataset.v; if (!v) return;
+  state = v;
+  document.querySelectorAll('#mk-state button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  paint();
+};
+$('mk-theme').onclick = (e) => {
+  const v = e.target.dataset.v; if (!v) return;
+  document.documentElement.dataset.theme = v;
+  document.querySelectorAll('#mk-theme button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+};
+// #warn/light opens the page in that state and theme; a third part (0 to 1) puts the pointer on the charts
+{ const [st, th, at] = location.hash.slice(1).split('/');
+  if (STATE[st]) { state = st; document.querySelectorAll('#mk-state button').forEach((b) => b.classList.toggle('on', b.dataset.v === st)); }
+  if (th === 'light' || th === 'dark') { document.documentElement.dataset.theme = th; document.querySelectorAll('#mk-theme button').forEach((b) => b.classList.toggle('on', b.dataset.v === th)); }
+  paint();
+  if (at) { const w = document.querySelector('.ch-wrap'); const r = w.getBoundingClientRect(); hover({ target: w, clientX: r.left + r.width * Number(at) }); } }
+</script>
+</body>
+</html>

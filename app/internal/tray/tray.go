@@ -165,6 +165,7 @@ type Status struct {
 	Online    int `json:"online"`
 	Attention int `json:"attention"` // online servers with a problem (the thresholds of the dashboard)
 	Waiting   int `json:"waiting"`   // agents that ask to be approved
+	Health    int `json:"health"`    // issues of the Linager server itself (administrators only)
 
 	Troubles []Trouble `json:"-"` // the servers counted by Attention, by name
 	Offline  []Trouble `json:"-"` // the servers with no connection, by name
@@ -205,11 +206,17 @@ func Summarize(dashboard []byte) (Status, error) {
 				Updates        int     `json:"updates"`
 			} `json:"sample"`
 		} `json:"items"`
+		Health *struct {
+			Issues []struct{} `json:"issues"`
+		} `json:"server_health"`
 	}
 	if err := json.Unmarshal(dashboard, &d); err != nil {
 		return Status{}, err
 	}
 	st := Status{Total: len(d.Items)}
+	if d.Health != nil {
+		st.Health = len(d.Health.Issues)
+	}
 	for _, it := range d.Items {
 		t := Trouble{ServerID: it.ID, Name: it.Name}
 		if !it.Online {
@@ -290,7 +297,7 @@ func Folders(servers, groups []byte) map[string][]string {
 
 // Item is a row of the menu.
 type Item struct {
-	Kind     string // open, status, sep, header, conn, server, offline, agent, more, quit
+	Kind     string // open, status, sep, header, conn, server, offline, agent, health, more, quit
 	Label    string
 	Mode     string // conn: terminal, rdp, asst (the icon and the window)
 	ServerID string
@@ -305,10 +312,10 @@ const maxDetails = 15
 var words = map[string]map[string]string{
 	"ru": {"open": "Открыть", "quit": "Закрыть", "status": "В сети %d из %d", "attention": ", внимание: %d", "waiting": ", ждут: %d",
 		"nofolder": "Без папки", "offline": "Нет связи", "agents": "Ждут подтверждения", "more": "Ещё %d, открыть дашборд",
-		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d"},
+		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d", "health": "Сервер Linager: замечаний %d"},
 	"en": {"open": "Open", "quit": "Quit", "status": "Online %d of %d", "attention": ", attention: %d", "waiting": ", waiting: %d",
 		"nofolder": "No folder", "offline": "Offline", "agents": "Waiting for approval", "more": "%d more, open the dashboard",
-		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d"},
+		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d", "health": "Linager server: %d issues"},
 }
 
 // problems is the line of a server with trouble: its name and everything that is wrong with it.
@@ -368,6 +375,9 @@ func details(w map[string]string, st *Status) []Item {
 			label += " (" + a.Address + ")"
 		}
 		agents = append(agents, Item{Kind: "agent", Label: label})
+	}
+	if st.Health > 0 {
+		section("", []Item{{Kind: "health", Label: sprintf(w["health"], st.Health)}})
 	}
 	section("", bad)
 	section(w["offline"], off)

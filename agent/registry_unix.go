@@ -129,6 +129,11 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 	} else {
 		r.modules = without(r.modules, "docker")
 	}
+	if cfg.Enabled("virt") && proxmoxAvailable() {
+		newVirtModule(newPveDriver()).register(r)
+	} else {
+		r.modules = without(r.modules, "virt")
+	}
 	if cfg.Enabled("disk") {
 		dm := newDiskModule(dataDir)
 		dm.start()

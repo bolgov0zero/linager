@@ -19,7 +19,8 @@ test('the icons of a web resource scroll as a block, the grid lies inside it', (
 
 test('the tables of Windows are framed as those of Linux', () => {
   assert.match(read('./server/win/WinSessionsTab.svelte'), /class="panel flush fill"><table/);
-  assert.match(read('./server/win/WinUpdatesTab.svelte'), /class="panel flush" style="margin:0"><table/);
+  // the updates are laid out as the packages of Linux: the same filling table
+  for (const f of ['./server/UpdatesTab.svelte', './server/win/WinUpdatesTab.svelte']) assert.match(read(f), /<div class="sp-fill">[\s\S]*class="panel flush fill"><table class="tbl compact fixed">/, f);
 });
 
 test('the bar of a terminal takes the colours of the theme', () => {

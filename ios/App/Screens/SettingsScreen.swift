@@ -57,9 +57,11 @@ struct SettingsScreen: View {
             shell.updates.attach(model)
             shell.devices.attach(model)
             shell.access.attach(model)
+            shell.health.attach(model)
             async let u: Void = shell.updates.load(quiet: true)
             async let d: Void = shell.devices.load(quiet: true)
-            _ = await (u, d)
+            async let h: Void = shell.health.load(quiet: true)
+            _ = await (u, d, h)
         }
     }
 
@@ -69,6 +71,7 @@ struct SettingsScreen: View {
             ScreenHeader(icon: shown == nil ? "sliders" : nil, title: {
                 ScreenTitle(text: L(title(shown)), note: shown == nil ? "Linager" : "")
             }, trailing: { EmptyView() })
+            if shown == .health { HealthTabs(model: shell.health) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     switch shown {
@@ -81,6 +84,7 @@ struct SettingsScreen: View {
                     case .snippets: SnippetsPage(model: shell.snippets)
                     case .access: AccessPage(model: shell.access)
                     case .devices: DevicesPage(model: shell.devices)
+                    case .health: ServerHealthPage(model: shell.health)
                     case .updates: UpdatesPage(updates: shell.updates)
                     case .journal: JournalPage(model: shell.journal)
                     }
@@ -101,6 +105,7 @@ struct SettingsScreen: View {
         case .snippets: "snip.title"
         case .access: "acc.title"
         case .devices: "dev.title"
+        case .health: "health.title"
         case .updates: "upd.title"
         case .journal: "audit.title"
         case nil: "sec.settings"

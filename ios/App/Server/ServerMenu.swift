@@ -14,7 +14,7 @@ struct ServerMenu: View {
         ("srv.group.system", [.services, .processes, .logs, .updates]),
         ("srv.group.fs", [.files, .disk]),
         ("srv.group.net", [.network, .manage, .firewall, .security, .users]),
-        ("srv.group.apps", [.docker]),
+        ("srv.group.apps", [.docker, .virt]),
     ]
 
     @Environment(\.drawerReveal) private var reveal

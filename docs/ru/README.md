@@ -8,6 +8,7 @@
 - [Приложение для Android](android.md)
 - [Устройства](devices.md)
 - [Модули агента и конфигурация](modules.md)
+- [Виртуальные машины: Proxmox и Hyper-V](virtualization.md)
 - [Обновления, резервные копии, откат](updates.md)
 - [Вид «Консоль»](console.md)
 - [Веб-ресурсы (посредник)](web.md)

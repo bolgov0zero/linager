@@ -81,6 +81,13 @@ func (l *Live) send(msg liveMsg) {
 	}
 }
 
+// Count is the number of open windows of the applications that follow the events.
+func (l *Live) Count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.subs)
+}
+
 func (l *Live) subscribe() (chan liveMsg, func()) {
 	ch := make(chan liveMsg, 256)
 	l.mu.Lock()

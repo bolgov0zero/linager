@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The sections of the page of a server, in the order of the menu (the groups of the menu are in ServerMenu).
 enum ServerSection: String, CaseIterable, Hashable {
-    case overview, metrics, services, processes, logs, updates, files, disk, network, manage, firewall, security, users, docker
+    case overview, metrics, services, processes, logs, updates, files, disk, network, manage, firewall, security, users, docker, virt
 
     var icon: String {
         switch self {
@@ -12,6 +12,7 @@ enum ServerSection: String, CaseIterable, Hashable {
         case .services: "gears"
         case .processes: "cpu"
         case .docker: "box"
+        case .virt: "boxes"
         case .logs: "lines"
         case .disk: "disk"
         case .updates: "update"

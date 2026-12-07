@@ -58,10 +58,10 @@ object AdminModules {
         "system" to listOf("services", "processes", "logs", "apt"),
         "fs" to listOf("files", "disk"),
         "net" to listOf("network", "firewall", "security", "users"),
-        "apps" to listOf("docker"),
+        "apps" to listOf("docker", "virt"),
     )
     /** With one of these an operator is as good as root. */
-    val root = setOf("terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker")
+    val root = setOf("terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker", "virt")
     fun hasRoot(modules: List<String>) = modules.any { it in root }
 }
 
@@ -221,6 +221,6 @@ val JOURNAL_GROUPS = listOf(
     "auth." to "auth", "user." to "users", "snippet." to "snippets", "security." to "security", "hostuser." to "hostusers",
     "enroll.,server." to "servers", "network." to "network", "firewall." to "firewall", "files." to "files", "service." to "services",
     "stream." to "stream", "desktop." to "desktop", "assistant." to "assistant", "web." to "web", "quicksupport." to "quicksupport",
-    "update." to "updates", "docker." to "docker", "process." to "process", "metrics." to "metrics", "dashboard." to "dashboard",
+    "update." to "updates", "docker." to "docker", "process." to "process", "virt." to "virt", "health." to "health", "metrics." to "metrics", "dashboard." to "dashboard",
     "access." to "access", "connection." to "connection", "device." to "devices",
 )

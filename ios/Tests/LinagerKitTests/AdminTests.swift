@@ -41,7 +41,7 @@ struct UserTests {
     @Test func rootModules() {
         #expect(AdminModules.hasRoot(["logs", "files"]))
         #expect(!AdminModules.hasRoot(["logs", "services", "apt"]))
-        #expect(AdminModules.groups.flatMap(\.modules).count == 15)
+        #expect(AdminModules.groups.flatMap(\.modules).count == 16)
     }
 }
 

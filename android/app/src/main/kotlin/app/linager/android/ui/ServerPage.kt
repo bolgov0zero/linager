@@ -64,6 +64,7 @@ fun ServerPage(state: ShellState, card: ServerCard) {
                     ServerSection.SECURITY -> SecurityPage(ui)
                     ServerSection.USERS -> UsersPage(ui)
                     ServerSection.DOCKER -> DockerPage(ui)
+                    ServerSection.VIRT -> VirtPage(ui)
                 }
             }
         }

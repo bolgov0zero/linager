@@ -25,7 +25,7 @@ enum class LanguageChoice { SYSTEM, RU, EN }
 /** The pages of the Settings. */
 enum class SettingsPage(val icon: String, val key: String) {
     KEYBOARD("kbd", "kbd.title"), USERS("users", "users.title"), SNIPPETS("code", "snip.title"), ACCESS("shieldok", "acc.title"),
-    DEVICES("phone", "dev.title"), UPDATES("update", "upd.title"), JOURNAL("log", "audit.title"), KEYS("key", "keys.title"), ABOUT("info", "about.title"),
+    DEVICES("phone", "dev.title"), HEALTH("servercog", "health.title"), UPDATES("update", "upd.title"), JOURNAL("log", "audit.title"), KEYS("key", "keys.title"), ABOUT("info", "about.title"),
     DDNS("globe", "droid.ddns.title")
 }
 
@@ -33,7 +33,7 @@ enum class ServerSection(val icon: String, val key: String) {
     OVERVIEW("pulse", "srv.overview"), METRICS("chart", "srv.metrics"), SERVICES("gears", "srv.sec.services"), PROCESSES("cpu", "srv.sec.processes"),
     LOGS("lines", "srv.sec.logs"), UPDATES("update", "srv.sec.updates"), FILES("file", "srv.files"), DISK("disk", "srv.sec.disk"),
     NETWORK("network", "srv.sec.network"), MANAGE("sliders", "srv.sec.manage"), FIREWALL("shieldok", "srv.sec.firewall"),
-    SECURITY("lockc", "srv.sec.security"), USERS("users", "srv.sec.users"), DOCKER("box", "srv.sec.docker");
+    SECURITY("lockc", "srv.sec.security"), USERS("users", "srv.sec.users"), DOCKER("box", "srv.sec.docker"), VIRT("boxes", "srv.sec.virt");
 
     /** A Windows computer has no firewall, security, Docker and journal pages; the settings of Windows are its own page. */
     /** The module of the agent behind the page (the settings of Windows are the matter of the module of the Assistant). */

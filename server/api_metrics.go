@@ -174,7 +174,14 @@ func (a *Admin) dashboard(w http.ResponseWriter, r *http.Request, u *store.User)
 		}
 		items = append(items, c)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	out := map[string]any{"items": items}
+	if u.Role == store.RoleAdmin {
+		// what is wrong with the server itself is part of the problems of the administrators
+		if h := a.Health.Summary(r.Context()); h != nil {
+			out["server_health"] = h
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *Admin) dashboardAvailable(w http.ResponseWriter, r *http.Request, u *store.User) {

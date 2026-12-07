@@ -337,6 +337,8 @@ func (c *trayCtl) fill(menu *application.Menu, items []tray.Item) {
 			add(it.Label, modeIcon(icon), func() { c.openMain("#/s/" + url.PathEscape(it.ServerID) + "/overview") })
 		case "agent":
 			add(it.Label, modeIcon("new"), func() { c.openMain("#/tray/add") })
+		case "health":
+			add(it.Label, modeIcon("warn"), func() { c.openMain("#/tray/health") })
 		case "more":
 			add(it.Label, nil, func() { c.openMain("#/tray/dash") })
 		}

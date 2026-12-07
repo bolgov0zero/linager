@@ -50,6 +50,9 @@ type Metrics struct {
 // Pause stops or resumes the writing of the history.
 func (m *Metrics) Pause(on bool) { m.paused.Store(on) }
 
+// Paused reports whether the disk guard has stopped the writing of the metrics.
+func (m *Metrics) Paused() bool { return m.paused.Load() }
+
 // NewMetrics creates the ingest service.
 func NewMetrics(db *store.Store, live *Live, log *slog.Logger) *Metrics {
 	return &Metrics{DB: db, Read: db, Live: live, Log: log, states: map[string]*serverState{}}

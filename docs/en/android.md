@@ -6,7 +6,7 @@ A client for Android that repeats the iOS application ([ios.md](ios.md), mockup 
 
 - **Connection**: the address and the application port, the fingerprint of the certificate, its pinning. The application accepts no other certificate.
 - **Sign-in**: login and password, a 2FA or a backup code, waiting for the approval of the device ([devices.md](devices.md)), sign-out and "Forget the server".
-- **Servers and Console**: cards, folders, filters, search, web resources, the badges of agent updates (for an administrator). A swipe to the left picks a record: open it, add it to the favorites or take it out, go to its page, copy the address or the name, and in Servers an administrator can restart it.
+- **Servers and Console**: cards, folders, filters, search, web resources, the badges of agent updates (for an administrator). In the Console a web resource has its name alone, without the address and the server. A swipe to the left picks a record: open it, add it to the favorites or take it out, go to its page, copy the address or the name, and in Servers an administrator can restart it.
 - **The page of a server**: "Overview" (load, disks, the network over the last hour, the system, "needs attention", web resources, tags, the note) and the sections of management, see below.
 - Refresh on the events of the server and by pulling down; without a connection the last data stays, marked as such.
 - **Terminal**, **Assistant**, **RDP**, **web resources**, **keys** and the sections of the **administrator**: see below.
@@ -27,6 +27,7 @@ The sections are those of the iPhone and open from the side menu on the page of 
 - **Files**: folders, search, hidden files, an editor of texts up to 1 MB (syntax highlighting and a "Wrap lines" button, see below), creating, renaming, moving and copying, deleting, permissions and the owner, uploading from the phone (files, photos and video), opening, "Share" and "Save to the phone".
 - **Disk**: file systems, the forecast of filling up, cleanup.
 - **Docker**: containers and images, updating images, logs, pulling and removing.
+- **Virtual machines** (a Proxmox or Hyper-V host) and **Server health** (Settings, administrators): as on the iPhone.
 - **Network** and **firewall**: changes go into a draft, an apply is confirmed within 30 seconds, or the agent returns what was (the agent does the rollback, no connection with the phone is needed for it).
 - **Security** (Linux): the checks of SSH, fail2ban with its bans and settings, sign-ins, keys.
 - **Users**: the accounts of Linux and Windows, sessions.

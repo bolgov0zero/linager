@@ -153,7 +153,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .fav{flex:none;width:30px;height:30px;border-radius:11px;background:var(--chip);color:var(--fg2);display:grid;place-items:center;font-weight:700;font-size:13px}
 .wrow .wt{min-width:0;flex:1}
 .wrow .wn{font-weight:500;font-size:16px;line-height:1.2}
-.wrow .wu{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wrow .wr{flex:none;text-align:right;font-size:12.5px;color:var(--mute);display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 
 /* menu parts */
@@ -791,7 +790,7 @@ function serverCards(){
 }
 function webRow(w,d=0){
  return swRow(`<div class="wrow" style="--d:${d}"${tap('web',w.n)}><span class="dot ${w.s==='down'?'bad':w.s==='slow'?'warn':''}"></span><span class="fav">${ic(w.i||'globe',18)}</span>
-  <div class="wt"><div class="wn">${esc(w.n)}</div><div class="wu">${esc(w.u)} · ${w.sv}</div></div>
+  <div class="wt"><div class="wn">${esc(w.n)}</div></div>
   <div class="wr">${w.s==='down'?'<span class="chip bad">недоступен</span>':w.s==='slow'?`<span class="chip warn">${w.ms} мс</span>`:`<span>${w.ms} мс</span>`}${w.fm?`<span class="wayic">${ic('globe',18)}</span>`:''}</div></div>`,'select',w.k||w.n,undefined,d);
 }
 function seed(str){let h=7;for(const c of str)h=(h*31+c.charCodeAt(0))>>>0;return()=>((h=(h*1664525+1013904223)>>>0)/4294967296)}

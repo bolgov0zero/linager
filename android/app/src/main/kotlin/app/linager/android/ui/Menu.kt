@@ -307,11 +307,12 @@ private fun SettingsMenu(state: ShellState) {
             RailRow(SettingsPage.DDNS.icon, L(SettingsPage.DDNS.key), page == SettingsPage.DDNS) { state.change { state.settingsPage = SettingsPage.DDNS } }
             if (state.isAdmin) {
                 RailGroup(L("menu.settings.server"))
-                listOf(SettingsPage.USERS, SettingsPage.SNIPPETS, SettingsPage.ACCESS, SettingsPage.DEVICES, SettingsPage.UPDATES, SettingsPage.JOURNAL).forEach { p ->
+                listOf(SettingsPage.USERS, SettingsPage.SNIPPETS, SettingsPage.ACCESS, SettingsPage.DEVICES, SettingsPage.HEALTH, SettingsPage.UPDATES, SettingsPage.JOURNAL).forEach { p ->
                     val waits = when (p) {
                         SettingsPage.ACCESS -> state.admin.access.dirty
                         SettingsPage.DEVICES -> state.admin.devices.waiting > 0
                         SettingsPage.UPDATES -> state.admin.updates.needsLook
+                        SettingsPage.HEALTH -> state.admin.health.needsLook
                         else -> false
                     }
                     RailRow(p.icon, L(p.key), page == p, dot = waits) { state.change { state.settingsPage = p } }
@@ -332,7 +333,7 @@ private val groups = listOf(
     "srv.group.system" to listOf(ServerSection.SERVICES, ServerSection.PROCESSES, ServerSection.LOGS, ServerSection.UPDATES),
     "srv.group.fs" to listOf(ServerSection.FILES, ServerSection.DISK),
     "srv.group.net" to listOf(ServerSection.NETWORK, ServerSection.MANAGE, ServerSection.FIREWALL, ServerSection.SECURITY, ServerSection.USERS),
-    "srv.group.apps" to listOf(ServerSection.DOCKER),
+    "srv.group.apps" to listOf(ServerSection.DOCKER, ServerSection.VIRT),
 )
 
 @Composable

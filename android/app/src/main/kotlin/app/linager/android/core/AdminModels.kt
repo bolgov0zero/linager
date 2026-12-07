@@ -589,6 +589,7 @@ class AdminModels(server: AdminServer, scope: CoroutineScope) {
     val snippets = SnippetsModel(server)
     val access = AccessModel(server, scope)
     val devices = DevicesModel(server)
+    val health = HealthModel(server)
     val updates = UpdatesModel(server, scope)
     val journal = JournalModel(server)
 }

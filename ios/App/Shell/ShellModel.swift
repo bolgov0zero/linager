@@ -25,10 +25,10 @@ enum ShellSection: String, CaseIterable, Hashable {
 
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
-    case about, keys, keyboard, ddns, users, snippets, access, devices, updates, journal
+    case about, keys, keyboard, ddns, users, snippets, access, devices, health, updates, journal
 
     /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
-    static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .updates, .journal]
+    static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .health, .updates, .journal]
 }
 
 /// What the console lists: the records that were marked, a way to connect, or the web resources.
@@ -153,6 +153,7 @@ final class ShellModel {
     let snippets = SnippetsModel()
     let access = AccessModel()
     let devices = DevicesModel()
+    let health = HealthModel()
     let journal = JournalModel()
 
     var menuOpen = false

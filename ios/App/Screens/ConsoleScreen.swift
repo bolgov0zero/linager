@@ -80,7 +80,7 @@ struct ConsoleScreen: View {
                 shell.open(c, rec.kind ?? mode.kind ?? .terminal, toast: toaster)
             }
         } else if let w = rec.web {
-            WebRecordRow(resource: w, wayIcon: mode == .favorites) { openWeb(w) }
+            WebRecordRow(resource: w, wayIcon: mode == .favorites, nameOnly: true) { openWeb(w) }
         }
     }
 

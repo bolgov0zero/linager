@@ -131,6 +131,7 @@ func Run(ctx context.Context, cfg *config.Server, log *slog.Logger) error {
 	admin.Disk = disk
 	go (&Scheduler{DB: maintDB, Log: log, Disk: disk, Pause: metrics.Pause}).Run(ctx)
 	go admin.Access.Run(ctx)
+	go admin.Health.Run(ctx, map[string]*store.Store{"admin": db, "agents": agentDB, "maintenance": maintDB}, disk, metrics.Paused)
 
 	// the API is served on the application port (and nowhere else): the interface is the desktop application
 	errc := make(chan error, 4)

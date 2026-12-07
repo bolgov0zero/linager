@@ -8,6 +8,7 @@
 - [Android application](android.md)
 - [Devices](devices.md)
 - [Agent modules and configuration](modules.md)
+- [Virtual machines: Proxmox and Hyper-V](virtualization.md)
 - [Updates, backups, rollback](updates.md)
 - [The Console view](console.md)
 - [Web resources (the intermediary)](web.md)

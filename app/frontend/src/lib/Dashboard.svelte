@@ -22,6 +22,8 @@
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
   import { showToast } from './toast';
   import { openServer, setSection, trayAsk } from './route.svelte';
+  import { issueText } from './settings/health-util';
+  import type { HealthIssue } from './api';
   import { openTab } from './console/store.svelte';
   import { assistantOffered, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
 
@@ -60,6 +62,9 @@
     setPref(GKEY, v);
   }
   let q = $state('');
+  // what is wrong with the Linager server itself (only an administrator is told)
+  let serverHealth = $state<{ level: 'warn' | 'crit'; issues: HealthIssue[] } | null>(null);
+  const openHealth = (): void => void native.openWindow('settings', 'server', 'Linager', nativeWindows);
   let layout = $state<Layout>(((): Layout => {
     try {
       const v = getPref(LKEY);
@@ -78,6 +83,7 @@
   async function load(): Promise<void> {
     try {
       const [d, g] = await Promise.all([api.dashboard(), api.groups()]);
+      serverHealth = d.server_health ?? null;
       const hidden = pending?.card.id; // taken off, waiting for the end of the undo time
       cards = hidden ? d.items.filter((c) => c.id !== hidden) : d.items;
       groups = g;
@@ -139,6 +145,11 @@
     if (!trayAsk.add) return;
     trayAsk.add = false;
     if (isAdmin()) addOpen = true;
+  });
+  $effect(() => {
+    if (!trayAsk.health) return;
+    trayAsk.health = false;
+    if (isAdmin()) openHealth();
   });
 
   onMount(() => {
@@ -323,6 +334,11 @@
 <div class="dash" class:with-side={groups.length > 0}>
 {#if groups.length > 0}<DashFolders {groups} {cards} value={group} onselect={setGroup} />{/if}
 <div class="dash-main">
+{#if serverHealth}
+  <button class="banner dash-health" class:crit={serverHealth.level === 'crit'} type="button" onclick={openHealth}>
+    <Icon name="triangle-alert" size={14} /><span>{t('health.dash', { n: serverHealth.issues.length })}: {serverHealth.issues.map((i) => issueText(i, t).title).join(' · ')}</span>
+  </button>
+{/if}
 <section class="tiles" aria-label="Summary">
   <div class="tile tone-{totals.offline > 0 ? 'crit' : 'ok'}">
     <div class="tile-h"><span>{t('dash.tile.online')}</span><Icon name="server" size={14} /></div>

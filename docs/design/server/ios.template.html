@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager iPhone: макет раздела «Сервер»</title>
+<!-- Mockup. Ubuntu Font Licence 1.0: ios/App/Fonts/UFL.txt. ios.html is made by docs/design/server/build.py out of this file and the styles of docs/design/ios/index.html. -->
+<style>/*CSS*/
+body{min-height:100vh;margin:0;overflow:auto}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;background:var(--pop);border-bottom:1px solid var(--line)}
+.mk .g{display:flex;gap:4px}
+.mk button{padding:6px 12px;border-radius:13px;background:var(--chip);color:var(--chip-fg);font-size:13.5px}
+.mk button.on{background:var(--accent-soft);color:var(--accent-t);font-weight:500}
+.mk a{color:var(--accent-t);font-size:13.5px}
+.mk .hint{font-size:12.5px;color:var(--mute)}
+.row3{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:28px;padding:18px 12px 40px}
+.pcol{width:390px;display:grid;gap:10px}
+.pcol h3{margin:0;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--fg2);min-height:82px}
+.pcol h3 b{font-weight:700;color:var(--fg)}
+.pcol .phone{width:390px;height:820px;min-height:0;max-width:390px;border:1px solid var(--line);border-radius:48px;user-select:none}
+.pcol .view{height:100%}
+/* tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px 0}
+.tile{position:relative;overflow:hidden;display:grid;gap:2px;justify-items:start;padding:13px 14px 12px;border-radius:22px;text-align:left;background:color-mix(in srgb,var(--fg) 4%,transparent);border:1px solid var(--line)}
+.tile.w{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.tile.c{border-color:color-mix(in srgb,var(--bad) 55%,var(--line))}
+.tile .th{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
+.tile b{font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.tile.w b{color:var(--warn-t)}.tile.c b{color:var(--crit-t)}
+.tile small{font-size:12.5px;color:var(--mute)}
+.tile .tr{width:100%;margin-top:8px}
+.tile.w .tr i{background:var(--warn)}.tile.c .tr i{background:var(--bad)}
+.pad{padding:12px 16px 0}
+.cap2{padding:20px 20px 6px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.chc{margin:8px 16px 0;padding:12px 14px 10px;border-radius:22px;background:color-mix(in srgb,var(--fg) 4%,transparent);border:1px solid var(--line)}
+.chc .h{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--fg2)}
+.chc .h b{font-weight:500;color:var(--fg)}
+.chc .h span{font-variant-numeric:tabular-nums}
+.chc svg{display:block;width:100%;height:84px;overflow:visible}
+.plot{position:relative;margin-top:8px;touch-action:pan-y;cursor:crosshair}
+.plot .cur{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed color-mix(in srgb,var(--mute) 70%,transparent);pointer-events:none}
+.plot .tip{position:absolute;bottom:calc(100% + 4px);z-index:4;display:grid;gap:4px;padding:8px 12px;border-radius:16px;background:var(--pop);border:1px solid var(--line);box-shadow:0 6px 24px var(--shadow);white-space:nowrap;pointer-events:none}
+.plot .tip small{font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.plot .tip span{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--fg);font-variant-numeric:tabular-nums}
+.plot .tip i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.chc.w .tip i{background:var(--warn)}.chc.c .tip i{background:var(--bad)}
+[hidden]{display:none!important}
+.chc .gl{stroke:var(--line);stroke-width:1}
+.chc .ln{fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linejoin:round}
+.chc .ar{fill:color-mix(in srgb,var(--accent) 14%,transparent)}
+.chc .th{stroke:var(--warn);stroke-width:1;stroke-dasharray:4 3}
+.chc.w .ln{stroke:var(--warn)}.chc.w .ar{fill:color-mix(in srgb,var(--warn) 14%,transparent)}
+.chc.c .ln{stroke:var(--bad)}.chc.c .ar{fill:color-mix(in srgb,var(--bad) 14%,transparent)}
+.chc .ax{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--mute)}
+.alerts{margin:10px 16px 0;border-radius:18px;overflow:hidden}
+.alerts.w{background:var(--warn-s);color:var(--warn-t)}.alerts.c{background:var(--crit-s);color:var(--crit-t)}
+.al{display:grid;grid-template-columns:18px minmax(0,1fr) 16px;gap:0 9px;align-items:center;width:100%;min-height:38px;padding:8px 13px;text-align:left;font-size:13.5px;color:inherit}
+.al+.al{border-top:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.al.c{color:var(--crit-t)}.al.w{color:var(--warn-t)}
+.alerts.c .al.w{color:var(--warn-t)}
+.al .at{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al small{grid-column:2/4;font-size:12.5px;line-height:1.4;opacity:.9;padding-top:3px}
+.al .ic:last-child{opacity:.7}
+.comp{display:flex;height:9px;border-radius:99px;overflow:hidden;background:var(--track);margin:10px 20px 0}
+.comp i{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 20px 0;font-size:12px;color:var(--mute)}
+.keys span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--k)}
+.big{padding:6px 20px 0;display:flex;align-items:baseline;gap:10px}
+.big strong{font-size:38px;font-weight:700;letter-spacing:-1px}
+.big span{color:var(--mute);font-size:13px}
+.dk{padding:9px 20px}
+.dk .t{display:flex;justify-content:space-between;align-items:baseline}
+.dk .t b{font-weight:500;font-size:15px}
+.dk .t span{font-size:13px;color:var(--fg2);font-variant-numeric:tabular-nums}
+.dk .p{font-size:11.5px;color:var(--mute);font-family:var(--mono);margin-top:1px}
+.dk .tr{height:5px;margin-top:7px}
+.dk.w .tr i{background:var(--warn)}.dk.c .tr i{background:var(--bad)}
+.tgrow{display:flex;align-items:center;gap:14px;padding:11px 20px}
+.tgrow .tt{flex:1;min-width:0}.tgrow .tt b{display:block;font-weight:500;font-size:15px}.tgrow .tt small{display:block;color:var(--mute);font-size:12.5px;line-height:1.35}
+.num{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:12px;background:var(--chip);font-variant-numeric:tabular-nums;font-size:15px}
+.num small{color:var(--mute);font-size:12.5px}
+.foot{padding:14px 20px;font-size:12.5px;color:var(--mute);line-height:1.45}
+</style>
+</head>
+<body>
+<div class="mk" id="mk"></div>
+<div class="row3" id="row"></div>
+<script>
+/*ICONS*/
+const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const G = { theme: 'dark' };
+// each phone: its own state of the server and tab
+const P = [{ state: 'ok', tab: 'load', per: 'h' }, { state: 'warn', tab: 'load', per: 'h' }, { state: 'crit', tab: 'db', per: 'h' }];
+const NOTE = [
+  '<b>А. Всё в порядке.</b> Настройки → меню → группа «Сервер» → <b>Состояние сервера</b>. Плитки, графики за час или 24 часа, диски. Только администратору.',
+  '<b>Б. Есть замечания.</b> Сверху компактный список проблем (те же, что в трее и на панели), строка раскрывается по нажатию. Плитки с отклонением окрашены, на графике пунктиром порог.',
+  '<b>В. Проблема, вкладка «База».</b> Размер базы и из чего он состоит, пулы подключений с ожиданиями, процесс linager. Диск почти кончился.',
+];
+const STATE = {
+  ok: { name: 'норма', tone: 'ok', cpu: 18, mem: 45, free: 31, freeP: 39, db: 4.2, grow: '+38 МБ', pool: [3, 7, 0], waits: 0, issues: [] },
+  warn: { name: 'замечания', tone: 'warn', cpu: 82, mem: 86, free: 9.8, freeP: 12, db: 4.2, grow: '+38 МБ', pool: [4, 9, 6], waits: 6,
+    issues: [['w', 'circle-alert', 'Память занята на 86%', 'Порог 90%. Процесс linager держит 214 МБ, остальное PostgreSQL и кэш.'], ['w', 'circle-alert', 'Диск базы: свободно 12%', 'Осталось 9,8 ГБ из 80. Защита диска сработает при 5%.'], ['w', 'circle-alert', 'Пул «агенты» ждал 6 раз за час', 'Все 10 подключений были заняты. Порог 5 раз.']] },
+  crit: { name: 'проблема', tone: 'bad', cpu: 94, mem: 94, free: 3.1, freeP: 4, db: 5.9, grow: '+310 МБ', pool: [10, 10, 14], waits: 14,
+    issues: [['c', 'triangle-alert', 'Диск базы: свободно 4%', 'Осталось 3,1 ГБ из 80. Старые метрики уже удаляются. Добавьте диск или сократите сроки.'], ['c', 'triangle-alert', 'Память занята на 94%', 'Выше порога уже 40 минут.']] },
+};
+let seed = 11;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const series = (n, base, noise, bumps = []) => Array.from({ length: n }, (_, i) => { let v = base + (rnd() - 0.5) * noise; for (const [at, w, h] of bumps) v += h * Math.exp(-(((i / n) - at) ** 2) / (w * w)); return Math.max(0, v); });
+const gb = (v) => v.toLocaleString('ru', { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' ГБ';
+const lvl = (v, w, c) => (v >= c ? 'c' : v >= w ? 'w' : '');
+
+const seg = (items, cur, key, i) => `<div class="seg3" style="grid-template-columns:repeat(${items.length},1fr)">${items.map(([v, t]) => `<button class="${v === cur ? 'on' : ''}" data-set="${i}:${key}:${v}">${t}</button>`).join('')}</div>`;
+function line(vals, max) { const n = vals.length; const pts = vals.map((v, i) => `${((i / (n - 1)) * 400).toFixed(1)},${(100 - (Math.min(v, max) / max) * 100).toFixed(1)}`); return { l: 'M' + pts.join(' L'), a: 'M0,100 L' + pts.join(' L') + ' L400,100 Z' }; }
+function chart(title, now, vals, max, tone, threshold, per) {
+  const { l, a } = line(vals, max);
+  const data = vals.map((v) => Math.round(Math.min(v, max))).join(',');
+  // the axis has the time of day, as the charts of the metrics, so that it agrees with the tooltip
+  const ax = [0, 1, 2, 3].map((k) => clock(NOW - Math.round((vals.length - 1) * (1 - k / 3)) * (per === 'h' ? 1 : 10)));
+  return `<div class="chc ${tone}"><div class="h"><b>${title}</b><span>${now}</span></div><div class="plot" data-values="${data}" data-per="${per}"><svg viewBox="0 0 400 100" preserveAspectRatio="none"><line class="gl" x1="0" x2="400" y1="0.5" y2="0.5"/><line class="gl" x1="0" x2="400" y1="50" y2="50"/><line class="gl" x1="0" x2="400" y1="99.5" y2="99.5"/>${threshold ? `<line class="th" x1="0" x2="400" y1="${100 - (threshold / max) * 100}" y2="${100 - (threshold / max) * 100}"/>` : ''}<path class="ar" d="${a}"/><path class="ln" d="${l}" vector-effect="non-scaling-stroke"/></svg><i class="cur" hidden></i><div class="tip" hidden></div></div><div class="ax">${ax.map((t) => `<span>${t}</span>`).join('')}</div></div>`;
+}
+const tile = (icon, h, v, sub, tone, pct) => `<div class="tile ${tone}"><div class="th">${ic(icon, 15)}${h}</div><b>${v}</b><small>${sub}</small><div class="tr"><i style="width:${pct}%"></i></div></div>`;
+const disk = (name, path, used, free, fp) => `<div class="dk ${fp <= 5 ? 'c' : fp <= 15 ? 'w' : ''}"><div class="t"><b>${name}</b><span>свободно ${gb(free)}</span></div><div class="p">${path}</div><div class="tr"><i style="width:${used}%"></i></div></div>`;
+const probs = (i, list) => (list.length ? `<div class="alerts ${list.some((x) => x[0] === 'c') ? 'c' : 'w'}">${list.map(([c, icon, t, d], k) => { const o = P[i].open === k; return `<button class="al ${c}" data-iss="${i}:${k}">${ic(icon, 16)}<span class="at">${t}</span>${ic(o ? 'chevron-up' : 'chevron-down', 16)}${o ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>` : '');
+const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+const tg = (on) => `<button class="tg ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-toggle="1"><i></i></button>`;
+const trow = (t, s, v) => `<div class="tgrow"><div class="tt"><b>${t}</b><small>${s}</small></div>${v}</div>`;
+
+function body(i) {
+  const p = P[i], s = STATE[p.state];
+  seed = 11 + i;
+  const N = p.per === 'h' ? 60 : 144;
+  if (p.tab === 'load') {
+    const cpu = series(N, s.cpu - 6, 8, p.state === 'ok' ? [[0.7, 0.06, 8]] : [[0.8, 0.12, 30]]);
+    const mem = series(N, s.mem - 2, 2).map((v, k, a) => v + (p.state === 'ok' ? 0 : (k / a.length) * 6));
+    const cl = lvl(s.cpu, 85, 90), ml = lvl(s.mem, 85, 92), dl = s.freeP <= 5 ? 'c' : s.freeP <= 15 ? 'w' : '';
+    return `${probs(i, s.issues)}
+    <div class="tiles">${tile('cpu', 'Процессор', s.cpu + '%', 'нагрузка 0,72 · 4 ядра', cl, s.cpu)}${tile('microchip', 'Память', s.mem + '%', `${(8 * s.mem / 100).toLocaleString('ru', { maximumFractionDigits: 1 })} из 8 ГБ`, ml, s.mem)}${tile('hard-drive', 'Диск базы', gb(s.free), `свободно ${s.freeP}%`, dl, 100 - s.freeP)}${tile('database', 'База', gb(s.db), s.grow + ' за сутки', '', (s.db / 80) * 100)}</div>
+    <div class="pad" style="padding-top:18px">${seg([['h', '1 час'], ['d', '24 часа']], p.per, 'per', i)}</div>
+    ${chart('Процессор', s.cpu + '%', cpu, 100, cl, 85, p.per)}${chart('Память', s.mem + '%', mem, 100, ml, 90, p.per)}
+    <div class="cap2">Диски</div>${disk('База данных', '/var/lib/postgresql', 100 - s.freeP, s.free, s.freeP)}${disk('Данные и ключи сервера', '/var/lib/linager', 22, 62, 78)}${disk('Резервные копии', '/var/backups/linager', 41, 47, 59)}
+    <div class="foot">Обновляется каждые 30 секунд. История хранится на сервере 24 часа.</div>`;
+  }
+  if (p.tab === 'db') {
+    const others = Math.max(0.2, s.db - 2.6 - 0.9);
+    const parts = [['Метрики', 2.6, 'var(--accent)'], ['Журнал аудита', 0.9, 'color-mix(in srgb,var(--accent) 45%,transparent)'], ['Прочее', others, 'var(--off)']];
+    const pools = [['linager-admin', 'приложения администраторов', 10, s.pool[0], 0], ['linager-agents', 'метрики и команды агентов', 10, s.pool[1], s.waits], ['linager-maintenance', 'свёртка и удаление метрик', 3, p.state === 'crit' ? 2 : 0, 0]];
+    return `${probs(i, s.issues)}
+    <div class="cap2" style="padding-top:16px">PostgreSQL 16.4</div>
+    <div class="big" style="padding-top:0"><strong>${gb(s.db)}</strong><span>${s.grow} за сутки</span></div>
+    <div class="comp">${parts.map(([, v, c]) => `<i style="width:${(v / s.db) * 100}%;background:${c}"></i>`).join('')}</div>
+    <div class="keys">${parts.map(([t, v, c]) => `<span style="--k:${c}">${t} ${gb(v)}</span>`).join('')}</div>
+    <div class="cap2">Подключения: ${s.pool[0] + s.pool[1] + 2} из 100</div>
+    ${pools.map(([n, t, max, used, w]) => `<div class="li"><div class="lt"><div class="ln" style="font-family:var(--mono);font-size:14px">${n}</div><div class="ls">${t}</div></div><div class="lr col"><span>${used} из ${max}</span>${w ? `<span class="chip ${w > 10 ? 'bad' : 'warn'}">ждали ${w}</span>` : ''}</div></div>`).join('')}
+    <div class="cap2">Процесс linager</div>
+    ${kv('Версия', '1.15.0')}${kv('Работает', '12 дн. 4 ч')}${kv('Процессор', p.state === 'crit' ? '41%' : '2,1%')}${kv('Память (RSS)', p.state === 'crit' ? '388 МБ' : '214 МБ')}${kv('Горутины', p.state === 'crit' ? '3 120' : '612')}${kv('Открытых файлов', '540 из 65 536')}${kv('Агентов онлайн', p.state === 'crit' ? '431 из 500' : '487 из 500')}${kv('Окон приложения', '3')}
+    <div class="foot">Самый долгий запрос к базе: ${p.state === 'crit' ? '48 с' : '0,3 с'}.</div>`;
+  }
+  return `<div class="foot" style="padding-top:12px"><span class="chip info">второй этап</span> Уведомления ещё не включены: пороги задают, когда сервер добавит запись в список проблем и в журнал аудита.</div>
+    ${trow('Диск: свободно меньше', 'База, данные сервера и копии.', `<span class="num">15<small>%</small></span>`)}
+    ${trow('Память: занято больше', 'Память машины без кэша файлов.', `<span class="num">90<small>%</small></span>`)}
+    ${trow('Процессор: больше', 'Дольше 10 минут подряд.', `<span class="num">85<small>%</small></span>`)}
+    ${trow('Пул подключений ждал', 'Больше раз за час, чем указано.', `<span class="num">5<small>раз</small></span>`)}
+    ${trow('Показывать в списке проблем', 'Значок у сервера в меню и на панели.', tg(true))}
+    ${trow('Записывать в журнал аудита', 'Когда порог пройден и когда всё вернулось в норму.', tg(true))}
+    <div class="foot">Эти настройки видит и меняет только администратор.</div>`;
+}
+
+function phone(i) {
+  const p = P[i], s = STATE[p.state];
+  return `<div class="pcol"><h3>${NOTE[i]}</h3><div class="phone" data-i="${i}"><div class="main"><div class="view srv"><div class="sb"><span>16:47</span><span>92%</span></div>
+    <div class="head"><button class="ib back" aria-label="Настройки">${ic('chevron-left', 24)}</button><div class="t"><h1>Сервер</h1><span class="chip ${s.tone}">${s.name}</span></div><div class="hr"><button class="ib" aria-label="Обновить">${ic('refresh-cw', 20)}</button></div></div>
+    <div class="pad" style="padding-top:6px">${seg([['load', 'Нагрузка'], ['db', 'База'], ['th', 'Пороги']], p.tab, 'tab', i)}</div>
+    <div class="scroll">${body(i)}</div></div></div></div></div>`;
+}
+function render() {
+  document.documentElement.dataset.theme = G.theme;
+  const sc = [...document.querySelectorAll('.pcol .scroll')].map((e) => e.scrollTop);
+  document.getElementById('mk').innerHTML = `<b>Макет</b><div class="g">${[['light', 'Молоко'], ['dark', 'Графит']].map(([v, t]) => `<button class="${G.theme === v ? 'on' : ''}" data-th="${v}">${t}</button>`).join('')}</div><a href="desktop.html">← Макет для компьютера</a><span class="hint">Экраны живые: вкладки и период переключаются, по графику ведите пальцем или мышью. Числа выдуманные.</span>`;
+  document.getElementById('row').innerHTML = [0, 1, 2].map(phone).join('');
+  document.querySelectorAll('.pcol .scroll').forEach((e, i) => (e.scrollTop = sc[i] || 0));
+}
+const NOW = 12 * 60 + 4; // the minutes of the day of the last point
+const clock = (m) => { const v = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+function showAt(phone, frac) {
+  phone.querySelectorAll('.plot').forEach((plot) => {
+    const vals = plot.dataset.values.split(',').map(Number);
+    const i = Math.round(frac * (vals.length - 1));
+    const f = i / (vals.length - 1);
+    const step = plot.dataset.per === 'h' ? 1 : 10;
+    const cur = plot.querySelector('.cur'), tip = plot.querySelector('.tip');
+    cur.hidden = tip.hidden = false;
+    cur.style.left = f * 100 + '%';
+    tip.innerHTML = `<small>${clock(NOW - (vals.length - 1 - i) * step)}</small><span><i></i>${vals[i]}%</span>`;
+    // the popover stands over the moment and stays inside the chart
+    tip.style.left = Math.max(0, Math.min(f * plot.clientWidth - tip.offsetWidth / 2, plot.clientWidth - tip.offsetWidth)) + 'px';
+  });
+}
+const hideAll = (phone) => phone.querySelectorAll('.plot .cur,.plot .tip').forEach((x) => (x.hidden = true));
+let held = null; // the plot under a finger
+const point = (e, plot) => { const r = plot.getBoundingClientRect(); showAt(plot.closest('.phone'), Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); };
+document.addEventListener('pointerdown', (e) => { const plot = e.target.closest('.plot'); if (!plot) return; held = plot; point(e, plot); });
+// a finger shows the value while it is down; a mouse is enough to move over the chart
+document.addEventListener('pointermove', (e) => { const plot = held || (e.pointerType === 'mouse' ? e.target.closest('.plot') : null); if (plot) point(e, plot); });
+const release = (e) => { if (held && e.pointerType !== 'mouse') hideAll(held.closest('.phone')); held = null; };
+document.addEventListener('pointerup', release);
+document.addEventListener('pointercancel', release);
+document.addEventListener('pointerout', (e) => { const plot = e.target.closest('.plot'); if (plot && e.pointerType === 'mouse' && !held && !plot.contains(e.relatedTarget)) hideAll(plot.closest('.phone')); });
+document.addEventListener('click', (e) => {
+  // not [data-theme]: the page itself carries it, so every click would be taken for a choice of the theme
+  const th = e.target.closest('[data-th]'); if (th) { G.theme = th.dataset.th; return render(); }
+  const st = e.target.closest('[data-set]'); if (st) { const [i, k, v] = st.dataset.set.split(':'); P[+i][k] = v; if (k === 'tab') { const sc = document.querySelectorAll('.pcol .scroll')[+i]; render(); document.querySelectorAll('.pcol .scroll')[+i].scrollTop = 0; return; } return render(); }
+  const is = e.target.closest('[data-iss]'); if (is) { const [i, k] = is.dataset.iss.split(':').map(Number); P[i].open = P[i].open === k ? -1 : k; return render(); }
+  const tg = e.target.closest('[data-toggle]'); if (tg) tg.classList.toggle('on');
+});
+if (location.hash === '#light') G.theme = 'light';
+render();
+</script>
+</body>
+</html>

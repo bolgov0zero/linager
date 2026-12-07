@@ -91,6 +91,11 @@ func (r *Registry) registerPlatform(cfg *config.Agent, _ Collector, _ *slog.Logg
 		r.streams["files.download"] = filesDownload
 		r.streams["files.upload"] = filesUpload
 	}
+	if cfg.Enabled("virt") && hypervAvailable() {
+		newVirtModule(newHvDriver()).register(r)
+	} else {
+		r.modules = without(r.modules, "virt")
+	}
 	r.cmds["system.reboot"] = sysReboot // always available: rebooting is not a toggleable module
 }
 

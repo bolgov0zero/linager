@@ -72,13 +72,16 @@ struct QuickSupportRow: View {
     }
 }
 
-/// A web resource: the dot, a tile with the icon it was given, the name, the address and the server, the time of the answer.
+/// A web resource: the dot, a tile with the icon it was given, the name, the time of the answer; under the name the address
+/// and the server, except in the console.
 struct WebRecordRow: View {
     let resource: WebResource
     /// The space at the sides: 14 on the tile of a list.
     var inset: CGFloat = 14
     /// In the favorites the way to connect (a globe) is at the right edge.
     var wayIcon = false
+    /// The console shows the name alone.
+    var nameOnly = false
     let open: () -> Void
 
     var body: some View {
@@ -96,8 +99,10 @@ struct WebRecordRow: View {
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.chip))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(resource.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
-                    Text(resource.address + (resource.serverName.isEmpty ? "" : " · " + resource.serverName))
-                        .font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).lineLimit(1).truncationMode(.middle)
+                    if !nameOnly {
+                        Text(resource.address + (resource.serverName.isEmpty ? "" : " · " + resource.serverName))
+                            .font(.ub(12.5, .regular, relativeTo: .caption)).foregroundStyle(Theme.mute).lineLimit(1).truncationMode(.middle)
+                    }
                 }
                 Spacer(minLength: 8)
                 answer
@@ -105,7 +110,7 @@ struct WebRecordRow: View {
             }
             .padding(.horizontal, inset)
             .padding(.vertical, 8)
-            .frame(minHeight: 52)
+            .frame(minHeight: nameOnly ? 46 : 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

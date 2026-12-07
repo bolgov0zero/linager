@@ -49,7 +49,7 @@ class AdminTest {
         assertFalse(UserForm.loginValid("Pavel") || UserForm.loginValid("ab") || UserForm.loginValid("a".repeat(33)))
         assertTrue(UserForm.passwordValid("twelve-chars") && !UserForm.passwordValid("short"))
         assertTrue(AdminModules.hasRoot(listOf("logs", "files")) && !AdminModules.hasRoot(listOf("logs", "services", "apt")))
-        assertEquals(15, AdminModules.groups.flatMap { it.second }.size)
+        assertEquals(16, AdminModules.groups.flatMap { it.second }.size)
         val quick = UserAccess(modules = listOf("terminal"), qsTags = listOf(3)).withQuickSupport(true)
         assertEquals(listOf("terminal", "quicksupport") to listOf(3L), quick.modules to quick.qsTags)
         assertEquals(listOf("terminal") to emptyList<Long>(), quick.withQuickSupport(false).let { it.modules to it.qsTags })

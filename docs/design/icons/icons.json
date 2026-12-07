@@ -95,6 +95,10 @@
   "sparkles"
  ],
  "ios": {
+  "boxes": "boxes",
+  "camera": "camera",
+  "pause": "minimize-2",
+  "servercog": "server-cog",
   "alert": "triangle-alert",
   "arrowr": "arrow-right",
   "arrowup": "circle-arrow-up",

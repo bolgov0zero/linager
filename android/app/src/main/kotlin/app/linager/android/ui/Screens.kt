@@ -227,7 +227,7 @@ fun ConsoleScreen(state: ShellState) {
                             val card = row.item.card
                             val web = row.item.web
                             Tile(row.item.id, row.depth, selection, { open(row.item) }) {
-                                if (card != null) ConsoleServerRow(card, row.item.kind) else if (web != null) WebRow(web, mode == ConsoleMode.FAVORITES)
+                                if (card != null) ConsoleServerRow(card, row.item.kind) else if (web != null) WebRow(web, mode == ConsoleMode.FAVORITES, nameOnly = true)
                             }
                         }
                     }
@@ -354,9 +354,9 @@ private fun ConsoleServerRow(card: ServerCard, kind: ConnectKind?) {
 }
 
 @Composable
-fun WebRow(w: WebResource, wayIcon: Boolean) {
+fun WebRow(w: WebResource, wayIcon: Boolean, nameOnly: Boolean = false) { // the console shows the name alone
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = if (nameOnly) 46.dp else 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // a resource not checked yet keeps the place of the dot
@@ -374,7 +374,7 @@ fun WebRow(w: WebResource, wayIcon: Boolean) {
         }
         Column(Modifier.weight(1f)) {
             Txt(w.name, 16f, theme.fg, weight = FontWeight.Medium, lines = 1)
-            Txt(listOf(w.address, w.serverName).filter { it.isNotEmpty() }.joinToString(" · "), 12.5f, theme.mute, lines = 1)
+            if (!nameOnly) Txt(listOf(w.address, w.serverName).filter { it.isNotEmpty() }.joinToString(" · "), 12.5f, theme.mute, lines = 1)
         }
         val ms = w.ms
         when (w.state) {

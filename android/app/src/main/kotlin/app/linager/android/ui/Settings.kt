@@ -31,6 +31,7 @@ fun SettingsScreen(state: ShellState) {
         if (state.isAdmin) {
             state.admin.updates.load(quiet = true)
             state.admin.devices.load(quiet = true)
+            state.admin.health.load(quiet = true)
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -54,6 +55,7 @@ private fun SettingsScreenOf(state: ShellState, page: SettingsPage?) {
                 SettingsPage.ACCESS -> return@Column AdminAccessPage(state)
                 SettingsPage.DEVICES -> return@Column AdminDevicesPage(state)
                 SettingsPage.UPDATES -> return@Column AdminUpdatesPage(state)
+                SettingsPage.HEALTH -> return@Column AdminHealthPage(state)
                 SettingsPage.JOURNAL -> return@Column AdminJournalPage(state)
                 else -> {}
             }

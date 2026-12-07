@@ -21,7 +21,7 @@ export const canAssistant = (): boolean => canControlAssistant() || canWatchAssi
 /** The agent module that backs a tab of the server page; the tabs that are not listed (overview, metrics) are always shown. */
 const TAB_MODULE: Record<string, string> = {
   terminal: 'terminal', desktop: 'desktop', assistant: 'assistant', manage: 'assistant', files: 'files', disk: 'disk',
-  services: 'services', network: 'network', firewall: 'firewall', security: 'security', users: 'users', docker: 'docker',
+  services: 'services', network: 'network', firewall: 'firewall', security: 'security', users: 'users', docker: 'docker', virt: 'virt',
   updates: 'apt', processes: 'processes', programs: 'programs', logs: 'logs',
 };
 
@@ -36,7 +36,7 @@ export function tabVisible(key: string, agentModules: readonly string[]): boolea
   if (key === 'updates' && agentModules.includes('winupdate') && hasModule('apt')) return true;
   // the Assistant is offered to the one who controls and to the one who only watches; the tab "Management" is for the first
   if (key === 'assistant' ? !canAssistant() : !hasModule(module)) return false;
-  if (agentModules.length === 0) return !['docker', 'security', 'disk', 'users', 'assistant', 'programs', 'manage'].includes(key);
+  if (agentModules.length === 0) return !['virt', 'docker', 'security', 'disk', 'users', 'assistant', 'programs', 'manage'].includes(key);
   return agentModules.includes(module);
 }
 

@@ -366,6 +366,36 @@ export function onAuthLost(fn: ((code: string) => void) | null): void {
 /** The paths whose 401 is an answer of their own (a wrong password, "who am I" at the start), not a lost session. */
 const ownAuth = (path: string): boolean => path === 'api/login' || path === 'api/me' || path === 'api/logout';
 
+// ---- the health of the Linager server itself (Settings, Server) ----
+export interface HealthIssue { key: 'disk' | 'memory' | 'cpu' | 'pool' | 'metrics_paused'; level: 'warn' | 'crit'; subject?: string; value: number; limit: number }
+export interface HealthThresholds { disk_free: number; memory: number; cpu: number; cpu_minutes: number; pool_waits: number; problems: boolean; audit: boolean }
+export interface HealthPool { name: string; used: number; max: number; waits_hour: number; waits_day: number }
+export interface HealthDisk { key: 'database' | 'data' | 'backups'; path: string; total: number; free: number }
+export interface HealthHistory { step: number; ts: number[]; cpu: number[]; cpu_max: number[]; mem: number[]; mem_max: number[]; conn: number[]; conn_max: number[]; disk: number[] }
+export interface Health {
+  updated: number;
+  level: 'ok' | 'warn' | 'crit';
+  issues: HealthIssue[];
+  host: { cpu: number; cores: number; load1: number; mem_used: number; mem_total: number; mem_pct: number; uptime: number };
+  process: { version: string; uptime: number; cpu: number; rss: number; goroutines: number; files: number; files_max: number };
+  database: { version: string; size: number; grow_day: number | null; metrics: number; audit: number; connections: number; max_connections: number; longest_query: number; dir: string; writing: boolean };
+  pools: HealthPool[];
+  disks: HealthDisk[] | null;
+  agents: { online: number; total: number };
+  windows: number;
+  thresholds: HealthThresholds;
+  history: HealthHistory;
+}
+
+// ---- virtual machines of a hypervisor host (Proxmox VE or Hyper-V) ----
+export type VirtPlatform = 'proxmox' | 'hyperv';
+export type VirtState = 'running' | 'stopped' | 'paused' | 'saved' | 'template';
+export interface VirtNode { name: string; online: boolean; cpu: number; cores: number; mem: number; max_mem: number }
+export interface VirtMachine { id: string; name: string; kind: 'vm' | 'lxc'; node: string; state: VirtState; cpu: number; cores: number; mem: number; max_mem: number; disk: number; uptime: number; task?: { action: string; since: number; error?: string } }
+export interface VirtList { available?: boolean; platform: VirtPlatform; version: string; cluster?: string; nodes: VirtNode[]; machines: VirtMachine[] }
+export interface VirtSnapshot { id: string; name: string; parent?: string; time: number; description?: string; memory: boolean; type?: 'standard' | 'production' }
+export interface VirtInfo { state: VirtState; addresses: string[]; system?: string; guest_agent?: 'ok' | 'none'; autostart: boolean; description?: string; tags: string[]; networks: string[]; storage?: string; disk: number; can_snapshot: boolean; snapshots: VirtSnapshot[]; current?: string }
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -418,7 +448,10 @@ export const api = {
   deviceDeny: (id: number) => request<{ ok: boolean }>('POST', `api/devices/${id}/deny`, {}),
   deviceRemove: (id: number) => request<{ ok: boolean }>('DELETE', `api/devices/${id}`, { confirm: true }),
   deviceLabel: (id: number, label: string) => request<{ ok: boolean }>('PUT', `api/devices/${id}`, { label }),
-  dashboard: () => request<{ items: ServerCard[] }>('GET', 'api/dashboard'),
+  // server_health comes only to an administrator, and only when something is wrong with the Linager server
+  dashboard: () => request<{ items: ServerCard[]; server_health?: { level: 'warn' | 'crit'; issues: HealthIssue[] } }>('GET', 'api/dashboard'),
+  serverHealth: (period: '1h' | '24h') => request<Health>('GET', `api/server/health?period=${period}`),
+  setHealthThresholds: (v: HealthThresholds) => request<HealthThresholds>('PUT', 'api/server/health/thresholds', v),
   /** The records of the Console that the user marked: a server in a mode (terminal, remote desktop, Assistant). */
   favorites: () => request<Favorite[]>('GET', 'api/favorites'),
   setFavorite: (serverId: string, mode: string, on: boolean) => request<Favorite>(on ? 'PUT' : 'DELETE', `api/servers/${serverId}/favorites/${mode}`),
@@ -1032,4 +1065,16 @@ export const qsApi = {
   tagCreate: (name: string, color: string) => request<QSTagRow>('POST', 'api/quicksupport/tags', { name, color }),
   tagUpdate: (id: number, name: string, color: string) => request<{ ok: boolean }>('PUT', `api/quicksupport/tags/${id}`, { name, color }),
   tagDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/quicksupport/tags/${id}`),
+};
+
+const virtMachine = (id: string, m: VirtMachine): string => `api/servers/${enc(id)}/virt/machines/${enc(m.id)}`;
+const virtRef = (m: VirtMachine) => ({ kind: m.kind, node: m.node, machine: m.name });
+export const virtApi = {
+  list: (id: string) => request<VirtList>('GET', `api/servers/${enc(id)}/virt`),
+  info: (id: string, m: VirtMachine) => request<VirtInfo>('GET', `${virtMachine(id, m)}?kind=${m.kind}&node=${enc(m.node)}`),
+  // what stops or restarts a machine is asked about before it is called, so the confirmation goes with the call
+  action: (id: string, m: VirtMachine, action: string, opts: { force?: boolean } = {}) => request<{ ok: boolean; task?: { action: string } | null }>('POST', `${virtMachine(id, m)}/${action}`, { ...virtRef(m), confirm: true, force: !!opts.force }),
+  createSnapshot: (id: string, m: VirtMachine, v: { name: string; description: string; memory: boolean }) => request<{ ok: boolean }>('POST', `${virtMachine(id, m)}/snapshots`, { ...virtRef(m), ...v }),
+  rollback: (id: string, m: VirtMachine, snapshot: string, v: { first: boolean; start: boolean }) => request<{ ok: boolean }>('POST', `${virtMachine(id, m)}/snapshots/${enc(snapshot)}/rollback`, { ...virtRef(m), ...v, confirm: true }),
+  deleteSnapshot: (id: string, m: VirtMachine, snapshot: string) => request<{ ok: boolean }>('POST', `${virtMachine(id, m)}/snapshots/${enc(snapshot)}/delete`, { ...virtRef(m), confirm: true }),
 };

@@ -17,6 +17,7 @@ modules:
   security: true     # security: SSH logins, password guessing, fail2ban, keys
   docker: true       # Docker (enabled only if the socket exists)
   proxy: true        # the intermediary: web resources that only this server can reach (see web.md); turned on per server in the settings
+  virt: true         # virtual machines of Proxmox or Hyper-V (enabled only on a hypervisor host, see virtualization.md)
 ```
 
 Reboot (`reboot`) is always available and requires confirmation.

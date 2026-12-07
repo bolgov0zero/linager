@@ -48,6 +48,7 @@ type Admin struct {
 	Access  *AccessGuard
 	Conn    *Connection // the ports (nil in tests that do not start the listeners)
 	SSH     *SSHInstaller
+	Health  *Health   // the state of the machine of the server (Settings, Server)
 	Disk    DiskProbe // the disk of the database (nil when it cannot be measured, and in tests)
 	sshL    *ipLimiter
 
@@ -75,6 +76,7 @@ func NewAdmin(db *store.Store, keys *Keys, hub *Hub, live *Live, metrics *Metric
 	guard.Load(context.Background())
 	ad := &Admin{DB: db, Keys: keys, Hub: hub, Live: live, Metrics: metrics, Updates: updates, Log: log, Cfg: cfg, Access: guard, loginL: newLimiter(max(cfg.Admin.LoginRate, 10), time.Minute), terms: map[string]int{}, sshL: newLimiter(10, 10*time.Minute)}
 	ad.SSH = ad.newSSHInstaller()
+	ad.Health = newHealth(db, hub, live, cfg.DataDir, log)
 	return ad, nil
 }
 
@@ -187,6 +189,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/updates/server", "admin", a.updatesServer)
 	a.route(mux, "POST /api/updates/agents", "admin", a.updatesAgents)
 	a.route(mux, "GET /api/audit", "admin", a.auditList)
+	a.route(mux, "GET /api/server/health", "admin", a.healthGet)
+	a.route(mux, "PUT /api/server/health/thresholds", "admin", a.healthThresholdsPut)
 	a.route(mux, "GET /api/metrics/settings", "admin", a.metricsSettingsGet)
 	a.route(mux, "PUT /api/metrics/settings", "admin", a.metricsSettingsPut)
 	a.route(mux, "GET /api/connection", "admin", a.connGet)
@@ -274,6 +278,12 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/servers/{id}/firewall/apply", "srv:firewall", a.firewallApply)
 	a.route(mux, "POST /api/servers/{id}/firewall/confirm", "srv:firewall", a.confirmOrRollback("firewall", "confirm"))
 	a.route(mux, "POST /api/servers/{id}/firewall/rollback", "srv:firewall", a.confirmOrRollback("firewall", "rollback"))
+	a.route(mux, "GET /api/servers/{id}/virt", "srv:virt", a.virtList)
+	a.route(mux, "GET /api/servers/{id}/virt/machines/{vid}", "srv:virt", a.virtInfo)
+	a.route(mux, "POST /api/servers/{id}/virt/machines/{vid}/{action}", "srv:virt", a.virtAction)
+	a.route(mux, "POST /api/servers/{id}/virt/machines/{vid}/snapshots", "srv:virt", a.virtSnapshotCreate)
+	a.route(mux, "POST /api/servers/{id}/virt/machines/{vid}/snapshots/{sid}/rollback", "srv:virt", a.virtSnapshotRollback)
+	a.route(mux, "POST /api/servers/{id}/virt/machines/{vid}/snapshots/{sid}/delete", "srv:virt", a.virtSnapshotDelete)
 	a.route(mux, "GET /api/servers/{id}/docker", "srv:docker", a.dockerState)
 	a.route(mux, "GET /api/servers/{id}/docker/containers/{cid}/config", "srv:docker", a.dockerConfig)
 	a.route(mux, "POST /api/servers/{id}/docker/containers/{cid}/edit", "srv:docker", a.dockerEdit)

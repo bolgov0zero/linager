@@ -1,7 +1,7 @@
 <script lang="ts" module>
   /** The agent modules an operator can get, and the ones that give the access of root on the host. */
-  export const MODULES = ['terminal', 'desktop', 'assistant', 'assistant_view', 'files', 'services', 'apt', 'processes', 'logs', 'disk', 'network', 'firewall', 'security', 'users', 'docker'] as const;
-  export const ROOT_MODULES: readonly string[] = ['terminal', 'desktop', 'assistant', 'files', 'network', 'firewall', 'security', 'users', 'docker'];
+  export const MODULES = ['terminal', 'desktop', 'assistant', 'assistant_view', 'files', 'services', 'apt', 'processes', 'logs', 'disk', 'network', 'firewall', 'security', 'users', 'docker', 'virt'] as const;
+  export const ROOT_MODULES: readonly string[] = ['terminal', 'desktop', 'assistant', 'files', 'network', 'firewall', 'security', 'users', 'docker', 'virt'];
 </script>
 
 <script lang="ts">
@@ -19,9 +19,9 @@
     { key: 'system', modules: ['services', 'processes', 'logs', 'apt'] },
     { key: 'fs', modules: ['files', 'disk'] },
     { key: 'net', modules: ['network', 'firewall', 'security', 'users'] },
-    { key: 'apps', modules: ['docker'] },
+    { key: 'apps', modules: ['docker', 'virt'] },
   ];
-  const LABEL: Record<string, string> = { terminal: 'sp.terminal', assistant: 'sp.assistant', services: 'sp.services', processes: 'sp.processes', logs: 'sp.logs', apt: 'sp.updates', files: 'sp.files', disk: 'sp.disk', network: 'sp.network', firewall: 'sp.firewall', security: 'sp.security', users: 'sp.users', docker: 'Docker' };
+  const LABEL: Record<string, string> = { virt: 'sp.virt', terminal: 'sp.terminal', assistant: 'sp.assistant', services: 'sp.services', processes: 'sp.processes', logs: 'sp.logs', apt: 'sp.updates', files: 'sp.files', disk: 'sp.disk', network: 'sp.network', firewall: 'sp.firewall', security: 'sp.security', users: 'sp.users', docker: 'Docker' };
   const label = (m: string): string => (m === 'desktop' ? 'RDP' : m === 'assistant_view' ? t('st.acc.modname.assistant_view') : LABEL[m]?.startsWith('sp.') ? t(LABEL[m]) : (LABEL[m] ?? m));
   const rootPicked = $derived(picked.filter((m) => ROOT_MODULES.includes(m)));
   // the right "Quick Support" is not a module of a server: it has its own row in the access editor and is only carried through here

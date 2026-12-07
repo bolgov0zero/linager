@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager iPhone: макет раздела «Виртуальные машины»</title>
+<!-- Mockup. Ubuntu Font Licence 1.0: ios/App/Fonts/UFL.txt. ios.html is made by docs/design/vm/build.py out of this file, model.js and the
+     colours of docs/design/ios/index.html. The sizes of the "v-" pieces are those of the SwiftUI application: Shell.swift (ScreenHeader),
+     ServerKit.swift (SegBar, BlockTitle, NoteBlock, SheetFact), ManageSupport.swift (ManageRecord), SwipeRow.swift (SwipeRow, ActionPanel),
+     AdminUI.swift (SheetFrame, ShortButton, ActionRow, AdminField), PopMenu.swift, SettingsScreen.swift (PillSwitch). -->
+<style>/*CSS*/
+body{min-height:100vh;margin:0;overflow:auto;padding:0}
+.mk{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;background:var(--pop);border-bottom:1px solid var(--line)}
+.mk .g{display:flex;gap:4px}
+.mk button{padding:6px 12px;border-radius:13px;background:var(--chip);color:var(--chip-fg);font-size:13.5px}
+.mk button.on{background:var(--accent-soft);color:var(--accent-t);font-weight:500}
+.mk a{color:var(--accent-t);font-size:13.5px}
+.mk .hint{font-size:12.5px;color:var(--mute)}
+.row3{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:28px;padding:18px 12px 40px}
+.pcol{width:390px;display:grid;gap:10px}
+.pcol>h3{margin:0;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--fg2);min-height:62px}
+.pcol>h3 b{font-weight:700;color:var(--fg)}
+
+.v-phone{position:relative;width:390px;height:844px;overflow:hidden;border-radius:48px;background:var(--bg);border:1px solid var(--line);user-select:none;font-size:15px;display:flex;flex-direction:column}
+.v-sb{flex:none;height:47px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 4px;font-size:13px;font-weight:500}
+/* ScreenHeader */
+.v-head{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px 4px 18px}
+.v-title{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}
+.v-title .nm2{display:flex;align-items:center;gap:10px;min-width:0}
+.v-title .nm2 i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.v-title .nm2 i.off{background:var(--off)}
+.v-title b{font-size:30px;font-weight:700;letter-spacing:-.6px;white-space:nowrap;line-height:1.15}
+.v-title small{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-ib{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--fg2)}
+.v-ib .pip{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--bg)}
+/* SegBar */
+.v-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--chip)}
+.v-seg button{flex:1;height:34px;border-radius:11px;font-size:13.5px;color:var(--chip-fg);white-space:nowrap}
+.v-seg button.on{background:var(--accent-soft);color:var(--accent-t);font-weight:500}
+.v-pinned{flex:none;padding:6px 16px 4px}
+.v-scroll{flex:1;min-height:0;overflow-y:auto;padding-bottom:110px;scrollbar-width:none}
+.v-scroll::-webkit-scrollbar{display:none}
+.v-scroll.picking{padding-bottom:130px}
+/* BlockTitle */
+.v-block{display:flex;align-items:baseline;gap:8px;padding:20px 20px 6px}
+.v-block .cap2{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+.v-block .at{margin-left:auto;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.v-none{padding:8px 20px;font-size:14.5px;color:var(--mute)}
+/* SwipeRow and ManageRecord */
+.v-sw{position:relative;margin:0 8px 4px;border-radius:14px;overflow:hidden}
+.v-sw .under2{position:absolute;inset:0;border-radius:14px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:flex-end;padding-right:18px;opacity:0}
+.v-sw.dragging .under2{opacity:1}
+.v-fg{position:relative;border-radius:14px;touch-action:pan-y;transition:background .2s}
+.v-sw.dragging .v-fg,.v-sw.sel .v-fg{background:var(--sel)}
+.v-rec{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;cursor:pointer}
+.v-rec>i.dot2{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.v-rec>i.dot2.warn{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 20%,transparent)}
+.v-rec>i.dot2.off{background:var(--off);box-shadow:none}
+.v-lines{flex:1;min-width:0;display:grid;gap:1px}
+.v-lines>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-lines b{font-size:16px;font-weight:500}
+.v-lines span{font-size:12.5px;color:var(--mute)}
+.v-lines small{font-size:12px;color:var(--mute);opacity:.85;font-variant-numeric:tabular-nums}
+.v-sign{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--chip);color:var(--fg2)}
+/* the snapshot tree, joined as on the computer: a card for every snapshot, a line from a snapshot to those made after it.
+   The sign stands at the top of the card, so that the lines meet it whatever the height of the card is. */
+.v-tree{padding:2px 12px 0}
+.v-tree .v-sw{margin:0 0 6px}
+.v-tree .v-fg{background:color-mix(in srgb,var(--fg) 4%,transparent);box-shadow:inset 0 0 0 1px var(--line)}
+.v-tree .v-sw.dragging .v-fg,.v-tree .v-sw.sel .v-fg{background:var(--sel);box-shadow:none}
+.v-tree .v-rec{align-items:flex-start;gap:10px;padding:8px 12px 8px 8px}
+.v-tree .v-sign{width:30px;height:30px;border-radius:10px}
+.v-tree .v-now .v-fg{background:var(--accent-soft);box-shadow:none;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent)}
+.v-tree .v-now .v-rec{padding:7px 11px 7px 7px}
+.v-tree .v-now .v-sign{background:var(--accent-soft);color:var(--accent-t)}
+.v-tree .v-now .v-lines b{color:var(--accent-t)}
+.v-li{position:relative}
+.v-kids{margin-left:34px}
+.v-kids>.v-li::before,.v-kids>.v-li::after{content:"";position:absolute;pointer-events:none;border-color:color-mix(in srgb,var(--fg) 24%,transparent)}
+.v-kids>.v-li::before{left:-11px;top:-6px;bottom:0;border-left:1.5px solid color-mix(in srgb,var(--fg) 24%,transparent)}
+.v-kids>.v-li:last-child::before{bottom:auto;height:29px}
+.v-kids>.v-li::after{left:-11px;top:23px;width:11px;border-top:1.5px solid color-mix(in srgb,var(--fg) 24%,transparent)}
+/* TextBadge; the two kinds of a machine differ in colour only */
+.v-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.v-badge.kind{--k:#0e9aa7;width:38px;padding:0;background:color-mix(in srgb,var(--k) 15%,transparent);color:color-mix(in srgb,var(--k) 60%,var(--fg))}
+.v-badge.kind.lxc{background:var(--accent-soft);color:var(--accent-t)}
+.v-spin{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 30%,transparent);border-top-color:var(--accent);animation:vs 1s linear infinite}
+@keyframes vs{to{transform:rotate(1turn)}}
+/* NoteBlock */
+.v-note{display:flex;align-items:flex-start;gap:10px;margin:6px 20px;padding:12px;border-radius:16px;font-size:13.5px;line-height:1.4;background:var(--accent-soft);color:var(--accent-t)}
+.v-note.warn{background:var(--warn-s);color:var(--warn-t)}
+.v-note>span:not(.v-spin){flex:1}
+/* ActionPanel */
+.v-panel{position:absolute;left:50%;transform:translateX(-50%);bottom:52px;z-index:6;display:flex;gap:2px;padding:6px;border-radius:999px;background:var(--pop);border:1px solid var(--line);box-shadow:0 10px 36px var(--shadow)}
+.v-panel button{min-width:44px;height:44px;padding:0 11px;border-radius:22px;display:grid;place-items:center;color:var(--accent-t)}
+.v-panel button.bad{color:var(--crit-t)}
+.v-panel button.more{color:var(--fg);padding:0}
+.v-panel button:disabled{opacity:.4}
+/* SheetFrame */
+.v-dim{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.4)}
+.v-sheet{position:absolute;left:0;right:0;bottom:0;top:57px;z-index:9;display:flex;flex-direction:column;border-radius:38px 38px 0 0;background:var(--pop);box-shadow:0 -8px 40px var(--shadow)}
+.v-sheet.medium{top:auto;max-height:72%}
+.v-sht{flex:none;display:flex;align-items:center;gap:12px;padding:20px 12px 4px 20px}
+.v-sht h2{flex:1;min-width:0;margin:0;font-size:21px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.v-sht .v-ib{margin:-8px 0}
+.v-sub{flex:none;padding:0 20px;font-size:13.5px;color:var(--mute)}
+.v-shtabs{flex:none;padding:10px 16px 2px}
+.v-shb{flex:1;min-height:0;overflow-y:auto;padding:8px 0;scrollbar-width:none}
+.v-shb::-webkit-scrollbar{display:none}
+.v-shf{flex:none;display:flex;gap:10px;padding:10px 16px 18px}
+.v-btn{flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:24px;background:var(--chip);color:var(--fg);font-size:15.5px;font-weight:500;white-space:nowrap}
+.v-btn.pri{background:var(--accent);color:var(--on-accent)}
+.v-btn.pri.dng{background:var(--bad);color:#fff}
+.v-btn:disabled{opacity:.45}
+/* the sheet of a machine: the load as tiles, the facts, and the actions as buttons at the bottom */
+.v-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:4px 16px 6px}
+.v-tile{display:grid;gap:1px;align-content:start;padding:10px 11px;border-radius:16px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.v-tile small{font-size:11.5px;color:var(--mute)}
+.v-tile b{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v-tile i{display:block;height:3px;margin-top:6px;border-radius:2px;background:color-mix(in srgb,var(--fg) 9%,transparent);overflow:hidden}
+.v-tile u{display:block;height:100%;border-radius:2px;background:var(--bar)}
+.v-tile u.warn{background:var(--warn)}.v-tile u.crit{background:var(--bad)}
+.v-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.v-grid .v-btn{height:46px}
+.v-grid .v-btn:only-child{grid-column:1/-1}
+.v-btn.bad{background:var(--crit-s);color:var(--crit-t)}
+.v-fact{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:9px 20px;font-size:14.5px}
+.v-fact>span:first-child{color:var(--mute);white-space:nowrap}
+.v-fact>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+/* AdminField, SwitchLine, InlineError */
+.v-field{display:grid;gap:5px;padding:0 20px 12px}
+.v-field>span{padding:0 2px;font-size:12px;color:var(--mute)}
+.v-field input{height:46px;width:100%;padding:0 14px;border-radius:15px;border:1px solid var(--line);background:var(--chip);color:var(--fg);font:400 15px var(--font);outline:0;box-sizing:border-box}
+.v-field input.mono{font-family:var(--mono)}
+.v-field input:focus{border-color:var(--accent);background:var(--pop)}
+.v-err{padding:0 22px 8px;font-size:13px;color:var(--crit-t)}
+.v-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:9px 20px;font-size:15.5px;text-align:left}
+.v-switch i{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--track)}
+.v-switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .2s}
+.v-switch.on i{background:var(--accent)}
+.v-switch.on i::after{transform:translateX(18px)}
+/* PopMenu: the questions and the "..." of the panel */
+.v-popdim{position:absolute;inset:0;z-index:12;background:rgba(0,0,0,.5)}
+.v-pop{position:absolute;z-index:13;left:45px;width:300px;top:50%;transform:translateY(-50%);padding:10px 8px;box-sizing:border-box;border-radius:30px;background:var(--pop);border:1px solid var(--line);box-shadow:0 14px 52px var(--shadow)}
+.v-pop.menu{left:auto;right:12px;width:258px;top:auto;bottom:124px;transform:none}
+.v-pop .q{padding:8px 14px 10px;display:grid;gap:6px}
+.v-pop .q b{font-size:18px;font-weight:700;line-height:1.25}
+.v-pop .q span{font-size:14px;color:var(--mute);line-height:1.4}
+.v-pr{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:0 14px;border-radius:16px;font-size:17px;text-align:left}
+.v-pr .ic{flex:none;color:var(--accent-t)}
+.v-pr.bad .ic,.v-pr.bad span{color:var(--crit-t)}
+.v-pr:active{background:var(--hover)}
+.v-toast{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;z-index:14;max-width:342px;padding:10px 16px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-empty{padding:80px 40px;text-align:center;color:var(--mute);font-size:14.5px;display:grid;gap:14px;justify-items:center}
+.v-home{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:134px;height:5px;border-radius:3px;background:var(--fg);opacity:.35;z-index:20}
+</style>
+</head>
+<body>
+<div class="mk" id="mk"></div>
+<div class="row3" id="row"></div>
+<script>
+/*ICONS*/
+/*MODEL*/
+const ic = (n, s = 22) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const G = { theme: 'dark', os: 'pve', data: 'ready' };
+const NOTE = [
+  '<b>А. Список.</b> Раздел «Виртуальные машины» из меню сервера. Фильтр закреплён, список прокручивается, обновление опросом и жестом «потянуть вниз».',
+  '<b>Б. Свайп влево по машине.</b> Запись выбирается, внизу панель значков; «…» открывает остальное. Нажатие мимо снимает выбор.',
+  '<b>В. Свойства.</b> Нагрузка плитками, сведения и действия кнопками внизу. У LXC «Сбросить» нет.',
+  '<b>Г. Снимки.</b> Свайп влево по снимку открывает «Откатить» и «Удалить».',
+  '<b>Д. Новый снимок.</b> Память сохраняется только у работающей ВМ Proxmox. Имя проверяется.',
+  '<b>Е. Откат.</b> Что потеряется, и два переключателя.',
+  '<b>Ж. Подтверждение.</b> Окно приложения: всё, что останавливает или перезапускает, сначала спрашивает.',
+];
+let DB, P;
+const list = () => DB[G.os];
+const find = (key) => list().find((v) => v.key === key);
+const mainKey = () => (G.os === 'hv' ? 'SQL01' : 'gitlab');
+function reset() {
+  if (DB) DB.pve.concat(DB.hv).forEach((v) => clearTimeout(v.timer));
+  DB = M.data();
+  const k = mainKey();
+  const busy = find(G.os === 'hv' ? 'RDS01' : 'db-prod');
+  busy.busy = { key: 'shutdown', text: 'завершается' };
+  P = [{}, { sel: k }, { open: k, tab: 'info' }, { open: k, tab: 'snaps', snap: 'after-upgrade' }, { open: k, tab: 'snaps', form: { type: 'new', name: 'before-update', desc: '', mem: false } },
+    { open: k, tab: 'snaps', form: { type: 'roll', snap: 'after-upgrade', first: true, start: true } }, { open: k, tab: 'info' }];
+  P[6].ask = askAction(6, k, 'reset');
+}
+
+function toast(i, text) {
+  const p = P[i];
+  clearTimeout(p.toastTimer);
+  p.toast = text;
+  p.toastTimer = setTimeout(() => { p.toast = ''; render(); }, 2600);
+  render();
+}
+function askAction(i, key, action) {
+  const v = find(key);
+  return { ...M.question(v, action), run: () => M.perform(v, action, render, (t) => toast(i, t)) };
+}
+/** Starting is done at once; what stops or restarts asks first. */
+function act(i, key, action) {
+  const v = find(key);
+  if (v.busy || G.data !== 'ready') return;
+  if (!M.needsAsk(action)) return M.perform(v, action, render, (t) => toast(i, t));
+  P[i].ask = askAction(i, key, action);
+  render();
+}
+
+const kind = (v) => `<span class="v-badge kind${v.kind === 'lxc' ? ' lxc' : ''}">${v.kind === 'lxc' ? 'LXC' : 'ВМ'}</span>`;
+const seg = (items, cur, attr) => `<div class="v-seg">${items.map(([v, t]) => `<button class="${v === cur ? 'on' : ''}" data-${attr}="${v}">${t}</button>`).join('')}</div>`;
+const swipe = (attr, key, sel, inner, swipes = true) => `<div class="v-sw${sel ? ' sel' : ''}" ${attr}="${key}"${swipes ? ' data-swipes="1"' : ''}><div class="under2">${ic('settings')}</div><div class="v-fg">${inner}</div></div>`;
+
+function record(p, v) {
+  const dot = { ok: '', warn: 'warn', off: 'off' }[M.stateTone(v)];
+  const sub = [v.id, v.busy ? v.busy.text : M.stateText(v), v.busy ? '' : v.up].filter(Boolean).join(' · ');
+  const third = v.state === 'run' ? `CPU ${v.cpu}% · память ${M.num(v.mem)} из ${M.gb(v.max)}` : `память ${M.gb(v.max)} · диск ${M.gb(v.disk)}`;
+  const inner = `<div class="v-rec">${v.busy ? '<span class="v-spin"></span>' : `<i class="dot2 ${dot}"></i>`}<div class="v-lines"><b>${v.name}</b><span>${sub}</span><small>${third}</small></div>${kind(v)}</div>`;
+  return swipe('data-vm', v.key, p.sel === v.key, inner, v.state !== 'tpl');
+}
+
+function body(i) {
+  const p = P[i];
+  if (i === 0 && G.data === 'loading') return '<div class="v-empty"><span class="v-spin" style="width:22px;height:22px"></span>Загрузка…</div>';
+  if (i === 0 && G.data === 'error') return `<div class="v-empty">${ic('wifi-off', 34)}Не удалось получить список машин: агент не ответил вовремя<button class="v-btn" style="flex:none;padding:0 22px" data-retry="1">Повторить</button></div>`;
+  const offline = i === 0 && G.data === 'offline' ? '<div class="v-note warn" style="margin-top:12px">' + ic('info', 18) + '<span>Сервер не в сети. Действия недоступны, показаны последние данные.</span></div>' : '';
+  const busy = list().filter((v) => v.busy).map((v) => `<div class="v-note" style="margin-top:12px"><span class="v-spin"></span><span><b style="font-weight:500">${v.name}</b>: ${v.busy.text}</span></div>`).join('');
+  const f = p.filter || 'all';
+  return offline + busy + M.NODES[G.os].map((n) => {
+    const head = (right) => `<div class="v-block"><span class="cap2">${n.name}</span><span class="at">${right}</span></div>`;
+    if (!n.up) return head('не в сети') + '<div class="v-none">Узел не отвечает, список его машин недоступен.</div>';
+    const items = list().filter((v) => v.node === n.name && (f === 'all' || v.kind === f));
+    if (!items.length) return '';
+    return head(`CPU ${n.cpu}% · память ${Math.round((n.mem / n.max) * 100)}%`) + items.map((v) => record(p, v)).join('');
+  }).join('');
+}
+
+const locked = (i, v) => (v.busy || (i === 0 && G.data === 'offline') ? 'disabled' : '');
+
+function vmPanel(i) {
+  const p = P[i];
+  const v = find(p.sel);
+  const off = locked(i, v);
+  // pause and save of Hyper-V go under "..."
+  const main = M.actions(G.os, v).filter((a) => !['pause', 'save'].includes(a.key));
+  return `<div class="v-panel">${main.map((a) => `<button class="${a.danger ? 'bad' : ''}" aria-label="${a.label}" title="${a.label}" data-act="${a.key}" ${off}>${ic(a.icon)}</button>`).join('')}<button class="more" aria-label="Ещё" data-more="1">${ic('ellipsis')}</button></div>`;
+}
+
+function moreMenu(p) {
+  const v = find(p.sel);
+  const row = (icon, title, attr) => `<button class="v-pr" ${attr}>${ic(icon)}<span>${title}</span></button>`;
+  const extra = M.actions(G.os, v).filter((a) => ['pause', 'save'].includes(a.key)).map((a) => row(a.icon, a.label, `data-act="${a.key}"`)).join('');
+  return `<div class="v-popdim" data-popclose="1"></div><div class="v-pop menu">${extra}${row('camera', M.words(G.os).many, 'data-goto="snaps"')}${row('info', 'Свойства', 'data-goto="info"')}${row('copy', 'Копировать имя', 'data-copy="1"')}</div>`;
+}
+
+const fact = (k, v) => `<div class="v-fact"><span>${k}</span><span>${v}</span></div>`;
+const sheetFrame = (title, sub, tabs, body2, foot, cls = '', panel = '') => `<div class="v-dim" data-closesheet="1"></div><div class="v-sheet ${cls}" role="dialog" aria-label="${esc(title)}">
+  <div class="v-sht"><h2>${title}</h2><button class="v-ib" data-closesheet="1" aria-label="Закрыть">${ic('x')}</button></div>${sub ? `<div class="v-sub">${sub}</div>` : ''}${tabs ? `<div class="v-shtabs">${tabs}</div>` : ''}
+  <div class="v-shb">${body2}</div>${foot ? `<div class="v-shf">${foot}</div>` : ''}${panel}</div>`;
+const sw = (title, on, attr) => `<button class="v-switch${on ? ' on' : ''}" role="switch" aria-checked="${on}" ${attr}><span>${title}</span><i></i></button>`;
+
+function branch(p, v, parent) {
+  const kids = v.snaps.filter((s) => s.parent === parent);
+  const here = parent !== null && v.current === parent;
+  if (!kids.length && !here) return '';
+  const items = kids.map((s) => {
+    const type = G.os === 'hv' ? ` · ${s.mem ? 'стандартная' : 'производственная'}` : s.mem ? ' · с памятью' : '';
+    const card = `<div class="v-rec"><span class="v-sign">${ic('camera', 17)}</span><div class="v-lines"><b>${s.name}</b><span>${s.when}${type}</span><small>${esc(s.desc)}</small></div></div>`;
+    return `<div class="v-li">${swipe('data-snap', s.name, p.snap === s.name, card)}${branch(p, v, s.name)}</div>`;
+  });
+  if (here) items.push(`<div class="v-li"><div class="v-sw v-now"><div class="v-fg"><div class="v-rec"><span class="v-sign">${ic('monitor', 17)}</span><div class="v-lines"><b>Сейчас</b><span>после «${v.current}»</span></div></div></div></div></div>`);
+  return parent === null ? items.join('') : `<div class="v-kids">${items.join('')}</div>`;
+}
+
+function sheet(i) {
+  const p = P[i];
+  if (!p.open) return '';
+  const v = find(p.open);
+  const w = M.words(G.os);
+  const off = locked(i, v);
+  const sub = [v.busy ? v.busy.text : M.stateText(v), v.busy ? '' : v.up].filter(Boolean).join(' · ');
+  // the snapshot of an open rollback may be gone (deleted elsewhere): the form closes
+  if (p.form?.type === 'roll' && !v.snaps.some((x) => x.name === p.form.snap)) p.form = null;
+  const f = p.form;
+  if (f && f.type === 'new') {
+    return sheetFrame(w.form, v.name, '', `<label class="v-field"><span>Имя</span><input class="mono" data-field="name" value="${esc(f.name)}" autocomplete="off" spellcheck="false"></label>${f.error ? `<div class="v-err">${f.error}</div>` : ''}<label class="v-field"><span>Описание</span><input data-field="desc" value="${esc(f.desc)}" placeholder="необязательно"></label>
+      ${M.canKeepMemory(G.os, v) ? sw('Сохранить память', f.mem, 'data-sw="mem"') + '<div class="v-none" style="font-size:12.5px;padding-top:0">Дольше и занимает место на хранилище.</div>' : ''}${G.os === 'hv' ? '<div class="v-none" style="font-size:12.5px">Тип точки берётся из параметров машины на хосте.</div>' : ''}`,
+      '<button class="v-btn" data-closeform="1">Отмена</button><button class="v-btn pri" data-create="1">Создать</button>', 'medium');
+  }
+  if (f && f.type === 'roll') {
+    const s = v.snaps.find((x) => x.name === f.snap);
+    return sheetFrame('Откатить?', `${v.name} к «${s.name}»`, '', `<div class="v-note warn">${ic('triangle-alert', 18)}<span>${M.rollbackText(v, s)}</span></div>${sw(G.os === 'hv' ? 'Сначала создать точку' : 'Сначала сделать снимок', f.first, 'data-sw="first"')}${s.mem ? '' : sw('Запустить после отката', f.start, 'data-sw="start"')}`,
+      '<button class="v-btn" data-closeform="1">Отмена</button><button class="v-btn pri dng" data-doroll="1">Откатить</button>', 'medium');
+  }
+  const tpl = v.state === 'tpl';
+  const tab = tpl ? 'info' : p.tab || 'info';
+  const tabs = tpl ? '' : seg([['info', 'Обзор'], ['snaps', w.short + (v.snapOk ? ' · ' + v.snaps.length : '')]], tab, 'tab');
+  if (tab === 'info') {
+    const run = v.state === 'run';
+    const mp = run || v.state === 'pause' ? Math.round((v.mem / v.max) * 100) : 0;
+    const tile = (label, value, sub, pct) => `<div class="v-tile"><small>${label}</small><b>${value}</b><small>${sub}</small>${pct === null ? '' : `<i><u class="${M.level(pct)}" style="width:${pct}%"></u></i>`}</div>`;
+    const tiles = `<div class="v-tiles">${tile('Процессор', run ? v.cpu + '%' : '—', 'ядер: ' + v.cores, run ? v.cpu : 0)}${tile('Память', mp ? M.gb(v.mem) : '—', 'из ' + M.gb(v.max), mp)}${tile('Диски', M.gb(v.disk), G.os === 'hv' ? 'VHDX' : 'local-zfs', null)}</div>`;
+    const type = v.kind === 'lxc' ? 'Контейнер LXC' : G.os === 'hv' ? 'ВМ, поколение 2' : 'ВМ QEMU';
+    const facts = `${fact('Тип', type + (v.id ? ' · ' + v.id : ''))}${fact(G.os === 'hv' ? 'Хост' : 'Узел', v.node)}${fact('Адрес', v.ip || '—')}${fact('Система', v.os || '—')}${fact('Сеть', G.os === 'hv' ? 'внешний коммутатор' : 'vmbr0 · VLAN 10')}${fact('Автозапуск', 'включён')}${v.desc ? fact('Описание', esc(v.desc)) : ''}`;
+    const acts = M.actions(G.os, v);
+    const foot = acts.length ? `<div class="v-grid">${acts.map((a) => `<button class="v-btn${a.danger ? ' bad' : ''}" data-act="${a.key}" ${off}>${ic(a.icon, 18)}${({ shutdown: 'Завершить', save: 'Сохранить' })[a.key] || a.label}</button>`).join('')}</div>` : '';
+    return sheetFrame(v.name, sub, tabs, tiles + facts, foot);
+  }
+  let tree;
+  if (!v.snapOk) tree = `<div class="v-none">${M.noSnapText}</div>`;
+  else if (!v.snaps.length) tree = `<div class="v-none">${w.none}</div>`;
+  else tree = `<div class="v-tree">${branch(p, v, null)}</div>`;
+  // while a snapshot is picked the panel takes the place of the buttons of the sheet
+  const picked = p.snap && v.snaps.some((s) => s.name === p.snap);
+  const panel = picked ? `<div class="v-panel" style="bottom:30px"><button aria-label="Откатить" title="Откатить" data-roll="1" ${off}>${ic('corner-down-left')}</button><button class="bad" aria-label="Удалить" title="Удалить" data-del="1" ${off}>${ic('trash-2')}</button></div>` : '';
+  const foot = picked ? '<div style="height:48px"></div>' : `<button class="v-btn pri" data-new="1" ${v.snapOk ? off : 'disabled'}>${ic('plus', 18)}${w.add}</button>`;
+  return sheetFrame(v.name, sub, tabs, tree, foot, '', panel);
+}
+
+function question(a) {
+  return `<div class="v-popdim" data-no="1" style="z-index:15"></div><div class="v-pop" style="z-index:16" role="alertdialog" aria-label="${esc(a.title)}"><div class="q"><b>${esc(a.title)}</b><span>${esc(a.text)}</span></div>
+    <button class="v-pr${a.danger ? ' bad' : ''}" data-yes="1">${ic(a.danger ? 'triangle-alert' : 'check')}<span>${a.ok}</span></button><button class="v-pr" data-no="1">${ic('x')}<span>Отмена</span></button></div>`;
+}
+
+function phone(i) {
+  const p = P[i];
+  const hv = G.os === 'hv';
+  const off = i === 0 && G.data === 'offline';
+  const filter = hv ? '' : `<div class="v-pinned">${seg([['all', 'Все'], ['vm', 'ВМ'], ['lxc', 'LXC']], p.filter || 'all', 'filter')}</div>`;
+  return `<div class="pcol"><h3>${NOTE[i]}</h3><div class="v-phone" data-i="${i}"><div class="v-sb"><span>16:47</span><span>92%</span></div>
+    <div class="v-head"><div class="v-title"><span class="nm2"><i class="${off ? 'off' : ''}"></i><b>${hv ? 'WIN-HV01' : 'pve1'}</b></span><small>Виртуальные машины</small></div><button class="v-ib" aria-label="Меню">${ic('menu')}<i class="pip"></i></button></div>
+    ${filter}<div class="v-scroll${p.sel ? ' picking' : ''}">${body(i)}</div>${p.sel && !p.open ? vmPanel(i) : ''}${p.menu ? moreMenu(p) : ''}${sheet(i)}${p.ask ? question(p.ask) : ''}${p.toast ? `<div class="v-toast">${esc(p.toast)}</div>` : ''}<div class="v-home"></div></div></div>`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = G.theme;
+  const keep = [...document.querySelectorAll('.pcol')].map((e) => [e.querySelector('.v-scroll')?.scrollTop || 0, e.querySelector('.v-shb')?.scrollTop || 0]);
+  const focus = document.activeElement?.dataset?.field ? [document.activeElement.closest('.v-phone').dataset.i, document.activeElement.dataset.field, document.activeElement.selectionStart] : null;
+  const g = (key, items) => `<div class="g">${items.map(([v, t]) => `<button class="${G[key] === v ? 'on' : ''}" data-g="${key}:${v}">${t}</button>`).join('')}</div>`;
+  document.getElementById('mk').innerHTML = `<b>Макет</b>${g('os', [['pve', 'Proxmox'], ['hv', 'Hyper-V']])}${g('theme', [['light', 'Молоко'], ['dark', 'Графит']])}<span class="hint">Экран А:</span>${g('data', [['ready', 'Данные'], ['loading', 'Загрузка'], ['offline', 'Не в сети'], ['error', 'Ошибка']])}<button data-g="again:1">Сначала</button><a href="desktop.html">← Макет для компьютера</a><span class="hint">Экраны живые.</span>`;
+  document.getElementById('row').innerHTML = P.map((_, i) => phone(i)).join('');
+  document.querySelectorAll('.pcol').forEach((e, i) => {
+    const [a, b] = keep[i] || [0, 0];
+    e.querySelector('.v-scroll').scrollTop = a;
+    const s = e.querySelector('.v-shb');
+    if (s) s.scrollTop = b;
+  });
+  if (focus) { const el = document.querySelector(`.v-phone[data-i="${focus[0]}"] [data-field="${focus[1]}"]`); if (el) { el.focus(); el.setSelectionRange(focus[2], focus[2]); } }
+}
+
+// the swipe of the application: the record follows the finger (56 px, then it resists), springs back, and after 230 ms it is picked
+const REACH = 56;
+let drag = null;
+let suppress = false;
+const move = (row, x, anim) => { const f = row.querySelector('.v-fg'); f.style.transition = anim ? 'transform .3s cubic-bezier(.22,.9,.28,1),background .2s' : 'background .2s'; f.style.transform = x ? `translateX(${x}px)` : ''; };
+document.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.v-sw[data-swipes]');
+  if (!row || e.button > 0) return;
+  const p = P[+row.closest('.v-phone').dataset.i];
+  // while something is picked the records do not swipe
+  if (row.dataset.vm ? p.sel : p.snap) return;
+  drag = { row, x: e.clientX, y: e.clientY, id: e.pointerId, lock: false, t: performance.now(), dx: 0 };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.lock) {
+    if (Math.hypot(dx, dy) < 9) return;
+    if (!(Math.abs(dx) > Math.abs(dy) * 1.2 && dx < 0)) { drag = null; return; }
+    drag.lock = true;
+    drag.row.classList.add('dragging');
+  }
+  drag.dx = dx;
+  const x = Math.min(0, dx);
+  move(drag.row, x > -REACH ? x : -REACH + (x + REACH) * 0.25, false);
+});
+function end(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  if (!d.lock) return;
+  suppress = true;
+  setTimeout(() => (suppress = false), 60);
+  const fire = d.dx <= -REACH * 0.7 || (d.dx / Math.max(1, performance.now() - d.t) < -0.52);
+  move(d.row, 0, true);
+  const p = P[+d.row.closest('.v-phone').dataset.i];
+  setTimeout(() => {
+    if (!fire) return d.row.classList.remove('dragging');
+    if (d.row.dataset.snap) p.snap = d.row.dataset.snap; else p.sel = d.row.dataset.vm;
+    render();
+  }, 230);
+}
+window.addEventListener('pointerup', end);
+window.addEventListener('pointercancel', end);
+
+document.addEventListener('click', (e) => {
+  if (suppress) return;
+  const t = e.target;
+  const g = t.closest('[data-g]');
+  if (g) {
+    const [k, v] = g.dataset.g.split(':');
+    if (k === 'again') { reset(); return render(); }
+    G[k] = v;
+    if (k === 'os') reset();
+    return render();
+  }
+  const ph = t.closest('.v-phone');
+  if (!ph) return;
+  const i = +ph.dataset.i;
+  const p = P[i];
+  const on = (sel) => { const el = t.closest(sel); return el && !el.disabled ? el : null; };
+  let el;
+  if (on('[data-yes]')) { const a = p.ask; p.ask = null; a.run(); return render(); }
+  if (on('[data-no]')) { p.ask = null; return render(); }
+  if (on('[data-popclose]')) { p.menu = false; return render(); }
+  if ((el = on('[data-goto]'))) { Object.assign(p, { open: p.sel, tab: el.dataset.goto, sel: '', menu: false, snap: '' }); return render(); }
+  if (on('[data-copy]')) { const name = p.sel; p.sel = ''; p.menu = false; return toast(i, `Скопировано: ${name}`); }
+  if (on('[data-more]')) { p.menu = true; return render(); }
+  if ((el = on('[data-act]'))) {
+    const key = p.sel || p.open;
+    p.sel = ''; p.menu = false;
+    // from the sheet: it closes and the question comes, as the sheet of a container does
+    const action = el.dataset.act;
+    p.open = '';
+    act(i, key, action);
+    return render();
+  }
+  if ((el = on('[data-filter]'))) { p.filter = el.dataset.filter; p.sel = ''; return render(); }
+  if ((el = on('[data-tab]'))) { p.tab = el.dataset.tab; p.snap = ''; return render(); }
+  if (on('[data-closeform]')) { p.form = null; return render(); }
+  if (on('[data-closesheet]')) { if (p.form) p.form = null; else { p.open = ''; p.snap = ''; } return render(); }
+  if (on('[data-new]')) { p.form = { type: 'new', name: '', desc: '', mem: false }; return render(); }
+  if ((el = on('[data-sw]'))) { p.form[el.dataset.sw] = !p.form[el.dataset.sw]; return render(); }
+  if (on('[data-roll]')) { p.form = { type: 'roll', snap: p.snap, first: true, start: find(p.open).state === 'run' }; p.snap = ''; return render(); }
+  if (on('[data-del]')) {
+    const v = find(p.open), name = p.snap;
+    p.snap = '';
+    p.ask = { title: `${M.words(G.os).del} «${name}»?`, text: M.deleteText(G.os), ok: 'Удалить', danger: true, run: () => { M.removeSnap(v, name); toast(i, `Удалено: ${name}`); } };
+    return render();
+  }
+  if (on('[data-create]')) {
+    const v = find(p.open), f = p.form;
+    f.error = M.nameError(G.os, v, f.name);
+    if (f.error) return render();
+    M.addSnap(v, f.name, f.desc, f.mem);
+    p.form = null;
+    return toast(i, `${M.words(G.os).add}: ${f.name}`);
+  }
+  if (on('[data-doroll]')) {
+    const v = find(p.open), f = p.form;
+    M.rollback(v, f.snap, f);
+    p.form = null;
+    return toast(i, `Откат выполнен: ${v.name}`);
+  }
+  if (on('[data-retry]')) { G.data = 'ready'; return render(); }
+  // as in the application: while something is picked, a tap anywhere outside the panel only ends the pick
+  if ((p.sel || p.snap) && !t.closest('.v-panel')) {
+    if (t.closest('.v-field')) return;
+    p.sel = ''; p.snap = '';
+    return render();
+  }
+  const row = t.closest('.v-sw[data-vm]');
+  if (row) { p.open = row.dataset.vm; p.tab = 'info'; return render(); }
+});
+document.addEventListener('input', (e) => {
+  const f = e.target.dataset?.field;
+  if (f) P[+e.target.closest('.v-phone').dataset.i].form[f] = e.target.value;
+});
+{ const [os, th] = location.hash.slice(1).split('/'); if (os === 'hv') G.os = 'hv'; if (th) G.theme = th; }
+reset();
+render();
+</script>
+</body>
+</html>
