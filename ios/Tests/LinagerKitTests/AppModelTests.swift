@@ -93,6 +93,8 @@ actor FakeAPI: LinagerAPI {
     func deleteEntry(serverID: String, path: String) async throws { throw LinagerError.agentOffline }
     func renameEntry(serverID: String, path: String, name: String) async throws { throw LinagerError.agentOffline }
     func transferEntry(serverID: String, path: String, to dir: String, move: Bool, mode: TransferMode) async throws { throw LinagerError.agentOffline }
+    func compressEntries(serverID: String, dir: String, names: [String], name: String, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult { throw LinagerError.agentOffline }
+    func extractArchive(serverID: String, path: String, into: ExtractInto, mode: ExtractMode, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult { throw LinagerError.agentOffline }
     func stat(serverID: String, path: String) async throws -> FileStat { throw LinagerError.agentOffline }
     func setPermissions(serverID: String, path: String, mode: String, recursive: Bool) async throws { throw LinagerError.agentOffline }
     func setOwner(serverID: String, path: String, owner: String, group: String, recursive: Bool) async throws { throw LinagerError.agentOffline }

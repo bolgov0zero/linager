@@ -109,3 +109,25 @@ func listRoot(p string) (any, bool) {
 	}
 	return map[string]any{"path": "/", "entries": out}, true
 }
+
+// A file standing where a folder is expected: Go says ENOTDIR, Windows itself ERROR_DIRECTORY.
+func isNotDir(err error) bool {
+	return errors.Is(err, syscall.ENOTDIR) || errors.Is(err, windows.ERROR_DIRECTORY)
+}
+
+func isNoSpace(err error) bool {
+	return errors.Is(err, windows.ERROR_DISK_FULL) || errors.Is(err, windows.ERROR_HANDLE_DISK_FULL)
+}
+
+// freeSpace is what the caller may still write to the disk of a folder.
+func freeSpace(dir string) (uint64, bool) {
+	p, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return 0, false
+	}
+	var free uint64
+	if err := windows.GetDiskFreeSpaceEx(p, &free, nil, nil); err != nil {
+		return 0, false
+	}
+	return free, true
+}

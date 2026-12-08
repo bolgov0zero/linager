@@ -37,12 +37,15 @@ struct SheetHead: View {
 /// What the name is for.
 enum NameAsk: Identifiable {
     case file, folder, rename(FileEntry)
+    /// A new zip archive of these entries, with the name that is offered.
+    case zip([FileEntry], offered: String)
 
     var id: String {
         switch self {
         case .file: "file"
         case .folder: "folder"
         case .rename(let e): "rename:" + e.name
+        case .zip(let list, _): "zip:" + list.map(\.name).joined(separator: "/")
         }
     }
 }
@@ -60,11 +63,13 @@ struct NameSheet: View {
         case .file: L("srv.files.newFile")
         case .folder: L("srv.files.newFolder")
         case .rename(let e): L("srv.files.rename.title", e.name)
+        case .zip: L("srv.files.zip.compress")
         }
     }
 
     private var button: String {
         if case .rename = ask { return L("srv.files.rename") }
+        if case .zip = ask { return L("srv.files.zip.pack") }
         return L("srv.files.create")
     }
 
@@ -85,6 +90,7 @@ struct NameSheet: View {
         .presentationCornerRadius(30)
         .onAppear {
             if case .rename(let e) = ask { text = e.name }
+            if case .zip(_, let offered) = ask { text = offered }
             focused = true
         }
     }

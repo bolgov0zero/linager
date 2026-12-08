@@ -1,5 +1,9 @@
 package app.linager.android.core
 
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -358,6 +362,46 @@ class LinagerClient(
         withContext(Dispatchers.IO) {
             response.use { if (!it.isSuccessful) throw LinagerError.fromStatus(it.code, errorMessage(it.body.string())) }
         }
+    }
+
+    override suspend fun archive(serverId: String, action: String, body: String, progress: (Float) -> Unit): ArchiveResult {
+        // the answer comes line by line for as long as the work goes
+        val long = http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(600, TimeUnit.SECONDS).build()
+        val call = long.newCall(request("POST", "api/servers/${part(serverId)}/files/$action", body))
+        return coroutineScope {
+            // dropping the request stops the work on the server, and frees the thread that waits for the next line
+            val watcher = launch { try { awaitCancellation() } finally { call.cancel() } }
+            try {
+                val response = execute(call)
+                withContext(Dispatchers.IO) {
+                    response.use {
+                        try {
+                            readArchive(it, progress)
+                        } catch (e: IOException) {
+                            ensureActive()
+                            throw failure(e)
+                        }
+                    }
+                }
+            } finally {
+                watcher.cancel()
+            }
+        }
+    }
+
+    private fun readArchive(response: Response, progress: (Float) -> Unit): ArchiveResult {
+        fun refused(message: String): LinagerError = Zip.errorKey(response.code, message)?.let { LinagerError.Archive(it) }
+            ?: LinagerError.fromStatus(if (message == "already exists") 409 else response.code, message)
+        if (!response.isSuccessful) throw refused(errorMessage(response.body.string()))
+        val source = response.body.source()
+        while (true) {
+            val text = source.readUtf8Line() ?: break
+            val line = runCatching { Wire.decodeFromString<ArchiveLine>(text) }.getOrNull() ?: throw LinagerError.BadResponse
+            line.error?.let { throw refused(it) }
+            if (line.ok) return ArchiveResult(line.name, line.skipped)
+            progress(line.fraction)
+        }
+        throw LinagerError.BadResponse
     }
 
     override suspend fun logout() {

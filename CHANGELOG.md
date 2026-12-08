@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.1
+
+- New (computer): **folders can be uploaded** by dragging them onto the files of a device; an upload can be cancelled.
+- New (computer, iPhone, Android): **zip archives in "Files"**: compress files and folders, extract "here" or into a folder named after the archive. The work is done on the device. **Update the server and the agents.**
+
 ## 1.17.0
 
 - New: **agent for macOS** (Apple silicon, macOS 14 or newer), installed by one command from a link, with a terminal, services, processes, logs, files, disks, web proxy and update with rollback, and **the Assistant for a Mac**; a window leads through the permissions of macOS.

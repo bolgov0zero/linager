@@ -1,5 +1,6 @@
 package app.linager.android.ui
 
+import kotlinx.coroutines.Job
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -28,6 +29,8 @@ class ServerUi(val state: ShellState, serverId: String, val scope: CoroutineScop
 
     /** What is going up or down: its words, and how far it has got (null: not known). */
     var transfer by mutableStateOf<Pair<String, Float?>?>(null)
+    /** The packing or unpacking in flight, to be stopped by the person. */
+    var archiving by mutableStateOf<Job?>(null)
 
     /** The server as it is now; the page closes when it goes from the dashboard. */
     val card get() = state.cards.firstOrNull { it.id == id } ?: ServerCard(id)
@@ -45,7 +48,7 @@ class ServerUi(val state: ShellState, serverId: String, val scope: CoroutineScop
     fun say(text: String) = state.say(text)
 
     /** An action of the person: it goes on when the page is left, what fails is said. */
-    fun run(failed: ((LinagerError) -> Unit)? = null, block: suspend () -> Unit) {
+    fun run(failed: ((LinagerError) -> Unit)? = null, block: suspend () -> Unit): Job =
         scope.launch {
             try {
                 block()
@@ -53,7 +56,6 @@ class ServerUi(val state: ShellState, serverId: String, val scope: CoroutineScop
                 if (failed != null) failed(e) else say(errorText(e))
             }
         }
-    }
 }
 
 /** What a page asks for again and again while it is on the screen. */

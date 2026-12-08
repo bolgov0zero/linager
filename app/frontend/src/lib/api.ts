@@ -1,6 +1,7 @@
 // The API of the Linager server, reached through the proxy of the application.
 // Paths are relative: the page lives under a random token path.
 import { subscribeLive } from './live';
+import { takeLines, type ArchiveLine } from './server/archive';
 
 export interface Session {
   csrf: string;
@@ -343,6 +344,8 @@ export interface Group {
 export interface AccessChange { user_id: number; login: string; role: string; lose: string[]; gain: string[]; lose_n: number; gain_n: number }
 export interface FolderDeletePlan { ok: boolean; dry_run: boolean; name: string; subfolders: number; servers: number; grants: string[]; impact: AccessChange[] }
 
+export type ExtractMode = 'fail' | 'replace' | 'skip' | 'keep';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -407,20 +410,54 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, 'network');
   }
   if (!res.ok) {
-    let code: string | undefined;
-    let body: unknown;
-    try {
-      const d = (await res.json()) as { error?: unknown } | null;
-      body = d;
-      if (d && typeof d.error === 'string') code = d.error;
-    } catch {
-      // no JSON body
-    }
-    if (authLost && !ownAuth(path) && (res.status === 401 || (res.status === 403 && code === 'device_denied'))) authLost(code ?? 'unauthorized');
-    throw new ApiError(res.status, code, body);
+    throw await failure(res, path);
   }
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+async function failure(res: Response, path: string): Promise<ApiError> {
+  let code: string | undefined;
+  let body: unknown;
+  try {
+    const d = (await res.json()) as { error?: unknown } | null;
+    body = d;
+    if (d && typeof d.error === 'string') code = d.error;
+  } catch {
+    // no JSON body
+  }
+  if (authLost && !ownAuth(path) && (res.status === 401 || (res.status === 403 && code === 'device_denied'))) authLost(code ?? 'unauthorized');
+  return new ApiError(res.status, code, body);
+}
+
+/** A long action whose answer comes line by line; `signal` stops it. Returns the last line. */
+async function stream(path: string, body: unknown, onLine: (l: ArchiveLine) => void, signal: AbortSignal): Promise<ArchiveLine> {
+  const lost = (): ApiError => new ApiError(0, signal.aborted ? 'cancelled' : 'network');
+  let res: Response;
+  try {
+    res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body), signal });
+  } catch {
+    throw lost();
+  }
+  if (!res.ok || !res.body) throw await failure(res, path);
+  const reader = res.body.getReader();
+  const text = new TextDecoder();
+  let rest = '';
+  let last: ArchiveLine | null = null;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const got = takeLines(rest + text.decode(value, { stream: true }));
+      rest = got.rest;
+      for (const l of got.lines) onLine((last = l));
+    }
+  } catch {
+    throw lost();
+  }
+  if (last?.error) throw new ApiError(res.status, last.error);
+  if (!last?.ok) throw lost();
+  return last;
 }
 
 export const api = {
@@ -979,7 +1016,11 @@ export const serverApi2 = {
     request<{ ok: boolean }>('POST', `api/servers/${enc(id)}/files/chown`, { path, owner, group, recursive, confirm: true }),
   fileDownloadUrl: (id: string, path: string) => `api/servers/${enc(id)}/files/download?path=${enc(path)}`,
   fileZipUrl: (id: string, dir: string, names: string[]) => `api/servers/${enc(id)}/files/zip?dir=${enc(dir)}${names.map((n) => `&name=${enc(n)}`).join('')}`,
-  uploadFile: (id: string, path: string, file: File, onProgress?: (fraction: number) => void) =>
+  fileCompress: (id: string, dir: string, names: string[], name: string, onLine: (l: ArchiveLine) => void, signal: AbortSignal) =>
+    stream(`api/servers/${enc(id)}/files/compress`, { dir, names, name }, onLine, signal),
+  fileExtract: (id: string, path: string, into: 'here' | 'folder', mode: ExtractMode, onLine: (l: ArchiveLine) => void, signal: AbortSignal) =>
+    stream(`api/servers/${enc(id)}/files/extract`, { path, into, mode, confirm: mode === 'replace' }, onLine, signal),
+  uploadFile: (id: string, path: string, file: File, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `api/servers/${enc(id)}/files/upload?path=${enc(path)}`);
@@ -996,6 +1037,8 @@ export const serverApi2 = {
         reject(new ApiError(xhr.status, code));
       };
       xhr.onerror = () => reject(new ApiError(0, 'network'));
+      xhr.onabort = () => reject(new ApiError(0, 'cancelled'));
+      signal?.addEventListener('abort', () => xhr.abort(), { once: true });
       xhr.send(file);
     }),
   hostUsers: (id: string) => request<HostUsersState>('GET', `api/servers/${enc(id)}/users`),

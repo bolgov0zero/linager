@@ -72,6 +72,13 @@ const (
 	ErrExists         = "already exists"
 	ErrNotFound       = "not found"
 	ErrNoPending      = "no such pending change"
+	// zip archives of the file manager
+	ErrNoSpace      = "not enough disk space"
+	ErrNotZip       = "not a zip archive"
+	ErrZipDamaged   = "archive is damaged"
+	ErrZipEncrypted = "archive is encrypted"
+	ErrZipMethod    = "unsupported compression method"
+	ErrZipUnsafe    = "unsafe path in the archive"
 )
 
 // ChangeWindow is how long a network or firewall change waits for confirmation before the agent rolls it back.

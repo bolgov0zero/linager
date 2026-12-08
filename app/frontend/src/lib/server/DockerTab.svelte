@@ -232,7 +232,7 @@
   /** Start, stop, restart and "ignore" leave the dialog open (the state changes in it); the rest open something of their own. */
   function pick(a: CtxItem): void {
     if (!['start', 'stop', 'restart', 'ignore'].includes(a.key)) openId = '';
-    a.onselect();
+    a.onselect?.();
   }
   const checkedText = (at: number | undefined): string => (at ? t('docker.check.at', { time: new Date(at * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }) : t('docker.check.never'));
   const dotTone = (st: string): string => ({ good: '', warn: 'warn', crit: 'crit', muted: 'off' })[stateTone(st)];

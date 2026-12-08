@@ -478,6 +478,77 @@ public enum TransferMode: String, Sendable {
     case fail, keep, overwrite
 }
 
+/// Where a zip is opened: in its own folder, or into a new folder named after it.
+public enum ExtractInto: String, Sendable {
+    case here, folder
+}
+
+/// What an extraction does with a name that is already there; `fail` writes nothing and says `exists`.
+public enum ExtractMode: String, Sendable {
+    case fail, replace, skip, keep
+}
+
+/// What packing or unpacking made.
+public struct ArchiveResult: Equatable, Sendable {
+    /// The archive or the folder; nil when the files went into the folder of the archive.
+    public var name: String?
+    public var skipped: Int
+
+    public init(name: String? = nil, skipped: Int = 0) {
+        self.name = name
+        self.skipped = skipped
+    }
+}
+
+/// One line of the answer of the server while it packs or unpacks.
+struct ArchiveLine: Decodable {
+    var done: Int64?
+    var total: Int64?
+    var ok: Bool?
+    var name: String?
+    var skipped: Int?
+    var error: String?
+
+    var fraction: Double {
+        guard let done, let total, total > 0 else { return 0 }
+        return min(1, Double(done) / Double(total))
+    }
+
+    static func read(_ line: String) throws -> ArchiveLine {
+        do { return try JSONDecoder().decode(ArchiveLine.self, from: Data(line.utf8)) } catch { throw LinagerError.badResponse }
+    }
+}
+
+/// The names around zip archives.
+public enum Zip {
+    public static func isArchive(_ name: String) -> Bool { name.count > 4 && name.lowercased().hasSuffix(".zip") }
+
+    /// The folder "extract to" makes: the archive without its extension.
+    public static func folder(of archive: String) -> String { isArchive(archive) ? String(archive.dropLast(4)) : archive }
+
+    public static func withExtension(_ name: String) -> String { name.lowercased().hasSuffix(".zip") ? name : name + ".zip" }
+
+    /// The name offered for a new archive: of the one entry, or of the folder; a taken one gets a number.
+    public static func offered(_ chosen: [(name: String, folder: Bool)], in folder: String, taken: [String]) -> String {
+        var stem = ""
+        if chosen.count == 1 {
+            let one = chosen[0]
+            stem = one.name
+            if !one.folder, let dot = one.name.lastIndex(of: "."), dot != one.name.startIndex { stem = String(one.name[..<dot]) }
+        } else {
+            stem = FilePath.parts(folder).last.map { $0.hasSuffix(":") ? String($0.dropLast()) : $0 } ?? ""
+        }
+        if stem.isEmpty { stem = "archive" }
+        var name = stem + ".zip"
+        var i = 2
+        while taken.contains(name) {
+            name = "\(stem) (\(i)).zip"
+            i += 1
+        }
+        return name
+    }
+}
+
 /// The permission bits of an entry as a person edits them: nine of read, write and execute, and the three special ones.
 public struct FileMode: Equatable, Sendable {
     public enum Who: Int, CaseIterable, Sendable { case owner = 2, group = 1, others = 0 }

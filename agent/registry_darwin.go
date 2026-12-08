@@ -51,6 +51,8 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 		r.cmds["files.copy"] = transfer(false)
 		r.cmds["files.move"] = transfer(true)
 		r.streams["files.zip"] = filesZip
+		r.streams["files.compress"] = filesCompress
+		r.streams["files.extract"] = filesExtract
 		r.streams["files.download"] = filesDownload
 		r.streams["files.upload"] = filesUpload
 	}

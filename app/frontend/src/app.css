@@ -504,6 +504,7 @@ input[type=checkbox]:disabled{opacity:.4}
 .ctx button{display:flex;align-items:center;justify-content:flex-start;gap:8px;height:26px;padding:0 9px 0 6px;border:0;background:none;color:var(--text);text-align:left;border-radius:5px;font-size:12.5px;width:100%}
 .ctx button:hover:not(:disabled){background:var(--hover)}
 .ctx button:disabled{opacity:.4}
+.ctx button.open{background:var(--hover)}.ctx .cmore{margin-left:auto;padding-left:10px;display:grid;place-items:center;color:var(--text3)}.ctx.ctx-sub{min-width:150px;z-index:301}
 .ctx button.danger{color:var(--crit-t)}.ctx button.danger:hover:not(:disabled){background:var(--crit-s)}
 .ctx .ci{width:16px;display:grid;place-items:center;color:var(--text3);flex:none}.ctx button.danger .ci{color:var(--crit-t)}
 .dlg.props{width:min(500px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}

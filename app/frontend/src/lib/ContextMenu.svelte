@@ -16,7 +16,9 @@
     sub?: string;
     /** A small badge at the end of the row. */
     badge?: { text: string; tone: 'info' | 'mute' | 'warn' };
-    onselect: () => void;
+    /** A submenu: the row opens it (by the pointer or a click) and does nothing of its own. */
+    children?: CtxItem[];
+    onselect?: () => void;
   }
 </script>
 
@@ -31,13 +33,39 @@
   // svelte-ignore state_referenced_locally
   pos = { left: x, top: y };
 
-  /** The pointer has left the menu (a few pixels of slack): it closes. */
+  // the open submenu: its row, and where it stands
+  let sub = $state<{ item: CtxItem; row: DOMRect } | null>(null);
+  let subEl = $state<HTMLDivElement | null>(null);
+  let subPos = $state({ left: 0, top: 0 });
+
+  const inside = (n: Node): boolean => !!el?.contains(n) || !!subEl?.contains(n);
+
+  /** The pointer has left the menu and its submenu (a few pixels of slack): they close. */
   function away(e: MouseEvent): void {
     if (!el) return;
-    const r = el.getBoundingClientRect();
     const m = 24;
-    if (e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m) onclose();
+    const near = (r: DOMRect): boolean => e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m;
+    if (!near(el.getBoundingClientRect()) && !(subEl && near(subEl.getBoundingClientRect()))) onclose();
   }
+
+  function enter(it: CtxItem, row: EventTarget | null): void {
+    sub = it.children && !it.disabled ? { item: it, row: (row as HTMLElement).getBoundingClientRect() } : null;
+  }
+
+  function choose(it: CtxItem, e: MouseEvent): void {
+    e.stopPropagation();
+    if (it.children) return enter(it, e.currentTarget);
+    onclose();
+    it.onselect?.();
+  }
+
+  // beside its row, on the other side when there is no room
+  $effect(() => {
+    if (!sub || !subEl) return;
+    const w = subEl.offsetWidth;
+    const right = sub.row.right + 2;
+    subPos = { left: right + w > innerWidth - 6 ? Math.max(4, sub.row.left - w - 2) : right, top: Math.max(4, Math.min(sub.row.top - 5, innerHeight - subEl.offsetHeight - 6)) };
+  });
 
   // keep it inside the window
   $effect(() => {
@@ -47,20 +75,28 @@
 </script>
 
 <svelte:window
-  onpointerdowncapture={(e) => !el?.contains(e.target as Node) && onclose()}
-  onclickcapture={(e) => !el?.contains(e.target as Node) && onclose()}
-  oncontextmenucapture={(e) => !el?.contains(e.target as Node) && onclose()}
+  onpointerdowncapture={(e) => !inside(e.target as Node) && onclose()}
+  onclickcapture={(e) => !inside(e.target as Node) && onclose()}
+  oncontextmenucapture={(e) => !inside(e.target as Node) && onclose()}
   onkeydown={(e) => e.key === 'Escape' && onclose()}
   onmousemove={away}
   onblur={onclose}
   onresize={onclose}
 />
 
+{#snippet row(it: CtxItem, top: boolean)}
+  {#if it.separated}<hr />{/if}
+  <button type="button" role={it.selected === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.selected} aria-haspopup={it.children ? 'menu' : undefined} aria-expanded={it.children ? sub?.item.key === it.key : undefined}
+    class:danger={it.danger} class:on={it.selected} class:rich={!!it.sub} class:open={!!it.children && sub?.item.key === it.key} disabled={it.disabled} onmouseenter={(e) => top && enter(it, e.currentTarget)} onclick={(e) => choose(it, e)}>
+    <span class="ci">{#if it.icon}<Icon name={it.icon} size={14} />{/if}</span>{#if it.lead}<span class="clead">{it.lead}</span>{/if}<span class="lbl">{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</span>{#if it.hint}<span class="hint">{it.hint}</span>{/if}{#if it.badge}<span class="cbadge t-{it.badge.tone}">{it.badge.text}</span>{/if}{#if it.children}<span class="cmore"><Icon name="chevron-right" size={13} /></span>{/if}
+  </button>
+{/snippet}
+
 <div bind:this={el} class="pop ctx" role="menu" style="left:{pos.left}px;top:{pos.top}px">
-  {#each items as it (it.key)}
-    {#if it.separated}<hr />{/if}
-    <button type="button" role={it.selected === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.selected} class:danger={it.danger} class:on={it.selected} class:rich={!!it.sub} disabled={it.disabled} onclick={(e) => { e.stopPropagation(); onclose(); it.onselect(); }}>
-      <span class="ci">{#if it.icon}<Icon name={it.icon} size={14} />{/if}</span>{#if it.lead}<span class="clead">{it.lead}</span>{/if}<span class="lbl">{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</span>{#if it.hint}<span class="hint">{it.hint}</span>{/if}{#if it.badge}<span class="cbadge t-{it.badge.tone}">{it.badge.text}</span>{/if}
-    </button>
-  {/each}
+  {#each items as it (it.key)}{@render row(it, true)}{/each}
 </div>
+{#if sub}
+  <div bind:this={subEl} class="pop ctx ctx-sub" role="menu" style="left:{subPos.left}px;top:{subPos.top}px">
+    {#each sub.item.children ?? [] as it (it.key)}{@render row(it, false)}{/each}
+  </div>
+{/if}

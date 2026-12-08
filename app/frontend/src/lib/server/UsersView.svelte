@@ -123,7 +123,7 @@
         <!-- "props" changes the account: it stands beside the groups; ending sessions is offered while there are any -->
         {#each actions(r.name).filter((a) => a.key !== 'props' && !(a.key === 'kill' && a.disabled)) as a (a.key)}
           {#if a.danger}<span class="grow"></span>{/if}
-          <button class="btn" class:danger={a.danger} type="button" disabled={a.disabled} onclick={() => pick(a.onselect)}>{#if a.icon}<Icon name={a.icon} size={14} />{/if}{a.label}</button>
+          <button class="btn" class:danger={a.danger} type="button" disabled={a.disabled} onclick={() => pick(a.onselect!)}>{#if a.icon}<Icon name={a.icon} size={14} />{/if}{a.label}</button>
         {/each}
       </div>
     {/snippet}

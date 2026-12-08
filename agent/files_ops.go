@@ -35,6 +35,8 @@ func exists(path string) bool {
 	return err == nil
 }
 
+func numbered(stem string, i int, ext string) string { return fmt.Sprintf("%s (%d)%s", stem, i, ext) }
+
 // uniqueName returns "name (2).ext", "name (3).ext", ... that does not exist in dir.
 func uniqueName(dir, name string, isDir bool) string {
 	ext := ""
@@ -44,7 +46,7 @@ func uniqueName(dir, name string, isDir bool) string {
 		stem = strings.TrimSuffix(name, ext)
 	}
 	for i := 2; i < 10000; i++ {
-		cand := fmt.Sprintf("%s (%d)%s", stem, i, ext)
+		cand := numbered(stem, i, ext)
 		if !exists(filepath.Join(dir, cand)) {
 			return cand
 		}
@@ -286,57 +288,13 @@ func filesZip(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 		}
 	}
 	zw := zip.NewWriter(chunkWriter{out: sio.Out})
-	for _, name := range p.Names {
-		root := filepath.Join(dir, name)
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, werr error) error {
-			if werr != nil {
-				return werr
-			}
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(dir, path)
-			if err != nil {
-				return err
-			}
-			info, err := d.Info()
-			if err != nil {
-				return err
-			}
-			switch {
-			case d.IsDir():
-				h, err := zip.FileInfoHeader(info)
-				if err != nil {
-					return err
-				}
-				h.Name = filepath.ToSlash(rel) + "/"
-				h.Method = zip.Store
-				_, err = zw.CreateHeader(h)
-				return err
-			case info.Mode().IsRegular():
-				h, err := zip.FileInfoHeader(info)
-				if err != nil {
-					return err
-				}
-				h.Name = filepath.ToSlash(rel)
-				h.Method = zip.Deflate
-				w, err := zw.CreateHeader(h)
-				if err != nil {
-					return err
-				}
-				f, err := os.Open(path) //nolint:gosec // a path chosen in the file manager
-				if err != nil {
-					return err
-				}
-				defer func() { _ = f.Close() }()
-				_, err = io.Copy(w, f)
-				return err
-			}
-			return nil
+	if _, err := walkNames(ctx, dir, p.Names, func(full, rel string, info fs.FileInfo) error {
+		return addToZip(zw, full, rel, info, func(w io.Writer, r io.Reader) error {
+			_, err := io.Copy(w, r)
+			return err
 		})
-		if err != nil {
-			return fsErr(err)
-		}
+	}); err != nil {
+		return fsErr(err)
 	}
 	return zw.Close()
 }

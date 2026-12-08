@@ -125,6 +125,8 @@ actor DemoAPI: LinagerAPI {
     func deleteEntry(serverID: String, path: String) async throws {}
     func renameEntry(serverID: String, path: String, name: String) async throws {}
     func transferEntry(serverID: String, path: String, to dir: String, move: Bool, mode: TransferMode) async throws {}
+    func compressEntries(serverID: String, dir: String, names: [String], name: String, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult { ArchiveResult(name: name) }
+    func extractArchive(serverID: String, path: String, into: ExtractInto, mode: ExtractMode, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult { ArchiveResult() }
     func stat(serverID: String, path: String) async throws -> FileStat {
         decode("{\"name\":\"nginx.conf\",\"path\":\"\(path)\",\"type\":\"file\",\"size\":4300,\"mode\":\"0644\",\"mode_str\":\"-rw-r--r--\",\"owner\":\"root\",\"group\":\"root\",\"mtime\":\(now),\"protected\":false}")
     }

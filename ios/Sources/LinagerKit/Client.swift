@@ -41,6 +41,8 @@ public protocol LinagerAPI: Sendable {
     func renameEntry(serverID: String, path: String, name: String) async throws
     /// Copies or moves an entry into a folder. `mode`: "fail" (an existing one stops it), "keep" (both stay, the new one gets another name), "overwrite" (confirmed).
     func transferEntry(serverID: String, path: String, to dir: String, move: Bool, mode: TransferMode) async throws
+    func compressEntries(serverID: String, dir: String, names: [String], name: String, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult
+    func extractArchive(serverID: String, path: String, into: ExtractInto, mode: ExtractMode, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult
     func stat(serverID: String, path: String) async throws -> FileStat
     func setPermissions(serverID: String, path: String, mode: String, recursive: Bool) async throws
     func setOwner(serverID: String, path: String, owner: String, group: String, recursive: Bool) async throws
@@ -426,6 +428,46 @@ public actor LinagerClient: LinagerAPI {
         struct Body: Encodable { let path: String; let dir: String; let mode: String; let confirm: Bool }
         let body = Body(path: path, dir: dir, mode: mode.rawValue, confirm: mode == .overwrite)
         _ = try await send("POST", "api/servers/\(try Self.escaped(serverID))/files/\(move ? "move" : "copy")", body: body) as Done
+    }
+
+    public func compressEntries(serverID: String, dir: String, names: [String], name: String, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult {
+        struct Body: Encodable { let dir: String; let names: [String]; let name: String }
+        return try await archive("api/servers/\(try Self.escaped(serverID))/files/compress", Body(dir: dir, names: names, name: name), progress)
+    }
+
+    public func extractArchive(serverID: String, path: String, into: ExtractInto, mode: ExtractMode, progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult {
+        struct Body: Encodable { let path: String; let into: String; let mode: String; let confirm: Bool }
+        let body = Body(path: path, into: into.rawValue, mode: mode.rawValue, confirm: mode == .replace)
+        return try await archive("api/servers/\(try Self.escaped(serverID))/files/extract", body, progress)
+    }
+
+    /// A long action whose answer comes line by line. Cancelling the task drops the request, which stops the work on the server.
+    private func archive(_ path: String, _ body: any Encodable, _ progress: @escaping @Sendable (Double) -> Void) async throws -> ArchiveResult {
+        let request = try makeRequest("POST", path, body: body, timeout: 600)
+        do {
+            let (bytes, response) = try await session.bytes(for: request, delegate: delegate)
+            guard let http = response as? HTTPURLResponse else { throw LinagerError.badResponse }
+            guard (200..<300).contains(http.statusCode) else {
+                var data = Data()
+                for try await byte in bytes {
+                    data.append(byte)
+                    if data.count >= 4096 { break }
+                }
+                throw LinagerError.fromStatus(http.statusCode, message: Self.errorMessage(data))
+            }
+            for try await text in bytes.lines {
+                let line = try ArchiveLine.read(text)
+                if let message = line.error { throw LinagerError.server(status: http.statusCode, message: message) }
+                if line.ok == true { return ArchiveResult(name: line.name, skipped: line.skipped ?? 0) }
+                progress(line.fraction)
+            }
+            throw LinagerError.badResponse
+        } catch let e as LinagerError {
+            throw e
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw LinagerError.from(error, delegate: delegate)
+        }
     }
 
     public func stat(serverID: String, path: String) async throws -> FileStat {

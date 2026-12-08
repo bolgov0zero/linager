@@ -320,7 +320,7 @@ class AppModel(
             is LinagerError.Unreachable, is LinagerError.Server, LinagerError.BadResponse, LinagerError.RateLimited, LinagerError.AccessDenied -> offline = true
             LinagerError.InvalidCredentials, LinagerError.TotpRequired, LinagerError.NotFound, LinagerError.NoPermission, LinagerError.AgentOffline,
             LinagerError.FileChanged, LinagerError.Exists, LinagerError.ConfirmRequired, LinagerError.TooLarge, LinagerError.NotText,
-            is LinagerError.Warnings -> {}
+            is LinagerError.Warnings, is LinagerError.Archive -> {}
         }
     }
 

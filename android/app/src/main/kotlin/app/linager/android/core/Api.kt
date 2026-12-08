@@ -107,6 +107,8 @@ interface LinagerApi {
     /** Sends `length` bytes to a path of a server; `progress` is told the part that has gone, 0..1. */
     suspend fun upload(serverId: String, path: String, length: Long, source: () -> java.io.InputStream, progress: (Float) -> Unit): Unit =
         throw LinagerError.NotFound
+    /** Packs ("compress") or unpacks ("extract") on the server; `progress` is told the part that is done, 0..1. Cancelling stops the work. */
+    suspend fun archive(serverId: String, action: String, body: String, progress: (Float) -> Unit): ArchiveResult = throw LinagerError.NotFound
     /** The Assistant of a computer: `session` is "console" or the number of a Windows session. */
     suspend fun openAssistant(serverId: String, session: String, resume: String, events: (AssistEvent) -> Unit): AssistConnection =
         throw LinagerError.AgentOffline

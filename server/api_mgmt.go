@@ -30,6 +30,11 @@ func callErr(w http.ResponseWriter, err error) {
 		jsonErr(w, http.StatusNotImplemented, protocol.ErrModuleDisabled)
 	case errors.As(err, &ae) && ae.Msg == protocol.ErrBusy:
 		jsonErr(w, http.StatusConflict, protocol.ErrBusy)
+	case errors.As(err, &ae) && ae.Msg == protocol.ErrNoSpace:
+		jsonErr(w, http.StatusInsufficientStorage, ae.Msg)
+	case errors.As(err, &ae) && (ae.Msg == protocol.ErrNotZip || ae.Msg == protocol.ErrZipDamaged || ae.Msg == protocol.ErrZipEncrypted ||
+		ae.Msg == protocol.ErrZipMethod || ae.Msg == protocol.ErrZipUnsafe):
+		jsonErr(w, http.StatusUnprocessableEntity, ae.Msg)
 	case errors.As(err, &ae) && ae.Msg == protocol.ErrTooLarge:
 		jsonErr(w, http.StatusRequestEntityTooLarge, ae.Msg)
 	case errors.As(err, &ae) && ae.Msg == protocol.ErrBinary:

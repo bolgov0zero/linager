@@ -65,6 +65,7 @@ fun errorText(e: LinagerError, codeStep: Boolean = false): String = when (e) {
     LinagerError.ConfirmRequired -> L("err.confirmRequired")
     LinagerError.TooLarge -> L("err.tooLarge")
     LinagerError.NotText -> L("err.notText")
+    is LinagerError.Archive -> L(e.key)
     is LinagerError.Warnings -> e.messages.joinToString("\n")
 }
 

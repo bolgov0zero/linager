@@ -31,6 +31,7 @@ struct FilesSection: View {
     @State private var choosingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var transfer = Transfer()
+    @State private var archiving = Archiving()
 
     struct ShareItem: Identifiable { let url: URL; var id: URL { url } }
     struct PathItem: Identifiable { let path: String; var id: String { path } }
@@ -41,6 +42,13 @@ struct FilesSection: View {
         var name: String?
         var fraction = 0.0
         var left = 0
+    }
+
+    /// The packing or unpacking in flight: one at a time, with a button that stops it.
+    @MainActor @Observable final class Archiving {
+        var text: String?
+        var fraction = 0.0
+        var task: Task<Void, Never>?
     }
 
     /// Places that are worth a jump.
@@ -96,6 +104,8 @@ struct FilesSection: View {
                 panel(entries)
             } else if let name = transfer.name {
                 status(L(transfer.left > 1 ? "srv.files.uploadingMore" : "srv.files.uploading", name, transfer.left), progress: transfer.fraction)
+            } else if let text = archiving.text {
+                status(text, progress: archiving.fraction) { archiving.task?.cancel() }
             } else if let busy {
                 status(L("srv.files.loading", busy), progress: nil)
             }
@@ -184,10 +194,11 @@ struct FilesSection: View {
         return parts.joined(separator: " · ")
     }
 
-    private func status(_ text: String, progress: Double?) -> some View {
+    private func status(_ text: String, progress: Double?, stop: (() -> Void)? = nil) -> some View {
         HStack(spacing: 10) {
             if let progress { ProgressView(value: progress).tint(Theme.accent).frame(width: 24) } else { ProgressView().tint(Theme.mute) }
             Text(text).font(.ub(14)).foregroundStyle(Theme.fg).lineLimit(1)
+            if let stop { IconButton(icon: "x", label: "common.cancel", action: stop) }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(Capsule(style: .continuous).fill(Theme.pop))
@@ -277,8 +288,23 @@ struct FilesSection: View {
             finish()
             toaster.show(L("srv.files.copied"))
         }
+        let compress = PanelAction(icon: "box", title: L("srv.files.zip.compress")) { ids in
+            let list = picked(ids).filter { $0.kind == .file || $0.kind == .dir }
+            guard !list.isEmpty, archiving.text == nil else { return }
+            finish()
+            let taken = (self.list?.arranged(sort: sort, showHidden: true, query: "") ?? []).map(\.name)
+            asking = .zip(list, offered: Zip.offered(list.map { ($0.name, $0.isFolder) }, in: folder, taken: taken))
+        }
+        // "Extract" is there only for one zip archive; it opens a menu of its own: here, or into a folder
+        var archive: [PanelAction] = [compress]
+        if selection.ids.count == 1, let one = picked(selection.ids).first, one.kind == .file, Zip.isArchive(one.name) {
+            archive.append(PanelAction(icon: "folder", title: L("srv.files.zip.extract"), single: true) { _ in
+                finish()
+                extractMenu(one)
+            })
+        }
         // icons only: the words took too much of the width (the names are read by VoiceOver)
-        return ActionPanel(main: [], icons: [rename, move, delete], more: [copyTo, perms, edit, share, path])
+        return ActionPanel(main: [], icons: [rename, move, delete], more: [copyTo] + archive + [perms, edit, share, path])
     }
 
     // MARK: actions
@@ -332,6 +358,8 @@ struct FilesSection: View {
         case .rename(let e):
             guard name != e.name else { return }
             await perform { try await model.renameEntry(serverID: sid, path: FilePath.child(folder, e.name), name: name) }
+        case .zip(let list, _):
+            compress(list, as: Zip.withExtension(name))
         }
     }
 
@@ -363,6 +391,89 @@ struct FilesSection: View {
         } catch {
             toaster.show(failText(error))
         }
+    }
+
+    // MARK: zip
+
+    private func extractMenu(_ e: FileEntry) {
+        // the menu of "more" closes first, then this one opens
+        Task {
+            pop.show(.bottomTrailing, width: 280, bottomInset: 90) {
+                PopRow(icon: "folder", title: L("srv.files.zip.here")) { extract(e, in: folder, into: .here, mode: .fail) }
+                PopRow(icon: "foldernew", title: L("srv.files.zip.to", Zip.folder(of: e.name))) { extract(e, in: folder, into: .folder, mode: .fail) }
+            }
+        }
+    }
+
+    private func compress(_ list: [FileEntry], as name: String) {
+        let sid = card.id
+        let dir = folder
+        runZip(L("srv.files.zip.packing", name)) { progress in
+            let result = try await model.compressEntries(serverID: sid, dir: dir, names: list.map(\.name), name: name, progress: progress)
+            return L("srv.files.zip.packed", result.name ?? name) + skippedText(result)
+        } taken: {
+            toaster.show(L("srv.files.zip.exists"))
+        }
+    }
+
+    private func extract(_ e: FileEntry, in dir: String, into: ExtractInto, mode: ExtractMode) {
+        let sid = card.id
+        let path = FilePath.child(dir, e.name)
+        runZip(L("srv.files.zip.unpacking", e.name)) { progress in
+            let result = try await model.extractArchive(serverID: sid, path: path, into: into, mode: mode, progress: progress)
+            let done = result.name.map { L("srv.files.zip.unpackedTo", $0) } ?? L("srv.files.zip.unpacked", e.name)
+            return done + skippedText(result)
+        } taken: {
+            // something of the archive is already in the folder: nothing was written yet
+            pop.show(.center, width: 300) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("srv.files.zip.clash.title").font(.ub(18, .bold)).foregroundStyle(Theme.fg)
+                    Text("srv.files.zip.clash.text").font(.ub(14)).foregroundStyle(Theme.mute)
+                }
+                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
+                PopRow(icon: "arrowr", title: L("srv.files.zip.clash.skip")) { extract(e, in: dir, into: into, mode: .skip) }
+                PopRow(icon: "copy", title: L("srv.files.clash.keep")) { extract(e, in: dir, into: into, mode: .keep) }
+                PopRow(icon: "alert", title: L("srv.files.clash.replace"), destructive: true) { extract(e, in: dir, into: into, mode: .replace) }
+                PopRow(icon: "x", title: L("common.cancel")) {}
+            }
+        }
+    }
+
+    private func skippedText(_ r: ArchiveResult) -> String { r.skipped > 0 ? " · " + L("srv.files.zip.skipped", r.skipped) : "" }
+
+    /// Runs one packing or unpacking with its progress; `work` answers what to say at the end.
+    private func runZip(_ text: String, _ work: @escaping (@escaping @Sendable (Double) -> Void) async throws -> String, taken: @escaping () -> Void) {
+        guard archiving.text == nil else { return }
+        let box = archiving
+        box.text = text
+        box.fraction = 0
+        box.task = Task {
+            var said: String?
+            var clash = false
+            do {
+                said = try await work { p in Task { @MainActor in box.fraction = p } }
+            } catch is CancellationError {
+                said = L("srv.files.zip.cancelled")
+            } catch LinagerError.exists {
+                clash = true
+            } catch {
+                said = zipFailText(error)
+            }
+            box.text = nil
+            box.task = nil
+            await load()
+            if clash { taken() }
+            if let said { toaster.show(said) }
+        }
+    }
+
+    private func zipFailText(_ error: Error) -> String {
+        guard case .server(let status, let message) = error as? LinagerError else { return failText(error) }
+        // an agent without these commands says "module disabled"; an older server has no such address at all
+        if status == 501 || status == 404 { return L("srv.files.zip.err.update") }
+        let keys = ["not enough disk space": "space", "not a zip archive": "notZip", "archive is damaged": "damaged", "archive is encrypted": "encrypted",
+                    "unsupported compression method": "method", "unsafe path in the archive": "unsafe"]
+        return keys[message].map { L("srv.files.zip.err." + $0) } ?? failText(error)
     }
 
     /// Sends files of the phone one after another into this folder. `scoped`: they come from the Files app and need access to be opened.

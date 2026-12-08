@@ -27,6 +27,7 @@ import app.linager.android.core.*
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,6 +40,7 @@ private sealed interface FileSheet {
     data object NewFile : FileSheet
     data object NewFolder : FileSheet
     data class Rename(val entry: FileEntry) : FileSheet
+    data class NewZip(val folder: String, val entries: List<FileEntry>, val offered: String) : FileSheet
     data class Permissions(val path: String) : FileSheet
     data class Pick(val folder: String, val entries: List<FileEntry>, val move: Boolean) : FileSheet
 }
@@ -270,6 +272,54 @@ fun FilesPage(ui: ServerUi) {
         }
     }
 
+    // packing and unpacking: one at a time, with the progress where the uploads show theirs; `taken` is asked when a name is there
+    fun zip(words: String, action: String, body: String, said: (ArchiveResult) -> String, taken: () -> Unit) {
+        if (ui.transfer != null) return
+        ui.transfer = words to 0f
+        ui.archiving = ui.run {
+            var clash = false
+            try {
+                val result = ui.model.page { it.archive(ui.id, action, body) { part -> ui.transfer = words to part } }
+                ui.say(said(result) + if (result.skipped > 0) " · " + L("srv.files.zip.skipped", result.skipped) else "")
+            } catch (e: LinagerError.Exists) {
+                clash = true
+            } catch (e: LinagerError) {
+                ui.say(errorText(e))
+            } catch (e: CancellationException) {
+                ui.say(L("srv.files.zip.cancelled"))
+                throw e
+            } finally {
+                ui.transfer = null
+                ui.archiving = null
+                reload()
+            }
+            if (clash) taken()
+        }
+    }
+
+    fun compress(from: String, entries: List<FileEntry>, name: String) = zip(
+        L("srv.files.zip.packing", name), "compress", json(CompressBody(from, entries.map { it.name }, name)),
+        { L("srv.files.zip.packed", it.name ?: name) }, { ui.say(L("srv.files.zip.exists")) },
+    )
+
+    fun extract(from: String, entry: FileEntry, into: String, mode: String) {
+        zip(
+            L("srv.files.zip.unpacking", entry.name), "extract", json(ExtractBody(FilePath.child(from, entry.name), into, mode, mode == "replace")),
+            { r -> r.name?.let { L("srv.files.zip.unpackedTo", it) } ?: L("srv.files.zip.unpacked", entry.name) },
+        ) {
+            // something of the archive is already in the folder: nothing was written yet
+            ui.popups.menu(
+                listOf(
+                    MenuItem("arrowr", L("srv.files.zip.clash.skip")) { extract(from, entry, into, "skip") },
+                    MenuItem("copy", L("srv.files.clash.keep")) { extract(from, entry, into, "keep") },
+                    MenuItem("alert", L("srv.files.clash.replace"), destructive = true) { extract(from, entry, into, "replace") },
+                    MenuItem("x", L("common.cancel")) {},
+                ),
+                PopAnchor.CENTER, L("srv.files.zip.clash.title"),
+            )
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -306,7 +356,8 @@ fun FilesPage(ui: ServerUi) {
             ) {
                 val part = moving.second
                 if (part != null) Txt("${(part * 100).toInt()}%", 13f, theme.accentT, weight = FontWeight.Medium, lines = 1) else Txt("…", 16f, theme.accentT, weight = FontWeight.Bold)
-                Txt(moving.first, 14f, theme.fg, lines = 1)
+                Txt(moving.first, 14f, theme.fg, Modifier.weight(1f, fill = false), lines = 1)
+                if (ui.archiving != null) IconButton("x") { ui.archiving?.cancel() }
             }
         }
 
@@ -322,6 +373,33 @@ fun FilesPage(ui: ServerUi) {
             ui.selection.end()
             run(found)
         }
+        // "Extract" is there only for one zip archive; it opens a menu of its own: here, or into a folder
+        val archive = picked(ui.selection.ids.toList()).singleOrNull()?.takeIf { it.type == "file" && Zip.isArchive(it.name) }
+        val zipActions = listOfNotNull(
+            PanelAction("box", L("srv.files.zip.compress")) { ids ->
+                many(ids) { found ->
+                    val packed = found.filter { it.type == "file" || it.type == "dir" }
+                    if (packed.isNotEmpty()) {
+                        val offered = Zip.offered(packed.map { it.name to it.isFolder }, folder, list?.entries.orEmpty().map { it.name })
+                        sheet = FileSheet.NewZip(folder, packed, offered)
+                    }
+                }
+            },
+            archive?.let {
+                PanelAction("folder", L("srv.files.zip.extract"), single = true) { ids ->
+                    one(ids) { entry ->
+                        val from = folder
+                        ui.popups.menu(
+                            listOf(
+                                MenuItem("folder", L("srv.files.zip.here")) { extract(from, entry, "here", "fail") },
+                                MenuItem("foldernew", L("srv.files.zip.to", Zip.folderOf(entry.name))) { extract(from, entry, "folder", "fail") },
+                            ),
+                            PopAnchor.CENTER, entry.name,
+                        )
+                    }
+                }
+            },
+        )
         ActionPanel(
             ui.selection, ui.popups,
             listOf(
@@ -349,6 +427,7 @@ fun FilesPage(ui: ServerUi) {
             ),
             listOf(
                 PanelAction("copy", L("srv.files.copyTo")) { ids -> many(ids) { sheet = FileSheet.Pick(folder, it, false) } },
+            ) + zipActions + listOf(
                 PanelAction("lock", L("srv.files.permissions"), single = true) { ids -> one(ids) { sheet = FileSheet.Permissions(FilePath.child(folder, it.name)) } },
                 PanelAction("pencil", L("srv.files.edit"), single = true) { ids -> one(ids) { if (it.isEditable) edit(FilePath.child(folder, it.name)) else ui.say(L("srv.edit.notText")) } },
                 PanelAction("share", L("srv.files.share"), single = true) { ids -> one(ids) { if (!it.isFolder) open(FilePath.child(folder, it.name), true) } },
@@ -398,6 +477,9 @@ fun FilesPage(ui: ServerUi) {
                     load.reload()
                 }
             }
+        }
+        is FileSheet.NewZip -> NameSheetOf(L("srv.files.zip.compress"), open.offered, L("srv.files.zip.pack"), close) { name ->
+            compress(open.folder, open.entries, Zip.withExtension(name))
         }
         is FileSheet.Permissions -> PermissionsSheet(ui, open.path, close) { reload() }
         is FileSheet.Pick -> FolderPickerSheet(

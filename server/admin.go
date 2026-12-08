@@ -256,6 +256,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/servers/{id}/files/copy", "srv:files", a.fileTransfer("copy"))
 	a.route(mux, "POST /api/servers/{id}/files/move", "srv:files", a.fileTransfer("move"))
 	a.route(mux, "GET /api/servers/{id}/files/zip", "srv:files", a.fileZip)
+	a.route(mux, "POST /api/servers/{id}/files/compress", "srv:files", a.fileCompress)
+	a.route(mux, "POST /api/servers/{id}/files/extract", "srv:files", a.fileExtract)
 	a.route(mux, "POST /api/servers/{id}/files/delete", "srv:files", a.simpleFileOp("delete", "files.delete", true))
 	a.route(mux, "GET /api/servers/{id}/files/download", "srv:files", a.fileDownload)
 	a.route(mux, "POST /api/files/relay", "mod:files", a.filesRelay)

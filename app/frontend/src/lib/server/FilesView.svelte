@@ -1,15 +1,18 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { ApiError, serverApi2, type FileConflictMode, type FileEntry } from '../api';
+  import { ApiError, serverApi2, type ExtractMode, type FileConflictMode, type FileEntry } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk, promptAsk } from '../dialogs.svelte';
   import FileProps from '../FileProps.svelte';
   import { clipboard, startDownload } from '../files-clip.svelte';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
+  import Modal from '../Modal.svelte';
   import { native } from '../native';
   import { fmtBytes } from '../status';
   import { DRAG_TYPE, type DragPayload } from '../files-drag';
+  import { archiveErrorKey, archiveName, folderOf, isZip, type ArchiveLine } from './archive';
+  import { plainFiles, readDrop, topFolders, type Dropped } from './upload-tree';
 
   let { id, title, nativeWindows, start = '/root', win = false, dual = null, side = 'main', lead, sub = '', onpath, ontransfer, ondropped, onchange }: {
     id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean;
@@ -46,7 +49,7 @@
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   let propsPath = $state('');
   let note = $state<{ text: string; bad: boolean } | null>(null);
-  let upload = $state<{ name: string; index: number; total: number; pct: number } | null>(null);
+  let upload = $state<{ name: string; index: number; total: number; pct: number; stop: AbortController } | null>(null);
   let picker = $state<HTMLInputElement | null>(null);
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
   let dragging = $state(false);
@@ -259,25 +262,53 @@
     return save(serverApi2.fileZipUrl(id, path, names), names.length === 1 ? `${names[0]}.zip` : 'files.zip');
   }
 
-  async function sendFiles(files: File[]): Promise<void> {
-    if (upload || files.length === 0) return;
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      upload = { name: f.name, index: i + 1, total: files.length, pct: 0 };
+  /** Uploads files, and folders with what is in them, into the folder that is shown now. */
+  async function send(d: Dropped): Promise<void> {
+    if (upload || (d.files.length === 0 && d.dirs.length === 0)) return;
+    const into = path; // the person may walk elsewhere while it goes
+    const tops = topFolders(d);
+    const taken = tops.filter((n) => entries.some((e) => e.name === n));
+    if (taken.length > 0) {
+      const blocked = taken.find((n) => entries.some((e) => e.name === n && e.type !== 'dir'));
+      if (blocked) return say(t('files.upload.notFolder', { name: blocked }), true);
+      if (!(await confirmAsk({ title: t('files.upload.mergeTitle'), text: t('files.upload.merge', { names: taken.join(', ') }), ok: t('files.upload.mergeOk'), danger: true }))) return;
+    }
+    const stop = new AbortController();
+    const total = d.files.length;
+    const failed: string[] = [];
+    let sent = 0;
+    upload = { name: tops[0] ?? d.files[0].path, index: 0, total, pct: 0, stop };
+    for (const dir of d.dirs) {
+      if (stop.signal.aborted) break;
       try {
-        await serverApi2.uploadFile(id, join(path, f.name), f, (p) => upload && (upload.pct = Math.round(p * 100)));
+        await serverApi2.fileMkdir(id, join(into, dir));
       } catch (e) {
-        say(t('files.upload.fail', { name: f.name, error: why(e) }), true);
+        if (!(e instanceof ApiError && e.status === 409)) failed.push(`${dir}: ${why(e)}`); // a folder that is there is merged with
+      }
+    }
+    for (let i = 0; i < total && !stop.signal.aborted; i++) {
+      const f = d.files[i];
+      upload = { name: f.path, index: i + 1, total, pct: 0, stop };
+      try {
+        await serverApi2.uploadFile(id, join(into, f.path), f.file, (p) => upload && (upload.pct = Math.round(p * 100)), stop.signal);
+        sent++;
+      } catch (e) {
+        if (!stop.signal.aborted) failed.push(`${f.path}: ${why(e)}`);
       }
     }
     upload = null;
+    if (stop.signal.aborted) say(t('files.upload.cancelled', { n: sent }));
+    else if (failed.length === 1) say(t('files.upload.failOne', { error: failed[0] }), true);
+    else if (failed.length > 1) say(t('files.upload.failMany', { n: failed.length, error: failed[0] }), true);
+    else if (tops.length > 0) say(t('files.upload.tree', { n: sent }));
     await go(path, true);
+    if (tops.length > 0) kids[path] = entries.filter((x) => x.type === 'dir').map((x) => x.name).sort();
     onchange?.();
   }
   function onPick(): void {
     const f = [...(picker?.files ?? [])];
     if (picker) picker.value = '';
-    void sendFiles(f);
+    void send(plainFiles(f));
   }
   function onDrop(e: DragEvent): void {
     e.preventDefault();
@@ -293,7 +324,7 @@
       }
       return;
     }
-    void sendFiles([...(e.dataTransfer?.files ?? [])]);
+    if (e.dataTransfer) void readDrop(e.dataTransfer).then(send, () => say(t('files.upload.tooMany'), true));
   }
   function dragStart(e: FileEntry, ev: DragEvent): void {
     if (!dual?.peerReady) {
@@ -309,6 +340,96 @@
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
   }
 
+  // ---- zip archives ----
+  let job = $state<{ text: string; pct: number; stop: AbortController } | null>(null);
+  let clash = $state<{ name: string; answer: (m: ExtractMode | null) => void } | null>(null);
+
+  const whyZip = (e: unknown): string => {
+    const key = e instanceof ApiError ? archiveErrorKey(e.status, e.code) : '';
+    return key ? t(key) : why(e);
+  };
+
+  /** Runs one packing or unpacking with its line of progress; null when the person stopped it. */
+  async function runZip(text: string, work: (on: (l: ArchiveLine) => void, signal: AbortSignal) => Promise<ArchiveLine>): Promise<ArchiveLine | null> {
+    const stop = new AbortController();
+    job = { text, pct: 0, stop };
+    try {
+      return await work((l) => job && (job.pct = l.total > 0 ? Math.min(100, Math.round((l.done / l.total) * 100)) : 0), stop.signal);
+    } catch (e) {
+      if (stop.signal.aborted) return null;
+      throw e;
+    } finally {
+      job = null;
+    }
+  }
+
+  async function zipDone(res: ArchiveLine | null, words: (r: ArchiveLine) => string): Promise<void> {
+    if (res) say(words(res) + (res.skipped ? ` · ${t('files.zip.skipped', { n: res.skipped })}` : ''));
+    else say(t('files.zip.cancelled'));
+    await go(path, true);
+    kids[path] = entries.filter((x) => x.type === 'dir').map((x) => x.name).sort();
+    onchange?.();
+  }
+
+  async function compress(list: FileEntry[]): Promise<void> {
+    const dir = path;
+    const taken = entries.map((e) => e.name);
+    const full = (v: string): string => (isZip(v) ? v : `${v}.zip`);
+    const typed = await promptAsk({
+      title: t('files.zip.title'), label: `${t('files.nameLabel')} · ${t('files.inDir', { path: dir })}`, ok: t('files.zip.submit'),
+      value: archiveName(list.map((e) => ({ name: e.name, dir: e.type === 'dir' })), dir, taken),
+      check: (v) => checkName(v) || (taken.includes(full(v)) ? t('files.zip.exists') : ''),
+    });
+    if (typed === null || job) return;
+    const name = full(typed);
+    try {
+      const res = await runZip(t('files.zip.packing', { name }), (on, signal) => serverApi2.fileCompress(id, dir, list.map((e) => e.name), name, on, signal));
+      await zipDone(res, (r) => t('files.zip.packed', { name: r.name ?? name }));
+    } catch (e) {
+      say(whyZip(e), true);
+    }
+  }
+
+  async function extract(e: FileEntry, into: 'here' | 'folder'): Promise<void> {
+    const archive = join(path, e.name);
+    let mode: ExtractMode = 'fail';
+    for (;;) {
+      if (job) return;
+      try {
+        const res = await runZip(t('files.zip.unpacking', { name: e.name }), (on, signal) => serverApi2.fileExtract(id, archive, into, mode, on, signal));
+        await zipDone(res, (r) => (r.name ? t('files.zip.unpackedTo', { name: r.name }) : t('files.zip.unpacked', { name: e.name })));
+        return;
+      } catch (er) {
+        if (mode !== 'fail' || !(er instanceof ApiError) || er.status !== 409) {
+          say(whyZip(er), true);
+          await go(path, true);
+          return;
+        }
+        // something of the archive is already in the folder: the person says what to do, nothing was written yet
+        const chosen = await new Promise<ExtractMode | null>((answer) => (clash = { name: e.name, answer }));
+        clash = null;
+        if (!chosen) return;
+        mode = chosen;
+      }
+    }
+  }
+
+  function zipItems(list: FileEntry[]): CtxItem[] {
+    const packed = list.filter((e) => e.type === 'dir' || e.type === 'file');
+    if (packed.length === 0) return [];
+    const one = list.length === 1 && list[0].type === 'file' && isZip(list[0].name) ? list[0] : null;
+    const out: CtxItem[] = [{ key: 'compress', label: t('files.menu.compress'), icon: 'box', separated: true, disabled: !!job, onselect: () => void compress(packed) }];
+    if (one) {
+      out.push({
+        key: 'extract', label: t('files.menu.extract'), icon: 'folder', disabled: !!job, children: [
+          { key: 'here', label: t('files.menu.extractHere'), onselect: () => void extract(one, 'here') },
+          { key: 'to', label: t('files.menu.extractTo', { name: folderOf(one.name) }), onselect: () => void extract(one, 'folder') },
+        ],
+      });
+    }
+    return out;
+  }
+
   // ---- the context menu ----
   function itemsFor(list: FileEntry[]): CtxItem[] {
     const one = list.length === 1 ? list[0] : null;
@@ -317,6 +438,7 @@
       if (one) items.push({ key: 'open', label: t('files.menu.open'), icon: one.type === 'dir' ? 'folder' : 'file-text', disabled: one.type !== 'dir' && one.type !== 'file', onselect: () => openEntry(one) });
       if (one && one.type !== 'dir') items.push({ key: 'dl', label: t('files.menu.download'), icon: 'download', disabled: one.type !== 'file', onselect: () => void download(one) });
       else items.push({ key: 'zip', label: t('files.menu.downloadZip'), icon: 'download', onselect: () => void downloadZip(list) });
+      items.push(...zipItems(list));
       if (dual?.peerReady) items.push({ key: 'transfer', label: t(side === 'main' ? 'files.menu.transfer' : 'files.menu.transferBack'), icon: 'arrow-left-right', separated: true, onselect: () => ontransfer?.(list.filter((e) => e.type === 'dir' || e.type === 'file').map((e) => e.name)) });
       items.push({ key: 'cut', label: t('files.menu.cut'), icon: 'scissors', separated: !dual?.peerReady, onselect: () => setClip('cut') });
       items.push({ key: 'copy', label: t('files.menu.copy'), icon: 'copy', onselect: () => setClip('copy') });
@@ -392,7 +514,8 @@
     <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
   </div>
   {#if split}<div class="fm-note pe-path">{@render way()}{#if sub}<span class="dim">{sub}</span>{/if}</div>{/if}
-  {#if upload}<div class="fm-note"><span>{t('files.uploading', { name: upload.name, index: upload.index, total: upload.total })}</span><span class="bar"><i style="width:{upload.pct}%"></i></span></div>
+  {#if job}<div class="fm-note"><span>{job.text}</span><span class="bar"><i style="width:{job.pct}%"></i></span><button class="btn xs" type="button" onclick={() => job?.stop.abort()}>{t('files.zip.cancel')}</button></div>{/if}
+  {#if upload}<div class="fm-note"><span>{t('files.uploading', { name: upload.name, index: upload.index, total: upload.total })}</span><span class="bar"><i style="width:{upload.pct}%"></i></span><button class="btn xs" type="button" onclick={() => upload?.stop.abort()}>{t('files.zip.cancel')}</button></div>
   {:else if note}<div class="fm-note" class:bad={note.bad}><span>{note.text}</span></div>{/if}
   <div class="fm-split">
     <div class="fm-tree"><div class="tree">{@render node('/', '/', 0)}</div></div>
@@ -417,5 +540,16 @@
     </div>
   </div>
 </div>
+{#if clash}
+  <Modal title={t('files.conflict.title')} onclose={() => clash?.answer(null)}>
+    <p>{t('files.zip.clash', { name: clash.name })}</p>
+    {#snippet foot()}
+      <button class="btn" type="button" onclick={() => clash?.answer('skip')}>{t('files.xfer.skip')}</button>
+      <button class="btn" type="button" onclick={() => clash?.answer('keep')}>{t('files.conflict.keep')}</button>
+      <span class="spacer"></span>
+      <button class="btn danger" type="button" onclick={() => clash?.answer('replace')}>{t('files.conflict.overwrite')}</button>
+    {/snippet}
+  </Modal>
+{/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
 {#if propsPath}<FileProps {id} path={propsPath} onclose={() => (propsPath = '')} ondone={() => void go(path, true).then(() => onchange?.())} />{/if}

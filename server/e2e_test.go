@@ -890,6 +890,45 @@ func TestEndToEnd(t *testing.T) {
 	if code := api.do("POST", "/api/servers/"+id+"/files/delete", map[string]any{"path": "/etc", "confirm": true}, nil); code == 200 {
 		t.Fatal("deleting /etc must be refused")
 	}
+	// --- zip archives: made and opened by the agent, the answer is a stream of lines ---
+	{
+		lines := func(path string, body map[string]any) (int, string) {
+			b, _ := json.Marshal(body)
+			req, _ := http.NewRequest("POST", api.base+"/api/servers/"+id+"/files/"+path, bytes.NewReader(b))
+			req.Header.Set("X-CSRF-Token", api.csrf)
+			resp, err := api.hc.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			got, _ := io.ReadAll(resp.Body)
+			return resp.StatusCode, string(got)
+		}
+		pack := map[string]any{"dir": fdir, "names": []string{"a.txt", "sub"}, "name": "pack.zip"}
+		if code, got := lines("compress", pack); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("compress: %d %s", code, got)
+		}
+		if code, got := lines("compress", pack); code != http.StatusConflict {
+			t.Fatalf("compress over an archive: %d %s", code, got)
+		}
+		open := map[string]any{"path": fdir + "/pack.zip", "into": "here"}
+		if code, got := lines("extract", open); code != http.StatusConflict {
+			t.Fatalf("extract over files must ask: %d %s", code, got)
+		}
+		open["mode"] = "replace"
+		if code, got := lines("extract", open); code != http.StatusConflict || !strings.Contains(got, "confirm") {
+			t.Fatalf("replace without confirmation: %d %s", code, got)
+		}
+		if code, got := lines("extract", map[string]any{"path": fdir + "/pack.zip", "into": "folder"}); code != 200 || !strings.Contains(got, `"name":"pack"`) {
+			t.Fatalf("extract into a folder: %d %s", code, got)
+		}
+		if _, err := os.Stat(fdir + "/pack/a.txt"); err != nil {
+			t.Fatalf("not extracted: %v", err)
+		}
+		if code, got := lines("extract", map[string]any{"path": fdir + "/a.txt", "into": "folder"}); code != http.StatusUnprocessableEntity {
+			t.Fatalf("not a zip: %d %s", code, got)
+		}
+	}
 	// --- network and firewall state are readable; apply needs a draft ---
 	if code := api.do("GET", "/api/servers/"+id+"/network", nil, nil); code != 200 {
 		t.Fatalf("network state: %d", code)

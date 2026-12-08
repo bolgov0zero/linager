@@ -15,7 +15,7 @@ test('the file manager has a second panel: the disk of this computer or another 
   const view = read('./FilesView.svelte');
   assert.match(view, /draggable=\{dual\?\.peerReady \? 'true' : undefined\}/, 'rows are dragged only when there is a place to drag to');
   assert.match(view, /if \(p\.side !== side\) ondropped\?\.\(p\)/);
-  assert.match(view, /\|\| e\.dataTransfer\?\.files|sendFiles\(\[\.\.\.\(e\.dataTransfer\?\.files \?\? \[\]\)\]\)/, 'files of the system still go up');
+  assert.match(view, /readDrop\(e\.dataTransfer\)\.then\(send/, 'files and folders of the system go up');
   const pane = read('./FilesPane2.svelte');
   assert.match(pane, /native\.fsList\(p\)/);
   assert.match(pane, /if \(p\.side === 'main'\) ondropped\(p\)/);
@@ -30,7 +30,7 @@ test('a server in the left panel has the view of the right one: the same buttons
   assert.match(view, /const split = \$derived\(!!lead \|\| !!dual\?\.on\)/, 'with two panels both are headed alike');
   assert.match(view, /\{#if split\}<div class="fm-note pe-path">\{@render way\(\)\}/);
   assert.match(view, /side === 'main' \? 'files\.menu\.transfer' : 'files\.menu\.transferBack'/, 'the menu names the panel the files go to');
-  assert.equal((view.match(/onchange\?\.\(\)/g) ?? []).length, 6, 'new, rename, delete, paste, upload, properties');
+  assert.equal((view.match(/onchange\?\.\(\)/g) ?? []).length, 7, 'new, rename, delete, paste, upload, properties, zip');
 });
 
 test('the path line of the disk of this computer', () => {

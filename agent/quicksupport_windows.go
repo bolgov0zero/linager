@@ -43,6 +43,8 @@ func QSPlatform() (map[string]CmdFunc, map[string]StreamFunc) {
 			return runAssistRelay(ctx, sio, "", launchOwnHelper, nil)
 		},
 		"files.zip":      filesZip,
+		"files.compress": filesCompress,
+		"files.extract":  filesExtract,
 		"files.download": filesDownload,
 		"files.upload":   filesUpload,
 	}

@@ -24,7 +24,7 @@ The sections are those of the iPhone and open from the side menu on the page of 
 - **Services and processes**: start, stop, restart, autostart; ending processes (TERM and KILL). Dangerous actions ask again.
 - **Journals** (Linux): the stream of journalctl, narrowed by unit, priority and the kernel.
 - **Updates**: checking and installing with apt, package by package; on Windows, Windows Update.
-- **Files**: folders, search, hidden files, an editor of texts up to 1 MB (syntax highlighting and a "Wrap lines" button, see below), creating, renaming, moving and copying, deleting, permissions and the owner, uploading from the phone (files, photos and video), opening, "Share" and "Save to the phone".
+- **Files**: folders, search, hidden files, an editor of texts up to 1 MB (syntax highlighting and a "Wrap lines" button, see below), creating, renaming, moving and copying, deleting, permissions and the owner, uploading from the phone (files, photos and video), opening, "Share" and "Save to the phone". Zip archives: in the action panel (the "more" menu) "Compress to zip" and, for a zip file, "Extract": "Here" or "To “name”" (see [app.md](app.md)).
 - **Disk**: file systems, the forecast of filling up, cleanup.
 - **Docker**: containers and images, updating images, logs, pulling and removing.
 - **Virtual machines** (a Proxmox or Hyper-V host) and **Server health** (Settings, administrators): as on the iPhone.

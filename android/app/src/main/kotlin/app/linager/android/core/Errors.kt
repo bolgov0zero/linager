@@ -33,6 +33,8 @@ sealed class LinagerError : Exception() {
     data object ConfirmRequired : LinagerError()
     data object TooLarge : LinagerError()
     data object NotText : LinagerError()
+    /** Why packing or unpacking failed, as the key of the words. */
+    data class Archive(val key: String) : LinagerError()
     /** Applying a draft is risky: the server names the risks and waits for the word of the person. */
     data class Warnings(val messages: List<String>) : LinagerError()
 
