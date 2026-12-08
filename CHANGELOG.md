@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Change (computer): in "Files" the messages and the progress of uploading and compressing float at the bottom of the panel, so the list no longer jumps.
+- Fix (computer): after a cancelled packing or extraction the list no longer shows what the device has already removed.
+
 ## 1.17.1
 
 - New (computer): **folders can be uploaded** by dragging them onto the files of a device; an upload can be cancelled.

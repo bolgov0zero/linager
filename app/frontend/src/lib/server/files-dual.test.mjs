@@ -59,3 +59,12 @@ test('the texts of the two panels are in both languages', () => {
     for (const k of ['files.dual.on', 'files.dual.off', 'files.peer.local', 'files.peer.same', 'files.menu.transfer', 'files.menu.transferBack', 'files.xfer.planning', 'files.xfer.running', 'files.xfer.waiting', 'files.xfer.done', 'files.xfer.doneSkipped', 'files.xfer.failed', 'files.xfer.cancelled', 'files.xfer.cancel', 'files.xfer.remove', 'files.xfer.conflict', 'files.xfer.new', 'files.xfer.old', 'files.xfer.skip', 'files.xfer.all']) assert.ok(j[k], `${l} ${k}`);
   }
 });
+
+test('messages and progress of the file manager float at the bottom of the panel and move nothing', () => {
+  const view = read('./FilesView.svelte');
+  const float = view.indexOf('<div class="fm-float">');
+  assert.ok(float > view.indexOf('<div class="fm-split">'), 'after the list, not above it');
+  assert.ok(view.indexOf('class="fm-toast"') > float && view.indexOf('class="fm-work"') > float);
+  assert.doesNotMatch(view, /<div class="fm-note"[ >]/, 'no line above the list');
+  assert.match(read('../../app.css'), /\.fm-float\{position:absolute;/);
+});

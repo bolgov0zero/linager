@@ -7,6 +7,7 @@
   import CustomSelect from '../CustomSelect.svelte';
   import Icon from '../Icon.svelte';
   import FilesView from './FilesView.svelte';
+  import { showToast } from '../toast';
   import { localCrumbs } from './path-crumbs';
   import { t } from '../i18n.svelte';
   import { native, type FsEntry } from '../native';
@@ -133,7 +134,7 @@
       await native.fsMkdir(join(path, name));
       await load(path);
     } catch {
-      error = t('files.err');
+      showToast(t('files.err'));
     }
   }
 

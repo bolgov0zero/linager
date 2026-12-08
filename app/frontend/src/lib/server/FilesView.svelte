@@ -40,6 +40,7 @@
   let entries = $state<FileEntry[]>([]);
   let error = $state('');
   let loading = $state(false);
+  let shown = false; // a folder is on the screen
   // the folder tree: the folders met so far, and which are open
   let kids = $state<Record<string, string[]>>({});
   let open = $state<Record<string, boolean>>({ '/': true });
@@ -80,6 +81,7 @@
       const e = await list(p);
       if (p !== path) keepSel = false;
       path = p;
+      shown = true;
       onpath?.(p);
       entries = e.slice().sort((a, b) => (a.type === 'dir' ? 0 : 1) - (b.type === 'dir' ? 0 : 1) || a.name.localeCompare(b.name));
       if (!keepSel) sel = {};
@@ -100,7 +102,8 @@
         }
       }
     } catch {
-      error = t('files.err');
+      if (shown) say(t('files.err'), true);
+      else error = t('files.err');
       return false;
     } finally {
       loading = false;
@@ -365,7 +368,10 @@
 
   async function zipDone(res: ArchiveLine | null, words: (r: ArchiveLine) => string): Promise<void> {
     if (res) say(words(res) + (res.skipped ? ` · ${t('files.zip.skipped', { n: res.skipped })}` : ''));
-    else say(t('files.zip.cancelled'));
+    else {
+      say(t('files.zip.cancelled'));
+      setTimeout(() => void go(path, true), 1500); // the device removes what was half made after it hears of the cancel
+    }
     await go(path, true);
     kids[path] = entries.filter((x) => x.type === 'dir').map((x) => x.name).sort();
     onchange?.();
@@ -501,7 +507,7 @@
   <div class="crumbs"><button type="button" onclick={() => go('/')}>/</button>{#each crumbs as c, i (i)}<i>/</i><button type="button" onclick={() => go('/' + crumbs.slice(0, i + 1).join('/'))}>{c}</button>{/each}</div>
 {/snippet}
 
-<div class="fmv" class:fm-win={win}>
+<div class="fmv" class:fm-win={win} class:working={!!job || !!upload}>
   <div class="fm-bar">
     {#if lead}{@render lead()}{:else if split}<span class="pe-name" {title}>{title}</span>{:else}{@render way()}{/if}
     <span class="grow"></span>
@@ -514,9 +520,6 @@
     <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
   </div>
   {#if split}<div class="fm-note pe-path">{@render way()}{#if sub}<span class="dim">{sub}</span>{/if}</div>{/if}
-  {#if job}<div class="fm-note"><span>{job.text}</span><span class="bar"><i style="width:{job.pct}%"></i></span><button class="btn xs" type="button" onclick={() => job?.stop.abort()}>{t('files.zip.cancel')}</button></div>{/if}
-  {#if upload}<div class="fm-note"><span>{t('files.uploading', { name: upload.name, index: upload.index, total: upload.total })}</span><span class="bar"><i style="width:{upload.pct}%"></i></span><button class="btn xs" type="button" onclick={() => upload?.stop.abort()}>{t('files.zip.cancel')}</button></div>
-  {:else if note}<div class="fm-note" class:bad={note.bad}><span>{note.text}</span></div>{/if}
   <div class="fm-split">
     <div class="fm-tree"><div class="tree">{@render node('/', '/', 0)}</div></div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
@@ -538,6 +541,21 @@
         </tbody>
       </table>
     </div>
+  </div>
+  <div class="fm-float">
+    {#if note}<div class="fm-toast" class:bad={note.bad} role={note.bad ? 'alert' : 'status'}>{note.text}</div>{/if}
+    {#if job}
+      <div class="fm-work" role="status">
+        <span class="fm-what" title={job.text}>{job.text}</span><span class="bar"><i style="width:{job.pct}%"></i></span>
+        <button class="btn xs" type="button" onclick={() => job?.stop.abort()}>{t('files.zip.cancel')}</button>
+      </div>
+    {/if}
+    {#if upload}
+      <div class="fm-work" role="status">
+        <span class="fm-what" title={upload.name}>{t('files.uploading', { name: upload.name, index: upload.index, total: upload.total })}</span><span class="bar"><i style="width:{upload.pct}%"></i></span>
+        <button class="btn xs" type="button" onclick={() => upload?.stop.abort()}>{t('files.zip.cancel')}</button>
+      </div>
+    {/if}
   </div>
 </div>
 {#if clash}
