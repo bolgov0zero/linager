@@ -95,7 +95,7 @@ class SupportService : Service(), Core.Listener {
         main.removeCallbacks(idle)
         endCapture()
         asking = false
-        ControlService.instance?.clear()
+        Mode.clear()
         core?.close()
         core = null
         wake?.let { if (it.isHeld) it.release() }
@@ -126,14 +126,14 @@ class SupportService : Service(), Core.Listener {
 
     override fun ask(name: String) {
         main.post {
-            val control = ControlService.instance
-            if (core == null || control == null) {
+            val windows = Mode.overlays(this)
+            if (core == null || windows == null) {
                 core?.answer(false)
                 return@post
             }
             asking = true
             remote.reset()
-            control.ask(name) { allow ->
+            windows.ask(name) { allow ->
                 if (!asking) return@ask
                 if (allow) {
                     // Android asks about the screen itself, and only an activity may let it
@@ -148,7 +148,7 @@ class SupportService : Service(), Core.Listener {
     override fun askEnd() {
         main.post {
             asking = false
-            ControlService.instance?.dismiss()
+            Mode.overlays(this)?.dismiss()
         }
     }
 
@@ -162,11 +162,11 @@ class SupportService : Service(), Core.Listener {
                 waitAgain() // before the notification is drawn again, which says until when
                 endCapture()
                 remote.reset()
-                ControlService.instance?.clear()
+                Mode.clear()
                 show(Phase.Ready)
             } else {
                 main.removeCallbacks(idle)
-                if (was != name) ControlService.instance?.panel(name) { core?.disconnect() }
+                if (was != name) Mode.overlays(this)?.panel(name) { core?.disconnect() }
                 show(Phase.Busy)
             }
         }
@@ -184,13 +184,13 @@ class SupportService : Service(), Core.Listener {
             // while the person is asked, the helper presses nothing: the answer is theirs
             if (asking || Support.helper.isEmpty()) return@post
             val scale = capture?.scale ?: return@post
-            remote.take(input, SystemClock.uptimeMillis())?.let { ControlService.instance?.act(it, scale) }
+            Mode.input(this, input, scale, remote, SystemClock.uptimeMillis())
         }
     }
 
     override fun clipboard(text: String) {
         main.post {
-            if (Support.helper.isEmpty()) return@post
+            if (Mode.VIEW || Support.helper.isEmpty()) return@post
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Linager", text))
         }
     }
@@ -203,7 +203,7 @@ class SupportService : Service(), Core.Listener {
 
     private fun answer(allow: Boolean) {
         asking = false
-        ControlService.instance?.dismiss()
+        Mode.overlays(this)?.dismiss()
         if (!allow) endCapture()
         core?.answer(allow)
     }

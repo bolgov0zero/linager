@@ -117,6 +117,8 @@ public func shortOs(_ os: String) -> String {
 
 public func isWindows(_ os: String) -> Bool { os.hasPrefix("Windows") }
 public func isMac(_ os: String) -> Bool { os.hasPrefix("macOS") }
+/// A phone of Quick Support.
+public func isAndroid(_ os: String) -> Bool { os.hasPrefix("Android") }
 
 /// The Assistant is offered for a Windows computer and for a Linux computer whose agent says it has a graphical console.
 public func assistantOffered(_ c: ServerCard) -> Bool { isWindows(c.os) || c.sample?.gui == true }

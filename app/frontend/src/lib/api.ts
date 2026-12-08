@@ -1087,6 +1087,7 @@ export const serverApi2 = {
 };
 
 /** A computer that runs a Quick Support program now; it is gone from the list when the program closes. */
+export type QSPlatform = 'windows' | 'android-view' | 'android';
 export interface QSComputer { id: string; name: string; user: string; os: string; version: string; address: string; /** The person switched the terminal and the files on before the start. */ files_terminal: boolean; since: number; label: string; tags: TagItem[]; /** The login of the operator whose Assistant is open, or empty. */ busy: string }
 /** An entry of the log of a file: one run of its program. */
 export interface QSLogEntry { host: string; user: string; address: string; started_at: string; seconds: number; live: boolean }
@@ -1104,7 +1105,7 @@ export const qsApi = {
   fileRevoke: (id: number) => request<{ ok: boolean; disconnected: number }>('POST', `api/quicksupport/files/${id}/revoke`, { confirm: true }),
   /** Takes a revoked file out of the list. */
   fileDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/quicksupport/files/${id}`, { confirm: true }),
-  fileDownloadPath: (id: number, android = false) => `api/quicksupport/files/${id}/download${android ? '?platform=android' : ''}`,
+  fileDownloadPath: (id: number, platform: QSPlatform = 'windows') => `api/quicksupport/files/${id}/download${platform === 'windows' ? '' : `?platform=${platform}`}`,
   fileLog: (id: number) => request<{ entries: QSLogEntry[] }>('GET', `api/quicksupport/files/${id}/log`),
   /** Asks the person at the computer for the terminal and the files; answers when the person has (or at once, if allowed already). */
   access: (computer: string) => request<{ allowed: boolean }>('POST', `api/servers/${enc(computer)}/qs/access`, {}),

@@ -41,7 +41,7 @@ export const SILENT_MS = 9_000;
 /** A monitor of the computer; the list has the primary one first. */
 export interface Monitor { x: number; y: number; w: number; h: number; primary: boolean }
 /** `monitors` may be missing or have one entry; `monitor` is the index of the picked one, -1 for all of them as one picture. */
-export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean }
+export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean }
 /** `desktop` is "default" normally, "winlogon" on the lock, sign-in or UAC screen, "screen-saver" with a screen saver. */
 export interface Stats { fps: number; kbps: number; q: number; desktop?: string }
 export interface Tile { x: number; y: number; w: number; h: number; jpeg: Uint8Array }

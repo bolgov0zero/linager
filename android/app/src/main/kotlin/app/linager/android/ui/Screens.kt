@@ -321,6 +321,7 @@ private fun QuickSupportRow(computer: QsComputer, wayIcon: Boolean) {
     ) {
         LevelDot(if (computer.busy.isEmpty()) Level.OK else Level.WARN)
         Txt(computer.name, 16f, theme.fg, weight = FontWeight.Medium, lines = 1)
+        if (isAndroid(computer.os)) SystemMark(windows = false, mac = false, android = true)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             computer.tags.take(3).forEach { TagMark(it) }
             if (computer.tags.size > 3) Txt("+${computer.tags.size - 3}", 11f, theme.mute, weight = FontWeight.Medium, lines = 1)

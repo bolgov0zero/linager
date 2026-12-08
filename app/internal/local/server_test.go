@@ -849,13 +849,14 @@ func TestOpenVaultIsSharedBetweenWindows(t *testing.T) {
 // What the application may save to the disk by a download: the files and the metrics of a server and a Quick Support program.
 func TestDownloadPaths(t *testing.T) {
 	for path, want := range map[string]bool{
-		"api/servers/abc-1/files/download?path=%2Fetc": true,
-		"api/quicksupport/files/12/download":           true,
-		"api/quicksupport/files/12/download/../x":      false,
-		"api/quicksupport/files/12/download?platform=android":   true,
-		"api/quicksupport/files/12/download?platform=android&x": false,
-		"api/quicksupport/files/12/revoke":             false,
-		"api/users":                                    false,
+		"api/servers/abc-1/files/download?path=%2Fetc":             true,
+		"api/quicksupport/files/12/download":                       true,
+		"api/quicksupport/files/12/download/../x":                  false,
+		"api/quicksupport/files/12/download?platform=android":      true,
+		"api/quicksupport/files/12/download?platform=android-view": true,
+		"api/quicksupport/files/12/download?platform=android&x":    false,
+		"api/quicksupport/files/12/revoke":                         false,
+		"api/users":                                                false,
 	} {
 		if got := downloadPath.MatchString(path); got != want {
 			t.Errorf("%s: %v, want %v", path, got, want)

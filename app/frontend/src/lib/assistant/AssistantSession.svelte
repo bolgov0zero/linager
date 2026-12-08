@@ -18,6 +18,8 @@
     monitor: number;
     /** "linux" or "mac": the keys of Windows (Ctrl+Alt+Del, the task manager, Win+R) are not offered there. */
     platform: string;
+    /** A click only marks a place on the screen: nothing is controlled. */
+    pointer?: boolean;
   }
 </script>
 
@@ -302,6 +304,7 @@
           monitors: cleanMonitors(hello.monitors),
           monitor: Number.isInteger(hello.monitor) ? (hello.monitor as number) : -1,
           platform: hello.platform ?? '',
+          pointer: hello.pointer === true,
         };
         if (hello.no_input && !toldNoInput) {
           toldNoInput = true;

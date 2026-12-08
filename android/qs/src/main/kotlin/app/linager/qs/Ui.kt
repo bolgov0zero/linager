@@ -2,12 +2,14 @@ package app.linager.qs
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -109,8 +111,13 @@ class Ui(val context: Context) {
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { gravity = Gravity.CENTER_HORIZONTAL }
     }
 
+    /** The logo with the rounded corners of icon.svg (3 of its 14): the picture itself is a square. */
     fun logo(size: Int = 28) = ImageView(context).apply {
         setImageResource(R.drawable.logo)
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, view.width * 3 / 14f)
+        }
+        clipToOutline = true
     }
 }

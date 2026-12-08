@@ -85,7 +85,7 @@ private fun Letter(text: String, color: Color, fill: Color, edge: Color, mono: B
 
 /** The mark of the system of a server. */
 @Composable
-fun OsMark(card: ServerCard) = SystemMark(isWindows(card.os), isMac(card.os))
+fun OsMark(card: ServerCard) = SystemMark(isWindows(card.os), isMac(card.os), isAndroid(card.os))
 
 private val tagColors = mapOf(
     "gray" to 0xFF8A919D, "slate" to 0xFF64748B, "stone" to 0xFF8D7B68, "red" to 0xFFE5484D, "rose" to 0xFFE5486F, "pink" to 0xFFE0568F,

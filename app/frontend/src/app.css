@@ -7,7 +7,7 @@
 :root{--sans:"Ubuntu",system-ui,sans-serif;--mono:"Ubuntu Mono",ui-monospace,Menlo,monospace;
   --radius:8px;--radius-sm:6px;--pad:16px;--gap:12px;--top-h:46px;--btn-h:30px;--btn-sm:26px;--btn-xs:22px;--icw:1.8;--bar-h:4px;--card-min:292px}
 :root,:root[data-theme=dark]{color-scheme:dark; /* "Graphite": the palette of the iPhone application (ios/App/UI/Theme.swift) */
-  --os-win:#4cc2ff;--os-apple:#e8e8ed;--os-tux:#2c2f36;--os-tuxedge:#9aa0aa;
+  --os-win:#4cc2ff;--os-apple:#e8e8ed;--os-tux:#2c2f36;--os-tuxedge:#9aa0aa;--os-droid:#3ddc84;
   --bg:#1e2024;--bg2:#1a1c20;--surface:#24262b;--hover:rgba(255,255,255,.06);--border:#2b2d32;--border-h:#363940;--border-hh:#454951;
   --text:#eceae8;--text2:#b2b2af;--text3:#7c7f86;--accent:#6f9cff;--accent-fg:#0e1730;--accent-t:#6fa8ff;--accent-soft:rgba(111,156,255,.16);--seg-on:#2a2c31;
   --ok:#34c98b;--warn:#f0a93b;--crit:#f2615f;--ok-s:rgba(52,201,139,.12);--warn-s:rgba(240,169,59,.13);--crit-s:rgba(242,97,95,.13);--ok-t:#5bd9a3;--warn-t:#f4bc63;--crit-t:#f78785;
@@ -15,7 +15,7 @@
   --shadow:0 0 0 1px rgba(255,255,255,.012);--shadow-s:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.05);
   --top-bg:rgba(30,32,36,.9);--panel-bg:#191b1f;--win-h-bg:#1a1c20;--pop-bg:#30343c;--term-bg:#141619;--term-fg:#eceae8;--term-sel:#363940}
 :root[data-theme=light]{color-scheme:light; /* "Milk" */
-  --os-win:#0078d4;--os-apple:#1d1d1f;--os-tux:#22242a;--os-tuxedge:#22242a;
+  --os-win:#0078d4;--os-apple:#1d1d1f;--os-tux:#22242a;--os-tuxedge:#22242a;--os-droid:#2a9d5c;
   --bg:#f9f8f5;--bg2:#f2f1ec;--surface:#fff;--hover:rgba(36,35,31,.06);--border:#e6e3da;--border-h:#d8d4c8;--border-hh:#bab6aa;
   --text:#24231f;--text2:#5b5951;--text3:#97948a;--accent:#2f6fed;--accent-fg:#fff;--accent-t:#1d4fd8;--accent-soft:rgba(47,111,237,.11);--seg-on:#fff;
   --ok:#139a64;--warn:#c9800a;--crit:#d93f3d;--ok-s:rgba(19,154,100,.1);--warn-s:rgba(201,128,10,.12);--crit-s:rgba(217,63,61,.1);

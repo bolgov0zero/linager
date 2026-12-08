@@ -11,7 +11,7 @@ It needs Windows 10 1809 or newer (x64) and a way from that computer to the agen
 "Settings → Quick Support" in the desktop application.
 
 - **New file**: a name (who it is given to), the server address written into the file (external or local) and tags.
-- **Download**: choose **Windows** or **Android**. Android gives `Linager_QS.apk` (see [Android](#android)), Windows `Linager_QS.exe`. It is the program of the release of the same version as the server (verified by its signature) with the address, the fingerprint of the server certificate and the secret of the file written after its end. One file can be downloaded any number of times and used on any number of computers.
+- **Download**: choose **Windows** (`Linager_QS.exe`), **Android: screen only** (`Linager_QS_screen.apk`) or **Android: with control** (`Linager_QS.apk`), see [Android](#android). It is the program of the release of the same version as the server (verified by its signature) with the address, the fingerprint of the server certificate and the secret of the file written after its end. One file can be downloaded any number of times and used on any number of computers.
 - **Edit**: the name and the tags can be changed without downloading again.
 - **Revoke**: every connection and session of the file ends at once, the program says that access was revoked, and the file never connects again. It cannot be undone.
 
@@ -66,30 +66,40 @@ The request for the terminal and the files closes unseen access only: an operato
 
 ## Android
 
-A phone or a tablet with Android 13 or newer (arm64 or 32-bit ARM). Only the screen and the control: no terminal, files, task manager or sound.
+A phone or a tablet with Android 13 or newer (arm64 or 32-bit ARM). No terminal, files, task manager or sound.
 
-**How the server makes the file.** It takes `linager-quicksupport_android.apk` from the release of its own version (checked against the signature) and puts the address, the certificate fingerprint and the secret of the file into the APK signing block. The signature of the package does not cover that block, so it stays valid and the server needs no signing key.
+**Two applications.**
+
+| | Screen only | With control |
+|---|---|---|
+| The operator | sees the screen and **points**: a click shows a "Tap here" ring on the phone for 3 seconds, which does not stop the person's touches | sees the screen, taps and types |
+| Permissions | notifications and "Display over other apps" | notifications and an accessibility service |
+| Installing from a browser or a messenger | goes through | a phone may block it: Play Protect refuses such applications with accessibility access (not in every country) |
+
+Take "screen only", and "with control" for your own phones and where nothing else will do. Do not ask people to switch Play Protect off: that is what scammers ask.
+
+**How the server makes the file.** It takes `linager-quicksupport_android.apk` from the release of its own version (checked against the signature) and puts the address, the certificate fingerprint and the secret of the file into the APK signing block (for "screen only" the package is `linager-quicksupport_android_view.apk`). The signature of the package does not cover that block, so it stays valid and the server needs no signing key.
 
 **Installing.** Send the person `Linager_QS.apk`. Android asks to allow installs from that source. There is one application on a phone: a new file installs over it and replaces the connection; a file of an older server version does not install over a newer one until the application is removed.
 
 **First start.** A guide that cannot be skipped:
 
 1. **Notifications.**
-2. **Control of the phone** (an accessibility service). Android first refuses it to an application from outside a store. Then: "App info" → menu ⋮ → **"Allow restricted settings"**, after which the service can be switched on. The guide leads through these three steps with buttons; the ⋮ item appears only after the attempt.
+2. **"Display over other apps"** (screen only) or **control of the phone**, an accessibility service (with control). Android first refuses it to an application from outside a store: the switch is greyed. Then: "App info" → menu ⋮ → **"Allow restricted settings"**, after which it can be switched on. The guide leads through these three steps with buttons; the ⋮ item appears only after the attempt.
 
-If Android later switches the service off, the guide opens again. The names of the settings differ between makers.
+If the permission is switched off later, the guide opens again. The names of the settings differ between makers.
 
 **Use.**
 
 - Until "Start" is tapped the application connects nowhere. After it the phone is in the Console (with its name and a phone icon) and a notification offers "Stop".
 - Without sessions the access closes by itself after **30 minutes**.
 - Every connection is asked about: the question names the operator who "wants to connect"; no answer in a minute is a no. Android then asks about sharing the screen itself; that window cannot be removed.
-- During a session a panel "Connected to you: …" with "Disconnect" lies over the screen (it can be shrunk to an icon). The operator sees it too.
+- During a session a panel "Connected to you: …" with "Disconnect" lies over the screen. It folds into an icon that can be dragged with a finger. The operator sees them too.
 - A broken connection: the same operator window may come back within 10 seconds without a question, as on Windows.
 - A phone locked with a PIN cannot be unlocked remotely; when Android stops the sharing, the session ends and the next one is asked about again.
 - When the help is over, the application is best removed (a button on the screen "The access is closed").
 
-**Control from the desktop application.** The left mouse button is a finger (tap, long press, drag), the wheel scrolls. "Back", "Home" and "Recent apps" are buttons of the Assistant bar; the right button and Esc also go back, the middle button and the Windows key go home. The keyboard types **Latin letters** (US layout); paste other text from the clipboard (Ctrl+V). The clipboard of the phone cannot be read.
+**Control from the desktop application** (the application "with control"; with "screen only" a left click is all that works, and the Assistant bar says "Pointer only"). The left mouse button is a finger (tap, long press, drag), the wheel scrolls. "Back", "Home" and "Recent apps" are buttons of the Assistant bar; the right button and Esc also go back, the middle button and the Windows key go home. The keyboard types **Latin letters** (US layout); paste other text from the clipboard (Ctrl+V). The clipboard of the phone cannot be read.
 
 **From an operator's phone** one can connect, but there are no Android buttons there yet: Back is a right click or Esc, Home the Windows key.
 

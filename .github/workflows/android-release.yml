@@ -1,6 +1,6 @@
 name: android-release
 # The Android applications for the release: the client, packed as linager-android.apk, and Quick Support, packed as
-# linager-quicksupport_android.apk, both signed with the key of the project (the secrets
+# linager-quicksupport_android.apk and, without control, linager-quicksupport_android_view.apk, all signed with the key of the project (the secrets
 # ANDROID_SIGN_P12 and ANDROID_SIGN_PASSWORD, packaging/android-signing-setup.sh makes them), so a new release installs over the earlier
 # one. Without the key the build fails: a throwaway key never goes out. Called by the release workflow; can also be run by hand to try
 # the build. A failure here stops the release: it is published only with every build in it.
@@ -53,6 +53,7 @@ jobs:
           LINAGER_VERSION="$v" sh android/build-apk.sh
           cp "android/dist/Linager-$v.apk" linager-android.apk
           cp "android/dist/Linager_QS-$v.apk" linager-quicksupport_android.apk
+          cp "android/dist/Linager_QS_screen-$v.apk" linager-quicksupport_android_view.apk
       # a step of its own: the key is not given to the code of the build and of its dependencies
       - name: Sign with the project's key
         env:
@@ -62,9 +63,10 @@ jobs:
           [ -n "$ANDROID_SIGN_P12" ] || { echo "no Android key in the secrets: run packaging/android-signing-setup.sh" >&2; exit 1; }
           sh packaging/android-sign.sh linager-android.apk
           sh packaging/android-sign.sh linager-quicksupport_android.apk
+          sh packaging/android-sign.sh linager-quicksupport_android_view.apk
       - name: Check the APK
         run: |
-          for f in linager-android.apk linager-quicksupport_android.apk; do
+          for f in linager-android.apk linager-quicksupport_android.apk linager-quicksupport_android_view.apk; do
             "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$f" | grep -E "^package|native-code"
           done
       - uses: actions/upload-artifact@v4
@@ -73,4 +75,5 @@ jobs:
           path: |
             linager-android.apk
             linager-quicksupport_android.apk
+            linager-quicksupport_android_view.apk
           if-no-files-found: error

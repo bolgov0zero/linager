@@ -8,7 +8,8 @@ val code = version.substringBefore('-').split('.').map { it.toInt() }.let { (maj
 val output = System.getenv("LINAGER_ANDROID_BUILD") ?: (System.getProperty("user.home") + "/.cache/linager-android")
 
 // Quick Support: the application a person installs to be helped once. Its core is the Go program of the Windows one
-// (qs/core.sh builds it into the native libraries), the windows here are plain Android views and need no library.
+// (qs/core.sh builds it into the native libraries), the windows here are plain Android views and need no library. What only
+// one variant has lies in src/full and src/view.
 android {
     namespace = "app.linager.qs"
     compileSdk {
@@ -23,6 +24,14 @@ android {
         versionCode = code
         versionName = version
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    // Two variants of one application: with the control of the phone (an accessibility service, which a phone may refuse to a
+    // package from the internet), and the screen only, where the helper points at what to tap.
+    flavorDimensions += "mode"
+    productFlavors {
+        create("full") { dimension = "mode" }
+        create("view") { dimension = "mode" }
     }
 
     sourceSets {

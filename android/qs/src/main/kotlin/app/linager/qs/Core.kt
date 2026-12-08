@@ -39,7 +39,9 @@ class Core(context: Context, private val listener: Listener) {
     init {
         val info = context.applicationInfo
         val program = File(info.nativeLibraryDir, "liblinagerqs.so").path
-        process = ProcessBuilder(program, "-apk", info.sourceDir, "-name", phoneName(context), "-os", "Android ${Build.VERSION.RELEASE}").start()
+        val command = mutableListOf(program, "-apk", info.sourceDir, "-name", phoneName(context), "-os", "Android ${Build.VERSION.RELEASE}")
+        if (Mode.VIEW) command += "-view" // the helper is told that they can only point
+        process = ProcessBuilder(command).start()
         out = DataOutputStream(process.outputStream.buffered(1 shl 16))
         thread(name = "qs-log") { runCatching { process.errorStream.bufferedReader().forEachLine { Log.i(TAG, it) } } }
         thread(name = "qs-read") { read() }

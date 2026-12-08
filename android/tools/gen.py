@@ -129,7 +129,7 @@ write("mipmap-anydpi/ic_launcher.xml",
 # Quick Support (android/qs) draws plain Android views: the few icons it needs are vector drawables of its own, tinted where they are used.
 qs = os.path.join(root, "android/qs/src/main/res/drawable")
 os.makedirs(qs, exist_ok=True)
-for canon in ("bell", "check", "circle-x", "clock", "hand", "minus", "monitor", "power", "refresh-cw", "smartphone", "triangle-alert"):
+for canon in ("bell", "check", "circle-x", "clock", "hand", "layers", "minus", "monitor", "power", "refresh-cw", "smartphone", "triangle-alert"):
     svg = ET.fromstring("<svg>" + data["icons"][canon] + "</svg>")
     paths = [f'    <path android:pathData="{to_path(el)}" android:strokeColor="#FF000000" android:strokeWidth="{data["stroke"]}"\n'
              '        android:strokeLineCap="round" android:strokeLineJoin="round" />' for el in svg.iter() if el is not svg and el.tag != "g"]

@@ -53,6 +53,11 @@ func testAPK(t *testing.T) []byte {
 // The phone: the package of a file carries the connection, the core talks to a stand-in for the application, and the operator
 // sees the picture and presses the screen only after the person allowed it.
 func TestQuickSupportAndroid(t *testing.T) {
+	t.Run("control", func(t *testing.T) { quickSupportAndroid(t, "android", "Linager_QS.apk", false) })
+	t.Run("screen only", func(t *testing.T) { quickSupportAndroid(t, "android-view", "Linager_QS_screen.apk", true) })
+}
+
+func quickSupportAndroid(t *testing.T, platform, name string, view bool) {
 	apk := testAPK(t)
 	server.SetQuickSupportAndroid(func() ([]byte, error) { return apk, nil })
 	t.Cleanup(func() { server.SetQuickSupportAndroid(nil) })
@@ -64,9 +69,9 @@ func TestQuickSupportAndroid(t *testing.T) {
 	if c := admin.do("POST", "/api/quicksupport/files", map[string]any{"label": "Phones", "address": "local"}, &file); c != 200 {
 		t.Fatalf("file: %d", c)
 	}
-	req, _ := http.NewRequest("GET", base+"/api/quicksupport/files/"+strconv.FormatInt(file.ID, 10)+"/download?platform=android", nil)
+	req, _ := http.NewRequest("GET", base+"/api/quicksupport/files/"+strconv.FormatInt(file.ID, 10)+"/download?platform="+platform, nil)
 	resp, err := admin.hc.Do(req)
-	if err != nil || resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), "Linager_QS.apk") {
+	if err != nil || resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), name) {
 		t.Fatalf("download: %v %v", err, resp)
 	}
 	body, _ := io.ReadAll(resp.Body)
@@ -120,7 +125,7 @@ func TestQuickSupportAndroid(t *testing.T) {
 	defer stop()
 	ran := make(chan error, 1)
 	go func() {
-		ran <- agent.RunQSBridge(ctx, appOut, appIn, agent.BridgeOptions{Config: cfg, Version: "1.2.3", Host: "Pixel 8", OS: "Android 16"})
+		ran <- agent.RunQSBridge(ctx, appOut, appIn, agent.BridgeOptions{Config: cfg, Version: "1.2.3", Host: "Pixel 8", OS: "Android 16", ViewOnly: view})
 	}()
 	waitFor(t, "the phone in the list", func() bool { return len(qsList(admin)) == 1 })
 	phone := qsList(admin)[0]
@@ -156,7 +161,7 @@ func TestQuickSupportAndroid(t *testing.T) {
 			tiles = true
 		}
 	}
-	if hello.Platform != "android" || hello.Width != 128 || hello.Height != 64 {
+	if hello.Platform != "android" || hello.Pointer != view || hello.Width != 128 || hello.Height != 64 {
 		t.Fatalf("hello: %+v", hello)
 	}
 	if err := ws.Write(rctx, websocket.MessageBinary, append([]byte{assist.TypeInput}, `{"t":"b","b":0,"d":true,"x":5,"y":6}`...)); err != nil {

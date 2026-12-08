@@ -19,12 +19,13 @@ python3 tools/gen.py
 sh rdp/build.sh
 # the core of Quick Support in Go (see qs/core.sh)
 sh qs/core.sh
-./gradlew --project-cache-dir "$LINAGER_ANDROID_BUILD/project-cache" testDebugUnitTest assembleRelease
+./gradlew --project-cache-dir "$LINAGER_ANDROID_BUILD/project-cache" testDebugUnitTest :qs:testFullDebugUnitTest assembleRelease
 
 version=$(sed -n 's/.*"versionName": "\(.*\)".*/\1/p' "$LINAGER_ANDROID_BUILD/app/outputs/apk/release/output-metadata.json")
 mkdir -p dist
 cp "$LINAGER_ANDROID_BUILD/app/outputs/apk/release/app-release.apk" "dist/Linager-$version.apk"
-cp "$LINAGER_ANDROID_BUILD/qs/outputs/apk/release/qs-release.apk" "dist/Linager_QS-$version.apk"
+cp "$LINAGER_ANDROID_BUILD/qs/outputs/apk/full/release/qs-full-release.apk" "dist/Linager_QS-$version.apk"
+cp "$LINAGER_ANDROID_BUILD/qs/outputs/apk/view/release/qs-view-release.apk" "dist/Linager_QS_screen-$version.apk"
 # On the owner's Mac the key of the project is at hand (packaging/android-signing-setup.sh): the package then installs over a release.
 keys="${LINAGER_SIGNING_DIR:-$HOME/.linager-signing}"
 if [ -f "$keys/linager-android.p12" ]; then
@@ -32,6 +33,9 @@ if [ -f "$keys/linager-android.p12" ]; then
     sh ../packaging/android-sign.sh "dist/Linager-$version.apk"
   ANDROID_SIGN_P12=$(base64 < "$keys/linager-android.p12") ANDROID_SIGN_PASSWORD=$(cat "$keys/android-password") \
     sh ../packaging/android-sign.sh "dist/Linager_QS-$version.apk"
+  ANDROID_SIGN_P12=$(base64 < "$keys/linager-android.p12") ANDROID_SIGN_PASSWORD=$(cat "$keys/android-password") \
+    sh ../packaging/android-sign.sh "dist/Linager_QS_screen-$version.apk"
 fi
 echo "dist/Linager-$version.apk"
 echo "dist/Linager_QS-$version.apk"
+echo "dist/Linager_QS_screen-$version.apk"

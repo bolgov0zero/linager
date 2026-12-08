@@ -51,6 +51,7 @@ struct QuickSupportRow: View {
             HStack(spacing: 10) {
                 LevelDot(level: computer.busy.isEmpty ? .ok : .warn)
                 Text(computer.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
+                if isAndroid(computer.os) { SystemMark(windows: false, android: true) }
                 HStack(spacing: 4) {
                     ForEach(computer.tags.prefix(3)) { TagMark(tag: $0) }
                     if computer.tags.count > 3 {

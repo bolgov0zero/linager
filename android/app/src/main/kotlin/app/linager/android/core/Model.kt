@@ -134,6 +134,9 @@ fun shortOs(os: String): String {
 fun isWindows(os: String): Boolean = os.startsWith("Windows")
 fun isMac(os: String): Boolean = os.startsWith("macOS")
 
+/** A phone of Quick Support. */
+fun isAndroid(os: String): Boolean = os.startsWith("Android")
+
 // folders
 
 /** The id of the folder and of every folder under it. */

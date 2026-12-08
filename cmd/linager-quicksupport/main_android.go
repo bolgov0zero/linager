@@ -17,6 +17,7 @@ func main() {
 	apk := flag.String("apk", "", "the package of the application, which carries the connection")
 	host := flag.String("name", "Android", "the name of the phone")
 	system := flag.String("os", "Android", "the system of the phone")
+	view := flag.Bool("view", false, "the application shows the screen and cannot control the phone")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	slog.SetDefault(log)
@@ -26,7 +27,7 @@ func main() {
 		os.Exit(3) // the application says that its file is not whole
 	}
 	if err := agent.RunQSBridge(context.Background(), os.Stdin, os.Stdout, agent.BridgeOptions{
-		Config: conf, Version: version.Version, Host: *host, OS: *system, Log: log,
+		Config: conf, Version: version.Version, Host: *host, OS: *system, ViewOnly: *view, Log: log,
 	}); err != nil {
 		os.Exit(1)
 	}

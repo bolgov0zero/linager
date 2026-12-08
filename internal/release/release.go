@@ -351,6 +351,19 @@ func (m Manifest) QuickSupportAndroid() (Asset, bool) {
 	return a, ok && a.SHA256 != ""
 }
 
+// QuickSupportViewKey and QuickSupportViewAsset are the same application without the control of the phone: the screen only.
+// It has no accessibility service, which a phone may refuse to a package from the internet.
+const (
+	QuickSupportViewKey   = "android_quicksupport_view"
+	QuickSupportViewAsset = "linager-quicksupport_android_view.apk"
+)
+
+// QuickSupportView returns the Android application without control of the release, when it has one.
+func (m Manifest) QuickSupportView() (Asset, bool) {
+	a, ok := m.Assets[QuickSupportViewKey]
+	return a, ok && a.SHA256 != ""
+}
+
 // QuickSupport returns the Quick Support program of the release, when it has one.
 func (m Manifest) QuickSupport() (Asset, bool) {
 	a, ok := m.Assets[QuickSupportKey]

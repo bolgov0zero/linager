@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ApiError, qsApi, subscribeLive, type QSAddress, type QSFile, type QSTagRow } from '../api';
+  import { ApiError, qsApi, subscribeLive, type QSAddress, type QSFile, type QSPlatform, type QSTagRow } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
@@ -84,20 +84,22 @@
       busy = false;
     }
   }
-  /** The same file as a program for Windows or as an application for Android. */
+  const PROGRAMS: Record<QSPlatform, string> = { windows: 'Linager_QS.exe', 'android-view': 'Linager_QS_screen.apk', android: 'Linager_QS.apk' };
+  /** The same file as a program for Windows or as one of the two applications for Android. */
   function pick(f: QSFile, ev: MouseEvent): void {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     menu = { x: r.left, y: r.bottom + 2, items: [
-      { key: 'windows', icon: 'monitor', label: 'Windows', hint: 'exe', onselect: () => void download(f, false) },
-      { key: 'android', icon: 'smartphone', label: 'Android', hint: 'apk', onselect: () => void download(f, true) },
+      { key: 'windows', icon: 'monitor', label: 'Windows', hint: 'exe', onselect: () => void download(f, 'windows') },
+      { key: 'android-view', icon: 'smartphone', label: t('qs.files.androidView'), hint: 'apk', onselect: () => void download(f, 'android-view') },
+      { key: 'android', icon: 'smartphone', label: t('qs.files.androidControl'), hint: 'apk', onselect: () => void download(f, 'android') },
     ] };
   }
-  async function download(f: QSFile, android: boolean): Promise<void> {
+  async function download(f: QSFile, platform: QSPlatform): Promise<void> {
     if (busy) return;
     busy = true;
     error = '';
     try {
-      const r = await native.download(qsApi.fileDownloadPath(f.id, android), android ? 'Linager_QS.apk' : 'Linager_QS.exe');
+      const r = await native.download(qsApi.fileDownloadPath(f.id, platform), PROGRAMS[platform]);
       if (r.saved) showToast(t('qs.files.saved', { path: r.saved }));
     } catch (e) {
       error = e instanceof Error && 'status' in e && (e as { status: number }).status === 503 ? t('qs.files.noProgram') : t('qs.files.downloadFailed');

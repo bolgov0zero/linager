@@ -79,29 +79,30 @@ struct LevelDot: View {
     }
 }
 
-/// The mark of the system of a server (Assets: os-linux, os-windows, os-mac, from docs/design/icons/gen_os.py). Nothing when the person
+/// The mark of the system of a server (Assets: os-linux, os-windows, os-mac, os-android, from docs/design/icons/gen_os.py). Nothing when the person
 /// switched the marks off in the settings.
 struct OSMark: View {
     let card: ServerCard
 
-    var body: some View { SystemMark(windows: isWindows(card.os), mac: isMac(card.os)) }
+    var body: some View { SystemMark(windows: isWindows(card.os), mac: isMac(card.os), android: isAndroid(card.os)) }
 }
 
 struct SystemMark: View {
     let windows: Bool
     var mac = false
+    var android = false
     @AppStorage(SystemMark.key) private var shown = true
 
     static let key = "app.osIcons"
 
     var body: some View {
         if shown {
-            Image(windows ? "os-windows" : mac ? "os-mac" : "os-linux")
+            Image(android ? "os-android" : windows ? "os-windows" : mac ? "os-mac" : "os-linux")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 18, height: 18)
                 .fixedSize()
-                .accessibilityLabel(windows ? "Windows" : mac ? "macOS" : "Linux")
+                .accessibilityLabel(android ? "Android" : windows ? "Windows" : mac ? "macOS" : "Linux")
         }
     }
 }

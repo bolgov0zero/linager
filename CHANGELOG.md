@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.0
+
+- New: **Quick Support for Android** (13 and newer): help a person with a phone without installing an agent. They install the application, tap "Start" and allow every connection; the access closes after 30 minutes without a helper. No files and no terminal. **Update the server and the desktop application.**
+- New: two Android applications to choose from in "Settings → Quick Support → Download". **Screen only**: you see the screen and point with a click, a "Tap here" ring appears on the phone; it installs from a browser or a messenger. **With control**: you tap and type; a phone may block it when installed that way (Play Protect).
+- New (computer): "Back", "Home" and "Recent apps" in the Assistant of a phone with control; a mark of Android in the lists (computer, iPhone, Android).
+- Change (computer): in "Files" the messages and the progress of uploading and compressing float at the bottom of the panel, so the list no longer jumps.
+- Fix (computer): after a cancelled packing or extraction the list no longer shows what the device has already removed.
+
 ## 1.18.0-beta.1
 
 - New: **Quick Support for Android** (13 and newer). "Settings → Quick Support → Download" offers Windows or Android; the server writes the connection into the APK. The person installs it, goes through the permissions, taps "Start" and allows every connection. Screen and control only: no files, no terminal. The access closes after 30 minutes without a helper. **Update the server and the desktop application.**

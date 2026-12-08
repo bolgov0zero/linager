@@ -293,8 +293,16 @@ func (a *Admin) qsFileLog(w http.ResponseWriter, r *http.Request, _ *store.User)
 	writeJSON(w, http.StatusOK, map[string]any{"entries": out})
 }
 
-// quickSupportProgram reads the Quick Support program of the release of this server: the one for Windows, or for Android.
-func (a *Admin) quickSupportProgram(ctx context.Context, android bool) ([]byte, error) {
+// The Quick Support programs of a release, as the download names them.
+const (
+	qsWindows     = "windows"
+	qsAndroid     = "android"      // with the control of the phone
+	qsAndroidView = "android-view" // the screen only
+)
+
+// quickSupportProgram reads a Quick Support program of the release of this server.
+func (a *Admin) quickSupportProgram(ctx context.Context, platform string) ([]byte, error) {
+	android := platform != qsWindows
 	if android && qsAndroidForTests != nil {
 		return qsAndroidForTests()
 	}
@@ -309,8 +317,11 @@ func (a *Admin) quickSupportProgram(ctx context.Context, android bool) ([]byte, 
 		return nil, err
 	}
 	qa, ok := c.Manifest.QuickSupport()
-	if android {
+	switch platform {
+	case qsAndroid:
 		qa, ok = c.Manifest.QuickSupportAndroid()
+	case qsAndroidView:
+		qa, ok = c.Manifest.QuickSupportView()
 	}
 	if !ok {
 		return nil, errors.New("the release of this server has no Quick Support program")
@@ -349,14 +360,15 @@ func (a *Admin) qsFileDelete(w http.ResponseWriter, r *http.Request, u *store.Us
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// qsFileName and qsAPKName are the names every downloaded program gets.
+// The names the downloaded programs get.
 const (
-	qsFileName = "Linager_QS.exe"
-	qsAPKName  = "Linager_QS.apk"
+	qsFileName    = "Linager_QS.exe"
+	qsAPKName     = "Linager_QS.apk"
+	qsViewAPKName = "Linager_QS_screen.apk"
 )
 
 // qsFileDownload gives the program of a file: the executable of the release with the connection of the file after its end, or,
-// with ?platform=android, the package for Android with the connection in its signing block.
+// with ?platform=android or android-view, a package for Android with the connection in its signing block.
 func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.User) {
 	f := a.qsFileOr404(w, r)
 	if f == nil {
@@ -367,12 +379,15 @@ func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.
 		return
 	}
 	platform := r.URL.Query().Get("platform")
-	if platform != "" && platform != "windows" && platform != "android" {
-		jsonErr(w, http.StatusUnprocessableEntity, "the platform is windows or android")
+	if platform == "" {
+		platform = qsWindows
+	}
+	if platform != qsWindows && platform != qsAndroid && platform != qsAndroidView {
+		jsonErr(w, http.StatusUnprocessableEntity, "the platform is windows, android or android-view")
 		return
 	}
-	android := platform == "android"
-	exe, err := a.quickSupportProgram(r.Context(), android)
+	android := platform != qsWindows
+	exe, err := a.quickSupportProgram(r.Context(), platform)
 	if err != nil {
 		a.Log.Warn("quick support program is not available", "err", err)
 		jsonErr(w, http.StatusServiceUnavailable, err.Error())
@@ -383,6 +398,9 @@ func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.
 	name, kind, build := qsFileName, "application/vnd.microsoft.portable-executable", qsfile.Append
 	if android {
 		name, kind, build = qsAPKName, "application/vnd.android.package-archive", qsfile.AppendAPK
+		if platform == qsAndroidView {
+			name = qsViewAPKName
+		}
 	}
 	out, err := build(exe, conf)
 	if err != nil {
@@ -391,7 +409,7 @@ func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.
 	}
 	var details map[string]any
 	if android {
-		details = map[string]any{"platform": "android"}
+		details = map[string]any{"platform": platform}
 	}
 	a.audit(r, u, "quicksupport.file.download", "quicksupport_file", strconv.FormatInt(f.ID, 10), f.Label, "ok", details)
 	h := w.Header()

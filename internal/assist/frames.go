@@ -140,6 +140,9 @@ type Hello struct {
 	// NoInput: the picture can be watched, but the computer does not let the mouse and the keys be pressed (a Mac whose
 	// Accessibility permission is not given).
 	NoInput bool `json:"no_input,omitempty"`
+	// Pointer: nothing can be controlled, but a click marks the place on the screen for the person there to tap (a phone of
+	// Quick Support without control).
+	Pointer bool `json:"pointer,omitempty"`
 }
 
 // Stats is what the helper measured in the last second.

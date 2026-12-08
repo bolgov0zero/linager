@@ -44,6 +44,8 @@ type BridgeOptions struct {
 	Config            qsfile.Config
 	Version, Host, OS string
 	Log               *slog.Logger
+	// ViewOnly: the application cannot control the phone, a click of the helper only points at a place.
+	ViewOnly bool
 	// for the tests
 	grabWait time.Duration
 }
@@ -236,7 +238,7 @@ func RunQSBridge(ctx context.Context, in io.Reader, out io.Writer, o BridgeOptio
 	streams := map[string]StreamFunc{
 		"assistant": func(ctx context.Context, _ json.RawMessage, sio *StreamIO) error {
 			host := &bridgeHost{b: b, mu: &grab, wait: o.grabWait}
-			return runAssistLoop(ctx, &sioConn{sio: sio}, host, assist.Hello{Platform: "android"}, o.Log)
+			return runAssistLoop(ctx, &sioConn{sio: sio}, host, assist.Hello{Platform: "android", Pointer: o.ViewOnly}, o.Log)
 		},
 	}
 	err := RunQS(ctx, QSOptions{Config: o.Config, Version: o.Version, Host: o.Host, OS: o.OS, UI: b, Disconnect: disconnect, Streams: streams, Log: o.Log})

@@ -41,7 +41,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (visited in 1..2 && !ControlService.enabled(this)) step = visited + 1
+        if (visited in 1..2 && !Mode.enabled(this)) step = visited + 1
         visited = 0
         Support.changed = { runOnUiThread { draw() } }
         draw()
@@ -55,7 +55,7 @@ class MainActivity : Activity() {
 
     private fun notified() = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun controlled() = ControlService.enabled(this) && ControlService.instance != null
+    private fun controlled() = Mode.ready(this)
 
     private fun draw() {
         val ui = Ui(this)
@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         )
         val extra = mutableListOf<View>()
         if (notified() && !controlled()) {
-            if (ControlService.enabled(context)) {
+            if (Mode.enabled(context)) {
                 // switched on, but Android does not run it: off and on again brings it back
                 extra += text(getString(R.string.lost_text), 13.5f, R.color.qs_fg2)
                 extra += button(getString(R.string.try_button), Ui.Kind.Primary, small = true) { openAccessibility(0) }
@@ -138,12 +138,12 @@ class MainActivity : Activity() {
             }
         }
         val control = card(
-            ui, R.drawable.qs_hand, getString(R.string.control_title),
+            ui, Mode.icon, getString(R.string.control_title),
             getString(if (controlled()) R.string.control_done else if (lost) R.string.control_lost else R.string.control_hint),
             ok = controlled(), current = notified() && !controlled(), extra = extra,
         )
         val foot = mutableListOf<View>()
-        if (notified() && !controlled() && step == 3 && !ControlService.enabled(context)) {
+        if (notified() && !controlled() && step == 3 && !Mode.enabled(context)) {
             foot += button(getString(R.string.still_blocked), Ui.Kind.Ghost) { step = 2; draw() }
         }
         if (done == 2) {
@@ -207,7 +207,7 @@ class MainActivity : Activity() {
 
     private fun openAccessibility(from: Int) {
         visited = from
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        startActivity(Mode.settings(this))
     }
 
     private fun openDetails() {

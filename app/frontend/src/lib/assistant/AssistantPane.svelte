@@ -115,6 +115,8 @@
   const mac = $derived(info?.platform === 'mac');
   // a phone of Quick Support: it has its own three buttons, and neither the keys of Windows nor a task manager
   const android = $derived(info?.platform === 'android' || (pc?.os.startsWith('Android') ?? false));
+  // a phone without control: a click only marks the place for the person to tap
+  const pointer = $derived(info?.pointer === true);
   const entries = $derived.by(() => {
     const out: { value: string; s?: AssistSession }[] = list.map((s) => ({ value: s.console ? 'console' : String(s.id), s }));
     if (!out.some((e) => e.value === 'console')) out.unshift({ value: 'console' });
@@ -193,7 +195,7 @@
     return [
       ...keys,
       ...monitors,
-      { key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: !android, disabled: !clip, onselect: () => void s?.sendClipboard() },
+      ...(pointer ? [] : [{ key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: !android, disabled: !clip, onselect: () => void s?.sendClipboard() }]),
       // Android lets only the application in front read the clipboard
       ...(android ? [] : [{ key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
       { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, separated: true, onselect: toggleAssistInfo },
@@ -216,13 +218,14 @@
     <span class="dot" class:ok={online && phase === 'open'}></span>
     <b>{t('assist.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
     {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} />{t('assist.watch')}</span>{/if}{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
+    {#if live && pointer}<span class="badge b-info" role="status" title={t('assist.pointerHint')}><Icon name="hand" size={12} />{t('assist.pointer')}</span>{/if}
     {#if askingFiles}<span class="badge b-warn" role="status">{t('qs.files.asking')}</span>{/if}
     <span class="grow"></span>
     {#if online}
       {#if !quickSupport}<button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>{/if}
       <button class="btn sm icon" type="button" title={t('assist.display')} aria-label={t('assist.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
       {#if live}
-        {#if android && !watching}
+        {#if android && !watching && !pointer}
           <button class="btn sm icon" type="button" title={t('assist.android.back')} aria-label={t('assist.android.back')} onclick={() => screen?.combo(['Escape'])}><Icon name="chevron-left" size={14} /></button>
           <button class="btn sm icon" type="button" title={t('assist.android.home')} aria-label={t('assist.android.home')} onclick={() => screen?.winKey()}><Icon name="house" size={14} /></button>
           <button class="btn sm icon" type="button" title={t('assist.android.recents')} aria-label={t('assist.android.recents')} onclick={() => screen?.combo(['ContextMenu'])}><Icon name="square" size={14} /></button>

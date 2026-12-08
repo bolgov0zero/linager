@@ -48,7 +48,7 @@ object OsGlyphs {
         return Color(android.graphics.Color.parseColor(hex))
     }
 
-    /** "windows", "mac" or "linux". */
+    /** "windows", "mac", "linux" or "android". */
     @Composable
     fun Draw(name: String, label: String, dark: Boolean) {
         val shapes = shapes(name)
@@ -65,7 +65,10 @@ object OsGlyphs {
 }
 
 @Composable
-fun SystemMark(windows: Boolean, mac: Boolean) {
+fun SystemMark(windows: Boolean, mac: Boolean, android: Boolean = false) {
     if (!OsGlyphs.shown) return
-    OsGlyphs.Draw(if (windows) "windows" else if (mac) "mac" else "linux", if (windows) "Windows" else if (mac) "macOS" else "Linux", theme.dark)
+    OsGlyphs.Draw(
+        if (android) "android" else if (windows) "windows" else if (mac) "mac" else "linux",
+        if (android) "Android" else if (windows) "Windows" else if (mac) "macOS" else "Linux", theme.dark,
+    )
 }
