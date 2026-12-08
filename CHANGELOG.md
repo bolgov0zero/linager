@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.17.0
+
+- New: **agent for macOS** (Apple silicon, macOS 14 or newer), installed by one command from a link, with a terminal, services, processes, logs, files, disks, web proxy and update with rollback, and **the Assistant for a Mac**; a window leads through the permissions of macOS.
+- New (security): **releases carry a second, post-quantum signature** (SLH-DSA) beside the Ed25519 one; from this version on the server, the agents and the desktop application install a release only when both are good. **Update the server first, then the agents.** Releases older than 1.17.0-beta.4 can no longer be installed by `--allow-downgrade`.
+- New (security): **hybrid post-quantum key exchange** on Android too, and **the mode of the connection** in the block "Agent" of a device and in Settings → Clients. It tells about the encryption of the traffic, not about the certificates.
+- Change (Android): the APK is signed with the permanent key of the project. **Remove the application once and install this version anew**; later versions install over it.
+- New: **marks of the operating systems** instead of the letters L, W and M; they can be switched off.
+- New (computer): "About the application" in the settings; the sections "Application" and the update of the server are laid out in rows.
+- Fix: the generation of a Hyper-V virtual machine is shown (update the agent of the Hyper-V host).
+
 ## 1.17.0-beta.4
 
 - New (security): **releases carry a second, post-quantum signature** (SLH-DSA, minisign 2) beside the Ed25519 one. The server, the agents and the desktop application of this version install a release only when both are good. Earlier versions update to this one as before. Update the server first, then the agents. Releases older than this one can no longer be installed by `--allow-downgrade`.
