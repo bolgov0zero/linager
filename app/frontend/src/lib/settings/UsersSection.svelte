@@ -263,7 +263,7 @@
           {@render chips(t('st.acc.servers.button'), 'server', u.access.servers.map((id) => names!.servers.get(id) ?? id))}
           {@render chips(t('st.users.folders'), 'folder', u.access.groups.map((id) => names!.groups.get(id) ?? `#${id}`))}
           {@render chips(t('st.acc.tags.button'), 'tag', (u.access.tags ?? []).map((id) => names!.tags.get(id) ?? `#${id}`))}
-          {@render chips(t('st.acc.web.button'), 'globe', (u.access.web ?? []).map((id) => names!.web.get(id) ?? `#${id}`))}
+          {@render chips(t('st.acc.web.button'), 'cable', (u.access.web ?? []).map((id) => names!.web.get(id) ?? `#${id}`))}
           {@render chips(t('st.acc.modules.button'), 'blocks', u.access.modules.filter((m) => m !== 'quicksupport').map((m) => t(`st.users.mod.${m}`)))}
           {#if u.access.modules.includes('quicksupport')}{@render chips('Quick Support', 'life-buoy', (u.access.qs_tags ?? []).length ? (u.access.qs_tags ?? []).map((id) => names!.qs.get(id) ?? `#${id}`) : [t('qs.access.onNone')])}{/if}
         </dl>

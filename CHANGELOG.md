@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.19.0
+
+- New: **TCP port resources**. A port of a device, or of any host the device can reach (a database, SSH, VNC, a printer, a camera), is opened on this computer at `127.0.0.1`; the tab shows the way, the traffic, the speed and the connections. Only the desktop application opens them; TCP only. **Update the server, the agents and the desktop application.**
+- Change (all clients): the section "Web" is now **"Resources"** and has a new icon.
+- Change (computer): who may open a resource is chosen in the window of a user only; the form of a resource no longer has it.
+- New (computer, Windows devices): **a message on the screen** from the Assistant: a message with "OK" or a question with "Yes" and "No"; the answer comes back and is written to the journal. Update the agent.
+- Fix (agent): a tunnel (web resource, TCP port, RDP) whose other side stopped reading is closed; before, a piece of the data could be dropped silently.
+
 ## 1.18.0
 
 - New: **Quick Support for Android** (13 and newer): help a person with a phone without installing an agent. They install the application, tap "Start" and allow every connection; the access closes after 30 minutes without a helper. No files and no terminal. **Update the server and the desktop application.**

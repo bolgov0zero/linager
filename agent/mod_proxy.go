@@ -72,6 +72,24 @@ func proxyStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error 
 	return pumpConn(ctx, conn, sio, "the connection to the resource was closed")
 }
 
+// proxyDial says whether the address of a TCP resource accepts a connection; nothing is sent to it.
+func proxyDial(ctx context.Context, raw json.RawMessage, _ bool) (any, error) {
+	var p protocol.ProxyDial
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return nil, errors.New("bad request")
+	}
+	start := time.Now()
+	conn, err := dialAllowed(ctx, p.Allow, p.Host, p.Port)
+	if err != nil {
+		if err.Error() == protocol.ErrProxyDenied {
+			return nil, err
+		}
+		return nil, errors.New(shortNetError(err))
+	}
+	_ = conn.Close()
+	return protocol.ProxyDialResult{MS: int(time.Since(start).Milliseconds())}, nil
+}
+
 // proxyCheck makes a GET of an address and says what answered. A redirect is an answer, it is not followed.
 func proxyCheck(ctx context.Context, raw json.RawMessage, _ bool) (any, error) {
 	var p protocol.ProxyCheck

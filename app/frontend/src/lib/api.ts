@@ -108,11 +108,16 @@ export interface Disk {
 export type Role = 'admin' | 'operator' | 'auditor';
 export interface Favorite { server_id: string; mode: 'term' | 'rdp' | 'asst' }
 /** A web resource: a web interface that only a server can reach, opened through the intermediary of that server. */
+export type ResourceKind = 'web' | 'tcp';
 export interface WebResource {
   id: number;
   name: string;
   icon: string;
   address: string;
+  /** A web page, or a TCP port (its address is host:port as the device sees it). */
+  kind: ResourceKind;
+  /** The port a TCP resource would like at this computer (0: any). */
+  local_port: number;
   /** How the certificate of an https address is judged: off (not at all), pin (only the one with the fingerprint tls_pin), verify (valid for the name). */
   tls_mode: TlsMode;
   tls_pin: string;
@@ -138,7 +143,7 @@ export interface WebResource {
 }
 export type TlsMode = 'off' | 'pin' | 'verify';
 /** Left out, a new https resource pins the certificate the agent reads from its address, and a saved one keeps what it had. */
-export interface WebInput { /** A folder id; null: the folder of the server; left out: kept (a resource that is saved again). */ folder?: number | null; name: string; icon: string; server_id: string; address: string; access: number[]; tls_mode?: TlsMode; tls_pin?: string }
+export interface WebInput { /** A folder id; null: the folder of the server; left out: kept (a resource that is saved again). */ folder?: number | null; name: string; icon: string; server_id: string; address: string; /** Left out: a resource keeps its operators. */ access?: number[]; kind?: ResourceKind; local_port?: number; tls_mode?: TlsMode; tls_pin?: string }
 /** The certificate an https resource showed to the agent. */
 export interface WebCert { pin: string; subject: string; issuer: string; not_after: string; valid: boolean }
 export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null; cert: WebCert | null }
@@ -493,7 +498,7 @@ export const api = {
   favorites: () => request<Favorite[]>('GET', 'api/favorites'),
   setFavorite: (serverId: string, mode: string, on: boolean) => request<Favorite>(on ? 'PUT' : 'DELETE', `api/servers/${serverId}/favorites/${mode}`),
   /** The web resources the user may open (an administrator all of them). */
-  webList: () => request<WebResource[]>('GET', 'api/web/resources'),
+  webList: () => request<WebResource[]>('GET', 'api/web/resources?kinds=web,tcp'),
   webCreate: (b: WebInput) => request<WebResource>('POST', 'api/web/resources', b),
   webUpdate: (id: number, b: WebInput) => request<WebResource>('PUT', `api/web/resources/${id}`, b),
   /** Puts a resource into a folder; null: back to the folder of its server. */
@@ -502,10 +507,12 @@ export const api = {
   /** Said when a resource is opened: the server writes it to the journal and answers with the resource as it is now. */
   webOpen: (id: number) => request<WebResource>('POST', `api/web/resources/${id}/open`, {}),
   /** Checks every resource the user may open and returns the list. */
-  webCheck: () => request<WebResource[]>('POST', 'api/web/check', {}),
+  webCheck: () => request<WebResource[]>('POST', 'api/web/check?kinds=web,tcp', {}),
   webCheckOne: (id: number) => request<WebResource>('POST', `api/web/resources/${id}/check`, {}),
   /** Checks an address that is not saved yet (administrators). */
-  webProbe: (serverId: string, address: string) => request<WebProbe>('POST', 'api/web/probe', { server_id: serverId, address }),
+  webProbe: (serverId: string, address: string, kind: ResourceKind = 'web') => request<WebProbe>('POST', 'api/web/probe', { server_id: serverId, address, kind }),
+  /** Said when a TCP resource is closed: the server writes to the journal how long it was open and what went through. */
+  webCloseResource: (id: number) => request<{ ok: boolean }>('POST', `api/web/resources/${id}/close`, {}),
   webFavorite: (id: number, on: boolean) => request<{ id: number; favorite: boolean }>(on ? 'PUT' : 'DELETE', `api/web/resources/${id}/favorite`, on ? {} : undefined),
   /** Turns the intermediary of a server on or off and sets the list of the allowed addresses (one entry per line; empty allows all). */
   setProxy: (serverId: string, enabled: boolean, allow: string) => request<{ enabled: boolean; allow: string }>('PUT', `api/servers/${encodeURIComponent(serverId)}/proxy`, { enabled, allow }),

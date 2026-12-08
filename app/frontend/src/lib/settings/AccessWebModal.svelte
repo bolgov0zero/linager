@@ -6,8 +6,8 @@
   import SearchField from '../SearchField.svelte';
   import { t } from '../i18n.svelte';
 
-  // The web resources given to an operator. The access of a resource is its own: it is not implied by the access to its server,
-  // and an operator opens only the resources chosen here (the same list is kept in the form of a resource).
+  // The resources given to an operator. The access of a resource is its own: it is not implied by the access to its server,
+  // and an operator opens only the resources chosen here.
   let { resources, selected, onsave, onclose }: { resources: WebResource[]; selected: number[]; onsave: (ids: number[]) => void; onclose: () => void } = $props();
 
   let picked = $state<number[]>(untrack(() => [...selected]));
@@ -25,7 +25,7 @@
   {#if resources.length > 8}<SearchField placeholder={t('st.acc.web.search')} bind:value={search} spellcheck={false} />{/if}
   <div class="acc-blocks">
     {#each shown as r (r.id)}
-      <label class="ck acc-sr"><input type="checkbox" checked={picked.includes(r.id)} onchange={() => toggle(r.id)} /><Icon name={r.icon} size={14} /><span>{r.name}</span><span class="dim">{r.server_name}</span></label>
+      <label class="ck acc-sr"><input type="checkbox" checked={picked.includes(r.id)} onchange={() => toggle(r.id)} /><Icon name={r.icon} size={14} /><span>{r.name}</span>{#if r.kind === 'tcp'}<span class="badge b-info">TCP</span>{/if}<span class="dim">{r.server_name}</span></label>
     {:else}<p class="dim">{t('st.acc.web.none')}</p>{/each}
   </div>
   {#snippet foot()}

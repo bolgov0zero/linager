@@ -28,6 +28,7 @@ const (
 	TypePeers    byte = 8  // JSON Peers: who else has this session open (made by the panel, never by the agent)
 	TypeConsent  byte = 9  // JSON Consent: a Quick Support computer asks its person to allow the connection, or was answered
 	TypeBeat     byte = 10 // no payload, from the panel: it is still there (Quick Support, so that a silent loss of the network is noticed)
+	TypeReply    byte = 11 // JSON Reply: what became of a message to the person at the computer
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
@@ -36,6 +37,7 @@ const (
 	TypePause    byte = 21 // JSON Pause: stop sending pictures (the tab is hidden) or go on
 	TypeType     byte = 22 // JSON Typing: type this text on the sign-in or the UAC screen (Windows only)
 	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
+	TypeMessage  byte = 24 // JSON Message: show this to the person at the computer (Windows only)
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.
@@ -143,6 +145,8 @@ type Hello struct {
 	// Pointer: nothing can be controlled, but a click marks the place on the screen for the person there to tap (a phone of
 	// Quick Support without control).
 	Pointer bool `json:"pointer,omitempty"`
+	// Messages: a message can be shown to the person at the computer.
+	Messages bool `json:"messages,omitempty"`
 }
 
 // Stats is what the helper measured in the last second.

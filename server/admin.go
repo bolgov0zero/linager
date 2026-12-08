@@ -62,6 +62,7 @@ type Admin struct {
 	terms   map[string]int
 	desks   map[string]int // open remote desktops per server (guarded by termMu)
 	tunnels map[int64]int  // open tunnels of the web resources (guarded by termMu)
+	tcpUse  tcpUses        // what went through the open TCP resources, for the journal
 
 	assists    map[string][]*assistPeer          // open Assistants per server and session (guarded by termMu)
 	assistLive map[string]map[*StreamHandle]bool // the streams of the open Assistants per server; true: opened to watch only (guarded by termMu)
@@ -148,6 +149,7 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "PUT /api/web/resources/{id}", "admin", a.webUpdate)
 	a.route(mux, "DELETE /api/web/resources/{id}", "admin", a.webDelete)
 	a.route(mux, "POST /api/web/resources/{id}/open", "any", a.webOpen)
+	a.route(mux, "POST /api/web/resources/{id}/close", "any", a.webClose)
 	a.route(mux, "POST /api/web/resources/{id}/check", "any", a.webCheckOne)
 	a.route(mux, "GET /api/web/resources/{id}/tunnel", "any", a.webTunnel)
 	a.route(mux, "PUT /api/web/resources/{id}/folder", "admin", a.webMove)

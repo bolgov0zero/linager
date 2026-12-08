@@ -9,7 +9,7 @@ const en = JSON.parse(read('../locales/en.json'));
 
 test('the form of a user has the button "Web resources" for an operator, next to the modules', () => {
   const e = read('./AccessEditor.svelte');
-  assert.match(e, /\{#if role === 'operator'\}\s*\{@render pick\('globe', t\('st\.acc\.web\.button'\), access\.web\.length, \(\) => void openWeb\(\)\)\}\s*\{@render pick\('blocks'/);
+  assert.match(e, /\{#if role === 'operator'\}\s*\{@render pick\('cable', t\('st\.acc\.web\.button'\), access\.web\.length, \(\) => void openWeb\(\)\)\}\s*\{@render pick\('blocks'/);
   assert.match(e, /api\.webList\(\)/);
   assert.match(e, /<AccessWebModal resources=\{webList\} selected=\{access\.web\}/);
 });

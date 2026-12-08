@@ -112,6 +112,26 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 						nh.ShowNotice(n)
 					}
 				}
+			case assist.TypeMessage:
+				mh, ok := host.(assistMessenger)
+				m, err := assist.ParseMessage(f.Data)
+				if !ok || err != nil {
+					continue
+				}
+				// a locked screen, a sign-in or a UAC prompt: there is nobody to see it
+				if host.Desktop() == "winlogon" {
+					if sendJSON(assist.TypeReply, assist.Reply{ID: m.ID, State: assist.ReplyUnavailable}) != nil {
+						return
+					}
+					continue
+				}
+				id := m.ID
+				if sendJSON(assist.TypeReply, assist.Reply{ID: id, State: assist.ReplyShown}) != nil {
+					return
+				}
+				mh.ShowMessage(m, func(answer string) {
+					_ = sendJSON(assist.TypeReply, assist.Reply{ID: id, State: assist.ReplyAnswered, Answer: answer})
+				})
 			case assist.TypeClipGet:
 				text, err := host.ClipboardGet()
 				if err != nil {
@@ -196,6 +216,7 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		h2 := info
 		h2.Width, h2.Height = lastW, lastH
 		h2.Monitors, h2.Monitor = host.Monitors()
+		_, h2.Messages = host.(assistMessenger)
 		lastMons, lastSel = h2.Monitors, h2.Monitor
 		return sendJSON(assist.TypeHello, h2)
 	}

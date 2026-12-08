@@ -355,7 +355,7 @@ export async function loadDirectory(force = false): Promise<Directory> {
     at: Date.now(),
     value: {
       servers: d.items.map((c) => ({ id: c.id, name: c.name, group_id: c.group_id, rdp: rdpOffered(c), asst: assistantOffered(c.os, c.sample) })),
-      resources: web.map((r) => ({ id: WEB_REF + r.id, name: r.name, group_id: r.group_id, server_id: r.server_id })),
+      resources: web.filter((r) => r.kind !== 'tcp').map((r) => ({ id: WEB_REF + r.id, name: r.name, group_id: r.group_id, server_id: r.server_id })),
       groups,
     },
   };

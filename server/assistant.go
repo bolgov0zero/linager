@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -24,6 +25,9 @@ const assistLimitCode websocket.StatusCode = 4031
 
 // maxAssistTypings is how many texts of keys a browser may type into the sign-in or UAC screen in one open Assistant.
 const maxAssistTypings = 60
+
+// maxAssistMessages is how many messages to the person at the computer one open Assistant may send.
+const maxAssistMessages = 60
 
 // assistSessionRe is the session the browser asks for: the one at the console of the computer or a number of Windows.
 var assistSessionRe = regexp.MustCompile(`^(console|[0-9]{1,6})$`)
@@ -335,6 +339,10 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, place, me)), "watch": watch})
 	var bytesOut int64
 	var clipSet, clipGet, typed atomic.Int32
+	// the messages to the person at the computer that were sent and are not answered yet
+	var sentMu sync.Mutex
+	waiting := map[int]bool{}
+	messages := 0
 
 	go func() { // browser -> agent: input, clipboard and the choice of a display, and only what parses
 		defer cancel()
@@ -350,6 +358,7 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 				continue
 			}
 			var ok bool
+			body := b[1:]
 			if watch && watchRefuses(b[0]) {
 				continue // a watcher sends nothing that reaches the computer, whatever the browser says
 			}
@@ -378,6 +387,22 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 					a.audit(r, u, "assistant.type", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
 						"label": t.Label, "chars": utf8.RuneCountInString(t.Text), "after": t.After})
 				}
+			case assist.TypeMessage:
+				// a message to the person at the computer: the name on it is the one of the account, whatever the application says
+				m, err := assist.ParseMessage(b[1:])
+				if err != nil || qs != nil || !isWindowsOS(s.OS) || messages >= maxAssistMessages {
+					break
+				}
+				messages++
+				m.From = me.name
+				if body, err = json.Marshal(m); err != nil {
+					break
+				}
+				sentMu.Lock()
+				waiting[m.ID] = true
+				sentMu.Unlock()
+				ok = true
+				a.audit(r, u, "assistant.message", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID, "kind": m.Kind, "text": m.Text})
 			case assist.TypeMonitor:
 				_, err := assist.ParseMonitor(b[1:])
 				ok = err == nil
@@ -388,7 +413,7 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 			if !ok {
 				continue
 			}
-			if sh.Input(ctx, assist.AppendFrame(nil, b[0], b[1:])) != nil {
+			if sh.Input(ctx, assist.AppendFrame(nil, b[0], body)) != nil {
 				return
 			}
 		}
@@ -408,6 +433,17 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		frames, err := re.Push(chunk)
 		for _, f := range frames {
 			bytesOut += int64(len(f.Data))
+			if f.Type == assist.TypeReply {
+				if rep, err := assist.ParseReply(f.Data); err == nil && rep.State == assist.ReplyAnswered {
+					sentMu.Lock()
+					mine := waiting[rep.ID]
+					delete(waiting, rep.ID)
+					sentMu.Unlock()
+					if mine {
+						a.audit(r, u, "assistant.reply", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID, "answer": rep.Answer})
+					}
+				}
+			}
 			if werr := ws.Write(ctx, websocket.MessageBinary, append([]byte{f.Type}, f.Data...)); werr != nil {
 				return werr
 			}

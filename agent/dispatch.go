@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bolgov0zero/linager/internal/config"
@@ -70,6 +71,8 @@ type liveStream struct {
 	cancel context.CancelFunc
 	in     chan []byte
 	resize chan [2]int
+	whole  bool        // the stream carries a TCP connection: a piece of it must never be dropped
+	stuck  atomic.Bool // it was closed because its input was not taken
 }
 
 const (
@@ -83,6 +86,9 @@ const (
 	// proxyMaxStreams is the limit of the streams of the intermediary (mod_proxy.go): the connections of the open pages
 	proxyMaxStreams = 64
 )
+
+// inputWait is how long a stream that does not take its input holds the connection of the agent (a test makes it short).
+var inputWait = 10 * time.Second
 
 // NewRegistry registers every enabled module.
 func NewRegistry(cfg *config.Agent, col Collector, log *slog.Logger, dataDir string) *Registry {
@@ -160,7 +166,7 @@ func (r *Registry) OpenStream(ctx context.Context, o protocol.StreamOpen, send f
 		return
 	}
 	sctx, cancel := context.WithCancel(ctx)
-	ls := &liveStream{ctx: sctx, cancel: cancel, in: make(chan []byte, 64), resize: make(chan [2]int, 8)}
+	ls := &liveStream{ctx: sctx, cancel: cancel, in: make(chan []byte, 64), resize: make(chan [2]int, 8), whole: o.Module == "proxy" || o.Module == "desktop"}
 	r.live[o.SID] = ls
 	r.nStream[o.Module]++
 	r.mu.Unlock()
@@ -187,6 +193,9 @@ func (r *Registry) OpenStream(ctx context.Context, o protocol.StreamOpen, send f
 		if err := fn(sctx, o.Params, sio); err != nil && sctx.Err() == nil {
 			reason = err.Error()
 		}
+		if ls.stuck.Load() {
+			reason = "the other side does not take the data"
+		}
 		_ = send(protocol.TypeStreamClose, protocol.StreamClose{SID: o.SID, Reason: reason})
 	}()
 }
@@ -200,11 +209,16 @@ func (r *Registry) StreamInput(sid string, b []byte) {
 		return
 	}
 	// Blocking with a timeout: uploads must not lose chunks. The wait is bounded so a stuck handler
-	// cannot stall the whole connection for long.
+	// cannot stall the whole connection for long. A stream that carries a TCP connection must not go on with a piece
+	// missing: it is closed instead.
 	select {
 	case ls.in <- b:
 	case <-ls.ctx.Done():
-	case <-time.After(10 * time.Second):
+	case <-time.After(inputWait):
+		if ls.whole {
+			ls.stuck.Store(true)
+			ls.cancel()
+		}
 	}
 }
 

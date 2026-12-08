@@ -459,3 +459,42 @@ func TestNoticeWords(t *testing.T) {
 		t.Fatalf("names: %q", got)
 	}
 }
+
+// A message to the person at the computer is shown and answered; on a locked screen it is not shown at all.
+func TestAssistMessage(t *testing.T) {
+	old := fakeAnswerAfter
+	fakeAnswerAfter = 10 * time.Millisecond
+	defer func() { fakeAnswerAfter = old }()
+	a, h, _ := startLoop(t)
+	reply := func() assist.Reply {
+		t.Helper()
+		r, err := assist.ParseReply(readUntil(t, a, assist.TypeReply).Data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if err := assist.WriteJSON(a, assist.TypeMessage, assist.Message{ID: 1, Kind: assist.MessageAsk, Text: "Restart now?", From: "Anna"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := reply(); r.ID != 1 || r.State != assist.ReplyShown {
+		t.Fatalf("%+v", r)
+	}
+	if r := reply(); r.State != assist.ReplyAnswered || r.Answer != assist.AnswerYes {
+		t.Fatalf("%+v", r)
+	}
+	h.mu.Lock()
+	h.locked = true
+	h.mu.Unlock()
+	if err := assist.WriteJSON(a, assist.TypeMessage, assist.Message{ID: 2, Kind: assist.MessageInfo, Text: "Hello"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := reply(); r.ID != 2 || r.State != assist.ReplyUnavailable {
+		t.Fatalf("%+v", r)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.messages) != 1 || h.messages[0].From != "Anna" {
+		t.Fatalf("%+v", h.messages)
+	}
+}

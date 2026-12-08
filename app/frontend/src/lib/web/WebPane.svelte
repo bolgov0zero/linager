@@ -205,7 +205,7 @@
       <span class="ln {lines[0]}"></span>
       <span class="sb" title={t('web.route.via', { server: r?.server_name ?? '' })}><span class="dot {serverDot}"></span>{r?.server_name ?? ''}</span>
       <span class="ln {lines[1]}"></span>
-      <span class="rt-end" class:ok={!fail && phase === 'ready'} class:bad={!!fail} title={r?.name ?? ''}><Icon name="globe" size={16} /></span>
+      <span class="rt-end" class:ok={!fail && phase === 'ready'} class:bad={!!fail} title={r?.name ?? ''}><Icon name={r?.icon ?? 'globe'} size={16} /></span>
       <span class="wcert-w">
         <button class="sb sch" type="button" aria-expanded={certOpen} title={!secure ? t('web.scheme.http') : unchecked ? t('web.scheme.httpsOff') : t('web.scheme.https')} onclick={() => void toggleCert()}><Icon name="key-round" size={13} /><span class="dot" class:crit={!secure} class:warn={unchecked}></span></button>
         {#if certOpen}

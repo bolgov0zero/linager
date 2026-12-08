@@ -1,4 +1,4 @@
-# Web resources (the intermediary)
+# Resources (the intermediary)
 
 Many web interfaces can only be reached from one device: Grafana on `127.0.0.1:3000`, Portainer, the page of a router of the office. The **intermediary** opens them from the application without opening anything on the network: the page goes through the Linager server and the agent of that device.
 
@@ -7,17 +7,33 @@ Many web interfaces can only be reached from one device: Grafana on `127.0.0.1:3
 ## How it works
 
 1. An administrator turns the intermediary **on** for a device (the settings of the device, the section **Intermediary**).
-2. In the section **Web** an administrator adds a **resource**: a name, an icon (more than 90 of the Lucide set; the block of icons scrolls), the device the connection goes through, the address (`http://127.0.0.1:3000/`) and who may open it.
-3. A person opens the resource: it gets a tab in the Console (the mode **Web**). Under the tab is a route: *this computer → the device → the resource*. To the right of the resource is a badge with a key and a dot: **green for https, amber for https whose certificate is not checked, red for http** (with http everything, a password too, goes unencrypted from the device to the resource). The dashes move while it connects and while the page reloads; where the way is closed the line breaks (the device is offline, or the resource does not answer). The button at the right edge refreshes the page.
+2. In the section **Resources** an administrator adds a **resource** of the kind **Web page**: a name, an icon (more than 90 of the Lucide set; the block of icons scrolls), the device the connection goes through and the address (`http://127.0.0.1:3000/`). Who may open a resource is chosen in the window of a user. The other kind, **TCP port**, is described [below](#tcp-port).
+3. A person opens the resource: it gets a tab in the Console (the mode **Resources**). Under the tab is a route: *this computer → the device → the resource*. To the right of the resource is a badge with a key and a dot: **green for https, amber for https whose certificate is not checked, red for http** (with http everything, a password too, goes unencrypted from the device to the resource). The dashes move while it connects and while the page reloads; where the way is closed the line breaks (the device is offline, or the resource does not answer). The button at the right edge refreshes the page.
 
 The address is opened **from the device itself**: `127.0.0.1` in the address is that device, not your computer.
 
 ## Who may do what
 
 - **Administrators** add, change and remove resources, turn the intermediary on and off, and open every resource.
-- **Operators** only open. Access is given **to each resource separately**, by a list of operators in the resource, or from the other side: in Settings → Users, the form of an operator has the button "Web resources" (next to "Devices", "Tags" and "Modules") with the list of the resources to tick. It is one list: a change made in either place shows in the other. The access to a device does not give access to its resources, and the access to a resource does not need the access to its device. With nobody marked, only administrators see the resource.
+- **Operators** only open. Access is given **to each resource separately**, in one place: in Settings → Users, the form of an operator has the button "Resources" (next to "Devices", "Tags" and "Modules") with the list of the resources, web and TCP, to tick. The access to a device does not give the access to its resources, and the access to a resource does not need the access to its device. A resource given to nobody is seen by administrators only.
 - **Auditors** have none.
-- Every opening and every change is in the audit journal (`web.open`, `web.create`, `web.update`, `web.delete`, `server.proxy`).
+- Every opening and every change is in the audit journal (`web.open`, `web.close`, `web.create`, `web.update`, `web.delete`, `server.proxy`).
+
+## TCP port
+
+A port of the device, or of **any host the device can reach**, is opened on your computer, and you connect with your own program: a database, SSH, VNC, a printer, a camera of the office network.
+
+```
+your program → 127.0.0.1:15432 → Linager server → agent of the device → host:port
+```
+
+- **The resource:** the kind **TCP port**, a name, an icon, the intermediary device, **where to connect** (host and port as the device sees them: `127.0.0.1` is the device itself) and the **port on this computer** (empty: any free one; a busy one is replaced, and the tab says so).
+- **The tab** in the Console (the mode "Resources"): the way of the connection with its animation, the address to copy, connections now and in total, bytes and speed both ways, a graph of a minute, the list of connections. States: waiting, data going, the device offline, the target not answering.
+- **Closing:** "Close the tunnel" or the cross of the tab (with open connections the application asks first). The port also closes with the application, and by itself after an hour without a single connection. A revoked access or an ended sign-in cuts the connections.
+- **Where it works:** only the desktop application opens the port (macOS, Windows, Linux); iPhone and Android do not show TCP resources. The agent may be on Linux, Windows or macOS.
+- **Limits:** TCP only, no UDP; protocols that open further connections (passive FTP) do not work; a camera over RTSP needs the "over TCP" mode in the player; up to 40 connections per resource; the data goes through the common channel of the agent, so it is a tool for administration, not a fast way to move large amounts.
+- **Security:** the port listens on `127.0.0.1` only, but while the tunnel is open any program of this computer may connect to it. The tunnel encrypts nothing from the device to the target. The list of allowed addresses of the device applies. The audit journal has the opening and, at closing, the duration, the number of connections and the bytes.
+- **Availability:** the agent only opens a connection to the port. An old agent cannot check a port (the tunnel through it works): update it.
 
 ## The certificate of an https resource
 

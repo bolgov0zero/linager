@@ -22,6 +22,22 @@ export interface AppState {
   native: boolean;
 }
 
+/** The port of a TCP resource on this computer and what goes through it. */
+export interface TcpStats {
+  port: number;
+  wanted: number;
+  opened: number;
+  total: number;
+  sent: number;
+  received: number;
+  conns: { from: string; since: number; sent: number; received: number }[];
+  /** Why the last connection did not reach the target: refused by the server (status) or by the target (reason). */
+  failure: '' | 'tunnel' | 'target';
+  status: number;
+  reason: string;
+  closed: '' | 'idle';
+}
+
 export type TrayMode = 'terminal' | 'rdp' | 'asst';
 export interface TrayEntry { server_id: string; name: string; modes: TrayMode[] }
 
@@ -105,6 +121,10 @@ export const native = {
   webExternal: (url: string) => call<{ ok: boolean }>('POST', 'web/external', { url }),
   /** Opens the page of a resource (its proxy is running) in the browser of the system. */
   webBrowser: (id: number) => call<{ ok: boolean }>('POST', 'web/browser', { id }),
+  /** Opens the port of a TCP resource on this computer (only the computer itself can reach it). */
+  tcpOpen: (id: number, port: number) => call<TcpStats>('POST', 'tcp/open', { id, port }),
+  tcpStats: (id: number) => call<TcpStats>('GET', `tcp/${id}`),
+  tcpClose: (id: number) => call<{ ok: boolean }>('POST', 'tcp/close', { id }),
   /** A tab of the resource was closed; the proxy of the resource stops with its last tab. */
   webClose: (id: number, tab = '') => call<{ ok: boolean }>('POST', 'web/close', { id, tab }),
   probe: (address: string) => call<{ fingerprint: string }>('POST', 'probe', { address }),

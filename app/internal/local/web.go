@@ -28,6 +28,7 @@ type webEntry struct {
 
 // closeWeb stops every proxy: the connection to the server they go through is gone (or another one takes its place).
 func (s *Server) closeWeb() {
+	s.closeTCP() // the ports of the TCP resources go through the same connection
 	s.web.mu.Lock()
 	defer s.web.mu.Unlock()
 	for id, e := range s.web.open {

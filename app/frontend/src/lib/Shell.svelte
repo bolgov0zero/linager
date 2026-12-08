@@ -73,7 +73,7 @@
     <nav class="seg nav-tabs" aria-label="Sections">
       <button type="button" class:on={nav.section === 'console'} class:qs-pulse={qsMark && unseenQS()} aria-current={nav.section === 'console' ? 'page' : undefined} onclick={() => setSection('console')}><Icon name="terminal" size={15} />{t('nav.console')}{#if qsMark}<span class="qs-badge" role="img" aria-label="Quick Support">QS</span>{/if}</button>
       <button type="button" class:on={nav.section === 'dash'} aria-current={nav.section === 'dash' ? 'page' : undefined} onclick={() => setSection('dash')}><Icon name="computer" size={15} />{t('nav.dashboard')}</button>
-      <button type="button" class:on={nav.section === 'web'} aria-current={nav.section === 'web' ? 'page' : undefined} onclick={() => setSection('web')}><Icon name="globe" size={15} />{t('nav.web')}</button>
+      <button type="button" class:on={nav.section === 'web'} aria-current={nav.section === 'web' ? 'page' : undefined} onclick={() => setSection('web')}><Icon name="cable" size={15} />{t('nav.web')}</button>
     </nav>
     <span class="grow"></span>
     <div class="top-actions">

@@ -25,6 +25,7 @@ type fakeHost struct {
 	showCursor bool
 	typed      []string        // what TypeText was asked to type, "text|after"
 	notices    []assist.Notice // what ShowNotice was told, in order
+	messages   []assist.Message
 }
 
 const (
@@ -208,4 +209,19 @@ func (f *fakeHost) ShowNotice(n assist.Notice) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.notices = append(f.notices, n)
+}
+
+// fakeAnswerAfter is how long the drawn person reads a message before pressing "OK" or "Yes".
+var fakeAnswerAfter = 1500 * time.Millisecond
+
+// ShowMessage keeps the message and answers it a moment later, as a person would.
+func (f *fakeHost) ShowMessage(m assist.Message, answer func(string)) {
+	f.mu.Lock()
+	f.messages = append(f.messages, m)
+	f.mu.Unlock()
+	said := assist.AnswerOK
+	if m.Kind == assist.MessageAsk {
+		said = assist.AnswerYes
+	}
+	time.AfterFunc(fakeAnswerAfter, func() { answer(said) })
 }

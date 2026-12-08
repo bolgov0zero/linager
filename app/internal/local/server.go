@@ -96,6 +96,7 @@ type Server struct {
 	prof profiles.Profile
 
 	web webSet // the proxies of the web resources that are open (web.go)
+	tcp tcpSet // the ports of the TCP resources that are open (tcp.go)
 
 	clipMu sync.Mutex
 	clipSt *clipfiles.Store // the files copied on a remote computer (clipfiles.go)
@@ -212,6 +213,9 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("DELETE /app/xfer/{id}", s.xferCancel)
 	inner.HandleFunc("POST /app/web/open", s.webOpen)
 	inner.HandleFunc("POST /app/web/close", s.webClose)
+	inner.HandleFunc("POST /app/tcp/open", s.tcpOpen)
+	inner.HandleFunc("POST /app/tcp/close", s.tcpClose)
+	inner.HandleFunc("GET /app/tcp/{id}", s.tcpStats)
 	inner.HandleFunc("POST /app/web/browser", s.webBrowser)
 	inner.HandleFunc("POST /app/web/external", s.webExternal)
 	inner.HandleFunc("/api/", s.api)

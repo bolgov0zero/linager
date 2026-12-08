@@ -76,6 +76,7 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 	if cfg.Enabled("proxy") {
 		r.streams["proxy"] = proxyStream
 		r.cmds["proxy.check"] = proxyCheck
+		r.cmds["proxy.dial"] = proxyDial
 	}
 	r.cmds["system.reboot"] = macReboot // always available: rebooting is not a toggleable module
 }

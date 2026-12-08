@@ -292,6 +292,13 @@ func TestOperatorWebAccess(t *testing.T) {
 	if w := webOf(); len(w) != 2 {
 		t.Fatalf("both ways are one list: %v", w)
 	}
+	// the form of the application sends no list (the access is given in the window of a user): the resource keeps its operators
+	if code := admin.do("PUT", "/api/web/resources/"+itoa(p.ID), map[string]any{"name": "Prometheus 2", "icon": "activity", "server_id": sid, "address": "http://127.0.0.1:9090/"}, nil); code != 200 {
+		t.Fatalf("save without the operators: %d", code)
+	}
+	if w := webOf(); len(w) != 2 {
+		t.Fatalf("saving a resource without the list keeps it: %v", w)
+	}
 	// a client that does not know the list leaves it as it is
 	if code := admin.do("PUT", "/api/users/"+itoa(out.ID)+"/access", map[string]any{"role": "operator", "modules": []string{"terminal"}}, nil); code != 200 {
 		t.Fatalf("change without the list: %d", code)

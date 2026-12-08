@@ -16,6 +16,8 @@ export const MSG_CONSENT = 9;
 export const MSG_PEERS = 8;
 /** The server is still there; sent to the Assistant of a Quick Support computer every few seconds. */
 export const MSG_BEAT = 10;
+/** What became of a message to the person at the computer: `{id, state: 'shown' | 'answered' | 'unavailable', answer?}`. */
+export const MSG_REPLY = 11;
 /** Browser to server. */
 export const MSG_INPUT = 16;
 export const MSG_CLIP_SET = 18;
@@ -24,6 +26,20 @@ export const MSG_MONITOR = 20;
 export const MSG_PAUSE = 21;
 /** Type a text on the sign-in or the UAC screen (a login or a password of a key); never logged. */
 export const MSG_TYPE = 22;
+/** A message to the person at the computer: `{id, kind: 'info' | 'ask', text}` (the server adds the name). */
+export const MSG_MESSAGE = 24;
+
+export type MessageKind = 'info' | 'ask';
+/** The longest text of a message, in characters. */
+export const MESSAGE_MAX = 300;
+export interface Reply { id: number; state: 'shown' | 'answered' | 'unavailable'; answer?: 'ok' | 'yes' | 'no' }
+/** A message; null when the text is empty, too long, has too many lines or control characters. */
+export function encodeMessage(id: number, kind: MessageKind, text: string): Uint8Array<ArrayBuffer> | null {
+  const v = text.replace(/\r\n/g, '\n').trim();
+  // eslint-disable-next-line no-control-regex
+  if (!v || [...v].length > MESSAGE_MAX || v.split('\n').length > 9 || /[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v)) return null;
+  return withJson(MSG_MESSAGE, { id, kind, text: v });
+}
 
 /** The biggest text the browser sends to the clipboard of the computer (the payload of a ClipSet message). */
 export const CLIP_MAX = 1024 * 1024;
@@ -41,7 +57,7 @@ export const SILENT_MS = 9_000;
 /** A monitor of the computer; the list has the primary one first. */
 export interface Monitor { x: number; y: number; w: number; h: number; primary: boolean }
 /** `monitors` may be missing or have one entry; `monitor` is the index of the picked one, -1 for all of them as one picture. */
-export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean }
+export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** A message can be shown to the person there. */ messages?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean }
 /** `desktop` is "default" normally, "winlogon" on the lock, sign-in or UAC screen, "screen-saver" with a screen saver. */
 export interface Stats { fps: number; kbps: number; q: number; desktop?: string }
 export interface Tile { x: number; y: number; w: number; h: number; jpeg: Uint8Array }

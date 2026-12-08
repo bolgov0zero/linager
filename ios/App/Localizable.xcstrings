@@ -5543,19 +5543,70 @@
         }
       }
     },
+    "audit.action.assistant.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant: message on the screen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощник: сообщение на экран"
+          }
+        }
+      }
+    },
+    "audit.action.assistant.reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant: answer to a message"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощник: ответ на сообщение"
+          }
+        }
+      }
+    },
+    "audit.action.web.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resource: closed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ресурс: закрыт"
+          }
+        }
+      }
+    },
     "audit.action.web.create": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resource: added"
+            "value": "Resource: added"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурс: добавлен"
+            "value": "Ресурс: добавлен"
           }
         }
       }
@@ -5566,13 +5617,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resource: deleted"
+            "value": "Resource: deleted"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурс: удалён"
+            "value": "Ресурс: удалён"
           }
         }
       }
@@ -5583,13 +5634,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resource: moved to another folder"
+            "value": "Resource: moved to another folder"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурс: перенесён в другую папку"
+            "value": "Ресурс: перенесён в другую папку"
           }
         }
       }
@@ -5600,13 +5651,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resource: opened"
+            "value": "Resource: opened"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурс: открыт"
+            "value": "Ресурс: открыт"
           }
         }
       }
@@ -5617,13 +5668,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resource: changed"
+            "value": "Resource: changed"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурс: изменён"
+            "value": "Ресурс: изменён"
           }
         }
       }
@@ -6280,13 +6331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resources"
+            "value": "Resources"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурсы"
+            "value": "Ресурсы"
           }
         }
       }
@@ -7572,13 +7623,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No web resources"
+            "value": "No resources"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурсов нет"
+            "value": "Ресурсов нет"
           }
         }
       }
@@ -14168,13 +14219,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web"
+            "value": "Resources"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб"
+            "value": "Ресурсы"
           }
         }
       }
@@ -28499,13 +28550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resources"
+            "value": "Resources"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурсы"
+            "value": "Ресурсы"
           }
         }
       }
@@ -32902,13 +32953,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web resources"
+            "value": "Resources"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурсы"
+            "value": "Ресурсы"
           }
         }
       }
@@ -32919,13 +32970,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An operator opens only the web resources that are ticked."
+            "value": "An operator opens only the resources that are ticked."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оператор открывает только отмеченные веб-ресурсы."
+            "value": "Оператор открывает только отмеченные ресурсы."
           }
         }
       }
@@ -32936,13 +32987,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are no web resources."
+            "value": "There are no resources."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Веб-ресурсов нет."
+            "value": "Ресурсов нет."
           }
         }
       }

@@ -26,6 +26,8 @@
   import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
   import WebForm from '../web/WebForm.svelte';
   import WebPane from '../web/WebPane.svelte';
+  import TcpPane from '../web/TcpPane.svelte';
+  import { tcpLive } from '../web/tcp-live.svelte';
   import { sortable } from '../sortable';
   import { markQSSeen, qs, qsMatches, unseenQS, watchQS } from '../quicksupport/store.svelte';
   import QSRow from '../quicksupport/QSRow.svelte';
@@ -59,7 +61,7 @@
     { id: 'term', icon: 'terminal', ready: true },
     { id: 'rdp', icon: 'monitor', ready: true },
     { id: 'asst', icon: 'life-buoy', ready: true },
-    { id: 'web', icon: 'globe', ready: true },
+    { id: 'web', icon: 'cable', ready: true },
   ];
 
   /** The server has the mode: a terminal everywhere, the remote desktop on Windows, the Assistant on Windows. */
@@ -275,11 +277,18 @@
   // the remote desktop is closed when it leaves the page).
   const panels = $derived([...con.tabs].sort((a, b) => a.id - b.id));
   const tabIcon = (m: ConMode): string => MODES.find((x) => x.id === m)!.icon;
-  const iconOfTab = (tab: { mode: TabMode; icon?: string; watch?: boolean }): string => (tab.mode === 'web' ? (tab.icon ?? 'globe') : tab.watch ? 'eye' : tabIcon(tab.mode));
+  const iconOfTab = (tab: { mode: TabMode; icon?: string; watch?: boolean }): string => (tab.mode === 'web' ? (tab.icon ?? 'cable') : tab.watch ? 'eye' : tabIcon(tab.mode));
 
   // ---- the web resources ----
   let webForm = $state<WebResource | null>(null);
-  const openRes = (r: WebResource): void => openWebTab(r.id, r.name, r.server_id, r.icon);
+  const openRes = (r: WebResource): void => openWebTab(r.id, r.name, r.server_id, r.icon, r.kind === 'tcp');
+  /** Closing a tunnel that has connections cuts them: it is asked first. */
+  async function askClose(tab: ConTab): Promise<void> {
+    const n = tab.tcp ? (tcpLive[tab.id] ?? 0) : 0;
+    if (n > 0 && !(await confirmAsk({ title: t('tcp.close.title'), text: t('tcp.close.text', { n }), ok: t('tcp.close'), danger: true }))) return;
+    delete tcpLive[tab.id];
+    closeTab(tab.id);
+  }
   /** Marks or unmarks a resource; the list changes at once and goes back if the server did not take it. */
   async function toggleWebFav(r: WebResource): Promise<void> {
     putWeb({ ...r, favorite: !r.favorite });
@@ -349,7 +358,7 @@
           {:else if e.k === 'w'}
             {@const r = e.res}
             <button class="con-srv" data-mode="web" style="--d:{e.depth}" class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title="{r.address} · {r.server_name}" onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
-              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="globe" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
+              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="cable" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
             </button>
           {:else}
             <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={13} /><span>{e.name}</span><em>{e.count}</em></button>
@@ -380,7 +389,7 @@
             <button class="ctab-b" type="button" onclick={() => activate(tab.id)}>
               <span class="dot {tab.qs ? 'ok' : tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{labelOf(tab)}</span>
             </button>
-            <button class="ctab-x" type="button" aria-label={t('pult.closeTab')} title={t('pult.closeTab')} onclick={() => closeTab(tab.id)}><Icon name="x" size={12} /></button>
+            <button class="ctab-x" type="button" aria-label={t('pult.closeTab')} title={t('pult.closeTab')} onclick={() => void askClose(tab)}><Icon name="x" size={12} /></button>
           </div>
         {/each}
       </div>
@@ -401,6 +410,7 @@
             {#if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
             {:else if tab.qs}<AssistantPane serverId={tab.serverId} name={tab.name} online={qs.computers.some((c) => c.id === tab.serverId)} paused={tab.id !== con.active} {nativeWindows} quickSupport onwindow={() => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
+            {:else if tab.mode === 'web' && tab.tcp}<TcpPane resId={tab.resId ?? 0} tabId={tab.id} onclose={() => void askClose(tab)} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}

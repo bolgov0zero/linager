@@ -432,7 +432,7 @@
     document.body.classList.add('ft-dnd');
     const label = start.k === 'f' ? (byId.get(start.id as number)?.name ?? '') : start.k === 'w' ? (webs.find((w) => w.id === start!.id)?.name ?? '') : (servers.find((s) => s.id === start!.id)?.name ?? '');
     const n = start.k === 'f' ? (counts.get(start.id as number) ?? 0) + subtreeIds(folders, start.id as number).size - 1 : 0;
-    ghost = { x: lastPt.x, y: lastPt.y, label, n, icon: start.k === 'f' ? 'folder' : start.k === 'w' ? 'globe' : 'server' };
+    ghost = { x: lastPt.x, y: lastPt.y, label, n, icon: start.k === 'f' ? 'folder' : start.k === 'w' ? 'cable' : 'server' };
     scrollLoop();
   }
   function onMove(e: PointerEvent): void {
@@ -699,7 +699,7 @@
             <span class="ft-cv nil"></span>
             <span class="ft-ico"><Icon name={w.icon} size={15} /></span>
             <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
-            {#if w.own_group_id === null}<span class="ft-os" title={t('fld.web.byServer')}>{t('fld.web.badge')}</span>{/if}
+            {#if w.own_group_id === null}<span class="ft-os" title={t('fld.web.byServer')}>{w.kind === 'tcp' ? 'tcp' : t('fld.web.badge')}</span>{/if}
             <span class="ft-addr">{w.address}</span>
             <span class="ft-sp"></span>
             <span class="ft-ra"><button class="btn xs" type="button" data-a="menu" title={t('fld.more')} aria-label={t('fld.more')}><Icon name="ellipsis" size={15} /></button></span>

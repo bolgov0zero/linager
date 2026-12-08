@@ -22,6 +22,8 @@ func pumpTCP(ctx context.Context, addr string, sio *StreamIO) error {
 // what the stream ends with when a write to conn fails.
 func pumpConn(ctx context.Context, conn net.Conn, sio *StreamIO, closedMsg string) error {
 	defer func() { _ = conn.Close() }()
+	// a write to a service that stopped reading waits for ever: the end of the stream closes the connection under it
+	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
 	done := make(chan error, 1)
 	go func() {
 		buf := make([]byte, 32<<10)

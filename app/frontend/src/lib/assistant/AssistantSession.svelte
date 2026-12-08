@@ -20,6 +20,8 @@
     platform: string;
     /** A click only marks a place on the screen: nothing is controlled. */
     pointer?: boolean;
+    /** A message can be shown to the person there. */
+    messages?: boolean;
   }
 </script>
 
@@ -54,6 +56,10 @@
     type Hello,
     type Monitor,
     type Stats,
+    MSG_REPLY,
+    encodeMessage,
+    type MessageKind,
+    type Reply,
   } from './protocol';
   import { scanKey, type ScanKey } from './scancodes';
   import { assistSettings, refreshAssistSettings } from './settings';
@@ -71,11 +77,14 @@
     info = $bindable(null),
     peers = $bindable([]),
     watch = false,
+    onreply,
   }: {
     serverId: string;
     session: string;
     /** Only the picture: nothing of what the person does (the mouse, the keys, the clipboard) goes to the computer. */
     watch?: boolean;
+    /** What became of the last message to the person at the computer. */
+    onreply?: (r: Reply) => void;
     phase?: AssistPhase;
     info?: AssistInfo | null;
     /** The logins of the other operators that have this session open now. */
@@ -305,6 +314,7 @@
           monitor: Number.isInteger(hello.monitor) ? (hello.monitor as number) : -1,
           platform: hello.platform ?? '',
           pointer: hello.pointer === true,
+          messages: hello.messages === true,
         };
         if (hello.no_input && !toldNoInput) {
           toldNoInput = true;
@@ -341,6 +351,11 @@
       case MSG_CLIP:
         await takeClip(json<{ text?: string }>(body)?.text);
         return;
+      case MSG_REPLY: {
+        const rep = json<Reply>(body);
+        if (rep && sentMessage && rep.id === sentMessage.id) onreply?.(rep);
+        return;
+      }
       case MSG_TYPED: {
         const r = json<{ ok?: boolean; reason?: string }>(body);
         if (r && r.ok === false) showToast(t(r.reason === 'desktop' ? 'assist.typeDesktop' : r.reason === 'unsupported' ? 'assist.typeUnsupported' : 'assist.typeFailed'));
@@ -709,6 +724,18 @@
     if (!msg) return false;
     socket.send(msg);
     signInSeen = Date.now();
+    return true;
+  }
+
+  /** Shows a message to the person at the computer; what becomes of it comes to onreply. False when it was not sent. */
+  let messageId = 0;
+  let sentMessage: { id: number } | null = null;
+  export function sendMessage(kind: MessageKind, text: string): boolean {
+    if (watch || socket?.readyState !== WebSocket.OPEN || phase !== 'open') return false;
+    const msg = encodeMessage(messageId + 1, kind, text);
+    if (!msg) return false;
+    sentMessage = { id: ++messageId };
+    socket.send(msg);
     return true;
   }
 

@@ -307,6 +307,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	checkWebTunnel(t, api, id) // the intermediary: the check, the tunnel and the list of the allowed addresses (web_tunnel_e2e_test.go)
 	checkWebCertificates(t, api, id)
+	checkTCPTunnel(t, api, id) // a TCP resource: the check, the listing, megabytes both ways, the journal (web_tcp_e2e_test.go)
 
 	// --- metrics, dashboard, history ---
 	type dashItem struct {

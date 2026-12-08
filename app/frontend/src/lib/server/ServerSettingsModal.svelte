@@ -195,7 +195,7 @@
           <label class="sw-row"><span><b>{t('ssm.proxy.switch')}</b><small>{proxyOn ? t('ssm.proxy.switch.on') : t('ssm.proxy.switch.off')}</small></span>
             <span class="sw"><input type="checkbox" bind:checked={proxyOn} disabled={!canTags || !server.proxy.supported} /><i></i></span></label>
           {#if proxyOn}
-            <div class="ssm-info"><Icon name="globe" size={15} /><span>{t('ssm.proxy.count')} <b>{resources.length}</b></span>
+            <div class="ssm-info"><Icon name="cable" size={15} /><span>{t('ssm.proxy.count')} <b>{resources.length}</b></span>
               {#if canTags}<button class="lnk" type="button" onclick={() => { setSection('web'); onclose(); }}>{t('ssm.proxy.goto')}</button>{/if}</div>
             {#if resources.length}<div class="ssm-rs">{#each resources as r (r.id)}<span><Icon name={r.icon} size={13} />{r.name}</span>{/each}</div>{/if}
           {/if}

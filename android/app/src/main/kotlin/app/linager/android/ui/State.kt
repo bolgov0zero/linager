@@ -15,7 +15,7 @@ enum class Section(val icon: String, val key: String) { CONSOLE("terminal", "sec
 
 enum class ConsoleMode(val icon: String, val key: String, val kind: ConnectKind? = null) {
     FAVORITES("star", "mode.favorites"), TERMINAL("terminal", "kind.terminal", ConnectKind.TERMINAL), RDP("monitor", "kind.rdp", ConnectKind.RDP),
-    ASSISTANT("buoy", "kind.assistant", ConnectKind.ASSISTANT), WEB("globe", "mode.web")
+    ASSISTANT("buoy", "kind.assistant", ConnectKind.ASSISTANT), WEB("cable", "mode.web")
 }
 
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }

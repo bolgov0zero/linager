@@ -41,7 +41,7 @@ enum ConsoleMode: String, CaseIterable, Hashable {
         case .terminal: "terminal"
         case .rdp: "monitor"
         case .assistant: "buoy"
-        case .web: "globe"
+        case .web: "cable"
         }
     }
 

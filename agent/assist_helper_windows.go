@@ -534,9 +534,12 @@ func clipboardSet(text string) error {
 	return nil // the clipboard owns the memory now
 }
 
+// injectedMark marks the clicks of the Assistant: the window of a message does not take them.
+const injectedMark = 0x4C4E4752
+
 func sendMouse(dx, dy int32, data, flags uint32) error {
 	rec := inputRec{Type: inMouse}
-	*(*mouseInput)(unsafe.Pointer(&rec.U[0])) = mouseInput{DX: dx, DY: dy, Data: data, Flags: flags}
+	*(*mouseInput)(unsafe.Pointer(&rec.U[0])) = mouseInput{DX: dx, DY: dy, Data: data, Flags: flags, ExtraInfo: injectedMark}
 	return sendRec(&rec)
 }
 

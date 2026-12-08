@@ -2,7 +2,7 @@
 
 /** The icon of a kind of action, by the first part of its key; a way to connect also has its colour, as in the Console. */
 const KINDS: Record<string, { icon: string; tone?: 'term' | 'rdp' | 'asst' | 'web' }> = {
-  stream: { icon: 'terminal', tone: 'term' }, desktop: { icon: 'monitor', tone: 'rdp' }, assistant: { icon: 'life-buoy', tone: 'asst' }, web: { icon: 'globe', tone: 'web' },
+  stream: { icon: 'terminal', tone: 'term' }, desktop: { icon: 'monitor', tone: 'rdp' }, assistant: { icon: 'life-buoy', tone: 'asst' }, web: { icon: 'cable', tone: 'web' },
   auth: { icon: 'log-in' }, user: { icon: 'users' }, hostuser: { icon: 'user' }, snippet: { icon: 'code' }, security: { icon: 'shield' },
   enroll: { icon: 'computer' }, server: { icon: 'computer' }, join: { icon: 'link' }, ssh: { icon: 'computer' }, win: { icon: 'app-window' },
   network: { icon: 'network' }, firewall: { icon: 'shield-check' }, files: { icon: 'folder' }, disk: { icon: 'hard-drive' },

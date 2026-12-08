@@ -19,6 +19,8 @@ export interface ConTab {
   /** The id of the web resource (a tab of the mode "web" only) and its icon. */
   resId?: number;
   icon?: string;
+  /** The resource is a TCP port: its tab shows the tunnel, not a page. */
+  tcp?: boolean;
   /** An Assistant tab that only watches (no mouse, keys or clipboard reach the computer). */
   watch?: boolean;
   /** The tab of a computer of Quick Support: it lives as long as the computer is connected and is not kept between starts. */
@@ -230,11 +232,11 @@ export function dropGoneQS(connected: ReadonlySet<string>): string[] {
 }
 
 /** Opens a web resource in a tab, or brings the open one forward (one tab per resource). */
-export function openWebTab(resId: number, name: string, serverId: string, icon: string): void {
+export function openWebTab(resId: number, name: string, serverId: string, icon: string, tcp = false): void {
   const have = con.tabs.find((x) => x.mode === 'web' && x.resId === resId);
   if (have) con.active = have.id;
   else {
-    const tab: ConTab = { id: ++seq, serverId, name, mode: 'web', resId, icon };
+    const tab: ConTab = { id: ++seq, serverId, name, mode: 'web', resId, icon, ...(tcp ? { tcp } : {}) };
     con.tabs.push(tab);
     con.active = tab.id;
   }
@@ -250,7 +252,7 @@ export function openWebTabAt(resId: number, name: string, serverId: string, icon
 }
 
 /** The name and the icon of a resource changed (or it was removed: its tab closes). */
-export function syncWeb(list: readonly { id: number; name: string; icon: string; server_id: string }[]): void {
+export function syncWeb(list: readonly { id: number; name: string; icon: string; server_id: string; kind?: string }[]): void {
   let changed = false;
   for (const tab of [...con.tabs]) {
     if (tab.mode !== 'web') continue;
@@ -259,7 +261,8 @@ export function syncWeb(list: readonly { id: number; name: string; icon: string;
       closeTab(tab.id);
       continue;
     }
-    if (r.name !== tab.name || r.icon !== tab.icon || r.server_id !== tab.serverId) {
+    if (r.name !== tab.name || r.icon !== tab.icon || r.server_id !== tab.serverId || (r.kind === 'tcp') !== !!tab.tcp) {
+      tab.tcp = r.kind === 'tcp';
       tab.name = r.name;
       tab.icon = r.icon;
       tab.serverId = r.server_id;

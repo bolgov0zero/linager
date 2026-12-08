@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -59,6 +60,8 @@ type webView struct {
 	Icon       string     `json:"icon"`
 	Address    string     `json:"address"`
 	ServerID   string     `json:"server_id"`
+	Kind       string     `json:"kind"` // web or tcp
+	LocalPort  int        `json:"local_port"`
 	TLSMode    string     `json:"tls_mode"` // off, pin or verify: how the certificate of an https address is judged
 	TLSPin     string     `json:"tls_pin"`
 	ServerName string     `json:"server_name"`
@@ -81,7 +84,7 @@ func (a *Admin) webViewOf(w *store.WebResource, u *store.User) webView {
 	if !w.ProxyOn || !online {
 		state = "off"
 	}
-	v := webView{ID: w.ID, Name: w.Name, Icon: w.Icon, Address: w.Address, TLSMode: w.TLSMode, TLSPin: w.TLSPin, ServerID: w.ServerID, ServerName: w.ServerName, GroupID: w.GroupID, OwnGroupID: w.OwnGroup,
+	v := webView{ID: w.ID, Name: w.Name, Icon: w.Icon, Address: w.Address, Kind: w.Kind, LocalPort: w.LocalPort, TLSMode: w.TLSMode, TLSPin: w.TLSPin, ServerID: w.ServerID, ServerName: w.ServerName, GroupID: w.GroupID, OwnGroupID: w.OwnGroup,
 		Online: online, ProxyOn: w.ProxyOn, Favorite: w.Favorite, State: state, Code: w.Check.Code, Text: w.Check.Text, MS: w.Check.MS, CheckedAt: w.Check.At, Access: []int64{}}
 	if u.Role == store.RoleAdmin && w.Access != nil {
 		v.Access = w.Access
@@ -118,19 +121,29 @@ func (a *Admin) webList(w http.ResponseWriter, r *http.Request, u *store.User) {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	// An application that does not know TCP resources would show one as a page: it gets them only when it asks.
+	tcp := slices.Contains(strings.Split(r.URL.Query().Get("kinds"), ","), protocol.KindTCP)
 	out := make([]webView, 0, len(list))
 	for _, x := range list {
+		if x.Kind == protocol.KindTCP && !tcp {
+			continue
+		}
 		out = append(out, a.webViewOf(x, u))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
 type webInput struct {
-	Name     string  `json:"name"`
-	Icon     string  `json:"icon"`
-	ServerID string  `json:"server_id"`
-	Address  string  `json:"address"`
-	Access   []int64 `json:"access"`
+	Name     string `json:"name"`
+	Icon     string `json:"icon"`
+	ServerID string `json:"server_id"`
+	Address  string `json:"address"`
+	// Access are the operators who may open the resource; left out, a resource that is saved again keeps them (the application gives the
+	// access in the window of a user).
+	Access []int64 `json:"access"`
+	// Kind is "web" (the default) or "tcp"; a resource keeps the kind it was made with.
+	Kind      string `json:"kind"`
+	LocalPort int    `json:"local_port"`
 	// Folder is the folder of the resource: a number, or null for the folder of its server; left out, a new resource follows its server and
 	// a resource that is saved again keeps its folder.
 	Folder json.RawMessage `json:"folder"`
@@ -197,15 +210,37 @@ func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput,
 		jsonErr(w, http.StatusUnprocessableEntity, "invalid name")
 		return nil, false
 	}
+	kind := in.Kind
+	if old != nil {
+		if kind != "" && kind != old.Kind {
+			jsonErr(w, http.StatusUnprocessableEntity, "the kind of a resource cannot be changed")
+			return nil, false
+		}
+		kind = old.Kind
+	}
+	if kind == "" {
+		kind = protocol.KindWeb
+	}
+	if kind != protocol.KindWeb && kind != protocol.KindTCP {
+		jsonErr(w, http.StatusUnprocessableEntity, "invalid kind")
+		return nil, false
+	}
+	if in.LocalPort < 0 || in.LocalPort > 65535 || (kind == protocol.KindWeb && in.LocalPort != 0) {
+		jsonErr(w, http.StatusUnprocessableEntity, "invalid local port")
+		return nil, false
+	}
 	icon := in.Icon
 	if icon == "" {
 		icon = "globe"
+		if kind == protocol.KindTCP {
+			icon = "cable"
+		}
 	}
 	if !slices.Contains(webIcons, icon) {
 		jsonErr(w, http.StatusUnprocessableEntity, "unknown icon")
 		return nil, false
 	}
-	clean, _, _, err := protocol.ParseWebAddress(in.Address)
+	clean, _, _, err := parseResourceAddress(kind, in.Address)
 	if err != nil {
 		jsonErr(w, http.StatusUnprocessableEntity, "invalid address")
 		return nil, false
@@ -219,12 +254,16 @@ func (a *Admin) webValidate(w http.ResponseWriter, r *http.Request, in webInput,
 		jsonErr(w, http.StatusUnprocessableEntity, "proxy_off")
 		return nil, false
 	}
-	ops, err := a.DB.OperatorIDs(r.Context(), in.Access)
+	given := in.Access
+	if given == nil && old != nil {
+		given = old.Access
+	}
+	ops, err := a.DB.OperatorIDs(r.Context(), given)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return nil, false
 	}
-	res := &store.WebResource{ServerID: s.ID, ServerName: s.Name, Name: name, Icon: icon, Address: clean, Access: ops}
+	res := &store.WebResource{ServerID: s.ID, ServerName: s.Name, Name: name, Icon: icon, Address: clean, Access: ops, Kind: kind, LocalPort: in.LocalPort}
 	if old != nil {
 		res.OwnGroup = old.OwnGroup
 	}
@@ -297,6 +336,14 @@ func (a *Admin) webTLS(w http.ResponseWriter, r *http.Request, in webInput, old 
 	return true
 }
 
+// parseResourceAddress checks the address of a resource of a kind.
+func parseResourceAddress(kind, raw string) (clean, host string, port int, err error) {
+	if kind == protocol.KindTCP {
+		return protocol.ParseTCPAddress(raw)
+	}
+	return protocol.ParseWebAddress(raw)
+}
+
 func (a *Admin) webCreate(w http.ResponseWriter, r *http.Request, u *store.User) {
 	var in webInput
 	if !decode(w, r, &in) {
@@ -316,7 +363,7 @@ func (a *Admin) webCreate(w http.ResponseWriter, r *http.Request, u *store.User)
 		return
 	}
 	res.ID = id
-	a.audit(r, u, "web.create", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"server": res.ServerName, "address": res.Address, "operators": len(res.Access), "tls": res.TLSMode, "pin": res.TLSPin})
+	a.audit(r, u, "web.create", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"server": res.ServerName, "address": res.Address, "kind": res.Kind, "operators": len(res.Access), "tls": res.TLSMode, "pin": res.TLSPin})
 	a.checkLater(id)
 	a.webReply(w, r, u, id, http.StatusOK)
 }
@@ -406,6 +453,9 @@ func (a *Admin) webOpen(w http.ResponseWriter, r *http.Request, u *store.User) {
 		return
 	}
 	a.audit(r, u, "web.open", "web", strconv.FormatInt(res.ID, 10), res.Name, "ok", map[string]any{"server": res.ServerName, "address": res.Address})
+	if res.Kind == protocol.KindTCP {
+		a.tcpUse.start(u.ID, res.ID)
+	}
 	writeJSON(w, http.StatusOK, a.webViewOf(res, u))
 }
 
@@ -450,9 +500,41 @@ func (a *Admin) runCheck(ctx context.Context, serverID, address, allow, tlsMode,
 	return store.WebCheck{State: state, Code: &res.Code, Text: text, MS: &res.MS}, res.Cert, false
 }
 
+// runDial asks the agent of a server whether a TCP address accepts a connection; offline is as in runCheck.
+func (a *Admin) runDial(ctx context.Context, serverID, address, allow string) (c store.WebCheck, offline bool) {
+	_, host, port, err := protocol.ParseTCPAddress(address)
+	if err != nil {
+		return store.WebCheck{State: "crit", Text: "unreachable"}, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, webCheckTimeout)
+	defer cancel()
+	raw, err := a.Hub.Call(ctx, serverID, "proxy", "dial", protocol.ProxyDial{Host: host, Port: port, Allow: protocol.SplitAllow(allow)}, false, webCheckTimeout)
+	if err != nil {
+		if errors.Is(err, ErrOffline) || errors.Is(err, ErrAgentDisconect) || errors.Is(err, context.Canceled) {
+			return store.WebCheck{}, true
+		}
+		text := checkErrText(err)
+		if text == "no_module" { // an agent from before TCP resources does not know the command
+			text = "agent_old"
+		}
+		return store.WebCheck{State: "crit", Text: text}, false
+	}
+	var res protocol.ProxyDialResult
+	if json.Unmarshal(raw, &res) != nil {
+		return store.WebCheck{State: "crit", Text: "unreachable"}, false
+	}
+	return store.WebCheck{State: "ok", Text: "connected", MS: &res.MS}, false
+}
+
 // checkResource checks one resource and keeps the answer.
 func (a *Admin) checkResource(ctx context.Context, t store.WebTarget) {
-	c, _, offline := a.runCheck(ctx, t.ServerID, t.Address, t.Allow, t.TLSMode, t.TLSPin)
+	var c store.WebCheck
+	var offline bool
+	if t.Kind == protocol.KindTCP {
+		c, offline = a.runDial(ctx, t.ServerID, t.Address, t.Allow)
+	} else {
+		c, _, offline = a.runCheck(ctx, t.ServerID, t.Address, t.Allow, t.TLSMode, t.TLSPin)
+	}
 	if offline {
 		return
 	}
@@ -545,7 +627,7 @@ func (a *Admin) webCheckOne(w http.ResponseWriter, r *http.Request, u *store.Use
 	}
 	if res.ProxyOn && a.Hub.Online(res.ServerID) {
 		_, allow, _ := a.DB.ServerProxy(r.Context(), res.ServerID)
-		a.checkResource(r.Context(), store.WebTarget{ID: res.ID, ServerID: res.ServerID, Address: res.Address, Allow: allow, TLSMode: res.TLSMode, TLSPin: res.TLSPin})
+		a.checkResource(r.Context(), store.WebTarget{ID: res.ID, ServerID: res.ServerID, Address: res.Address, Allow: allow, TLSMode: res.TLSMode, TLSPin: res.TLSPin, Kind: res.Kind})
 	}
 	a.webReply(w, r, u, res.ID, http.StatusOK)
 }
@@ -555,11 +637,12 @@ func (a *Admin) webProbe(w http.ResponseWriter, r *http.Request, _ *store.User) 
 	var in struct {
 		ServerID string `json:"server_id"`
 		Address  string `json:"address"`
+		Kind     string `json:"kind"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	clean, _, _, err := protocol.ParseWebAddress(in.Address)
+	clean, _, _, err := parseResourceAddress(in.Kind, in.Address)
 	if err != nil {
 		jsonErr(w, http.StatusUnprocessableEntity, "invalid address")
 		return
@@ -573,7 +656,14 @@ func (a *Admin) webProbe(w http.ResponseWriter, r *http.Request, _ *store.User) 
 		jsonErr(w, http.StatusUnprocessableEntity, "proxy_off")
 		return
 	}
-	c, cert, offline := a.runCheck(r.Context(), in.ServerID, clean, allow, "", "")
+	var c store.WebCheck
+	var cert *protocol.ProxyCert
+	var offline bool
+	if in.Kind == protocol.KindTCP {
+		c, offline = a.runDial(r.Context(), in.ServerID, clean, allow)
+	} else {
+		c, cert, offline = a.runCheck(r.Context(), in.ServerID, clean, allow, "", "")
+	}
 	if offline {
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
@@ -619,7 +709,7 @@ func (a *Admin) webTunnel(w http.ResponseWriter, r *http.Request, u *store.User)
 		jsonErr(w, http.StatusServiceUnavailable, "agent is offline")
 		return
 	}
-	_, host, port, err := protocol.ParseWebAddress(res.Address)
+	_, host, port, err := parseResourceAddress(res.Kind, res.Address)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
@@ -645,6 +735,11 @@ func (a *Admin) webTunnel(w http.ResponseWriter, r *http.Request, u *store.User)
 		return
 	}
 	defer sh.Close()
+	var sent, received atomic.Int64
+	if res.Kind == protocol.KindTCP {
+		a.tcpUse.connect(u.ID, res.ID)
+		defer func() { a.tcpUse.add(u.ID, res.ID, sent.Load(), received.Load()) }()
+	}
 	go func() { // application -> agent
 		defer cancel()
 		for {
@@ -655,6 +750,7 @@ func (a *Admin) webTunnel(w http.ResponseWriter, r *http.Request, u *store.User)
 			if typ != websocket.MessageBinary {
 				continue
 			}
+			sent.Add(int64(len(b)))
 			for len(b) > 0 {
 				n := min(len(b), 16<<10)
 				if sh.Input(ctx, b[:n]) != nil {
@@ -667,6 +763,7 @@ func (a *Admin) webTunnel(w http.ResponseWriter, r *http.Request, u *store.User)
 	for { // agent -> application
 		select {
 		case b := <-sh.Data:
+			received.Add(int64(len(b)))
 			if ws.Write(ctx, websocket.MessageBinary, b) != nil {
 				return
 			}

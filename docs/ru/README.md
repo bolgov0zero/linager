@@ -11,7 +11,7 @@
 - [Виртуальные машины: Proxmox и Hyper-V](virtualization.md)
 - [Обновления, резервные копии, откат](updates.md)
 - [Вид «Консоль»](console.md)
-- [Веб-ресурсы (посредник)](web.md)
+- [Ресурсы (посредник)](web.md)
 - [Ключи](keys.md)
 - [Агент для Windows](windows.md)
 - [Агент для macOS](macos.md)

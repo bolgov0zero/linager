@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linager · макет: сообщение в Помощнике и TCP-ресурс</title>
+<!-- Mockup (not wired to anything): 1) a message from the operator to the person at the computer, sent from the Assistant;
+     2) a resource of the kind "TCP port": a port of the device or of any host behind it, opened on this computer.
+     Build: python3 docs/design/tunnel-message/build.py -->
+<style>/*CSS*/</style>
+<style>
+html,body{height:auto;overflow:auto}
+body{padding:0 24px 60px}
+.m-ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:12px 0;position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--border);margin-bottom:18px}
+.m-ctl label{display:flex;align-items:center;gap:8px;color:var(--text3);font-size:12px}
+.m-page{max-width:1180px;margin:0 auto}
+.m-h{font-size:16px;font-weight:650;margin:26px 0 4px}
+.m-h:first-child{margin-top:0}
+.m-lead{color:var(--text2);max-width:92ch;margin:0 0 12px;line-height:1.55}
+.m-box{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.m-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--bg2);flex-wrap:wrap}
+.m-bar b{font-weight:650}
+.m-note{color:var(--text3);font-size:12px;line-height:1.5;margin:8px 0 0;display:flex;gap:7px;max-width:100ch}
+.m-note .ic{margin-top:2px}
+.m-two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.m-two>div:last-child{max-width:560px}
+
+/* ---------- the Assistant of the operator ---------- */
+.m-remote{position:relative;height:430px;background:#0c0f16}
+.m-wall{position:absolute;inset:0 5%;background:linear-gradient(135deg,#2a5a7c,#2249c4 55%,#3a78cc)}
+.m-fake{position:absolute;left:11%;top:15%;width:48%;height:55%;background:#f3f4f5;border-top:22px solid #2b55d8}
+.m-send{position:absolute;right:12px;top:10px;width:340px;max-width:calc(100% - 24px);background:var(--pop-bg);border:1px solid var(--border-h);border-radius:10px;box-shadow:var(--shadow-pop);padding:12px;display:flex;flex-direction:column;gap:10px;z-index:3}
+.m-send h4{font-size:13.5px;display:flex;align-items:center;justify-content:space-between}
+.m-send textarea{width:100%;height:78px;resize:none;padding:8px 10px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font:400 12.5px/1.45 var(--sans);outline:0}
+.m-send textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.m-tpl{display:flex;flex-wrap:wrap;gap:5px}
+.m-tpl .chip{height:24px;padding:0 8px;font-size:11.5px}
+.m-foot{display:flex;align-items:center;gap:8px}
+.m-foot .dim{font:400 11.5px var(--mono)}
+.m-st{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg2);line-height:1.45}
+.m-st b{display:block;font-weight:600}.m-st small{color:var(--text3);font-size:11.5px}
+.m-st.ok .ic{color:var(--ok-t)}.m-st.warn .ic{color:var(--warn-t)}.m-st.info .ic{color:var(--accent-t)}
+.m-q{padding:8px 10px;border-left:2px solid var(--border-hh);color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere}
+.btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-t)}
+
+/* ---------- the screen of the person at the computer (always dark, as the notice of today) ---------- */
+.m-scr{position:relative;height:430px;background:linear-gradient(135deg,#17233a,#0e1626 45%,#1b1631);overflow:hidden}
+.m-scr .w{position:absolute;left:7%;top:9%;width:62%;height:55%;border-radius:8px;background:#1d2026;border:1px solid #2f343d;border-top:22px solid #252932}
+.m-scr .tb{position:absolute;left:0;right:0;bottom:0;height:34px;background:rgba(18,20,26,.94);border-top:1px solid #2b2f37}
+.m-nt{position:absolute;right:12px;bottom:46px;width:312px;max-width:calc(100% - 24px);border-radius:12px;background:#121418;border:1px solid #454951;box-shadow:0 14px 38px rgba(0,0,0,.6);color:#eceae8;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m-nt .hd{display:flex;align-items:center;gap:10px}
+.m-nt .hd img{width:28px;height:28px;image-rendering:pixelated}
+.m-nt .hd div{flex:1;min-width:0}.m-nt .hd b{display:block;font-size:13.5px}.m-nt .hd small{color:#7c7f86;font-size:11.5px}
+.m-nt .tx{padding-top:10px;border-top:1px solid #2b2d32;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.m-nt .bt{display:flex;gap:7px;justify-content:flex-end}
+.m-nt .bt button{height:30px;min-width:84px;padding:0 14px;border-radius:6px;border:1px solid #454951;background:#24262b;color:#eceae8;font-weight:500;font-size:12.5px}
+.m-nt .bt button.p{background:#6f9cff;border-color:#6f9cff;color:#0e1730}
+.m-nt .ft{color:#7c7f86;font-size:11px}
+.m-empty{position:absolute;right:12px;bottom:46px;color:#9aa0ab;font-size:12px}
+
+/* ---------- resources ---------- */
+.m-rn{display:flex;align-items:center;gap:11px}
+.m-ico{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:8px;background:var(--bg2);color:var(--text2)}
+.m-rn b{display:block;font-weight:600}.m-rn span.ad{display:block;font:400 11.5px var(--mono);color:var(--text3)}
+.tbl .m-rn .ic{margin:0}
+.m-form{padding:16px;display:grid;gap:12px}
+.m-f{display:grid;gap:5px}.m-f>span{font-size:12px;font-weight:500;color:var(--text2)}
+.m-f small{color:var(--text3);font-size:11.5px;line-height:1.45}
+.m-f .field,.m-f .csel{width:100%}
+.m-hp{display:grid;grid-template-columns:1fr 110px;gap:8px}
+.m-form .field input{font-family:var(--mono)}
+.m-form .field input.txt{font-family:var(--sans)}
+
+/* ---------- the tab of a TCP resource ---------- */
+.m-con{display:flex;height:660px}
+.m-side{width:212px;flex:none;border-right:1px solid var(--border);background:var(--bg2);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.m-side h5{margin:6px 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.m-side .it{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:var(--radius-sm)}
+.m-side .it.on{background:var(--accent-soft)}.m-side .it span.nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-side .it .ic{color:var(--text3)}
+@media (max-width:900px){.m-side{display:none}}
+.m-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto}
+.m-stage{padding:26px 20px 18px;display:flex;align-items:flex-start;justify-content:center}
+.m-node{width:150px;flex:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.m-node .bx{width:60px;height:60px;display:grid;place-items:center;border-radius:14px;border:1px solid var(--border-h);background:var(--bg2);color:var(--text2)}
+.m-node.ok .bx{color:var(--ok-t);border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:var(--ok-s)}
+.m-node.bad .bx{color:var(--crit-t);border-color:color-mix(in srgb,var(--crit) 55%,transparent);background:var(--crit-s)}
+.m-node b{font-weight:600}.m-node code{font-size:12px;color:var(--text3)}
+.m-wire{flex:1;max-width:220px;min-width:40px;height:60px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.m-wire .ln{width:auto;margin:0 4px}
+.m-wire .ln.back::before{animation-direction:reverse}
+.m-wire .ln.bad::after{background-color:var(--surface)}
+.m-wire .ln.solo::after{display:none}
+.m-state{text-align:center;color:var(--text2);margin:0 16px 14px;min-height:20px}
+.m-state.bad{color:var(--crit-t)}
+.m-addr{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 16px 18px}
+.m-addr code{height:var(--btn-h);display:inline-flex;align-items:center;padding:0 14px;border:1px dashed var(--border-hh);border-radius:var(--radius-sm);font-size:14px;user-select:all}
+.m-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);padding:0 16px}
+@media (max-width:760px){.m-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.m-tiles .tile{min-height:78px}
+.m-graph{margin:var(--gap) 16px 0;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px}
+.m-graph header{display:flex;gap:14px;align-items:center;color:var(--text2);font-size:12px;font-weight:500}
+.m-graph header i{display:inline-block;width:10px;height:2px;margin-right:6px;vertical-align:middle}
+.m-graph svg{display:block;width:100%;height:64px;margin-top:6px}
+.m-conns{margin:var(--gap) 16px 16px}
+.m-acc{padding:6px 0;color:var(--text)}
+.m-nav{display:flex;align-items:center;gap:10px;padding:9px 12px;margin-bottom:12px}
+.m-nav img{width:28px;height:28px;image-rendering:pixelated}
+.m-nav b{font-size:15px;margin-right:8px}
+.m-two>div:first-child{min-width:0}
+.m-confirm{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,5,8,.4);z-index:5}
+</style>
+</head>
+<body>
+<div class="m-page">
+  <div class="m-ctl" id="ctl"></div>
+  <div id="view"></div>
+</div>
+<script>
+/*ICONS*/
+const LOGO = '/*LOGO*/';
+const ic = (n, s = 15) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${typeof ICONS[n] === 'string' ? ICONS[n] : (ICONS[n] || {}).body || ''}</svg>`;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const S = { page: 'msg', theme: 'light', kind: 'ask', text: 'Можно перезагрузить компьютер сейчас?\nНесохранённое сохраните, пожалуйста.', step: 'compose', link: 'flow', target: 'behind', confirm: false };
+
+const seg = (key, items) => `<span class="seg sm">${items.map(([v, l]) => `<button type="button" data-set="${key}:${v}" aria-pressed="${S[key] === v}">${l}</button>`).join('')}</span>`;
+
+function controls() {
+  let h = `<label>Макет ${seg('page', [['msg', 'Сообщение'], ['tcp', 'TCP-ресурс']])}</label><label>Тема ${seg('theme', [['light', 'Молоко'], ['dark', 'Графит']])}</label>`;
+  if (S.page === 'msg') h += `<label>Состояние ${seg('step', [['compose', 'Пишу'], ['shown', 'Показано'], ['answered', 'Ответ'], ['nobody', 'Некому показать']])}</label>`;
+  else h += `<label>Туннель ${seg('link', [['idle', 'Ждёт'], ['flow', 'Идут данные'], ['nodev', 'Устройство не в сети'], ['noaim', 'Цель не отвечает']])}</label><label>Цель ${seg('target', [['behind', 'За агентом'], ['self', 'Само устройство']])}</label>`;
+  return h;
+}
+
+/* ================= message ================= */
+function sendPanel() {
+  const ask = S.kind === 'ask';
+  const head = `<h4>Сообщение на экран<button class="btn xs" type="button" aria-label="Закрыть">${ic('x', 14)}</button></h4>`;
+  if (S.step === 'compose') return `<div class="m-send">${head}
+    ${seg('kind', [['info', 'Сообщение'], ['ask', 'Вопрос']])}
+    <textarea id="txt" maxlength="300" placeholder="Текст увидит человек за компьютером">${esc(S.text)}</textarea>
+    <div class="m-tpl">${['Сейчас перезагружу компьютер', 'Не трогайте мышь пару минут', 'Готово, можно работать'].map((t) => `<button type="button" class="chip" data-tpl="${t}">${t}</button>`).join('')}</div>
+    <div class="m-foot"><span class="dim" id="cnt">${S.text.length}/300</span><span class="grow"></span><span class="dim" style="font-family:var(--sans)">${ask ? 'Кнопки: «Нет», «Да»' : 'Кнопка: «Понятно»'}</span><button class="btn primary sm" type="button" data-set="step:shown">Отправить</button></div></div>`;
+  const st = {
+    shown: `<div class="m-st info">${ic('monitor', 16)}<div><b>Показано на экране</b><small>14:02 · ждём ${ask ? 'ответа' : 'отметки «Понятно»'}</small></div></div>`,
+    answered: `<div class="m-st ok">${ic('check', 16)}<div><b>${ask ? 'Ответ: Да' : 'Прочитано'}</b><small>14:03 · пользователь office-pc\\anna</small></div></div>`,
+    nobody: `<div class="m-st warn">${ic('triangle-alert', 16)}<div><b>Некому показать</b><small>Экран заблокирован или никто не вошёл. Сообщение не отправлено.</small></div></div>`,
+  }[S.step];
+  return `<div class="m-send">${head}<div class="m-q">${esc(S.text)}</div>${st}
+    <div class="m-foot"><span class="grow"></span><button class="btn sm" type="button" data-set="step:compose">${S.step === 'nobody' ? 'Вернуться к тексту' : 'Новое сообщение'}</button></div></div>`;
+}
+
+function notice() {
+  if (S.step === 'nobody') return `<div class="m-empty">Экран заблокирован: ничего не показывается</div>`;
+  if (S.step === 'compose') return `<div class="m-empty">Пока сообщение не отправлено</div>`;
+  const ask = S.kind === 'ask';
+  const answered = S.step === 'answered';
+  return `<div class="m-nt" role="dialog" aria-label="Сообщение">
+    <div class="hd"><img src="${LOGO}" alt=""><div><b>Сергей Петров</b><small>${ask ? 'спрашивает' : 'пишет'} · 14:02</small></div></div>
+    <div class="tx">${esc(S.text)}</div>
+    ${answered ? `<div class="ft">${ask ? 'Вы ответили «Да». Окно закроется само.' : 'Отмечено. Окно закроется само.'}</div>`
+      : `<div class="bt">${ask ? `<button type="button" data-set="step:answered">Нет</button><button type="button" class="p" data-set="step:answered">Да</button>` : `<button type="button" class="p" data-set="step:answered">Понятно</button>`}</div>`}
+  </div>`;
+}
+
+function pageMsg() {
+  const tool = (n, label, on) => `<button class="btn sm icon${on ? ' on' : ''}" type="button" title="${label}" aria-label="${label}">${ic(n, 14)}</button>`;
+  return `<h2 class="m-h">У оператора: Помощник</h2>
+  <p class="m-lead">Новая кнопка «Сообщение» в панели сеанса. Окно лежит поверх картинки и не мешает видеть экран.</p>
+  <div class="m-box">
+    <div class="m-bar"><span class="dot"></span><b>Помощник · office-pc</b><span class="dim">· подключено</span><span class="grow"></span>
+      <button class="btn sm" type="button">Сеанс ${ic('chevron-down', 13)}</button>${tool('monitor', 'Монитор')}${tool('key-round', 'Ключи')}${tool('keyboard', 'Клавиши')}${tool('message-square', 'Сообщение', true)}
+      <button class="btn sm" type="button">Ещё ${ic('chevron-down', 13)}</button>${tool('folder', 'Файлы')}${tool('activity', 'Диспетчер')}</div>
+    <div class="m-remote"><div class="m-wall"><div class="m-fake"></div></div>${sendPanel()}</div>
+  </div>
+  <h2 class="m-h">У человека за компьютером (Windows)</h2>
+  <p class="m-lead">Карточка в правом нижнем углу, в стиле нынешнего уведомления о подключении. Фокус не забирает: клавиша Enter при наборе текста на неё не действует.</p>
+  <div class="m-box"><div class="m-scr"><div class="w"></div><div class="tb"></div>${notice()}</div></div>
+  <p class="m-note">${ic('info', 14)}<span>Только обычный текст до 300 знаков, без ссылок и полей ввода. Отправка и ответ пишутся в журнал аудита вместе с текстом. Первый этап: только Windows.</span></p>`;
+}
+
+/* ================= TCP resource ================= */
+const TARGETS = {
+  behind: { name: 'Камера склада', icon: 'cctv', device: 'proxy-01', addr: '192.168.1.64:554', local: '127.0.0.1:8554' },
+  self: { name: 'PostgreSQL', icon: 'database', device: 'db-01', addr: '127.0.0.1:5432', local: '127.0.0.1:15432' },
+};
+
+const nav = () => `<div class="m-box m-nav"><img src="${LOGO}" alt=""><b>Linager</b><span class="seg"><button type="button">${ic('square-terminal', 14)}Консоль</button><button type="button">${ic('server', 14)}Устройства</button><button type="button" aria-pressed="true">${ic('cable', 14)}Ресурсы</button></span></div>`;
+
+function list() {
+  const rows = [
+    ['chart-line', 'Grafana', 'http://127.0.0.1:3000/', 'Веб', 'monitoring', '200 · 46 мс'],
+    [TARGETS.self.icon, 'PostgreSQL', '127.0.0.1:5432', 'TCP', 'db-01', 'соединение · 4 мс'],
+    [TARGETS.behind.icon, 'Камера склада', '192.168.1.64:554', 'TCP', 'proxy-01', 'соединение · 12 мс'],
+    ['router', 'Роутер', 'http://192.168.1.1/', 'Веб', 'proxy-01', '200 · 25 мс'],
+    ['printer', 'Принтер бухгалтерии', '192.168.1.50:9100', 'TCP', 'proxy-01', 'соединение · 18 мс'],
+  ];
+  return `<div class="m-box"><div class="m-bar"><b>Ресурсы</b><span class="dim mono">5</span><span class="seg sm" style="margin-left:8px"><button type="button" aria-pressed="true">Все</button><button type="button">Веб</button><button type="button">TCP</button></span><span class="grow"></span><button class="btn sm" type="button">${ic('refresh-cw', 13)}Проверить</button><button class="btn sm primary" type="button">${ic('plus', 13)}Добавить</button></div>
+  <table class="tbl"><thead><tr><th>Ресурс</th><th>Вид</th><th>Через устройство</th><th>Доступность</th><th></th></tr></thead><tbody>
+  ${rows.map(([i, n, a, k, d, c]) => `<tr><td><div class="m-rn"><span class="m-ico">${ic(i, 16)}</span><div><b>${n}</b><span class="ad">${a}</span></div></div></td><td><span class="badge ${k === 'TCP' ? 'b-info' : 'b-mute'}">${k}</span></td><td>${d}</td><td style="white-space:nowrap"><span class="dot" style="display:inline-block;margin-right:8px"></span><span class="dim mono">${c}</span></td><td class="r"><button class="btn sm" type="button">${ic(k === 'TCP' ? 'plug' : 'external-link', 13)}Открыть</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+function form() {
+  const T = TARGETS[S.target];
+  const [host, port] = T.addr.split(':');
+  const input = (v, cls = '') => `<span class="field"><input class="${cls}" value="${v}"></span>`;
+  return `<div class="m-box"><div class="m-bar"><b>Новый ресурс</b><span class="grow"></span><button class="btn xs" type="button" aria-label="Закрыть">${ic('x', 14)}</button></div>
+  <div class="m-form">
+    <div class="m-f"><span>Вид</span><span class="seg sm" style="align-self:flex-start;justify-self:start"><button type="button">Веб-страница</button><button type="button" aria-pressed="true">TCP-порт</button></span></div>
+    <div class="m-f"><span>Название</span>${input(T.name, 'txt')}</div>
+    <div class="m-f"><span>Значок</span><div class="web-icons"><div role="group" aria-label="Значок">${WEB.map((n) => `<button type="button" data-icon="${n}" aria-pressed="${T.icon === n}" title="${n}" aria-label="${n}">${ic(n, 17)}</button>`).join('')}</div></div></div>
+    <div class="m-f"><span>Через какое устройство</span><button class="csel" type="button"><span>${T.device}</span>${ic('chevron-down', 13)}</button></div>
+    <div class="m-f"><span>Куда подключаться</span><div class="m-hp">${input(host)}${input(port)}</div>
+      <small>Адрес и порт так, как их видит устройство. <code>127.0.0.1</code> это само устройство; другой адрес или имя это любой узел, до которого оно может достучаться.</small></div>
+    <div class="m-f"><span>Порт на этом компьютере</span><div style="width:140px">${input(T.local.split(':')[1])}</div><small>Если занят, приложение возьмёт свободный и покажет его.</small></div>
+    <div class="m-f"><span>Папка</span><button class="csel" type="button"><span>Как у устройства-посредника</span>${ic('chevron-down', 13)}</button></div>
+    <div class="m-st ok">${ic('check', 16)}<div><b>Соединение установлено</b><small>${T.device} → ${T.addr} · 12 мс</small></div></div>
+    <div class="m-foot"><button class="btn sm" type="button">${ic('refresh-cw', 13)}Проверить</button><span class="grow"></span><button class="btn sm" type="button">Отмена</button><button class="btn sm primary" type="button">Сохранить</button></div>
+  </div></div>`;
+}
+
+function rights() {
+  const items = [[TARGETS.behind.icon, 'Камера склада', 'proxy-01', 'TCP', true], ['chart-line', 'Grafana', 'monitoring', 'Веб', false], [TARGETS.self.icon, 'PostgreSQL', 'db-01', 'TCP', false], ['printer', 'Принтер бухгалтерии', 'proxy-01', 'TCP', true], ['router', 'Роутер', 'proxy-01', 'Веб', false]];
+  return `<div class="m-box" style="max-width:560px"><div class="m-bar"><b>Доступные ресурсы · Анна</b><span class="grow"></span><button class="btn xs" type="button" aria-label="Закрыть">${ic('x', 14)}</button></div>
+  <div class="m-form"><p class="dim">Оператор открывает только отмеченные ресурсы. Доступ к ресурсу не зависит от доступа к его устройству.</p>
+    <div>${items.map(([i, n, d, k, on]) => `<label class="ck m-acc"><input type="checkbox"${on ? ' checked' : ''}>${ic(i, 14)}<span>${n}</span><span class="badge ${k === 'TCP' ? 'b-info' : 'b-mute'}">${k}</span><span class="grow"></span><span class="dim">${d}</span></label>`).join('')}</div>
+    <div class="m-foot"><span class="dim" style="font-family:var(--sans)">Выбрано ресурсов: 2</span><span class="grow"></span><button class="btn sm" type="button">Отмена</button><button class="btn sm primary" type="button">Применить</button></div>
+  </div></div>`;
+}
+
+function wire(kind) {
+  if (kind === 'flow') return `<div class="m-wire"><span class="ln go"></span><span class="ln go back"></span></div>`;
+  if (kind === 'bad') return `<div class="m-wire"><span class="ln bad"></span></div>`;
+  return `<div class="m-wire"><span class="ln idle"></span></div>`;
+}
+
+function spark() {
+  const path = (vals) => vals.map((v, i) => `${i ? 'L' : 'M'}${(i * 600 / (vals.length - 1)).toFixed(1)} ${(62 - v).toFixed(1)}`).join(' ');
+  const flow = S.link === 'flow';
+  const down = Array.from({ length: 60 }, (_, i) => flow ? 34 + 14 * Math.sin(i / 5) + 7 * Math.sin(i * 1.7) : 0);
+  const up = Array.from({ length: 60 }, (_, i) => flow ? 7 + 3 * Math.sin(i / 3) : 0);
+  return `<svg viewBox="0 0 600 64" preserveAspectRatio="none" role="img" aria-label="Скорость за минуту"><path d="${path(down)}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="${path(up)}" fill="none" stroke="var(--ok)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function tab() {
+  const T = TARGETS[S.target];
+  const behind = S.target === 'behind';
+  const flow = S.link === 'flow', nodev = S.link === 'nodev', noaim = S.link === 'noaim';
+  const first = nodev ? 'bad' : flow ? 'flow' : 'idle';
+  const second = nodev ? 'idle' : noaim ? 'bad' : flow ? 'flow' : 'idle';
+  const node = (cls, icon, name, sub) => `<div class="m-node ${cls}"><div class="bx">${ic(icon, 26)}</div><b>${name}</b><code>${sub}</code></div>`;
+  // the device itself is the aim: two nodes, the port is inside the device
+  const stage = behind
+    ? node(nodev ? '' : 'ok', 'monitor', 'Этот компьютер', T.local) + wire(first) + node(nodev ? 'bad' : 'ok', 'server', T.device, 'посредник') + wire(second) + node(noaim ? 'bad' : flow ? 'ok' : '', T.icon, T.name, T.addr)
+    : node(nodev ? '' : 'ok', 'monitor', 'Этот компьютер', T.local) + wire(nodev || noaim ? 'bad' : first) + node(nodev || noaim ? 'bad' : 'ok', T.icon, T.device, `${T.name} · :${T.addr.split(':')[1]}`);
+  const state = {
+    idle: 'Порт открыт и ждёт подключения. Подключите свою программу к адресу ниже.',
+    flow: 'Идут данные',
+    nodev: `Устройство ${T.device} не в сети. Туннель восстановится сам, когда оно вернётся.`,
+    noaim: behind ? `${T.device} на связи, но ${T.addr} не отвечает` : `${T.device} на связи, но на порту ${T.addr.split(':')[1]} никто не слушает`,
+  }[S.link];
+  const tile = (name, value, unit, sub) => `<div class="tile"><div class="tile-h">${name}</div><div class="tile-v">${value}<small> ${unit}</small></div><div class="tile-s">${sub}</div></div>`;
+  const had = flow || nodev || noaim;
+  return `<div class="m-box" style="position:relative"><div class="m-con">
+    <div class="m-side"><h5>Открытые сеансы</h5>
+      <div class="it on">${ic('plug', 14)}<span class="nm">${T.name}</span><span class="dot ${nodev || noaim ? 'crit' : ''}"></span></div>
+      <div class="it">${ic('square-terminal', 14)}<span class="nm">web-01</span><span class="dot"></span></div>
+      <div class="it">${ic('globe', 14)}<span class="nm">Grafana</span><span class="dot"></span></div></div>
+    <div class="m-main">
+      <div class="m-bar"><span class="m-ico" style="width:26px;height:26px">${ic(T.icon, 14)}</span><b>${T.name}</b><span class="badge b-info">TCP</span><span class="dim">через ${T.device}</span><span class="grow"></span><button class="btn sm" type="button" data-set="confirm:yes">${ic('unplug', 14)}Закрыть туннель</button></div>
+      <div class="m-stage">${stage}</div>
+      <div class="m-state ${nodev || noaim ? 'bad' : ''}">${state}</div>
+      <div class="m-addr"><code>${T.local}</code><button class="btn" type="button">${ic('copy', 14)}Скопировать</button></div>
+      <div class="m-tiles">
+        ${tile('Соединений', flow ? '2' : '0', '', had ? 'за сеанс: 7' : 'за сеанс: 0')}
+        ${tile('Отправлено', had ? '84' : '0', 'КБ', flow ? '↑ 1,2 КБ/с' : '↑ 0 КБ/с')}
+        ${tile('Получено', had ? '3,2' : '0', had ? 'МБ' : 'КБ', flow ? '↓ 240 КБ/с' : '↓ 0 КБ/с')}
+        ${tile('Открыт', had ? '12:41' : '00:08', '', 'с 14:02')}
+      </div>
+      <div class="m-graph"><header>Скорость за минуту<span class="grow"></span><span><i style="background:var(--accent)"></i>получено</span><span><i style="background:var(--ok)"></i>отправлено</span></header>${spark()}</div>
+      <div class="m-conns"><div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Подключение с этого компьютера</th><th>Открыто</th><th class="r">Отправлено</th><th class="r">Получено</th></tr></thead><tbody>
+        ${flow ? `<tr><td class="mono">127.0.0.1:52811</td><td>14:03:11</td><td class="r mono">61 КБ</td><td class="r mono">2,9 МБ</td></tr><tr><td class="mono">127.0.0.1:52840</td><td>14:09:47</td><td class="r mono">4 КБ</td><td class="r mono">212 КБ</td></tr>` : `<tr><td colspan="4" class="dim">Открытых подключений нет</td></tr>`}
+      </tbody></table></div></div>
+    </div></div>
+    ${S.confirm ? `<div class="m-confirm"><div class="dlg"><h3>Закрыть туннель?</h3><p>${flow ? 'Открытых подключений: 2. Они оборвутся.' : `Порт ${T.local} перестанет отвечать.`}</p><div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-set="confirm:no">Отмена</button><button class="btn primary" type="button" data-set="confirm:no">Закрыть</button></div></div></div>` : ''}
+  </div>`;
+}
+
+function pageTcp() {
+  return `<h2 class="m-h">Вкладка открытого туннеля</h2>
+  <p class="m-lead">Открывается в Консоли, как веб-ресурс. Вместо страницы путь соединения и счётчики. Переход на другую вкладку туннель не закрывает.</p>
+  ${tab()}
+  <p class="m-note">${ic('info', 14)}<span>Порт слушается только на этом компьютере (127.0.0.1). Пока туннель открыт, к нему может подключиться любая программа здесь же. От устройства до цели данные идут так, как их шлёт ваша программа: туннель их не шифрует.</span></p>
+  <h2 class="m-h">Список и новый ресурс</h2>
+  <p class="m-lead">Раздел «Веб» переименован в «Ресурсы»: веб-страницы и TCP-порты в одном списке, с теми же правами, папками и проверкой доступности.</p>
+  ${nav()}
+  <div class="m-two">${list()}${form()}</div>
+  <h2 class="m-h">Права: через пользователя</h2>
+  <p class="m-lead">В «Настройки → Пользователи» у оператора кнопка «Ресурсы». В форме самого ресурса прав нет.</p>
+  ${rights()}`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  document.getElementById('ctl').innerHTML = controls();
+  document.getElementById('view').innerHTML = S.page === 'msg' ? pageMsg() : pageTcp();
+}
+
+document.addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-icon]');
+  if (pick) {
+    const T = TARGETS[S.target];
+    T.icon = pick.dataset.icon;
+    const top = window.scrollY, inner = document.querySelector('.web-icons').scrollTop;
+    render();
+    document.querySelector('.web-icons').scrollTop = inner;
+    window.scrollTo(0, top);
+    return;
+  }
+  const b = e.target.closest('[data-set]');
+  if (b) {
+    const [k, v] = b.dataset.set.split(':');
+    S[k] = k === 'confirm' ? v === 'yes' : v;
+    if (k === 'link' || k === 'target' || k === 'page') S.confirm = false;
+    render();
+    return;
+  }
+  const t = e.target.closest('[data-tpl]');
+  if (t) { S.text = t.dataset.tpl; render(); }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'txt') { S.text = e.target.value; document.getElementById('cnt').textContent = `${S.text.length}/300`; }
+});
+const q = new URLSearchParams(location.search);
+for (const k of Object.keys(S)) if (q.has(k)) S[k] = q.get(k);
+render();
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@
 - [Virtual machines: Proxmox and Hyper-V](virtualization.md)
 - [Updates, backups, rollback](updates.md)
 - [The Console view](console.md)
-- [Web resources (the intermediary)](web.md)
+- [Resources (the intermediary)](web.md)
 - [Keys](keys.md)
 - [Windows agent](windows.md)
 - [macOS agent](macos.md)

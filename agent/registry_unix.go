@@ -37,6 +37,7 @@ func (r *Registry) registerLinux(cfg *config.Agent, col Collector, log *slog.Log
 	if cfg.Enabled("proxy") {
 		r.streams["proxy"] = proxyStream
 		r.cmds["proxy.check"] = proxyCheck
+		r.cmds["proxy.dial"] = proxyDial
 	}
 	if cfg.Enabled("processes") {
 		r.cmds["processes.list"] = procList

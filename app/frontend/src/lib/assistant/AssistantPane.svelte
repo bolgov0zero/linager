@@ -19,6 +19,8 @@
   import { accountOf, type Entry } from '../keys/vault';
   import { showToast } from '../toast';
   import AssistantStats from './AssistantStats.svelte';
+  import AssistantMessage from './AssistantMessage.svelte';
+  import type { MessageKind, Reply } from './protocol';
   import { isSignInDesktop } from './protocol';
   import { assistInfoShown, toggleAssistInfo } from './settings';
 
@@ -47,6 +49,24 @@
   let list = $state<AssistSession[]>([]);
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   let quality = $state(false);
+  // the message to the person at the computer: its window, the text being written and what became of what was sent
+  let msgOpen = $state(false);
+  let msgDraft = $state('');
+  let msgKind = $state<MessageKind>('info');
+  let msgSent = $state<{ kind: MessageKind; text: string; at: Date } | null>(null);
+  let msgReply = $state<(Reply & { at: Date }) | null>(null);
+  function sendMessage(): void {
+    if (!screen?.sendMessage(msgKind, msgDraft)) {
+      showToast(t('assist.msg.failed'));
+      return;
+    }
+    msgSent = { kind: msgKind, text: msgDraft.trim(), at: new Date() };
+    msgReply = null;
+  }
+  function onReply(r: Reply): void {
+    msgReply = { ...r, at: new Date() };
+    if (r.state === 'answered' && !msgOpen) showToast(r.answer === 'ok' ? t('assist.msg.read') : t('assist.msg.answer', { answer: t(r.answer === 'yes' ? 'assist.msg.yes' : 'assist.msg.no') }));
+  }
   let root = $state<HTMLDivElement | null>(null);
   const full = createFullscreen({ native: () => nativeWindows, root: () => root });
 
@@ -231,6 +251,7 @@
           <button class="btn sm icon" type="button" title={t('assist.android.recents')} aria-label={t('assist.android.recents')} onclick={() => screen?.combo(['ContextMenu'])}><Icon name="square" size={14} /></button>
         {/if}
         {#if !watching && !linux && !android}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
+        {#if !linux && !mac && !android && !watching && !quickSupport}<button class="btn sm icon" class:on={msgOpen} type="button" title={info?.messages ? t('assist.msg.title') : t('assist.msg.oldAgent')} aria-label={t('assist.msg.title')} aria-expanded={msgOpen} disabled={!info?.messages} onclick={() => (msgOpen = !msgOpen)}><Icon name="message-square" size={14} /></button>{/if}
         {#if !linux && !mac && !watching && !quickSupport}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
         <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
       {/if}
@@ -253,7 +274,9 @@
   {#if !online}<p class="dim pad">{t(quickSupport ? 'qs.offline' : 'assist.offline')}</p>
   {:else}
     <div class="asst-box">
-      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} /></div>
+      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} onreply={onReply} />
+        {#if msgOpen && live && info?.messages}<AssistantMessage bind:draft={msgDraft} bind:kind={msgKind} sent={msgSent} reply={msgReply} user={info.user} onsend={sendMessage} onagain={() => { msgSent = null; msgReply = null; }} onclose={() => (msgOpen = false)} />{/if}
+      </div>
       {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={watching ? undefined : () => (quality = true)} />{/if}
     </div>
   {/if}

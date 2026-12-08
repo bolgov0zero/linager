@@ -36,17 +36,20 @@ type WebResource struct {
 	// TLSMode is how the certificate of an https address is judged: "off", "pin" (only the one with the fingerprint TLSPin) or "verify".
 	TLSMode string
 	TLSPin  string
+	// Kind is "web" or "tcp"; LocalPort is the port a TCP resource would like at the computer of the person (0: any).
+	Kind      string
+	LocalPort int
 }
 
 const webCols = `r.id, r.server_id::text, s.name, COALESCE(r.group_id, s.group_id), r.name, r.icon, r.address, r.created_at,
 	COALESCE((SELECT array_agg(a.user_id ORDER BY a.user_id) FROM web_resource_access a WHERE a.resource_id=r.id), '{}'),
 	EXISTS(SELECT 1 FROM web_favorites f WHERE f.resource_id=r.id AND f.user_id=$1),
-	r.check_state, r.check_code, r.check_text, r.check_ms, r.checked_at, s.proxy_enabled, r.tls_mode, r.tls_pin, r.group_id`
+	r.check_state, r.check_code, r.check_text, r.check_ms, r.checked_at, s.proxy_enabled, r.tls_mode, r.tls_pin, r.group_id, r.kind, r.local_port`
 
 func scanWeb(r pgx.Row) (*WebResource, error) {
 	var w WebResource
 	if err := r.Scan(&w.ID, &w.ServerID, &w.ServerName, &w.GroupID, &w.Name, &w.Icon, &w.Address, &w.CreatedAt, &w.Access, &w.Favorite,
-		&w.Check.State, &w.Check.Code, &w.Check.Text, &w.Check.MS, &w.Check.At, &w.ProxyOn, &w.TLSMode, &w.TLSPin, &w.OwnGroup); err != nil {
+		&w.Check.State, &w.Check.Code, &w.Check.Text, &w.Check.MS, &w.Check.At, &w.ProxyOn, &w.TLSMode, &w.TLSPin, &w.OwnGroup, &w.Kind, &w.LocalPort); err != nil {
 		return nil, notFound(err)
 	}
 	return &w, nil
@@ -106,11 +109,12 @@ type WebTarget struct {
 	Allow    string
 	TLSMode  string
 	TLSPin   string
+	Kind     string
 }
 
 // WebTargets lists the resources whose server has the intermediary on.
 func (s *Store) WebTargets(ctx context.Context) ([]WebTarget, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT r.id, r.server_id::text, r.address, s.proxy_allow, r.tls_mode, r.tls_pin FROM web_resources r JOIN servers s ON s.id=r.server_id WHERE s.proxy_enabled ORDER BY r.id`)
+	rows, err := s.Pool.Query(ctx, `SELECT r.id, r.server_id::text, r.address, s.proxy_allow, r.tls_mode, r.tls_pin, r.kind FROM web_resources r JOIN servers s ON s.id=r.server_id WHERE s.proxy_enabled ORDER BY r.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +122,7 @@ func (s *Store) WebTargets(ctx context.Context) ([]WebTarget, error) {
 	var out []WebTarget
 	for rows.Next() {
 		var t WebTarget
-		if err := rows.Scan(&t.ID, &t.ServerID, &t.Address, &t.Allow, &t.TLSMode, &t.TLSPin); err != nil {
+		if err := rows.Scan(&t.ID, &t.ServerID, &t.Address, &t.Allow, &t.TLSMode, &t.TLSPin, &t.Kind); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -134,7 +138,7 @@ func (s *Store) CreateWebResource(ctx context.Context, w *WebResource) (int64, e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO web_resources (server_id, name, icon, address, tls_mode, tls_pin, group_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, w.ServerID, w.Name, w.Icon, w.Address, w.TLSMode, w.TLSPin, w.OwnGroup).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO web_resources (server_id, name, icon, address, tls_mode, tls_pin, group_id, kind, local_port) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, w.ServerID, w.Name, w.Icon, w.Address, w.TLSMode, w.TLSPin, w.OwnGroup, w.Kind, w.LocalPort).Scan(&id); err != nil {
 		return 0, err
 	}
 	if err := setWebAccess(ctx, tx, id, w.Access); err != nil {
@@ -152,7 +156,7 @@ func (s *Store) UpdateWebResource(ctx context.Context, w *WebResource) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 	tag, err := tx.Exec(ctx, `UPDATE web_resources SET name=$2, icon=$3, updated_at=now(),
 		check_state=CASE WHEN server_id=$4::uuid AND address=$5 AND tls_mode=$6 AND tls_pin=$7 THEN check_state ELSE 'unknown' END,
-		server_id=$4::uuid, address=$5, tls_mode=$6, tls_pin=$7, group_id=$8 WHERE id=$1`, w.ID, w.Name, w.Icon, w.ServerID, w.Address, w.TLSMode, w.TLSPin, w.OwnGroup)
+		server_id=$4::uuid, address=$5, tls_mode=$6, tls_pin=$7, group_id=$8, local_port=$9 WHERE id=$1`, w.ID, w.Name, w.Icon, w.ServerID, w.Address, w.TLSMode, w.TLSPin, w.OwnGroup, w.LocalPort)
 	if err != nil {
 		return err
 	}

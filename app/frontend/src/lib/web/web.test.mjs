@@ -115,12 +115,12 @@ test('the route has a badge of the scheme (a key and a dot, red for http, amber 
   assert.match(p, /api\.webProbe\(r\.server_id, r\.address\)\)\.cert/);
   assert.match(p, /cert\.pin === r\.tls_pin/);
   assert.match(p, /const unchecked = \$derived\(secure && r\?\.tls_mode === 'off'\)/);
-  assert.ok(p.indexOf('name="globe"') < p.indexOf('class="sb sch"')); // to the right of the globe
+  assert.ok(p.indexOf("name={r?.icon ?? 'globe'}") < p.indexOf('class="sb sch"')); // to the right of the icon of the resource
   assert.match(readFileSync(new URL('../../app.css', import.meta.url), 'utf8'), /\.web-icons\{[^}]*max-height:\d+px;overflow-y:auto/);
 });
 
 test('the section Web is the third section of the top bar, and an operator gets no buttons to change', () => {
-  assert.match(read('../Shell.svelte'), /setSection\('web'\)[\s\S]*name="globe"[\s\S]*t\('nav\.web'\)/);
+  assert.match(read('../Shell.svelte'), /setSection\('web'\)[\s\S]*name="cable"[\s\S]*t\('nav\.web'\)/);
   const s = read('./WebSection.svelte');
   assert.match(s, /\{#if admin\}<button class="btn primary"[^>]*>[^<]*<Icon name="plus"/);
   assert.match(s, /\{#if admin\}<span class="ra">/);

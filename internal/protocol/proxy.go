@@ -103,6 +103,49 @@ func ParseWebAddress(raw string) (clean, host string, port int, err error) {
 	return u.String(), host, port, nil
 }
 
+// The kinds of a resource.
+const (
+	KindWeb = "web" // a web interface, shown as a page
+	KindTCP = "tcp" // a TCP port, opened as a port of the computer of the person
+)
+
+// ProxyDial are the parameters of the command proxy.dial: whether a TCP connection to Host:Port can be made from the agent.
+type ProxyDial struct {
+	Host  string   `json:"host"`
+	Port  int      `json:"port"`
+	Allow []string `json:"allow,omitempty"`
+}
+
+// ProxyDialResult says how long the connection took.
+type ProxyDialResult struct {
+	MS int `json:"ms"`
+}
+
+// ParseTCPAddress checks the address of a TCP resource, host:port (an IPv6 address in brackets), and returns its clean form.
+func ParseTCPAddress(raw string) (clean, host string, port int, err error) {
+	raw = strings.TrimSpace(raw)
+	bad := errors.New("the address must look like host:port")
+	if raw == "" || len(raw) > MaxWebAddress || strings.ContainsAny(raw, " \t\r\n\x00/?#@") {
+		return "", "", 0, bad
+	}
+	h, p, err := net.SplitHostPort(raw)
+	if err != nil || h == "" {
+		return "", "", 0, bad
+	}
+	n, err := strconv.Atoi(p)
+	if err != nil || n < 1 || n > 65535 {
+		return "", "", 0, errors.New("invalid port")
+	}
+	if net.ParseIP(h) == nil {
+		for _, c := range strings.ToLower(h) {
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' && c != '.' && c != '_' {
+				return "", "", 0, bad
+			}
+		}
+	}
+	return net.JoinHostPort(h, strconv.Itoa(n)), h, n, nil
+}
+
 // SplitAllow turns the text of the list (one entry per line, "#" starts a comment) into entries.
 func SplitAllow(text string) []string {
 	var out []string

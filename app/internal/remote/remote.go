@@ -288,6 +288,9 @@ type TunnelError struct{ Status int }
 
 func (e *TunnelError) Error() string { return fmt.Sprintf("tunnel refused: %d", e.Status) }
 
+// TunnelStatus is the status of the refusal (tcpforward asks for it).
+func (e *TunnelError) TunnelStatus() int { return e.Status }
+
 // Tunnel opens one connection to the address of a web resource through the server and its agent: a WebSocket of binary messages
 // that reads and writes like a connection. The address is the one of the record of the resource, the server decides it.
 func (s *Session) Tunnel(ctx context.Context, id int64) (net.Conn, error) {

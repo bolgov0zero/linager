@@ -10,7 +10,7 @@ test('the rail has the favourites, the three modes and the web resources', () =>
   const c = read('./Console.svelte');
   const rail = c.match(/const RAIL[^=]*= \[([\s\S]*?)\n  \];/)[1];
   assert.deepEqual([...rail.matchAll(/id: '(\w+)', icon: '([\w-]+)', ready: (\w+)/g)].map((m) => m.slice(1)), [
-    ['fav', 'star', 'true'], ['term', 'terminal', 'true'], ['rdp', 'monitor', 'true'], ['asst', 'life-buoy', 'true'], ['web', 'globe', 'true'],
+    ['fav', 'star', 'true'], ['term', 'terminal', 'true'], ['rdp', 'monitor', 'true'], ['asst', 'life-buoy', 'true'], ['web', 'cable', 'true'],
   ]);
   assert.match(c, /aria-disabled=\{!m\.ready\}/);
   assert.match(c, /\{m\.ready && setMode\(m\.id\)\}|onclick=\{\(\) => m\.ready && setMode\(m\.id\)\}/);

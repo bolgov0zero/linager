@@ -49,7 +49,7 @@ export const canOpen = (r: Pick<WebResource, 'online' | 'proxy_on'>): boolean =>
 
 /** Why a check had no answer, in words (the agent says "proxy_denied", "timeout", "connection refused" and so on). */
 export function whyText(text: string): string {
-  const known = ['proxy_denied', 'no_module', 'timeout', 'unreachable', 'cert_changed', 'cert_untrusted'];
+  const known = ['proxy_denied', 'no_module', 'timeout', 'unreachable', 'cert_changed', 'cert_untrusted', 'agent_old'];
   return known.includes(text) ? t(`web.why.${text}`) : text;
 }
 
@@ -57,7 +57,7 @@ export function whyText(text: string): string {
 export function stateText(r: WebResource): { name: string; sub: string } {
   switch (levelOf(r)) {
     case 'ok':
-      return { name: t('web.st.ok'), sub: `${r.code ?? ''} · ${r.ms ?? 0} ${t('web.ms')}` };
+      return { name: t('web.st.ok'), sub: `${r.kind === 'tcp' ? t('web.st.connected') : (r.code ?? '')} · ${r.ms ?? 0} ${t('web.ms')}` };
     case 'warn':
       return { name: t('web.st.warn'), sub: r.text };
     case 'crit':
@@ -68,6 +68,23 @@ export function stateText(r: WebResource): { name: string; sub: string } {
       return { name: t('web.st.chk'), sub: '' };
   }
 }
+
+/** The host and the port of the address of a TCP resource ("[::1]:22" gives "::1"). */
+export function splitHostPort(address: string): { host: string; port: string } {
+  const m = /^\[(.*)\]:(\d*)$/.exec(address) ?? /^([^:]*):(\d*)$/.exec(address);
+  return m ? { host: m[1], port: m[2] } : { host: address, port: '' };
+}
+
+/** The address of a TCP resource from its two fields; '' when they do not make one. */
+export function joinHostPort(host: string, port: string): string {
+  const h = host.trim().replace(/^\[|\]$/g, '');
+  const p = Number(port.trim());
+  if (!h || /[\s/?#@]/.test(h) || !/^\d+$/.test(port.trim()) || p < 1 || p > 65535) return '';
+  return h.includes(':') ? `[${h}]:${p}` : `${h}:${p}`;
+}
+
+/** The target of a TCP resource is the device itself, not a host behind it. */
+export const isOwnHost = (host: string): boolean => host === 'localhost' || host === '::1' || /^127\./.test(host);
 
 /** A resource matches what was typed in the search (the name, the address and the server). */
 export function matches(r: WebResource, q: string): boolean {

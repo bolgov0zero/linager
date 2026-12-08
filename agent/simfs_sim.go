@@ -40,6 +40,11 @@ func init() {
 		}
 		return protocol.ProxyCheckResult{Code: 200, Status: "OK", MS: ms}, nil
 	}
+	prev["proxy.dial"] = func(_ context.Context, raw json.RawMessage, _ bool) (any, error) {
+		var p protocol.ProxyDial
+		_ = json.Unmarshal(raw, &p)
+		return protocol.ProxyDialResult{MS: 3 + p.Port%17}, nil
+	}
 	devCommands = prev
 	if devStreams == nil {
 		devStreams = map[string]StreamFunc{}
