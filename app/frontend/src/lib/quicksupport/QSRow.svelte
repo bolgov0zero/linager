@@ -4,7 +4,7 @@
   import { t } from '../i18n.svelte';
   import TagBadges from '../TagBadges.svelte';
 
-  // A computer of Quick Support in the list of the Console: the dot, the name and the tags.
+  // A computer of Quick Support in the list of the Console: the dot, the name, the mark of a phone and the tags.
   let { computer, on, onopen, mark = false }: { computer: QSComputer; on: boolean; onopen: () => void; /** In the favourites the way to connect (the Assistant) is at the right edge. */ mark?: boolean } = $props();
 
   const user = $derived(computer.user.slice(computer.user.lastIndexOf('\\') + 1));
@@ -12,5 +12,5 @@
 </script>
 
 <button class="con-srv" data-mode="asst" style="--d:1" class:on type="button" title={hint} onclick={onopen}>
-  <span class="dot {computer.busy ? 'warn' : 'ok'}"></span><span class="nm sn">{computer.name}</span><TagBadges tags={computer.tags} max={3} /><span class="sp"></span>{#if mark}<span class="mk"><Icon name="life-buoy" size={14} /></span>{/if}
+  <span class="dot {computer.busy ? 'warn' : 'ok'}"></span><span class="nm sn">{computer.name}</span>{#if computer.os.startsWith('Android')}<span class="os-ic" title="Android"><Icon name="smartphone" size={13} /></span>{/if}<TagBadges tags={computer.tags} max={3} /><span class="sp"></span>{#if mark}<span class="mk"><Icon name="life-buoy" size={14} /></span>{/if}
 </button>

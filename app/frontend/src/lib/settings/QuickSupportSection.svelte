@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ApiError, qsApi, subscribeLive, type QSAddress, type QSFile, type QSTagRow } from '../api';
+  import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
   import { i18n, t } from '../i18n.svelte';
@@ -16,7 +17,7 @@
   // Quick Support, which say which operators see which computers. The tags of the servers are another list.
   let { onauthlost }: { onauthlost: () => void } = $props();
 
-  const APP_NAME = 'Linager_QS.exe';
+  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   let files = $state<QSFile[]>([]);
   let addresses = $state<QSAddress[]>([]);
   let tags = $state<QSTagRow[]>([]);
@@ -83,12 +84,20 @@
       busy = false;
     }
   }
-  async function download(f: QSFile): Promise<void> {
+  /** The same file as a program for Windows or as an application for Android. */
+  function pick(f: QSFile, ev: MouseEvent): void {
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    menu = { x: r.left, y: r.bottom + 2, items: [
+      { key: 'windows', icon: 'monitor', label: 'Windows', hint: 'exe', onselect: () => void download(f, false) },
+      { key: 'android', icon: 'smartphone', label: 'Android', hint: 'apk', onselect: () => void download(f, true) },
+    ] };
+  }
+  async function download(f: QSFile, android: boolean): Promise<void> {
     if (busy) return;
     busy = true;
     error = '';
     try {
-      const r = await native.download(qsApi.fileDownloadPath(f.id), APP_NAME);
+      const r = await native.download(qsApi.fileDownloadPath(f.id, android), android ? 'Linager_QS.apk' : 'Linager_QS.exe');
       if (r.saved) showToast(t('qs.files.saved', { path: r.saved }));
     } catch (e) {
       error = e instanceof Error && 'status' in e && (e as { status: number }).status === 503 ? t('qs.files.noProgram') : t('qs.files.downloadFailed');
@@ -134,6 +143,7 @@
   <h3>{t('qs.files.title')}</h3>
   <p class="dim">{t('qs.files.hint')}</p>
   <p class="warnbox warn" role="note">{t('qs.files.antivirus')}</p>
+  <p class="dim">{t('qs.files.android')}</p>
   <div class="row"><span class="grow"></span><button class="btn primary" type="button" disabled={!loaded} onclick={() => { editError = ''; editing = { file: null }; }}><Icon name="plus" size={14} />{t('qs.files.new')}</button></div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   {#if !loaded}<p class="dim">{t('dash.loading')}</p>
@@ -154,7 +164,7 @@
             {#if f.revoked_at}
               <button class="btn sm danger" type="button" disabled={busy} onclick={() => void removeFile(f)}><Icon name="trash-2" size={13} />{t('qs.files.delete')}</button>
             {:else}
-              <button class="btn sm" type="button" disabled={busy} onclick={() => void download(f)}><Icon name="download" size={13} />{t('qs.files.download')}</button>
+              <button class="btn sm" type="button" disabled={busy} onclick={(e) => pick(f, e)}><Icon name="download" size={13} />{t('qs.files.download')}<Icon name="chevron-down" size={13} /></button>
               <button class="btn sm icon" type="button" title={t('qs.files.edit')} aria-label={t('qs.files.edit')} disabled={busy} onclick={() => { editError = ''; editing = { file: f }; }}><Icon name="pencil" size={13} /></button>
               <button class="btn sm danger" type="button" disabled={busy} onclick={() => void revoke(f)}>{t('qs.files.revoke')}</button>
             {/if}
@@ -173,4 +183,5 @@
   <QSFileModal file={editing.file} {tags} {addresses} {busy} error={editError} onsave={(l, tg, a) => void saveFile(l, tg, a)} onclose={() => (editing = null)} />
 {/if}
 
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
 {#if logOf}<QSLogModal file={logOf} onclose={() => (logOf = null)} {onauthlost} />{/if}

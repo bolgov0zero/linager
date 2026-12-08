@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "linager-android"
-include(":app")
+include(":app", ":qs")

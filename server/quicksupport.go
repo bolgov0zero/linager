@@ -23,7 +23,7 @@ import (
 	"github.com/bolgov0zero/linager/server/store"
 )
 
-// Quick Support: a program a person starts on a Windows computer to be helped once. It connects with the secret of an issued file,
+// Quick Support: a program a person starts on a Windows computer or an Android phone to be helped once. It connects with the secret of an issued file,
 // is listed while it is connected and is gone when it closes; only the log of its file keeps that it was there. It takes the routes of a server that
 // Quick Support allows (qsRoutes) under the id the server gives it, so the Assistant, the files, the terminal and the task
 // manager of the application work with it as they do with a server. The person at the computer allows every connection there;
@@ -68,8 +68,14 @@ func (c *QSComputer) asServer() *store.Server {
 	return &store.Server{ID: c.ID, Name: c.Host, OS: c.OS, AgentVersion: c.Version, Address: c.Address}
 }
 
+// android reports whether the computer is a phone: it has a screen to show and nothing else.
+func (c *QSComputer) android() bool { return strings.HasPrefix(c.OS, "Android") }
+
 // modules are the parts of the application that work with the computer.
 func (c *QSComputer) modules() []string {
+	if c.android() {
+		return []string{"assistant"}
+	}
 	m := []string{"assistant", "processes", "services"}
 	if c.FilesTerminal {
 		m = append(m, "terminal", "files")
@@ -282,8 +288,14 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(hello.Payload, &h)
 	q := &QSComputer{ID: qsID(pub), FileID: file.ID, Host: qsClip(h.Hostname, 64), User: qsClip(h.User, 100), OS: qsClip(h.OS, 200),
 		Version: qsClip(h.AgentVersion, 50), Address: ip, FilesTerminal: h.FilesTerminal, Since: time.Now(), c: c, settings: assist.DefaultSettings()}
+	if q.android() {
+		q.FilesTerminal = false // whatever the program says of itself
+	}
 	if q.Host == "" {
 		q.Host = "Windows"
+		if q.android() {
+			q.Host = "Android"
+		}
 	}
 	if err := c.send(ctx, protocol.TypeHello, protocol.Hello{MinProtocol: protocol.MinVersion}); err != nil {
 		return
@@ -432,7 +444,7 @@ func (a *Admin) guardQS(w http.ResponseWriter, r *http.Request, u *store.User, c
 		return
 	}
 	need, allowed := qsRoutes[r.Pattern]
-	if !allowed {
+	if !allowed || c.android() && need == qsHold { // a phone has no processes, services or files to ask about
 		jsonErr(w, http.StatusNotFound, "not available on a Quick Support computer")
 		return
 	}

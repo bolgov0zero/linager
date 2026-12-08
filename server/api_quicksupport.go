@@ -27,6 +27,11 @@ var qsProgramForTests func() ([]byte, error)
 // SetQuickSupportProgram is that replacement for tests in other packages; call it before the server starts.
 func SetQuickSupportProgram(f func() ([]byte, error)) { qsProgramForTests = f }
 
+var qsAndroidForTests func() ([]byte, error)
+
+// SetQuickSupportAndroid is the same replacement for the package for Android (and for a local server without a release).
+func SetQuickSupportAndroid(f func() ([]byte, error)) { qsAndroidForTests = f }
+
 // qsComputerView is a connected computer as the Console lists it.
 type qsComputerView struct {
 	ID      string `json:"id"`
@@ -288,9 +293,12 @@ func (a *Admin) qsFileLog(w http.ResponseWriter, r *http.Request, _ *store.User)
 	writeJSON(w, http.StatusOK, map[string]any{"entries": out})
 }
 
-// quickSupportProgram reads the Quick Support program of the release of this server.
-func (a *Admin) quickSupportProgram(ctx context.Context) ([]byte, error) {
-	if qsProgramForTests != nil {
+// quickSupportProgram reads the Quick Support program of the release of this server: the one for Windows, or for Android.
+func (a *Admin) quickSupportProgram(ctx context.Context, android bool) ([]byte, error) {
+	if android && qsAndroidForTests != nil {
+		return qsAndroidForTests()
+	}
+	if !android && qsProgramForTests != nil {
 		return qsProgramForTests()
 	}
 	if a.Updates == nil {
@@ -301,6 +309,9 @@ func (a *Admin) quickSupportProgram(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	qa, ok := c.Manifest.QuickSupport()
+	if android {
+		qa, ok = c.Manifest.QuickSupportAndroid()
+	}
 	if !ok {
 		return nil, errors.New("the release of this server has no Quick Support program")
 	}
@@ -338,10 +349,14 @@ func (a *Admin) qsFileDelete(w http.ResponseWriter, r *http.Request, u *store.Us
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// qsFileName is the name every downloaded program gets.
-const qsFileName = "Linager_QS.exe"
+// qsFileName and qsAPKName are the names every downloaded program gets.
+const (
+	qsFileName = "Linager_QS.exe"
+	qsAPKName  = "Linager_QS.apk"
+)
 
-// qsFileDownload gives the program of a file: the executable of the release with the connection of the file after its end.
+// qsFileDownload gives the program of a file: the executable of the release with the connection of the file after its end, or,
+// with ?platform=android, the package for Android with the connection in its signing block.
 func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.User) {
 	f := a.qsFileOr404(w, r)
 	if f == nil {
@@ -351,23 +366,37 @@ func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.
 		jsonErr(w, http.StatusConflict, "the file is revoked")
 		return
 	}
-	exe, err := a.quickSupportProgram(r.Context())
+	platform := r.URL.Query().Get("platform")
+	if platform != "" && platform != "windows" && platform != "android" {
+		jsonErr(w, http.StatusUnprocessableEntity, "the platform is windows or android")
+		return
+	}
+	android := platform == "android"
+	exe, err := a.quickSupportProgram(r.Context(), android)
 	if err != nil {
 		a.Log.Warn("quick support program is not available", "err", err)
 		jsonErr(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
 	pub := a.Keys.CmdPubkey
-	out, err := qsfile.Append(exe, qsfile.Config{Server: f.Server, ServerFP: pki.Fingerprint(a.Keys.TLSDER), CmdPubkey: pub,
-		Token: qsToken(a.Keys.CmdKey, f.ID, f.Nonce)})
+	conf := qsfile.Config{Server: f.Server, ServerFP: pki.Fingerprint(a.Keys.TLSDER), CmdPubkey: pub, Token: qsToken(a.Keys.CmdKey, f.ID, f.Nonce)}
+	name, kind, build := qsFileName, "application/vnd.microsoft.portable-executable", qsfile.Append
+	if android {
+		name, kind, build = qsAPKName, "application/vnd.android.package-archive", qsfile.AppendAPK
+	}
+	out, err := build(exe, conf)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	a.audit(r, u, "quicksupport.file.download", "quicksupport_file", strconv.FormatInt(f.ID, 10), f.Label, "ok", nil)
+	var details map[string]any
+	if android {
+		details = map[string]any{"platform": "android"}
+	}
+	a.audit(r, u, "quicksupport.file.download", "quicksupport_file", strconv.FormatInt(f.ID, 10), f.Label, "ok", details)
 	h := w.Header()
-	h.Set("Content-Type", "application/vnd.microsoft.portable-executable")
-	h.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, qsFileName))
+	h.Set("Content-Type", kind)
+	h.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, name))
 	h.Set("Content-Length", strconv.Itoa(len(out)))
 	h.Set("Cache-Control", "no-store")
 	_, _ = w.Write(out)

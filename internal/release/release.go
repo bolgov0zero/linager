@@ -338,6 +338,19 @@ const (
 	QuickSupportAsset = "linager-quicksupport_windows_amd64.exe"
 )
 
+// QuickSupportAndroidKey and QuickSupportAndroidAsset are the Quick Support application for Android. The server writes the
+// connection of an issued file into the signing block of the package, which its signature does not cover.
+const (
+	QuickSupportAndroidKey   = "android_quicksupport"
+	QuickSupportAndroidAsset = "linager-quicksupport_android.apk"
+)
+
+// QuickSupportAndroid returns the Quick Support application for Android of the release, when it has one.
+func (m Manifest) QuickSupportAndroid() (Asset, bool) {
+	a, ok := m.Assets[QuickSupportAndroidKey]
+	return a, ok && a.SHA256 != ""
+}
+
 // QuickSupport returns the Quick Support program of the release, when it has one.
 func (m Manifest) QuickSupport() (Asset, bool) {
 	a, ok := m.Assets[QuickSupportKey]

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Milk and Graphite: the numbers of ios/App/UI/Theme.swift -->
+<resources>
+    <color name="qs_bg">#F9F8F5</color>
+    <color name="qs_card">#FFFFFF</color>
+    <color name="qs_fg">#24231F</color>
+    <color name="qs_fg2">#5B5951</color>
+    <color name="qs_mute">#97948A</color>
+    <color name="qs_line">#E6E3DA</color>
+    <color name="qs_chip">#EEECE5</color>
+    <color name="qs_accent">#2F6FED</color>
+    <color name="qs_accent_soft">#1C2F6FED</color>
+    <color name="qs_on_accent">#FFFFFF</color>
+    <color name="qs_ok">#139A64</color>
+    <color name="qs_ok_soft">#1A139A64</color>
+    <color name="qs_warn_soft">#1FC9800A</color>
+    <color name="qs_warn_text">#8F5600</color>
+    <color name="qs_bad">#D93F3D</color>
+    <color name="qs_bad_soft">#1AD93F3D</color>
+    <color name="qs_bad_text">#B42B29</color>
+    <color name="qs_pop">#FFFFFF</color>
+</resources>

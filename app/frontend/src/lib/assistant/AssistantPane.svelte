@@ -113,6 +113,8 @@
   const live = $derived(phase === 'open');
   const linux = $derived(info?.platform === 'linux');
   const mac = $derived(info?.platform === 'mac');
+  // a phone of Quick Support: it has its own three buttons, and neither the keys of Windows nor a task manager
+  const android = $derived(info?.platform === 'android' || (pc?.os.startsWith('Android') ?? false));
   const entries = $derived.by(() => {
     const out: { value: string; s?: AssistSession }[] = list.map((s) => ({ value: s.console ? 'console' : String(s.id), s }));
     if (!out.some((e) => e.value === 'console')) out.unshift({ value: 'console' });
@@ -173,7 +175,9 @@
       ];
     }
     // a Mac has its own shortcuts: Command is the key the others call Windows
-    const keys: CtxItem[] = mac
+    const keys: CtxItem[] = android
+      ? []
+      : mac
       ? [
           { key: 'spot', icon: 'search', label: t('assist.spotlight'), hint: '⌘ Space', onselect: () => s?.combo(['MetaLeft', 'Space']) },
           { key: 'lock', icon: 'lock', label: t('assist.lock'), hint: '⌃ ⌘ Q', onselect: () => s?.combo(['ControlLeft', 'MetaLeft', 'KeyQ']) },
@@ -189,14 +193,15 @@
     return [
       ...keys,
       ...monitors,
-      { key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: true, disabled: !clip, onselect: () => void s?.sendClipboard() },
-      { key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() },
+      { key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: !android, disabled: !clip, onselect: () => void s?.sendClipboard() },
+      // Android lets only the application in front read the clipboard
+      ...(android ? [] : [{ key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
       { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, separated: true, onselect: toggleAssistInfo },
       { key: 'quality', icon: 'sliders-horizontal', label: t('assist.quality'), onselect: () => (quality = true) },
       { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
     ];
   });
-  const canType = $derived(live && !watching && !linux && !mac && isSignInDesktop(info?.desktop));
+  const canType = $derived(live && !watching && !linux && !mac && !android && isSignInDesktop(info?.desktop));
   /** Types the login, the password, or both (login, Tab, password, Enter) of a key on the sign-in or UAC screen. */
   function typeKey(e: Entry, action: 'login' | 'password' | 'signin'): void {
     const s = screen;
@@ -217,7 +222,12 @@
       {#if !quickSupport}<button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>{/if}
       <button class="btn sm icon" type="button" title={t('assist.display')} aria-label={t('assist.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
       {#if live}
-        {#if !watching && !linux}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
+        {#if android && !watching}
+          <button class="btn sm icon" type="button" title={t('assist.android.back')} aria-label={t('assist.android.back')} onclick={() => screen?.combo(['Escape'])}><Icon name="chevron-left" size={14} /></button>
+          <button class="btn sm icon" type="button" title={t('assist.android.home')} aria-label={t('assist.android.home')} onclick={() => screen?.winKey()}><Icon name="house" size={14} /></button>
+          <button class="btn sm icon" type="button" title={t('assist.android.recents')} aria-label={t('assist.android.recents')} onclick={() => screen?.combo(['ContextMenu'])}><Icon name="square" size={14} /></button>
+        {/if}
+        {#if !watching && !linux && !android}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
         {#if !linux && !mac && !watching && !quickSupport}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
         <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
       {/if}
@@ -229,7 +239,7 @@
         <button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} disabled={askingFiles} onclick={() => void openAsked('terminal')}><Icon name="terminal" size={14} /></button>
         <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} disabled={askingFiles} onclick={() => void openAsked('files')}><Icon name="folder" size={14} /></button>
       {/if}
-      <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>
+      {#if !android}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
     {/if}
     {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
     {:else if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => { screen?.handOver(); onwindow(); }}><Icon name="external-link" size={14} /></button>{/if}

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager QS для Android</title>
+<style>
+/* Mock-up of Quick Support for Android: "Milk" and "Graphite", Ubuntu (licence: app/frontend/public/fonts/UFL.txt), Lucide icons. */
+@font-face{font-family:Ubuntu;src:url(../../../app/frontend/public/fonts/Ubuntu-Regular.ttf);font-weight:400}
+@font-face{font-family:Ubuntu;src:url(../../../app/frontend/public/fonts/Ubuntu-Medium.ttf);font-weight:500}
+@font-face{font-family:Ubuntu;src:url(../../../app/frontend/public/fonts/Ubuntu-Bold.ttf);font-weight:700}
+:root{--page:#ECEBE6;--bg:#F9F8F5;--card:#fff;--fg:#24231F;--fg2:#5B5951;--mute:#97948A;--line:#E6E3DA;--chip:#EEECE5;
+  --accent:#2F6FED;--accent-soft:rgba(47,111,237,.11);--on-accent:#fff;--ok:#139a64;--ok-s:rgba(19,154,100,.1);--ok-t:#0e7a4f;
+  --warn-s:rgba(201,128,10,.12);--warn-t:#8f5600;--bad:#d93f3d;--bad-s:rgba(217,63,61,.1);--bad-t:#b42b29;--pop:#fff;--shadow:rgba(30,28,20,.26);color-scheme:light}
+:root[data-theme=dark]{--page:#0F1012;--bg:#1E2024;--card:#24262B;--fg:#ECEBE8;--fg2:#B2B2AF;--mute:#7C7F86;--line:#2B2D32;--chip:#2A2C31;
+  --accent:#6F9CFF;--accent-soft:rgba(111,156,255,.16);--on-accent:#0E1730;--ok:#34c98b;--ok-s:rgba(52,201,139,.12);--ok-t:#5bd9a3;
+  --warn-s:rgba(240,169,59,.13);--warn-t:#f4bc63;--bad:#f2615f;--bad-s:rgba(242,97,95,.13);--bad-t:#f78785;--pop:#30343C;--shadow:rgba(0,0,0,.65);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font:400 15px/1.4 Ubuntu,system-ui,sans-serif;padding:20px 16px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,320px) 380px;gap:48px;justify-content:center;align-items:start}
+.side h1{margin:0 0 4px;font-size:22px}.side p{margin:0;color:var(--fg2);font-size:14px;line-height:1.5}
+.grp{margin-top:18px}.grp h2{margin:0 0 8px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pc{padding:7px 12px;border-radius:13px;background:var(--chip);color:var(--fg2);font-size:13.5px;border:1px solid transparent}
+.pc.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.note{margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font-size:13.5px;color:var(--fg2);line-height:1.55}
+
+.phone{position:relative;width:100%;max-width:380px;height:800px;margin:0 auto;border-radius:38px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 8px #111214,0 0 0 9px var(--line),0 40px 90px -40px var(--shadow);display:flex;flex-direction:column}
+.sb{flex:none;height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12.5px;color:var(--fg2);position:relative;z-index:3}
+.sb:after{content:"";position:absolute;left:50%;top:11px;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:#000}
+.nav{flex:none;height:24px;display:grid;place-items:center;position:relative;z-index:3}.nav i{width:108px;height:4px;border-radius:2px;background:var(--fg2);opacity:.6}
+.body{flex:1;min-height:0;overflow-y:auto;padding:10px 18px 14px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.head{display:flex;align-items:center;gap:10px}
+.head svg.logo{width:28px;height:28px;flex:none}.head b{font-size:15px;font-weight:700}.head span{color:var(--mute);font-size:13px}
+h3{margin:8px 0 0;font-size:28px;line-height:1.15;letter-spacing:-.02em}
+.lead{margin:0;color:var(--fg2);font-size:14.5px}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bar{display:flex;gap:6px}.bar i{height:4px;flex:1;border-radius:2px;background:var(--chip)}.bar i.on{background:var(--accent)}
+.step{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:13px 14px}
+.step.cur{border-color:var(--accent)}
+.step .top{display:flex;align-items:center;gap:12px}
+.step .top>.ic{color:var(--fg2)}.step .tx{flex:1;min-width:0}.step .tx b{display:block;font-weight:500}.step .tx small{display:block;color:var(--mute);font-size:12.5px}
+.done{color:var(--ok)!important}
+.num{width:24px;height:24px;flex:none;border-radius:50%;background:var(--chip);color:var(--fg2);display:grid;place-items:center;font-size:12.5px;font-weight:500}
+.num.on{background:var(--accent);color:var(--on-accent)}.num.ok{background:var(--ok-s);color:var(--ok)}.num .ic{width:15px;height:15px;stroke-width:2.4}
+.sub{display:flex;gap:10px;margin-top:14px}.sub .tx{flex:1;min-width:0;font-size:13.5px;color:var(--fg2)}.sub .tx b{display:block;color:var(--fg);font-weight:500;font-size:14px}
+.sub.off{opacity:.5}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:16px;background:var(--chip);color:var(--fg);font-weight:500;width:100%}
+.btn.primary{background:var(--accent);color:var(--on-accent)}.btn.danger{background:var(--bad-s);color:var(--bad-t)}.btn.ghost{background:transparent;color:var(--fg2)}
+.btn.sm{min-height:38px;border-radius:12px;font-size:14px;margin-top:10px}
+.btn:disabled{opacity:.38;cursor:default}
+.warn{display:flex;gap:10px;padding:11px 13px;border-radius:14px;background:var(--warn-s);color:var(--warn-t);font-size:13.5px}
+.foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:8px}
+.foot p{margin:0;text-align:center;color:var(--mute);font-size:12.5px}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
+.center h3{margin:0;font-size:23px}.center p{margin:0;color:var(--fg2);max-width:290px;font-size:14.5px}
+.orb{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.orb .ic{width:48px;height:48px;stroke-width:1.5}
+.orb.ok{background:var(--ok-s);color:var(--ok)}.orb.mute{background:var(--chip);color:var(--mute)}.orb.bad{background:var(--bad-s);color:var(--bad)}
+.orb.spin .ic{animation:spin 1.6s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.orb.spin .ic{animation:none}}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;background:var(--chip);font-size:13px;color:var(--fg2)}
+.pill .ic{width:16px;height:16px}
+
+/* another application under our windows: neutral shapes, not a real launcher */
+.home{position:absolute;inset:0;background:linear-gradient(160deg,#5b6b8c,#2f3850);padding:70px 24px;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:56px;gap:24px 18px}
+.home i{border-radius:18px;background:rgba(255,255,255,.2)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;padding:12px;z-index:2}
+.dim.mid{align-items:center;padding:28px}
+.sheet{width:100%;background:var(--pop);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:10px;text-align:center;align-items:center;margin-bottom:16px}
+.sheet h4{margin:0;font-size:20px}.sheet p{margin:0;color:var(--fg2);font-size:14px}.row{display:flex;gap:8px;width:100%;margin-top:6px}
+.sys{width:100%;background:#2b2d31;color:#e8e8ea;border-radius:28px;padding:24px;font-family:Roboto,system-ui,sans-serif;font-size:14px}
+.sys h4{margin:0 0 10px;font-size:19px;font-weight:500}.sys p{margin:0 0 18px;color:#c4c6cc;line-height:1.45}.sys div{display:flex;justify-content:flex-end;gap:22px;color:#a8c7fa;font-weight:500}
+.float{position:absolute;right:10px;bottom:44px;z-index:2;display:flex;align-items:center;gap:10px;background:var(--pop);border-radius:20px;padding:10px 10px 10px 14px;box-shadow:0 12px 34px rgba(0,0,0,.45);max-width:calc(100% - 20px)}
+.float .tx{font-size:12px;color:var(--mute);line-height:1.35}.float .tx b{display:block;color:var(--fg);font-size:14px;font-weight:500}
+.float .btn{width:auto;min-height:38px;border-radius:12px;font-size:13.5px;padding:0 12px}.float .mini{width:32px;height:38px;display:grid;place-items:center;color:var(--fg2)}
+.bubble{position:absolute;right:10px;bottom:60px;z-index:2;width:52px;height:52px;border-radius:50%;background:var(--pop);display:grid;place-items:center;color:var(--accent);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.shade{position:absolute;inset:36px 0 24px;z-index:2;padding:14px 12px;display:flex;flex-direction:column;gap:10px;background:rgba(15,16,18,.6)}
+.ntf{background:var(--pop);border-radius:22px;padding:14px 16px}
+.ntf .app{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.ntf .app svg{width:16px;height:16px}
+.ntf b{display:block;margin-top:6px;font-weight:500}.ntf p{margin:2px 0 0;font-size:13px;color:var(--fg2)}.ntf button{margin-top:10px;color:var(--accent);font-weight:500;font-size:14px}
+.onhome .sb{color:#fff}.onhome .nav i{background:#fff}
+
+@media (max-width:760px){.stage{grid-template-columns:minmax(0,1fr);gap:28px}.phone{height:760px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 14 14" shape-rendering="crispEdges"><rect width="14" height="14" rx="3" fill="#0f1218"/><path fill="#e6e9ef" d="M2 3h2v2H2zM4 5h2v2H4zM6 7h2v2H6zM4 9h2v2H4z"/><path fill="#7d9cff" d="M8 10h4v2H8z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  <symbol id="smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="power" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<div class="stage">
+  <div class="side">
+    <h1>Quick Support для Android</h1>
+    <p>Только экран и управление. Каждое подключение подтверждает человек у телефона.</p>
+    <div id="menu"></div>
+    <div class="grp"><h2>Тема</h2><div class="chips"><button class="pc" data-theme-set="light">Молоко</button><button class="pc" data-theme-set="dark">Графит</button></div></div>
+    <div class="note" id="note"></div>
+  </div>
+  <div class="phone" id="phone"></div>
+</div>
+
+<script>
+const ic = (n, c = '') => `<svg class="ic ${c}"><use href="#${n}"/></svg>`;
+const head = `<div class="head"><svg class="logo"><use href="#logo"/></svg><div><b>Linager QS</b><br><span>Помощь по приглашению</span></div></div>`;
+const bar = n => `<div class="bar">${[1,2,3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>`;
+const num = (n, state) => state === 'ok' ? `<span class="num ok">${ic('check')}</span>` : `<span class="num ${state || ''}">${n}</span>`;
+const btn = (text, go, cls = '') => `<button class="btn ${cls}" ${go ? `data-go="${go}"` : 'disabled'}>${text}</button>`;
+const step = (icon, title, hint, state, extra = '') =>
+  `<div class="step ${state === 'cur' ? 'cur' : ''}"><div class="top">${ic(icon)}<div class="tx"><b>${title}</b><small>${hint}</small></div>${state === 'ok' ? ic('check', 'done') : ''}</div>${extra}</div>`;
+const sub = (n, state, title, text, button) =>
+  `<div class="sub ${state === 'wait' ? 'off' : ''}">${num(n, state === 'cur' ? 'on' : state === 'ok' ? 'ok' : '')}<div class="tx"><b>${title}</b>${state === 'cur' ? text + button : ''}</div></div>`;
+
+const guide = (done, cards, foot, top = '') =>
+  `<div class="body">${head}<h3>Разрешения</h3><p class="lead">Без них помощник не увидит экран и не сможет помочь. Выполнено ${done} из 3.</p>${bar(done)}${top}${cards}<div class="foot">${foot}</div></div>`;
+
+const control = (a, b, c, go) => step('hand', 'Управление телефоном', 'Специальные возможности', 'cur',
+  sub(1, a, 'Попробуйте включить', 'Найдите «Linager QS» и нажмите переключатель. Android может запретить: так и должно быть.',
+    btn('Открыть спец. возможности', go[0], 'primary sm')) +
+  sub(2, b, 'Разрешите ограниченные настройки', 'На странице приложения нажмите ⋮ вверху справа, затем «Разрешить ограниченные настройки».',
+    btn('Открыть «О приложении»', go[1], 'primary sm')) +
+  sub(3, c, 'Включите переключатель', 'Вернитесь в специальные возможности и включите «Linager QS».',
+    btn('Открыть спец. возможности', go[2], 'primary sm')));
+
+const status = (orb, icon, title, text, extra, foot, spin = '') =>
+  `<div class="body">${head}<div class="center"><div class="orb ${orb} ${spin}">${ic(icon)}</div><h3>${title}</h3><p>${text}</p>${extra}</div><div class="foot">${foot}</div></div>`;
+
+const home = `<div class="home">${'<i></i>'.repeat(20)}</div>`;
+
+const screens = {
+  g1: ['Гайд', 'Начало', 'Гайд открывается при первом запуске, пропустить его нельзя. Галочки ставятся сами, когда человек вернулся из настроек.',
+    () => guide(0,
+      step('bell', 'Уведомления', 'Чтобы видеть, что доступ открыт', 'cur', btn('Разрешить уведомления', 'g2', 'primary sm')) +
+      step('hand', 'Управление телефоном', 'Специальные возможности') +
+      step('layers', 'Поверх других приложений', 'Окно с запросом на подключение'),
+      btn('Запустить', null, 'primary'))],
+  g2: ['Гайд', 'Попытка', 'Самый трудный шаг. Приложению не из магазина Android сначала отказывает, а пункт в меню ⋮ появляется только после этой попытки.',
+    () => guide(1, step('bell', 'Уведомления', 'Разрешено', 'ok') + control('cur', 'wait', 'wait', ['g3']) +
+      step('layers', 'Поверх других приложений', 'Окно с запросом на подключение'), '')],
+  g3: ['Гайд', 'Ограничения', 'Кнопку в меню ⋮ приложение нажать не может, поэтому описывает, где она. Если Android не запретил на первом шаге, гайд сразу перейдёт дальше.',
+    () => guide(1, step('bell', 'Уведомления', 'Разрешено', 'ok') + control('ok', 'cur', 'wait', [null, 'g4']) +
+      step('layers', 'Поверх других приложений', 'Окно с запросом на подключение'), `<button class="btn ghost" data-go="g4">Android не запретил, переключатель включён</button>`)],
+  g4: ['Гайд', 'Включение', 'Приложение не знает, нажал ли человек «Разрешить ограниченные настройки», поэтому оставляет возможность вернуться на шаг назад.',
+    () => guide(1, step('bell', 'Уведомления', 'Разрешено', 'ok') + control('ok', 'ok', 'cur', [null, null, 'g5']) +
+      step('layers', 'Поверх других приложений', 'Окно с запросом на подключение'), `<button class="btn ghost" data-go="g3">Переключатель всё ещё недоступен</button>`)],
+  g5: ['Гайд', 'Поверх окон', 'Если в пробе окажется, что службы специальных возможностей достаточно, этот шаг уберём.',
+    () => guide(2, step('bell', 'Уведомления', 'Разрешено', 'ok') + step('hand', 'Управление телефоном', 'Включено', 'ok') +
+      step('layers', 'Поверх других приложений', 'Окно с запросом на подключение', 'cur',
+        `<div class="sub"><div class="tx">Если откроется список, найдите «Linager QS» и включите переключатель.</div></div>` + btn('Открыть настройку', 'g6', 'primary sm')), '')],
+  g6: ['Гайд', 'Всё готово', 'Кнопка «Готово» с галочкой, как во всех приложениях Linager.',
+    () => guide(3, step('bell', 'Уведомления', 'Разрешено', 'ok') + step('hand', 'Управление телефоном', 'Включено', 'ok') +
+      step('layers', 'Поверх других приложений', 'Разрешено', 'ok'), `<button class="btn primary" data-go="start" aria-label="Готово">${ic('check')}</button>`)],
+  lost: ['Гайд', 'Пропало разрешение', 'Система может сама отключить службу. Тогда гайд открывается снова и показывает только недостающее.',
+    () => guide(2, step('bell', 'Уведомления', 'Разрешено', 'ok') +
+      step('hand', 'Управление телефоном', 'Выключено системой', 'cur', `<div class="sub"><div class="tx">Выключите переключатель «Linager QS» и включите снова.</div></div>` + btn('Открыть спец. возможности', 'g6', 'primary sm')) +
+      step('layers', 'Поверх других приложений', 'Разрешено', 'ok'), '',
+      `<div class="warn">${ic('alert')}<div>Android отключил управление. Пока оно выключено, подключиться нельзя.</div></div>`)],
+
+  start: ['Работа', 'Запуск', 'До нажатия «Запустить» приложение никуда не подключается.',
+    () => status('', 'smartphone', 'Помощь по приглашению', 'Нажмите «Запустить», когда вас об этом попросят. Пока не нажали, подключиться к телефону нельзя.', '', btn('Запустить', 'connecting', 'primary'))],
+  connecting: ['Работа', 'Соединение', 'Те же слова, что в Quick Support для Windows.',
+    () => status('', 'refresh', 'Подключение к серверу…', 'Проверьте интернет, если это долго.', '', `<button class="btn" data-go="ready">Отменить</button>`, 'spin')],
+  ready: ['Работа', 'Ожидание', 'Телефон виден в Консоли. Через 30 минут без сеансов доступ закрывается сам. Имя телефона помогает оператору найти нужный в списке.',
+    () => status('ok', 'monitor', 'Готово к подключению', 'Дождитесь запроса и нажмите «Разрешить». Приложение можно свернуть.',
+      `<span class="pill">${ic('smartphone')}Pixel 8</span><span class="pill">${ic('clock')}Остановится через 29:41</span>`,
+      btn(`${ic('power')}Остановить`, 'stopped', 'danger'))],
+  ask: ['Подключение', 'Запрос', 'Появляется поверх любого приложения. Без ответа за минуту это отказ.',
+    () => home + `<div class="dim"><div class="sheet"><div class="orb">${ic('monitor')}</div><h4>Алексей хочет подключиться</h4><p>Сможет видеть ваш экран и управлять телефоном.</p><div class="row"><button class="btn" data-go="ready">Отклонить</button><button class="btn primary" data-go="system">Разрешить</button></div><p>Отклонится через 0:52</p></div></div>`, true],
+  system: ['Подключение', 'Окно Android', 'Это окно рисует сам Android, заменить его нельзя. Тексты и вид зависят от версии и производителя: здесь только набросок.',
+    () => home + `<div class="dim mid"><div class="sys"><h4>Начать трансляцию?</h4><p>Приложение «Linager QS» получит доступ ко всему, что есть на экране.</p><div><button data-go="ready">Отмена</button><button data-go="session">Начать</button></div></div></div>`, true],
+  session: ['Подключение', 'Сеанс', 'Панель видна всё время сеанса, и оператор видит её тоже. Кнопка «–» сворачивает её в значок. При обрыве связи то же окно оператора может вернуться за 10 секунд без повторного запроса, если захват экрана ещё жив.',
+    () => home + `<div class="float"><div class="tx"><b>К вам подключён Алексей</b>с 14:05 · через Linager</div><button class="mini" data-go="mini" aria-label="Свернуть">${ic('minus')}</button><button class="btn danger" data-go="ready">Отключить</button></div>`, true],
+  mini: ['Подключение', 'Значок', 'Свёрнутая панель. Нажатие разворачивает её обратно.',
+    () => home + `<button class="bubble" data-go="session" aria-label="Развернуть панель">${ic('monitor')}</button>`, true],
+  shade: ['Подключение', 'Уведомления', 'Одно уведомление: во время ожидания в нём «Остановить», во время сеанса «Отключить». Здесь показаны оба состояния.',
+    () => home + `<div class="shade">${[['Готово к подключению', 'Остановится через 29:41', 'Остановить', 'stopped'], ['К вам подключён Алексей', 'Экран виден с 14:05', 'Отключить', 'ready']]
+      .map(([t, s, a, go]) => `<div class="ntf"><div class="app"><svg><use href="#logo"/></svg>Linager QS</div><b>${t}</b><p>${s}</p><button data-go="${go}">${a}</button></div>`).join('')}</div>`, true],
+
+  stopped: ['Конец', 'Остановлено', 'Предложение удалить приложение я добавил от себя: у него доступ к управлению телефоном. Скажите, нужно ли.',
+    () => status('mute', 'power', 'Доступ закрыт', 'Подключиться к телефону нельзя. Если помощь больше не нужна, приложение лучше удалить.', '',
+      btn('Запустить снова', 'connecting', 'primary') + `<button class="btn ghost">Удалить приложение</button>`)],
+  timeout: ['Конец', 'Время вышло', 'Автоматическая остановка после 30 минут ожидания.',
+    () => status('mute', 'clock', 'Ожидание остановлено', 'За 30 минут никто не подключился. Нажмите «Запустить», если помощь ещё нужна.', '', btn('Запустить', 'connecting', 'primary'))],
+  revoked: ['Конец', 'Отозван', 'Администратор отозвал файл на сервере.',
+    () => status('bad', 'x', 'Доступ отозван', 'Этот файл больше не действует. Приложение можно удалить.', '', `<button class="btn">Удалить приложение</button>`)],
+};
+
+const phone = document.getElementById('phone'), menu = document.getElementById('menu'), note = document.getElementById('note');
+let cur = 'g1';
+function show(id) {
+  cur = screens[id] ? id : 'g1';
+  const [, , text, render, onHome] = screens[cur];
+  phone.className = 'phone' + (onHome ? ' onhome' : '');
+  phone.innerHTML = `<div class="sb"><span>14:05</span><span>5G · 82%</span></div>${render()}${onHome ? '<div style="flex:1"></div>' : ''}<div class="nav"><i></i></div>`;
+  note.textContent = text;
+  menu.querySelectorAll('.pc').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
+}
+const groups = {};
+for (const [id, [group, name]] of Object.entries(screens)) (groups[group] ||= []).push(`<button class="pc" data-go="${id}">${name}</button>`);
+menu.innerHTML = Object.entries(groups).map(([g, b]) => `<div class="grp"><h2>${g}</h2><div class="chips">${b.join('')}</div></div>`).join('');
+function theme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === t));
+}
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'), th = e.target.closest('[data-theme-set]');
+  if (go) { show(go.dataset.go); history.replaceState(null, '', '#' + cur); }
+  if (th) theme(th.dataset.themeSet);
+});
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+theme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

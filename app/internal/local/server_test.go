@@ -852,6 +852,8 @@ func TestDownloadPaths(t *testing.T) {
 		"api/servers/abc-1/files/download?path=%2Fetc": true,
 		"api/quicksupport/files/12/download":           true,
 		"api/quicksupport/files/12/download/../x":      false,
+		"api/quicksupport/files/12/download?platform=android":   true,
+		"api/quicksupport/files/12/download?platform=android&x": false,
 		"api/quicksupport/files/12/revoke":             false,
 		"api/users":                                    false,
 	} {

@@ -83,7 +83,7 @@
   const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
   // the computers of Quick Support stand on top of the mode "Assistant" and of the favourites (all that are connected, nothing to
   // mark: a program started again is another computer); they are Windows, and connected as long as they are listed
-  const qsShown = $derived(con.filter.os === 'linux' || con.filter.os === 'macos' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q)));
+  const qsShown = $derived(con.filter.os === 'linux' || con.filter.os === 'macos' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q) && !(con.filter.os === 'windows' && c.os.startsWith('Android'))));
   const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' || m.id === 'fav' ? qsShown.length : 0)])) as Record<RailMode, number>);
   const qsOnTop = $derived(con.mode === 'asst' || con.mode === 'fav' ? qsShown : []);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Tests and builds the application for Android and puts the package into android/dist. The tests of the client need python3 and openssl.
+# Tests and builds the applications for Android (the client and Quick Support) and puts the packages into android/dist. The tests of
+# the client need python3 and openssl, the core of Quick Support needs Go.
 # Needed once: brew install openjdk@17 && brew install --cask android-commandlinetools, then with its sdkmanager (it asks to accept the licence):
 #   sdkmanager --sdk_root="$HOME/Library/Android/sdk" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" "ndk;28.2.13676358"
 # and for the RDP library: rustup with `rustup target add aarch64-linux-android armv7-linux-androideabi`.
@@ -16,15 +17,21 @@ export LINAGER_ANDROID_BUILD="${LINAGER_ANDROID_BUILD:-$HOME/.cache/linager-andr
 python3 tools/gen.py
 # the RDP core in Rust (see rdp/build.sh)
 sh rdp/build.sh
+# the core of Quick Support in Go (see qs/core.sh)
+sh qs/core.sh
 ./gradlew --project-cache-dir "$LINAGER_ANDROID_BUILD/project-cache" testDebugUnitTest assembleRelease
 
 version=$(sed -n 's/.*"versionName": "\(.*\)".*/\1/p' "$LINAGER_ANDROID_BUILD/app/outputs/apk/release/output-metadata.json")
 mkdir -p dist
 cp "$LINAGER_ANDROID_BUILD/app/outputs/apk/release/app-release.apk" "dist/Linager-$version.apk"
+cp "$LINAGER_ANDROID_BUILD/qs/outputs/apk/release/qs-release.apk" "dist/Linager_QS-$version.apk"
 # On the owner's Mac the key of the project is at hand (packaging/android-signing-setup.sh): the package then installs over a release.
 keys="${LINAGER_SIGNING_DIR:-$HOME/.linager-signing}"
 if [ -f "$keys/linager-android.p12" ]; then
   ANDROID_SIGN_P12=$(base64 < "$keys/linager-android.p12") ANDROID_SIGN_PASSWORD=$(cat "$keys/android-password") \
     sh ../packaging/android-sign.sh "dist/Linager-$version.apk"
+  ANDROID_SIGN_P12=$(base64 < "$keys/linager-android.p12") ANDROID_SIGN_PASSWORD=$(cat "$keys/android-password") \
+    sh ../packaging/android-sign.sh "dist/Linager_QS-$version.apk"
 fi
 echo "dist/Linager-$version.apk"
+echo "dist/Linager_QS-$version.apk"

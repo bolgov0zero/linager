@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.18.0-beta.1
 
+- New: **Quick Support for Android** (13 and newer). "Settings → Quick Support → Download" offers Windows or Android; the server writes the connection into the APK. The person installs it, goes through the permissions, taps "Start" and allows every connection. Screen and control only: no files, no terminal. The access closes after 30 minutes without a helper. **Update the server and the desktop application.**
+- New (computer): "Back", "Home" and "Recent apps" in the Assistant of an Android phone.
 - Change (computer): in "Files" the messages and the progress of uploading and compressing float at the bottom of the panel, so the list no longer jumps.
 - Fix (computer): after a cancelled packing or extraction the list no longer shows what the device has already removed.
 

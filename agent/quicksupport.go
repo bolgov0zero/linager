@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -58,6 +59,9 @@ type QSOptions struct {
 	Config  qsfile.Config
 	Version string
 	User    string
+	// Host and OS are the name and the system the computer is listed with; empty: what the computer says of itself. A phone
+	// has no host name of its own, so its program gives them.
+	Host, OS string
 	// Session is the session of Windows of the window: the only one the operator is shown.
 	Session uint32
 	// FilesTerminal is the switch of the person: without it there is no terminal and no files, whatever is asked.
@@ -611,7 +615,7 @@ func qsSession(ctx context.Context, o QSOptions, key ed25519.PrivateKey, gate *q
 		b, _ := json.Marshal(env)
 		return ws.Write(ctx, websocket.MessageText, b)
 	}
-	if err := send(protocol.TypeHello, protocol.Hello{AgentVersion: o.Version, OS: helloOS(), Hostname: hostname(),
+	if err := send(protocol.TypeHello, protocol.Hello{AgentVersion: o.Version, OS: cmp.Or(o.OS, helloOS()), Hostname: cmp.Or(o.Host, hostname()),
 		User: o.User, Session: o.Session, FilesTerminal: o.FilesTerminal}); err != nil {
 		return err
 	}

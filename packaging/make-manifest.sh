@@ -40,6 +40,13 @@ if [ -f "$QS" ]; then
   ASSETS=$(printf '%s' "$ASSETS" | jq -c --arg n "linager-quicksupport_windows_amd64.exe" --arg sha "$(sha256 "$QS")" --argjson size "$QSIZE" \
     '. + {windows_quicksupport: {name: $n, sha256: $sha, size: $size}}')
 fi
+# Quick Support for Android: the server writes the connection of an issued file into its signing block.
+AQS=bin/linager-quicksupport_android.apk
+if [ -f "$AQS" ]; then
+  ASIZE=$(wc -c < "$AQS" | tr -d ' ')
+  ASSETS=$(printf '%s' "$ASSETS" | jq -c --arg n "linager-quicksupport_android.apk" --arg sha "$(sha256 "$AQS")" --argjson size "$ASIZE" \
+    '. + {android_quicksupport: {name: $n, sha256: $sha, size: $size}}')
+fi
 MSI=bin/linager-agent_windows_amd64.msi
 if [ -f "$MSI" ]; then
   MSIZE=$(wc -c < "$MSI" | tr -d ' ')

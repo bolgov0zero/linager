@@ -126,4 +126,15 @@ write("mipmap-anydpi/ic_launcher.xml",
       '    <background android:drawable="@color/ic_launcher_background" />\n'
       '    <foreground android:drawable="@drawable/ic_launcher_foreground" />\n'
       '    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n</adaptive-icon>\n')
+# Quick Support (android/qs) draws plain Android views: the few icons it needs are vector drawables of its own, tinted where they are used.
+qs = os.path.join(root, "android/qs/src/main/res/drawable")
+os.makedirs(qs, exist_ok=True)
+for canon in ("bell", "check", "circle-x", "clock", "hand", "minus", "monitor", "power", "refresh-cw", "smartphone", "triangle-alert"):
+    svg = ET.fromstring("<svg>" + data["icons"][canon] + "</svg>")
+    paths = [f'    <path android:pathData="{to_path(el)}" android:strokeColor="#FF000000" android:strokeWidth="{data["stroke"]}"\n'
+             '        android:strokeLineCap="round" android:strokeLineJoin="round" />' for el in svg.iter() if el is not svg and el.tag != "g"]
+    open(os.path.join(qs, "qs_" + canon.replace("-", "_") + ".xml"), "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<!-- made by android/tools/gen.py from docs/design/icons/icons.json -->\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"\n'
+        '    android:viewportWidth="24" android:viewportHeight="24">\n' + "\n".join(paths) + "\n</vector>\n")
 print(len(out), "icons,", len(strings), "strings")

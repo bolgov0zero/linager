@@ -1104,7 +1104,7 @@ export const qsApi = {
   fileRevoke: (id: number) => request<{ ok: boolean; disconnected: number }>('POST', `api/quicksupport/files/${id}/revoke`, { confirm: true }),
   /** Takes a revoked file out of the list. */
   fileDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/quicksupport/files/${id}`, { confirm: true }),
-  fileDownloadPath: (id: number) => `api/quicksupport/files/${id}/download`,
+  fileDownloadPath: (id: number, android = false) => `api/quicksupport/files/${id}/download${android ? '?platform=android' : ''}`,
   fileLog: (id: number) => request<{ entries: QSLogEntry[] }>('GET', `api/quicksupport/files/${id}/log`),
   /** Asks the person at the computer for the terminal and the files; answers when the person has (or at once, if allowed already). */
   access: (computer: string) => request<{ allowed: boolean }>('POST', `api/servers/${enc(computer)}/qs/access`, {}),
