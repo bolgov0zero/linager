@@ -53,9 +53,8 @@ chmod 0755 "$tmp/linager"
 "$tmp/linager" agent install --server "$SERVER" --fingerprint "$FP" --join-token "$TOKEN" </dev/null
 
 printf '\nDone. The agent runs as a service of macOS.\n'
-printf 'To show the screen of this Mac and to let it be controlled, switch linager on in\n'
-printf 'System Settings > Privacy & Security: "Screen & System Audio Recording" and "Accessibility"\n'
-printf '(add /usr/local/bin/linager with "+" if it is not in a list). "Full Disk Access" opens all folders to the file manager.\n'
+printf 'The screen of this Mac is shown and controlled after two permissions are switched on (System Settings >\n'
+printf 'Privacy & Security). The window that opened leads through them; open it again with: linager agent permissions\n'
 `, shq(server), shq(fp), shq(pin), shq(token), shq(sum), release.DarwinKey)
 }
 

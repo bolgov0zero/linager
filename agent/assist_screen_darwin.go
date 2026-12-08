@@ -162,8 +162,10 @@ import "C"
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"sync"
@@ -172,6 +174,23 @@ import (
 
 	"github.com/bolgov0zero/linager/internal/assist"
 )
+
+// screenAllowed and inputAllowed tell what the system allows; with ask the system also puts its own question.
+func screenAllowed(ask bool) bool {
+	v := C.int(0)
+	if ask {
+		v = 1
+	}
+	return C.lg_screen_allowed(v) != 0
+}
+
+func inputAllowed(ask bool) bool {
+	v := C.int(0)
+	if ask {
+		v = 1
+	}
+	return C.lg_input_allowed(v) != 0
+}
 
 // macAssistBuilt: this build can read the screen.
 const macAssistBuilt = true
@@ -233,13 +252,23 @@ var errScreenPermission = errors.New("macOS does not allow Linager to read the s
 	"Privacy & Security > Screen & System Audio Recording, switch linager on (add /usr/local/bin/linager with \"+\" if it is not listed) and connect again")
 
 func newMacScreen() (*macScreen, error) {
-	if C.lg_screen_allowed(1) == 0 {
+	// both are asked at once, so that one visit to the Mac is enough
+	screen, input := screenAllowed(true), inputAllowed(true)
+	if !screen || !input {
+		// the person at the Mac gets the window that leads to the settings
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if err := OpenPermissionsWindow(ctx, true); err != nil {
+			slog.Warn("could not show the window of the permissions", "err", err)
+		}
+		cancel()
+	}
+	if !screen {
 		return nil, errScreenPermission
 	}
 	if len(macDisplays()) == 0 {
 		return nil, errors.New("this Mac has no active display")
 	}
-	return &macScreen{held: macHeld{}, cursor: true, input: C.lg_input_allowed(1) != 0}, nil
+	return &macScreen{held: macHeld{}, cursor: true, input: input}, nil
 }
 
 func (m *macScreen) canInput() bool { return m.input }

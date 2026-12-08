@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0-beta.2
+
+- New (macOS agent): **a window that leads through the permissions** of macOS (screen recording, accessibility, full disk access) with buttons to the right panes of System Settings. It opens after the installation (or at the next sign-in), and when an operator connects and a permission is missing.
+- New (macOS agent): `linager agent permissions` opens the window again and prints the state; `--check` only checks.
+- Change (macOS agent): screen recording and accessibility are asked for together, at the first connection too.
+
 ## 1.17.0-beta.1
 
 - New: **agent for macOS** (Apple silicon, macOS 14 or newer), installed by one command from a link: metrics, a terminal, the services of launchd, processes, the unified log, files, disks, the list of software updates (read only), web proxy, reboot, update with rollback. The Mac has the badge "M" in the computer, iPhone and Android applications.

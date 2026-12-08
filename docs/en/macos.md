@@ -28,7 +28,7 @@ In the application open "Add device" → "By link", create a link, switch to **m
 curl -fsS --insecure --pinnedpubkey 'sha256//...' 'https://server:port/v1/join/link/macos' | sudo sh
 ```
 
-`sudo` asks for your password. The command checks the key of the server, downloads the agent from it, compares it with the signed release, pairs the Mac and installs the service. To read the script first, run the same command without `| sudo sh`.
+`sudo` asks for your password. The permissions window opens after the installation (below). The command checks the key of the server, downloads the agent from it, compares it with the signed release, pairs the Mac and installs the service. To read the script first, run the same command without `| sudo sh`.
 
 What appears on the Mac:
 
@@ -47,7 +47,24 @@ sudo launchctl kickstart -k system/app.linager.agent
 ```
 
 ### Permissions of macOS
-Only the person at the Mac can give them: System Settings → Privacy & Security. If `linager` is not in a list, add `/usr/local/bin/linager` with "+" (Cmd+Shift+G in the file dialog takes a path).
+
+**The permissions window.** After the installation a window opens on the screen of the signed-in person with three rows and "Open settings" buttons: they lead to the right pane and put `linager` into its list, so there is only a switch to turn. The marks appear by themselves; the check button ("Done") becomes active when screen recording and accessibility are on. If nobody was signed in during the installation, the window appears at the next sign-in. It also opens when an operator connects to the screen and the permissions are missing. The language and the theme (light "Milk" or dark "Graphite") follow the Mac; the Ubuntu font is part of the agent (licence in `agent/macfonts/UFL.txt`).
+
+Open the window again and see the state:
+
+```bash
+linager agent permissions
+```
+
+Check only, without the window (exit status 1 when screen recording or accessibility is missing):
+
+```bash
+linager agent permissions --check
+```
+
+The signed-in person needs no `sudo`; over SSH under another account use `sudo`. Somebody has to be signed in at the Mac itself.
+
+Only the person at the Mac can give the permissions: System Settings → Privacy & Security. If `linager` is not in a list, add `/usr/local/bin/linager` with "+" (Cmd+Shift+G in the file dialog takes a path).
 
 | Permission | What for |
 |---|---|

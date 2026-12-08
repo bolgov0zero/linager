@@ -157,3 +157,29 @@ func TestMacKeys(t *testing.T) {
 		t.Fatalf("%#x", held.flags())
 	}
 }
+
+func TestMacPermissions(t *testing.T) {
+	p, err := parsePermissions("noise of the system\n{\"screen\":true,\"input\":false,\"disk\":false}\n")
+	if err != nil || !p.Screen || p.Input || p.Ready() {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if !strings.Contains(p.Text(), "Screen & System Audio Recording:  allowed") || !strings.Contains(p.Text(), "Accessibility:                    not allowed") {
+		t.Fatal(p.Text())
+	}
+	if _, err := parsePermissions("nothing here"); err == nil {
+		t.Fatal("no state, no answer")
+	}
+	if !(MacPermissions{Screen: true, Input: true}).Ready() {
+		t.Fatal("Full Disk Access is not needed to show the screen")
+	}
+	// both languages have the same words, and none is empty
+	ru, en := permissionTexts["ru"], permissionTexts["en"]
+	if len(ru) != len(en) {
+		t.Fatal(len(ru), len(en))
+	}
+	for k, v := range ru {
+		if v == "" || en[k] == "" {
+			t.Errorf("no text for %q", k)
+		}
+	}
+}

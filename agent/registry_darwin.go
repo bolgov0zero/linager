@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"slices"
 
 	"github.com/bolgov0zero/linager/internal/config"
 	"github.com/bolgov0zero/linager/internal/version"
@@ -77,10 +78,15 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 	r.cmds["system.reboot"] = macReboot // always available: rebooting is not a toggleable module
 }
 
-// startBackground starts the work that runs next to the connection: nothing on a Mac.
+// startBackground starts the work that runs next to the connection: on a Mac the window of the permissions that waits
+// for somebody to sign in.
 func (r *Registry) startBackground(ctx context.Context) {
 	if devLinux {
 		r.startLinuxBackground(ctx)
+		return
+	}
+	if slices.Contains(r.Modules(), "assistant") {
+		go watchPendingPermissions(ctx, r.dataDir, r.log)
 	}
 }
 

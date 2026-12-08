@@ -94,7 +94,32 @@ func InstallMac(ctx context.Context, o MacInstall) error {
 	if err := os.MkdirAll(filepath.Dir(macNewsyslog), 0o755); err == nil { //nolint:gosec // a directory of the system
 		_ = os.WriteFile(macNewsyslog, []byte(rotate), 0o644) //nolint:gosec // newsyslog wants a readable file
 	}
-	return loadMacService(ctx, o.DataDir)
+	if err := loadMacService(ctx, o.DataDir); err != nil {
+		return err
+	}
+	showPermissions(ctx, o)
+	return nil
+}
+
+// showPermissions leads the person at the Mac through the permissions of the Assistant, now or at the next sign-in.
+// Nothing here fails the installation: the agent runs already.
+func showPermissions(ctx context.Context, o MacInstall) {
+	cfg, err := config.LoadAgent(DefaultConfigPath)
+	if !macAssistBuilt || (err == nil && !cfg.Enabled("assistant")) {
+		return
+	}
+	// the window is opened by the installed program: the permissions are given to it, not to the downloaded copy
+	if _, ok := consoleOwner(); ok {
+		out, err := exec.CommandContext(ctx, macBinary, "agent", "permissions", "--if-needed", "--quiet").CombinedOutput()
+		if err == nil {
+			o.Say("A window on the screen of this Mac leads through the permissions for the screen. Later: linager agent permissions")
+			return
+		}
+		o.Say("The window of the permissions could not be opened: " + strings.TrimSpace(string(out)))
+	}
+	if err := os.WriteFile(filepath.Join(o.DataDir, macPendingFile), nil, 0o600); err == nil {
+		o.Say("The window of the permissions will be shown at the next sign-in. It can be opened with: linager agent permissions")
+	}
 }
 
 func loadMacService(ctx context.Context, dataDir string) error {
