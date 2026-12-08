@@ -166,6 +166,8 @@ data class DeviceRow(
     @SerialName("app_version") val appVersion: String = "", @SerialName("os_version") val osVersion: String = "", val model: String = "",
     val label: String = "", val status: String = "pending", @SerialName("last_ip") val lastIp: String = "",
     @SerialName("last_seen") val lastSeen: String = "", val current: Boolean = false,
+    /** The TLS key exchange of the last request; empty when not known. */
+    val kex: String = "",
 ) {
     val isPending get() = status != "approved" && status != "denied"
     val isDenied get() = status == "denied"

@@ -177,6 +177,9 @@ struct OverviewSection: View {
         FactRow("srv.address", card.address, mono: true)
         if let s = sample, card.online { FactRow("srv.uptime", Fmt.duration(TimeInterval(s.uptime))) }
         if let v = detail?.agentVersion, !v.isEmpty { FactRow("srv.agent", v) }
+        if let k = detail?.kex, !k.isEmpty, card.online {
+            FactRow("srv.link", KeyExchange.isHybrid(k) ? L("kex.hybrid") : L("kex.classic", KeyExchange.name(k)), tint: KeyExchange.isHybrid(k) ? nil : Theme.warnT)
+        }
         if let f = model.folders.first(where: { $0.id == card.folderId }) { FactRow("srv.folder", f.name) }
         if let s = sample, card.online {
             if s.load.count >= 3 { FactRow(s.hostLoad ? "srv.loadAvgHost" : "srv.loadAvg", String(format: "%.2f · %.2f · %.2f", s.load[0], s.load[1], s.load[2])) }

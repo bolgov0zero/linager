@@ -2,6 +2,7 @@ package app.linager.android.core
 
 import java.net.InetAddress
 import java.security.MessageDigest
+import java.security.Provider
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -12,6 +13,7 @@ import javax.net.ssl.X509TrustManager
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.conscrypt.Conscrypt
 
 /** The address of a server: the host and the port of the application (not the agent port). */
 data class Endpoint(val host: String, val port: Int) {
@@ -68,6 +70,13 @@ fun fingerprintOf(der: ByteArray): String =
     "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(der))
 
 /**
+ * The TLS of the connections to a Linager server: Conscrypt, bundled with the application, offers the hybrid post-quantum key exchange
+ * (X25519MLKEM768), which the TLS of Android does not give an application on every phone. Null when its library cannot be loaded: the
+ * TLS of the system then connects as before, and the server shows the connection as classical.
+ */
+val serverTls: Provider? by lazy { runCatching { Conscrypt.newProvider() }.getOrNull() }
+
+/**
  * One certificate is trusted: the one with the pinned fingerprint. There is no chain to verify, the pin is the trust (as in the other
  * applications and in SSH). Without a pin nothing is accepted: the fingerprint is only read.
  */
@@ -94,7 +103,8 @@ class PinTrust(private val pinned: String?) : X509TrustManager {
 
     /** A client whose every connection is judged by this pin before a byte of a request is sent. */
     fun client(): OkHttpClient.Builder {
-        val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(this@PinTrust), SecureRandom()) }
+        val context = (serverTls?.let { SSLContext.getInstance("TLS", it) } ?: SSLContext.getInstance("TLS"))
+            .apply { init(null, arrayOf(this@PinTrust), SecureRandom()) }
         return OkHttpClient.Builder()
             .sslSocketFactory(context.socketFactory, this)
             // the name in a certificate that a Linager server made itself says nothing: the fingerprint is what is compared

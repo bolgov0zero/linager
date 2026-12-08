@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.0-beta.4
+
+- New (security): **releases carry a second, post-quantum signature** (SLH-DSA, minisign 2) beside the Ed25519 one. The server, the agents and the desktop application of this version install a release only when both are good. Earlier versions update to this one as before. Update the server first, then the agents. Releases older than this one can no longer be installed by `--allow-downgrade`.
+- New (security, Android): the connections to the server use the **hybrid post-quantum key exchange** (X25519MLKEM768), as the agents, the desktop and the iPhone applications do.
+- New: **the mode of the connection** is shown: in the block "Agent" of a device and in Settings → Clients (computer, iPhone, Android), "ML-KEM" for the hybrid exchange, the name of a classical one marked yellow. It tells about the encryption of the traffic, not about the certificates.
+- Change (Android): the APK is signed with **the permanent key of the project**. **Remove the application once and install this version anew** (enter the address of the server again); later versions install over it.
+
 ## 1.17.0-beta.3
 
 - Fix: **the generation of a Hyper-V virtual machine** is shown in its window (computer, iPhone, Android) and, on the computer, in a column of the list. Update the agent of the Hyper-V host.

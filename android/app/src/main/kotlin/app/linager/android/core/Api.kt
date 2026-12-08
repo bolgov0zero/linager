@@ -59,6 +59,8 @@ data class ServerDetail(
     /** The modules of this server that are on. */
     val modules: List<String> = emptyList(),
     val note: String = "",
+    /** The TLS key exchange of the agent's connection; empty when it is not connected or the server is an older one. */
+    val kex: String = "",
 )
 
 @Serializable

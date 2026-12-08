@@ -257,11 +257,17 @@ func (u *Updates) fetchManifest(ctx context.Context, r update.Release) (*release
 	if err != nil {
 		return nil, err
 	}
-	sb, err := httpBytes(ctx, r.Assets["manifest.json.minisig"], 4096)
+	sb, err := httpBytes(ctx, r.Assets[release.SigName], 4096)
 	if err != nil {
 		return nil, err
 	}
-	return update.VerifyManifest(u.Key, mb, string(sb))
+	var pq []byte
+	if url := r.Assets[release.PQSigName]; url != "" {
+		if pq, err = httpBytes(ctx, url, release.MaxPQSig); err != nil {
+			return nil, err
+		}
+	}
+	return update.VerifyManifest(u.Key, mb, string(sb), string(pq))
 }
 
 // Latest returns the newest release of the channel (zero Release if none).
@@ -874,6 +880,13 @@ func (u *Updates) Run(ctx context.Context) {
 	if err := u.Check(ctx); err != nil {
 		u.Log.Warn("release check failed", "err", err)
 	}
+	// The release of this version is what agents are updated and installed from. A cache filled by the version before may
+	// lack what this one asks of it (a signature, for instance), so it is checked and fetched anew at once.
+	go func() {
+		if _, err := u.CurrentRelease(ctx); err != nil {
+			u.Log.Warn("release of this version", "err", err)
+		}
+	}()
 	lastCheck := time.Now()
 	for {
 		select {

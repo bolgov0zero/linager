@@ -6,3 +6,7 @@
     public void frame(int, int, int, int, byte[]);
     public void ended(java.lang.String);
 }
+
+# Conscrypt: its native library finds classes and members by their names; the rest it mentions is not on a phone.
+-keep class org.conscrypt.** { *; }
+-dontwarn org.conscrypt.**

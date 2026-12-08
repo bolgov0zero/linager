@@ -74,9 +74,9 @@ func readAll(ctx context.Context, url string, limit int64) ([]byte, error) {
 	return io.ReadAll(rc)
 }
 
-// VerifyManifest checks the signature of manifest.json bytes and parses it.
-func VerifyManifest(key *release.Key, manifest []byte, sig string) (*release.Manifest, error) {
-	if err := key.Verify(manifest, sig); err != nil {
+// VerifyManifest checks the signatures of manifest.json bytes and parses it.
+func VerifyManifest(key *release.Key, manifest []byte, sig, pqSig string) (*release.Manifest, error) {
+	if err := key.Verify(manifest, sig, pqSig); err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
 	var m release.Manifest
@@ -96,11 +96,17 @@ func Download(ctx context.Context, rel Release, key *release.Key, cacheDir strin
 	if err != nil {
 		return nil, err
 	}
-	sb, err := readAll(ctx, rel.Assets["manifest.json.minisig"], 4096)
+	sb, err := readAll(ctx, rel.Assets[release.SigName], 4096)
 	if err != nil {
 		return nil, err
 	}
-	m, err := VerifyManifest(key, mb, string(sb))
+	var pq []byte
+	if u := rel.Assets[release.PQSigName]; u != "" {
+		if pq, err = readAll(ctx, u, release.MaxPQSig); err != nil {
+			return nil, err
+		}
+	}
+	m, err := VerifyManifest(key, mb, string(sb), string(pq))
 	if err != nil {
 		return nil, err
 	}
@@ -153,8 +159,13 @@ func Download(ctx context.Context, rel Release, key *release.Key, cacheDir strin
 	if err := os.WriteFile(filepath.Join(tmp, "manifest.json"), mb, 0o644); err != nil { //nolint:gosec // not secret
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(tmp, "manifest.json.minisig"), sb, 0o644); err != nil { //nolint:gosec // not secret
+	if err := os.WriteFile(filepath.Join(tmp, release.SigName), sb, 0o644); err != nil { //nolint:gosec // not secret
 		return nil, err
+	}
+	if pq != nil {
+		if err := os.WriteFile(filepath.Join(tmp, release.PQSigName), pq, 0o644); err != nil { //nolint:gosec // not secret
+			return nil, err
+		}
 	}
 	dst := filepath.Join(cacheDir, normVersion(m.Version))
 	_ = os.RemoveAll(dst)
@@ -220,11 +231,17 @@ func LoadCached(key *release.Key, cacheDir, version string) (*Cached, error) {
 	if err != nil {
 		return nil, err
 	}
-	sb, err := os.ReadFile(filepath.Join(dir, "manifest.json.minisig")) //nolint:gosec // see above
+	sb, err := os.ReadFile(filepath.Join(dir, release.SigName)) //nolint:gosec // see above
 	if err != nil {
 		return nil, err
 	}
-	m, err := VerifyManifest(key, mb, string(sb))
+	// A cache filled by a version before the post-quantum signature has no such file: it does not verify, and the release
+	// is downloaded again.
+	pq, err := os.ReadFile(filepath.Join(dir, release.PQSigName)) //nolint:gosec // see above
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	m, err := VerifyManifest(key, mb, string(sb), string(pq))
 	if err != nil {
 		return nil, err
 	}

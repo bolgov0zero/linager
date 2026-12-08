@@ -28,28 +28,30 @@ type Device struct {
 	Label      string
 	Status     string
 	LastIP     string
+	LastKex    string // the TLS key exchange of the last request
 	LastSeen   time.Time
 	CreatedAt  time.Time
 	DecidedAt  *time.Time
 	DecidedBy  string
 }
 
-// DeviceInfo is what a client says about itself (the header X-Linager-Client).
+// DeviceInfo is what a client says about itself (the header X-Linager-Client), and the key exchange the server saw.
 type DeviceInfo struct {
 	Platform   string
 	AppVersion string
 	OSVersion  string
 	Model      string
+	Kex        string // not from the header: the connection of the request
 }
 
-const deviceCols = `d.id, d.user_id, u.login, d.token_hash, d.platform, d.app_version, d.os_version, d.model, d.label, d.status, d.last_ip, d.last_seen, d.created_at, d.decided_at, coalesce(b.login,'')`
+const deviceCols = `d.id, d.user_id, u.login, d.token_hash, d.platform, d.app_version, d.os_version, d.model, d.label, d.status, d.last_ip, d.last_kex, d.last_seen, d.created_at, d.decided_at, coalesce(b.login,'')`
 const deviceFrom = ` FROM devices d JOIN users u ON u.id=d.user_id LEFT JOIN users b ON b.id=d.decided_by`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
 func scanDevice(r rowScanner) (*Device, error) {
 	var d Device
-	err := r.Scan(&d.ID, &d.UserID, &d.Login, &d.TokenHash, &d.Platform, &d.AppVersion, &d.OSVersion, &d.Model, &d.Label, &d.Status, &d.LastIP, &d.LastSeen, &d.CreatedAt, &d.DecidedAt, &d.DecidedBy)
+	err := r.Scan(&d.ID, &d.UserID, &d.Login, &d.TokenHash, &d.Platform, &d.AppVersion, &d.OSVersion, &d.Model, &d.Label, &d.Status, &d.LastIP, &d.LastKex, &d.LastSeen, &d.CreatedAt, &d.DecidedAt, &d.DecidedBy)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -89,11 +91,11 @@ func (s *Store) ListDevices(ctx context.Context) ([]Device, error) {
 func (s *Store) RegisterDevice(ctx context.Context, userID int64, tokenHash []byte, info DeviceInfo, ip, status string) (*Device, bool, error) {
 	var id int64
 	var created bool
-	err := s.Pool.QueryRow(ctx, `INSERT INTO devices (user_id, token_hash, platform, app_version, os_version, model, status, last_ip, decided_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8, CASE WHEN $7='approved' THEN now() END)
+	err := s.Pool.QueryRow(ctx, `INSERT INTO devices (user_id, token_hash, platform, app_version, os_version, model, status, last_ip, last_kex, decided_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $7='approved' THEN now() END)
 		ON CONFLICT (token_hash, user_id) DO UPDATE SET platform=COALESCE(NULLIF(EXCLUDED.platform,''), devices.platform), app_version=COALESCE(NULLIF(EXCLUDED.app_version,''), devices.app_version),
-			os_version=COALESCE(NULLIF(EXCLUDED.os_version,''), devices.os_version), model=COALESCE(NULLIF(EXCLUDED.model,''), devices.model), last_ip=EXCLUDED.last_ip, last_seen=now()
-		RETURNING id, (xmax = 0)`, userID, tokenHash, info.Platform, info.AppVersion, info.OSVersion, info.Model, status, ip).Scan(&id, &created)
+			os_version=COALESCE(NULLIF(EXCLUDED.os_version,''), devices.os_version), model=COALESCE(NULLIF(EXCLUDED.model,''), devices.model), last_ip=EXCLUDED.last_ip, last_kex=COALESCE(NULLIF(EXCLUDED.last_kex,''), devices.last_kex), last_seen=now()
+		RETURNING id, (xmax = 0)`, userID, tokenHash, info.Platform, info.AppVersion, info.OSVersion, info.Model, status, ip, info.Kex).Scan(&id, &created)
 	if err != nil {
 		return nil, false, err
 	}
@@ -103,8 +105,8 @@ func (s *Store) RegisterDevice(ctx context.Context, userID int64, tokenHash []by
 
 // TouchDevice keeps the address, the versions and the time of the last request of a device.
 func (s *Store) TouchDevice(ctx context.Context, id int64, info DeviceInfo, ip string) error {
-	_, err := s.Pool.Exec(ctx, `UPDATE devices SET platform=COALESCE(NULLIF($2,''), platform), app_version=COALESCE(NULLIF($3,''), app_version), os_version=COALESCE(NULLIF($4,''), os_version), model=COALESCE(NULLIF($5,''), model), last_ip=$6, last_seen=now() WHERE id=$1`,
-		id, info.Platform, info.AppVersion, info.OSVersion, info.Model, ip)
+	_, err := s.Pool.Exec(ctx, `UPDATE devices SET platform=COALESCE(NULLIF($2,''), platform), app_version=COALESCE(NULLIF($3,''), app_version), os_version=COALESCE(NULLIF($4,''), os_version), model=COALESCE(NULLIF($5,''), model), last_ip=$6, last_kex=COALESCE(NULLIF($7,''), last_kex), last_seen=now() WHERE id=$1`,
+		id, info.Platform, info.AppVersion, info.OSVersion, info.Model, ip, info.Kex)
 	return err
 }
 

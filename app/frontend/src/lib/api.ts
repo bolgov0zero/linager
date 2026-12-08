@@ -21,7 +21,7 @@ export interface Session {
 export type DeviceStatus = 'pending' | 'approved' | 'denied';
 export interface DeviceRow {
   id: number; user_id: number; user: string; platform: string; app_version: string; os_version: string; model: string; label: string;
-  status: DeviceStatus; last_ip: string; last_seen: string; created_at: string; decided_at?: string; decided_by?: string;
+  status: DeviceStatus; last_ip: string; kex?: string; last_seen: string; created_at: string; decided_at?: string; decided_by?: string;
   /** The device of this very application. */
   current: boolean;
 }
@@ -594,6 +594,8 @@ export interface ServerDetail {
   online: boolean;
   last_seen_at: string | null;
   enrolled_at: string;
+  /** The TLS key exchange of the agent's connection; empty when it is not connected. */
+  kex?: string;
   system: SystemInfo | null;
   sample: Sample | null;
   spark: number[];

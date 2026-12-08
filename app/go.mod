@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/coder/websocket v1.8.15
+	github.com/jedisct1/go-minisign v0.3.2
 	github.com/wailsapp/wails/v3 v3.1.0
 	github.com/zalando/go-keyring v0.2.8
 	golang.org/x/crypto v0.59.0

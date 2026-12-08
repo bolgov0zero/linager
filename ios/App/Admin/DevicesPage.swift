@@ -291,6 +291,9 @@ struct DeviceSheet: View {
                     FactRow("dev.f.platform", platformName(d.platform)).padding(.top, 8)
                     FactRow("dev.f.ip", d.lastIP.isEmpty ? "—" : d.lastIP, mono: true).padding(.top, 8)
                     FactRow("dev.f.seen", seenText(d.lastSeen)).padding(.top, 8)
+                    if !d.kex.isEmpty {
+                        FactRow("dev.f.link", KeyExchange.isHybrid(d.kex) ? L("kex.hybrid") : L("kex.classic", KeyExchange.name(d.kex)), tint: KeyExchange.isHybrid(d.kex) ? nil : Theme.warnT).padding(.top, 8)
+                    }
                     if d.current { UpdateNote(tone: .info, icon: "info", text: L("dev.thisNote")).padding(.horizontal, 16).padding(.top, 10) }
                     AdminField(title: L("dev.name"), text: $name, prompt: d.model).padding(.top, 14)
                     InlineError(text: problem)

@@ -441,13 +441,15 @@ public struct DeviceRow: Decodable, Hashable, Sendable, Identifiable {
     public var label: String
     public var status: String
     public var lastIP: String
+    /// The TLS key exchange of the last request; empty when not known.
+    public var kex = ""
     /// ISO time of the last request.
     public var lastSeen: String
     /// The device of this very application.
     public var current: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, user, platform, model, label, status, current
+        case id, user, platform, model, label, status, current, kex
         case userID = "user_id"
         case appVersion = "app_version"
         case osVersion = "os_version"
@@ -482,6 +484,7 @@ public struct DeviceRow: Decodable, Hashable, Sendable, Identifiable {
         label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? "pending"
         lastIP = try c.decodeIfPresent(String.self, forKey: .lastIP) ?? ""
+        kex = try c.decodeIfPresent(String.self, forKey: .kex) ?? ""
         lastSeen = try c.decodeIfPresent(String.self, forKey: .lastSeen) ?? ""
         current = try c.decodeIfPresent(Bool.self, forKey: .current) ?? false
     }

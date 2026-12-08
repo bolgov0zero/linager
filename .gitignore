@@ -38,3 +38,7 @@ agent.yaml
 /ios/build/
 /ios/.build/
 /ios/.swiftpm/
+
+# throwaway keys of the tests: they sign nothing real
+!internal/release/releasetest/test.key
+!app/internal/update/testdata/pq/test.key

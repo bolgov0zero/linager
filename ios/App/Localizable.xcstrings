@@ -8858,6 +8858,23 @@
         }
       }
     },
+    "dev.f.link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь"
+          }
+        }
+      }
+    },
     "dev.f.platform": {
       "extractionState": "manual",
       "localizations": {
@@ -12305,6 +12322,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Клавиатура"
+          }
+        }
+      }
+    },
+    "kex.classic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "classical, %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "классическая, %@"
+          }
+        }
+      }
+    },
+    "kex.hybrid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hybrid, ML-KEM"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "гибридная, ML-KEM"
           }
         }
       }
@@ -21655,6 +21706,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ядро"
+          }
+        }
+      }
+    },
+    "srv.link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь"
           }
         }
       }

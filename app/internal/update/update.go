@@ -136,7 +136,7 @@ type Updater struct {
 
 // New is an updater of the running program: current is its version, dir keeps the downloads, restart ends the program.
 func New(current, dir string, restart func()) (*Updater, error) {
-	key, err := ParsePublicKey(PublicKey)
+	key, err := Embedded()
 	if err != nil {
 		return nil, err
 	}
@@ -431,7 +431,13 @@ func (u *Updater) verifiedManifest(ctx context.Context, r Release) (*manifest, e
 	if err != nil {
 		return nil, err
 	}
-	if err := u.Key.Verify(mb, string(sb)); err != nil {
+	var pq []byte
+	if url := r.Assets[PQSigName]; url != "" {
+		if pq, err = u.get(ctx, url, MaxPQSig); err != nil {
+			return nil, err
+		}
+	}
+	if err := u.Key.Verify(mb, string(sb), string(pq)); err != nil {
 		return nil, err
 	}
 	var m manifest

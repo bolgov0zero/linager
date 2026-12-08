@@ -20,6 +20,7 @@ type conn struct {
 	seq     uint64
 	cancel  context.CancelFunc
 	version string
+	kex     string // the TLS key exchange of the connection of the agent
 	state   *connState
 }
 
@@ -81,6 +82,16 @@ func (h *Hub) Online(id string) bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.conns[id] != nil
+}
+
+// KeyExchange is the TLS key exchange of the connection of an agent, empty when it is not connected.
+func (h *Hub) KeyExchange(id string) string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if c := h.conns[id]; c != nil {
+		return c.kex
+	}
+	return ""
 }
 
 // OnlineIDs lists the connected agents.

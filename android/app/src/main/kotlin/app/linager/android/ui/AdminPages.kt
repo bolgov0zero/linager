@@ -1,5 +1,6 @@
 package app.linager.android.ui
 
+import app.linager.android.core.KeyExchange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -342,6 +343,10 @@ private fun DeviceSheet(state: ShellState, d: DeviceRow, popups: Popups, close: 
         FactRow(L("dev.f.platform"), platformName(d.platform))
         FactRow(L("dev.f.ip"), d.lastIp.ifEmpty { "—" }, mono = true)
         FactRow(L("dev.f.seen"), seenText(d.lastSeen))
+        if (d.kex.isNotEmpty()) {
+            val hybrid = KeyExchange.isHybrid(d.kex)
+            FactRow(L("dev.f.link"), if (hybrid) L("kex.hybrid") else L("kex.classic", KeyExchange.name(d.kex)), color = if (hybrid) theme.fg else theme.warnT)
+        }
         if (d.current) NoteBlock(L("dev.thisNote"))
         Field(L("dev.name"), name, { name = it }, prompt = d.model)
         InlineError(problem)

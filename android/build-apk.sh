@@ -21,4 +21,10 @@ sh rdp/build.sh
 version=$(sed -n 's/.*"versionName": "\(.*\)".*/\1/p' "$LINAGER_ANDROID_BUILD/app/outputs/apk/release/output-metadata.json")
 mkdir -p dist
 cp "$LINAGER_ANDROID_BUILD/app/outputs/apk/release/app-release.apk" "dist/Linager-$version.apk"
+# On the owner's Mac the key of the project is at hand (packaging/android-signing-setup.sh): the package then installs over a release.
+keys="${LINAGER_SIGNING_DIR:-$HOME/.linager-signing}"
+if [ -f "$keys/linager-android.p12" ]; then
+  ANDROID_SIGN_P12=$(base64 < "$keys/linager-android.p12") ANDROID_SIGN_PASSWORD=$(cat "$keys/android-password") \
+    sh ../packaging/android-sign.sh "dist/Linager-$version.apk"
+fi
 echo "dist/Linager-$version.apk"

@@ -302,7 +302,7 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	c := &conn{ws: ws, key: a.Keys.CmdKey, cancel: cancel, state: newConnState()}
+	c := &conn{ws: ws, key: a.Keys.CmdKey, cancel: cancel, state: newConnState(), kex: keyExchange(r)}
 	defer c.failAll()
 	defer func() { _ = ws.Close(websocket.StatusNormalClosure, "") }()
 

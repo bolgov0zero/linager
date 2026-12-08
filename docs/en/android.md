@@ -4,7 +4,7 @@ A client for Android that repeats the iOS application ([ios.md](ios.md), mockup 
 
 ## What is there
 
-- **Connection**: the address and the application port, the fingerprint of the certificate, its pinning. The application accepts no other certificate.
+- **Connection**: the address and the application port, the fingerprint of the certificate, its pinning. The application accepts no other certificate. The connection uses Conscrypt, bundled with the application, with the hybrid post-quantum key exchange (X25519MLKEM768); the certificate of the server it is shown is the ECDSA one, as on the iPhone.
 - **Sign-in**: login and password, a 2FA or a backup code, waiting for the approval of the client ([devices.md](devices.md)), sign-out and "Forget the server".
 - **Devices and Console**: cards, folders, filters, search, web resources, the badges of agent updates (for an administrator). In the Console a web resource has its name alone, without the address and the device. A swipe to the left picks a record: open it, add it to the favorites or take it out, go to its page, copy the address or the name, and in Devices an administrator can restart it.
 - **The page of a device**: "Overview" (load, disks, the network over the last hour, the system, "needs attention", web resources, tags, the note) and the sections of management, see below.
@@ -205,7 +205,17 @@ Copy the APK to the phone (Android 8.0 or newer), open it and allow installing f
 
 ## Signing
 
-Android installs signed packages only, so the APK is signed with the Android debug key of the machine that built it. There is no key of our own. A build from another machine does not install over this one: remove the application first. The releases are built by GitHub, each with a key of its own that is used once: **the APK of a new release does not install over the earlier one**; the application is removed (the address of the server, the sign-in and the settings of the screens go with it) and installed anew.
+Android installs signed packages only and takes an update only from the same key. The APK of a release is signed with the permanent key of the project, so a new release installs over the earlier one. The releases made before the key existed were signed with debug keys used once: **coming from one of those, the application is removed once** (the address of the server, the sign-in and the settings of the screens go with it) and installed anew.
+
+The owner of the repository makes the key once on their Mac (`gh` signed in and JDK 17 are needed):
+
+```bash
+sh packaging/android-signing-setup.sh
+```
+
+The script puts the key (RSA 4096) and its password into `~/.linager-signing`, readable by you only, writes them to the GitHub secrets `ANDROID_SIGN_P12` and `ANDROID_SIGN_PASSWORD`, and writes the fingerprint of the certificate to `android/signing-cert.sha256` (public, commit it). **Keep a copy of `linager-android.p12` and `android-password` away from this Mac and from GitHub:** a GitHub secret cannot be read back, and without the key everybody installs the application anew again.
+
+In a release a step of its own (`packaging/android-sign.sh`) signs after the build, so the code of the build and its dependencies never get the key. Without the key, or with another certificate than the one in `android/signing-cert.sha256`, the build fails and the release is not published. A local build on the Mac that holds the key is signed with it too and installs over a release (when its version number is not lower); on another machine the debug key stays, and such a package does not install over a release.
 
 ## Layout
 

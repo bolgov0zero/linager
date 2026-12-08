@@ -55,6 +55,9 @@ jobs:
     uses: ./.github/workflows/android-release.yml
     with:
       version: ${{ github.ref_name }}
+    secrets:
+      ANDROID_SIGN_P12: ${{ secrets.ANDROID_SIGN_P12 }}
+      ANDROID_SIGN_PASSWORD: ${{ secrets.ANDROID_SIGN_PASSWORD }}
 
   # a release is published only when every build succeeded: a job that failed above skips this one
   release:
@@ -120,6 +123,15 @@ jobs:
           printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$RUNNER_TEMP/min.key" -m bin/SHA256SUMS
           printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$RUNNER_TEMP/min.key" -m bin/manifest.json
           rm -f "$RUNNER_TEMP/min.key"
+      # the second signature (SLH-DSA, minisign 2): the programs ask for both. The tool checks both with the keys built into
+      # them, so a release nobody could install fails here instead of being published.
+      - name: Sign (post-quantum) and check
+        env:
+          MINISIGN_PQ_KEY: ${{ secrets.MINISIGN_PQ_KEY }}
+        run: |
+          [ -z "${UNSIGNED:-}" ] || exit 0
+          [ -n "$MINISIGN_PQ_KEY" ] || { echo "no post-quantum key in the secrets: run packaging/pq-signing-setup.sh" >&2; exit 1; }
+          go run ./packaging/pqsign bin/SHA256SUMS bin/manifest.json
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,7 +140,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) flags="--prerelease";; esac
           files="bin/linager_linux_amd64 bin/linager_linux_arm64 bin/SHA256SUMS bin/manifest.json"
           for w in bin/linager-agent_windows_amd64.exe bin/linager-agent_windows_amd64.msi bin/linager-quicksupport_windows_amd64.exe bin/linager-agent_macos_arm64 bin/linager-desktop_macos_arm64.zip bin/linager-desktop-autoupdate_windows_x64.zip bin/linager-desktop_windows_x64.msi bin/linager-desktop_linux_x64.tar.gz bin/linager-ios_arm64.ipa bin/linager-android.apk; do [ -f "$w" ] && files="$files $w"; done
-          if [ -n "${UNSIGNED:-}" ]; then flags="--prerelease"; else files="$files bin/SHA256SUMS.minisig bin/manifest.json.minisig"; fi
+          if [ -n "${UNSIGNED:-}" ]; then flags="--prerelease"; else files="$files bin/SHA256SUMS.minisig bin/manifest.json.minisig bin/SHA256SUMS.minisig2 bin/manifest.json.minisig2"; fi
           # Release notes: this version's section of CHANGELOG.md (the server shows them on the updates page).
           ver="${GITHUB_REF_NAME#v}"
           awk -v v="$ver" '/^## /{p=($2==v)} p && !/^## /' CHANGELOG.md > "$RUNNER_TEMP/notes.md"

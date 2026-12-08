@@ -1,7 +1,7 @@
 # Updates, backups, and rollback
 
 ## How releases are built
-Each GitHub release contains the binaries `linager_linux_amd64` and `linager_linux_arm64`, the files of the Windows agent (`linager-agent_windows_amd64.exe` and `.msi`), the macOS agent (`linager-agent_macos_arm64`), the application (`linager-desktop_…`), `SHA256SUMS`, and a signed `manifest.json` (version, channel, per-architecture binary checksums, number of DB migrations, minimum agent version, changelog). The minisign signature (Ed25519) is verified with the public key **embedded in the binary**. A binary that does not match the signed manifest is not installed, neither on the server nor on an agent.
+Each GitHub release contains the binaries `linager_linux_amd64` and `linager_linux_arm64`, the files of the Windows agent (`linager-agent_windows_amd64.exe` and `.msi`), the macOS agent (`linager-agent_macos_arm64`), the application (`linager-desktop_…`), `SHA256SUMS`, and a signed `manifest.json` (version, channel, per-architecture binary checksums, number of DB migrations, minimum agent version, changelog). Since 1.17.0-beta.4 there are two signatures: minisign Ed25519 (`.minisig`) and the post-quantum SLH-DSA of minisign 2 (`.minisig2`). Both are verified with public keys **embedded in the binary**, and both must be good (server, agent, desktop application). Earlier versions read `.minisig` only and update as before; `install.sh` checks Ed25519 only too: the minisign packaged by Debian and Ubuntu does not know SLH-DSA. A binary that does not match the signed manifest is not installed, neither on the server nor on an agent.
 
 ![Linager updates](../screenshots/en/settings-updates.png)
 
@@ -15,7 +15,7 @@ sudo linager update              # update (asks for confirmation; --yes to skip 
 
 Order (visible step by step in the application): signature check → backup (`pg_dump` plus configuration and keys) → service stop → binary replacement (the previous one is kept in `/var/lib/linager-updater/prev/`, a root-only directory) → database migrations (forward only) → start and check (the application port answers, the device port accepts connections, up to 60 s). **If the check fails, the previous binary is restored automatically.** Migrations cannot be rolled back, so a database copy is made before every update: `/var/backups/linager/linager-pre-update-*.tar.gz`. If the failure happens after the migrations have run, the **database is restored from that copy automatically** together with the binary: the previous version must not run on a newer schema. If the database cannot be restored, the error message contains the ready `linager restore …` command.
 
-Before the service stops, the verified binary is copied into a root-only directory (`/var/lib/linager-updater/`), and its checksum is compared once more before installation: the release cache is writable by the server service and is not trusted after verification. **Downgrades are refused**: a signed but older release is installed neither from the application nor by `linager update`. If you really need one: `sudo linager update --version vX.Y.Z --allow-downgrade` (the database is not migrated back).
+Before the service stops, the verified binary is copied into a root-only directory (`/var/lib/linager-updater/`), and its checksum is compared once more before installation: the release cache is writable by the server service and is not trusted after verification. **Downgrades are refused**: a signed but older release is installed neither from the application nor by `linager update`. If you really need one: `sudo linager update --version vX.Y.Z --allow-downgrade` (the database is not migrated back). Releases older than 1.17.0-beta.4 cannot be installed this way: they have no post-quantum signature.
 
 When started from the application, the update is run by the `linager-updater` service (a systemd path unit watches the request file and runs `linager update --apply-request` as root). The server service itself runs without root privileges and cannot replace the binary. The installer creates these units.
 
@@ -77,3 +77,11 @@ this is needed when moving to a freshly installed server, so that devices keep c
 
 ## Signing key (for the repository owner)
 The key is generated once: `minisign -G -W -p minisign.pub -s minisign.key`. The contents of `minisign.key` go into the repository secret `MINISIGN_KEY` (plus `MINISIGN_PASSWORD` if it is password-protected). The line from `minisign.pub` is written into `internal/release/release.go` (`PublicKey`) and `install.sh` (`PUBKEY`). A release without the secret is published as a pre-release without a signature; the installer and the updater reject such releases.
+
+The post-quantum key is made once on the owner's Mac (`gh` signed in and `minisign` 2 are needed):
+
+```bash
+sh packaging/pq-signing-setup.sh
+```
+
+The script puts the key into `~/.linager-signing`, its secret half into the repository secret `MINISIGN_PQ_KEY` and the public one into `packaging/release-pq.pub`. The same line is written in `internal/release/release.go` and `app/internal/update/minisign.go` (`PQPublicKey`); a test keeps them equal. **Keep a copy of the key away from the Mac and from GitHub:** without it the installed programs accept no update at all. In a release `packaging/pqsign` adds the second signature and checks both with the built-in keys, so a release the programs would refuse is not published. Without the secret `MINISIGN_PQ_KEY` no signed release goes out.

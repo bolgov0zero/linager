@@ -147,9 +147,11 @@ public struct ServerDetail: Decodable, Hashable, Sendable {
     public var modules: [String]
     public var tags: [TagItem]
     public var note: String
+    /// The TLS key exchange of the agent's connection; empty when it is not connected or the server is an older one.
+    public var kex: String
 
     enum CodingKeys: String, CodingKey {
-        case id, name, hostname, address, os, online, system, sample, spark, modules, note
+        case id, name, hostname, address, os, online, system, sample, spark, modules, note, kex
         case agentVersion = "agent_version"
         case tags = "tag_items"
     }
@@ -169,6 +171,7 @@ public struct ServerDetail: Decodable, Hashable, Sendable {
         modules = try c.decodeIfPresent([String].self, forKey: .modules) ?? []
         tags = try c.decodeIfPresent([TagItem].self, forKey: .tags) ?? []
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        kex = try c.decodeIfPresent(String.self, forKey: .kex) ?? ""
     }
 }
 

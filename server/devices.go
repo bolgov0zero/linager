@@ -84,7 +84,7 @@ func deviceToken(r *http.Request) ([]byte, bool) {
 func clientInfo(r *http.Request) store.DeviceInfo {
 	q, err := url.ParseQuery(r.Header.Get(headerClient))
 	if err != nil {
-		return store.DeviceInfo{}
+		return store.DeviceInfo{Kex: keyExchange(r)}
 	}
 	lim := func(s string) string {
 		s = strings.TrimSpace(s)
@@ -93,7 +93,7 @@ func clientInfo(r *http.Request) store.DeviceInfo {
 		}
 		return s
 	}
-	info := store.DeviceInfo{Platform: strings.ToLower(lim(q.Get("platform"))), AppVersion: lim(q.Get("app")), OSVersion: lim(q.Get("os")), Model: lim(q.Get("model"))}
+	info := store.DeviceInfo{Platform: strings.ToLower(lim(q.Get("platform"))), AppVersion: lim(q.Get("app")), OSVersion: lim(q.Get("os")), Model: lim(q.Get("model")), Kex: keyExchange(r)}
 	switch info.Platform {
 	case "ios", "android", "windows", "macos", "linux", "":
 	default:
@@ -156,11 +156,14 @@ func (a *Admin) deviceCheck(w http.ResponseWriter, r *http.Request, se *store.Se
 			return nil, false
 		}
 		d = dev
-		fresh := time.Since(d.LastSeen) < time.Minute && d.LastIP == ip &&
+		fresh := time.Since(d.LastSeen) < time.Minute && d.LastIP == ip && (info.Kex == "" || info.Kex == d.LastKex) &&
 			(info.AppVersion == "" || info.AppVersion == d.AppVersion) && (info.OSVersion == "" || info.OSVersion == d.OSVersion)
 		if !fresh {
 			if err := a.DB.TouchDevice(ctx, d.ID, info, ip); err == nil {
 				d.LastIP, d.LastSeen = ip, time.Now()
+				if info.Kex != "" {
+					d.LastKex = info.Kex
+				}
 			}
 		}
 	}
@@ -260,6 +263,7 @@ type deviceJSON struct {
 	Label      string     `json:"label"`
 	Status     string     `json:"status"`
 	LastIP     string     `json:"last_ip"`
+	Kex        string     `json:"kex,omitempty"` // the TLS key exchange of the last request
 	LastSeen   time.Time  `json:"last_seen"`
 	CreatedAt  time.Time  `json:"created_at"`
 	DecidedAt  *time.Time `json:"decided_at,omitempty"`
@@ -293,7 +297,7 @@ func (a *Admin) devicesState(r *http.Request) (devicesState, error) {
 			st.Pending++
 		}
 		st.Devices = append(st.Devices, deviceJSON{ID: d.ID, UserID: d.UserID, User: d.Login, Platform: d.Platform, AppVersion: d.AppVersion, OSVersion: d.OSVersion, Model: d.Model,
-			Label: d.Label, Status: d.Status, LastIP: d.LastIP, LastSeen: d.LastSeen, CreatedAt: d.CreatedAt, DecidedAt: d.DecidedAt, DecidedBy: d.DecidedBy,
+			Label: d.Label, Status: d.Status, LastIP: d.LastIP, Kex: d.LastKex, LastSeen: d.LastSeen, CreatedAt: d.CreatedAt, DecidedAt: d.DecidedAt, DecidedBy: d.DecidedBy,
 			Current: cur != nil && cur.ID == d.ID})
 	}
 	return st, nil

@@ -226,7 +226,7 @@ func (a *AgentPort) releaseLatest(w http.ResponseWriter, r *http.Request) {
 }
 
 // releaseFiles maps the URL name to the cached file; "binary" is resolved by architecture.
-var releaseFiles = map[string]string{"manifest.json": "manifest.json", "manifest.json.minisig": "manifest.json.minisig", "binary": ""}
+var releaseFiles = map[string]string{"manifest.json": "manifest.json", release.SigName: release.SigName, release.PQSigName: release.PQSigName, "binary": ""}
 
 // releaseBinary picks the cached file for the architecture an agent asked for. Agents of releases
 // before arm64 support send none and are always amd64.

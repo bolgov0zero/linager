@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isHybrid, kexName } from '../kex';
   import { onMount } from 'svelte';
   import { api, ApiError, subscribeLive, type DeviceRow, type DevicesState } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -155,6 +156,10 @@
                   <span>{d.user}</span>
                   {#if versions(d)}<span>{versions(d)}</span>{/if}
                   {#if d.last_ip}<span class="mono">{d.last_ip}</span>{/if}
+                  {#if d.kex}
+                    {#if isHybrid(d.kex)}<span title={t('st.dev.kex')}>ML-KEM</span>
+                    {:else}<span class="badge b-warn" title={t('st.dev.kex')}>{kexName(d.kex)}</span>{/if}
+                  {/if}
                   <span title={t('st.dev.col.seen')}>{when(d.last_seen)}</span>
                 </div>
               {/if}

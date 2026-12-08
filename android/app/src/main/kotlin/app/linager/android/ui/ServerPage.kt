@@ -1,5 +1,6 @@
 package app.linager.android.ui
 
+import app.linager.android.core.KeyExchange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -156,6 +157,11 @@ private fun Overview(ui: ServerUi, card: ServerCard) {
             if (s != null && card.online) FactRow(L("srv.uptime"), formatDuration(s.uptime, Strings.ru))
             val agent = detail?.agentVersion?.ifEmpty { null } ?: card.agentVersion
             if (agent.isNotEmpty()) FactRow(L("srv.agent"), agent)
+            val kex = detail?.kex.orEmpty()
+            if (kex.isNotEmpty() && card.online) {
+                val hybrid = KeyExchange.isHybrid(kex)
+                FactRow(L("srv.link"), if (hybrid) L("kex.hybrid") else L("kex.classic", KeyExchange.name(kex)), color = if (hybrid) theme.fg else theme.warnT)
+            }
             state.folders.firstOrNull { it.id == card.folderId }?.let { FactRow(L("srv.folder"), it.name) }
             if (s != null && card.online) {
                 if (s.load.size >= 3) {

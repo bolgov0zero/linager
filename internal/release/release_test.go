@@ -20,13 +20,13 @@ func TestVerifyRealMinisignFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := k.Verify(msg, string(sig)); err != nil {
+	if err := k.verifyEd25519(msg, string(sig)); err != nil {
 		t.Fatalf("a signature made by the minisign tool must verify: %v", err)
 	}
-	if k.Verify(append(msg, '!'), string(sig)) == nil {
+	if k.verifyEd25519(append(msg, '!'), string(sig)) == nil {
 		t.Fatal("a modified message must not verify")
 	}
-	if e, err := Embedded(); err != nil || e.ID != k.ID {
+	if e, err := ParsePublicKey(PublicKey); err != nil || e.ID != k.ID {
 		t.Fatal("the embedded key must be the release key used for the fixture")
 	}
 }
@@ -57,25 +57,25 @@ func TestVerifyBothAlgorithmsAndTampering(t *testing.T) {
 	msg := []byte("manifest")
 	for _, pre := range []bool{false, true} {
 		sig := signFile(priv, k.ID, msg, pre, "timestamp:1")
-		if err := k.Verify(msg, sig); err != nil {
+		if err := k.verifyEd25519(msg, sig); err != nil {
 			t.Fatalf("prehash=%v: %v", pre, err)
 		}
-		if k.Verify([]byte("other"), sig) == nil {
+		if k.verifyEd25519([]byte("other"), sig) == nil {
 			t.Fatal("wrong message must fail")
 		}
 	}
 	good := signFile(priv, k.ID, msg, false, "timestamp:1")
 	tampered := []byte(good)
 	copy(tampered[len(tampered)-120:], "X") // damage the trusted-comment signature area
-	if k.Verify(msg, string(tampered)) == nil {
+	if k.verifyEd25519(msg, string(tampered)) == nil {
 		t.Fatal("a damaged signature file must fail")
 	}
 	other, _ := testKey(t)
 	copy(other.ID[:], "otherkey")
-	if other.Verify(msg, good) == nil {
+	if other.verifyEd25519(msg, good) == nil {
 		t.Fatal("a different key must not verify")
 	}
-	if k.Verify(msg, "garbage") == nil {
+	if k.verifyEd25519(msg, "garbage") == nil {
 		t.Fatal("garbage must fail")
 	}
 }

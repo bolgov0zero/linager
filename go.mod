@@ -11,6 +11,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jedisct1/go-minisign v0.3.2
 	github.com/pquerna/otp v1.5.0
 	github.com/pressly/goose/v3 v3.30.1
 	github.com/shirou/gopsutil/v4 v4.26.10

@@ -300,7 +300,7 @@ func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, u *store.Us
 	detail := map[string]any{
 		"modules": mods, "tags": tagNames(tagItems), "tag_items": tagItems, "recent": recent, "note": noteViewOf(note).Note, "note_updated_at": noteViewOf(note).UpdatedAt, "note_updated_by": note.UpdatedBy,
 		"id": s.ID, "name": s.Name, "hostname": s.Hostname, "address": s.Address, "os": s.OS, "agent_version": s.AgentVersion,
-		"online": a.Hub.Online(s.ID), "last_seen_at": s.LastSeenAt, "enrolled_at": s.EnrolledAt,
+		"online": a.Hub.Online(s.ID), "kex": a.Hub.KeyExchange(s.ID), "last_seen_at": s.LastSeenAt, "enrolled_at": s.EnrolledAt,
 		"system": v.System, "sample": v.Sample, "spark": v.Spark,
 	}
 	on, allow, _ := a.DB.ServerProxy(r.Context(), s.ID)

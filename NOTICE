@@ -15,7 +15,11 @@ The Android application includes Jetpack Compose and AndroidX (https://developer
 (https://square.github.io/okhttp/), the Kotlin libraries kotlinx.coroutines and kotlinx.serialization, all Apache-2.0,
 and ConnectBot's terminal component termlib (https://github.com/connectbot/termlib), Apache-2.0, with libvterm
 (Copyright Paul Evans), MIT licence. Its remote desktop uses IronRDP (see above) through the Rust bindings jni
-(https://github.com/jni-rs/jni-rs), MIT or Apache-2.0.
+(https://github.com/jni-rs/jni-rs), MIT or Apache-2.0. Its TLS is Conscrypt (https://github.com/google/conscrypt),
+Apache-2.0, with BoringSSL inside.
+
+The server, the agents and the desktop application verify release signatures with go-minisign
+(https://github.com/jedisct1/go-minisign), Copyright Frank Denis, MIT licence.
 
 This product includes icons from Pixelarticons 2.4.2 (https://pixelarticons.com), licensed under the MIT License.
 See web/src/lib/ui/pixelarticons-LICENSE.txt.

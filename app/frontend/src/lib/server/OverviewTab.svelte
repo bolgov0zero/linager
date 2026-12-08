@@ -2,6 +2,7 @@
   import type { ServerDetail } from '../api';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
+  import { isHybrid, kexName } from '../kex';
   import { fmtBytes, fmtRate, fmtUptime, meter, sparkPath, isMacOs, isWindows } from '../status';
 
   let { s }: { s: ServerDetail } = $props();
@@ -30,7 +31,7 @@
     <div><Icon name="cpu" size={16} /><span class="pp-f"><small>{t('sp.sys.cpu')}</small><span>{s.system?.cpu_model ?? '—'}</span>{#if s.system}<small>{t('srv.ov.cores', { n: s.system.cpu_cores })}</small>{/if}</span></div>
     <div><Icon name="microchip" size={16} /><span class="pp-f"><small>{t('sp.sys.mem')}</small><span>{fmtBytes(s.system?.mem_total)}</span></span></div>
     <div><Icon name="clock" size={16} /><span class="pp-f"><small>{t('srv.sys.uptime')}</small><span>{sm ? fmtUptime(sm.uptime, units) : '—'}</span>{#if sm?.boot_time}<small>{t('srv.ov.since', { date: new Date(sm.boot_time * 1000).toLocaleString() })}</small>{/if}</span></div>
-    <div><Icon name="plug" size={16} /><span class="pp-f"><small>{t('sp.sys.agent')}</small><span>{s.agent_version}</span><small>{t('srv.ov.enrolled', { date: new Date(s.enrolled_at).toLocaleDateString() })}</small></span></div>
+    <div><Icon name="plug" size={16} /><span class="pp-f"><small>{t('sp.sys.agent')}</small><span>{s.agent_version}</span><small>{t('srv.ov.enrolled', { date: new Date(s.enrolled_at).toLocaleDateString() })}</small>{#if s.online && s.kex}<small class:warnt={!isHybrid(s.kex)}>{isHybrid(s.kex) ? t('srv.ov.kexHybrid') : t('srv.ov.kexClassic', { name: kexName(s.kex) })}</small>{/if}</span></div>
   </div>
 </section>
 

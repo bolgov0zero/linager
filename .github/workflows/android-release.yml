@@ -1,8 +1,8 @@
 name: android-release
-# The Android application for the release, packed as linager-android.apk. There is no signing key of our own yet: the package is signed
-# with a debug key made on the runner, a new one for every build, so it does not install over the APK of an earlier release (the old one is
-# removed first). Called by the release workflow; can also be run by hand to try the build. A failure here stops the release: it is
-# published only with every build in it.
+# The Android application for the release, packed as linager-android.apk and signed with the key of the project (the secrets
+# ANDROID_SIGN_P12 and ANDROID_SIGN_PASSWORD, packaging/android-signing-setup.sh makes them), so a new release installs over the earlier
+# one. Without the key the build fails: a throwaway key never goes out. Called by the release workflow; can also be run by hand to try
+# the build. A failure here stops the release: it is published only with every build in it.
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,11 @@ on:
       version:
         type: string
         required: true
+    secrets:
+      ANDROID_SIGN_P12:
+        required: false
+      ANDROID_SIGN_PASSWORD:
+        required: false
 
 permissions:
   contents: read
@@ -42,9 +47,16 @@ jobs:
           unset ANDROID_NDK_HOME
           LINAGER_VERSION="$v" sh android/build-apk.sh
           cp "android/dist/Linager-$v.apk" linager-android.apk
+      # a step of its own: the key is not given to the code of the build and of its dependencies
+      - name: Sign with the project's key
+        env:
+          ANDROID_SIGN_P12: ${{ secrets.ANDROID_SIGN_P12 }}
+          ANDROID_SIGN_PASSWORD: ${{ secrets.ANDROID_SIGN_PASSWORD }}
+        run: |
+          [ -n "$ANDROID_SIGN_P12" ] || { echo "no Android key in the secrets: run packaging/android-signing-setup.sh" >&2; exit 1; }
+          sh packaging/android-sign.sh linager-android.apk
       - name: Check the APK
         run: |
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify linager-android.apk
           "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging linager-android.apk | grep -E "^package|native-code"
       - uses: actions/upload-artifact@v4
         with:

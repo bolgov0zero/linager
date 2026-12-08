@@ -261,12 +261,21 @@ func (u *updater) Apply(ctx context.Context, version string, key *release.Key) e
 	}
 	mb, _ := io.ReadAll(mrc)
 	_ = mrc.Close()
-	src, _, err := fetchSized(ctx, c, root+"/manifest.json.minisig", 4096)
+	src, _, err := fetchSized(ctx, c, root+"/"+release.SigName, 4096)
 	if err != nil {
 		return fail(0, err)
 	}
 	sb, _ := io.ReadAll(src)
 	_ = src.Close()
+	var pq []byte
+	if key.PQ != nil {
+		prc, _, err := fetchSized(ctx, c, root+"/"+release.PQSigName, release.MaxPQSig)
+		if err != nil {
+			return fail(0, fmt.Errorf("the server gives no post-quantum signature of the release, update the server first: %w", err))
+		}
+		pq, _ = io.ReadAll(prc)
+		_ = prc.Close()
+	}
 	log.Info("update: manifest fetched", "ms", time.Since(started).Milliseconds(), "manifest_bytes", len(mb))
 	tmp := exe + ".linager-new"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // becomes executable only after the check
@@ -303,9 +312,9 @@ func (u *updater) Apply(ctx context.Context, version string, key *release.Key) e
 		"download_ms", time.Since(dlStart).Milliseconds(), "avg_kib_s", kibPerSec(n, time.Since(dlStart)))
 	send(0, protocol.UpdateDone, nil, n, n)
 
-	// verify: the signature of the manifest, then the checksum of the binary, before anything is replaced
+	// verify: the signatures of the manifest, then the checksum of the binary, before anything is replaced
 	begin(1)
-	m, err := update.VerifyManifest(key, mb, string(sb))
+	m, err := update.VerifyManifest(key, mb, string(sb), string(pq))
 	if err != nil {
 		return fail(1, err)
 	}

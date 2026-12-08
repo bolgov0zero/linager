@@ -23,6 +23,7 @@ import (
 
 	"github.com/bolgov0zero/linager/internal/config"
 	"github.com/bolgov0zero/linager/internal/release"
+	"github.com/bolgov0zero/linager/internal/release/releasetest"
 	"github.com/bolgov0zero/linager/internal/version"
 	"github.com/bolgov0zero/linager/server"
 	"github.com/bolgov0zero/linager/server/store"
@@ -48,12 +49,13 @@ func TestUpdatesAndAuditAPI(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	key := &release.Key{Pub: pub}
 	copy(key.ID[:], "e2e-key1")
-	oldKey, oldVer := release.PublicKey, version.Version
+	oldKey, oldPQ, oldVer := release.PublicKey, release.PQPublicKey, version.Version
+	release.PQPublicKey = releasetest.PublicKey[strings.Index(releasetest.PublicKey, "\n")+1:]
 	raw := append([]byte("Ed"), key.ID[:]...)
 	raw = append(raw, pub...)
 	release.PublicKey = base64.StdEncoding.EncodeToString(raw)
 	version.Version = "v0.1.0"
-	t.Cleanup(func() { release.PublicKey, version.Version = oldKey, oldVer })
+	t.Cleanup(func() { release.PublicKey, release.PQPublicKey, version.Version = oldKey, oldPQ, oldVer })
 
 	files := map[string][]byte{}
 	var rels []map[string]any
@@ -64,6 +66,7 @@ func TestUpdatesAndAuditAPI(t *testing.T) {
 		sf := append(append([]byte("Ed"), key.ID[:]...), sig...)
 		glob := ed25519.Sign(priv, append(append([]byte(nil), sig...), "t"...))
 		files[tag+"/bin"], files[tag+"/m"] = []byte(binary), m
+		files[tag+"/s2"] = []byte(releasetest.Sign(m))
 		files[tag+"/s"] = []byte("untrusted comment: x\n" + base64.StdEncoding.EncodeToString(sf) + "\ntrusted comment: t\n" + base64.StdEncoding.EncodeToString(glob) + "\n")
 	}
 	mux := http.NewServeMux()
@@ -73,7 +76,7 @@ func TestUpdatesAndAuditAPI(t *testing.T) {
 		for _, tag := range []string{"v0.1.0", "v0.2.0"} {
 			u := func(n string) string { return base + "/dl/" + tag + "/" + n }
 			out = append(out, map[string]any{"tag_name": tag, "prerelease": false, "body": "- change one\n- change two",
-				"assets": []map[string]string{{"name": release.BinaryAsset(release.ArchAMD64), "browser_download_url": u("bin")}, {"name": "manifest.json", "browser_download_url": u("m")}, {"name": "manifest.json.minisig", "browser_download_url": u("s")}}})
+				"assets": []map[string]string{{"name": release.BinaryAsset(release.ArchAMD64), "browser_download_url": u("bin")}, {"name": "manifest.json", "browser_download_url": u("m")}, {"name": "manifest.json.minisig", "browser_download_url": u("s")}, {"name": "manifest.json.minisig2", "browser_download_url": u("s2")}}})
 		}
 		_ = rels
 		_ = json.NewEncoder(w).Encode(out)

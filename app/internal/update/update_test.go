@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jedisct1/go-minisign"
 	"golang.org/x/crypto/blake2b"
 )
 
@@ -32,10 +33,10 @@ func TestVerifyRealMinisignFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := k.Verify(msg, string(sig)); err != nil {
+	if err := k.Verify(msg, string(sig), ""); err != nil {
 		t.Fatalf("a signature made by the minisign tool must verify: %v", err)
 	}
-	if k.Verify(append(msg, '!'), string(sig)) == nil {
+	if k.Verify(append(msg, '!'), string(sig), "") == nil {
 		t.Fatal("a modified message must not verify")
 	}
 	if e, err := ParsePublicKey(PublicKey); err != nil || e.ID != k.ID {
@@ -61,6 +62,7 @@ type fake struct {
 	t     *testing.T
 	pub   ed25519.PublicKey
 	priv  ed25519.PrivateKey
+	pq    func([]byte) string // signs the .minisig2 of the releases; nil: the keys of the test have no post-quantum half
 	srv   *httptest.Server
 	files map[string][]byte // path -> body
 	rels  []map[string]any
@@ -149,6 +151,7 @@ func (f *fake) updater(current, goos, goarch string) *Updater {
 type relOpt struct {
 	prerelease bool
 	unsigned   bool
+	noPQ       bool
 	badSig     bool
 	wrongTag   bool   // the manifest names another version
 	body       []byte // the archive; nil = no app asset
@@ -194,6 +197,9 @@ func (f *fake) release(tag string, o relOpt) {
 			add("manifest.json", mb)
 		}
 		add("manifest.json.minisig", []byte(sig))
+		if f.pq != nil && !o.noPQ {
+			add("manifest.json.minisig2", []byte(f.pq(mb)))
+		}
 	}
 	f.rels = append(f.rels, map[string]any{"tag_name": tag, "prerelease": o.prerelease, "body": "## Changes\n- one\n- two", "assets": assets})
 }
@@ -618,5 +624,55 @@ func TestVerifyTokenSaysWhenGitHubRefusesIt(t *testing.T) {
 	var se *StatusError
 	if err := u.VerifyToken(context.Background(), "bad"); !errors.As(err, &se) || se.Code != http.StatusUnauthorized {
 		t.Fatalf("a refused token: %v", err)
+	}
+}
+
+// With a post-quantum key a release is offered only when its second signature is there and good.
+func TestPostQuantumSignature(t *testing.T) {
+	pub, err := os.ReadFile("testdata/pq/test.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := os.ReadFile("testdata/pq/test.key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ParsePQPublicKey(string(pub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, err := minisign.DecodePrivateKey(string(secret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := func(b []byte) string {
+		sig, err := sk.Sign(b, minisign.SignOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(sig.Encode())
+	}
+	body := tarGz(t, "linager-app", []byte("x"))
+	for name, c := range map[string]struct {
+		sign    func([]byte) string
+		noPQ    bool
+		offered bool
+	}{
+		"both signatures":            {sign: signed, offered: true},
+		"no post-quantum signature":  {sign: signed, noPQ: true},
+		"signature of another bytes": {sign: func([]byte) string { return signed([]byte("other")) }},
+	} {
+		f := newFake(t)
+		f.pq = c.sign
+		f.release("v1.1.0-beta.1", relOpt{prerelease: true, body: body, noPQ: c.noPQ})
+		u := f.updater("1.0.0-beta.1", "linux", "amd64")
+		u.Key.PQ = key
+		info, err := u.Check(context.Background())
+		if offered := err == nil && info.Latest != ""; offered != c.offered {
+			t.Errorf("%s: offered = %v, want %v (%v, %+v)", name, offered, c.offered, err, info)
+		}
+	}
+	if k, err := Embedded(); err != nil || k.PQ == nil {
+		t.Fatalf("both keys must be built in: %v", err)
 	}
 }
