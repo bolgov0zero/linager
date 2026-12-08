@@ -25,7 +25,8 @@ $load = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercenta
 $vmHost = Get-VMHost
 $machines = @(Get-VM | ForEach-Object {
   @{ id = $_.Id.Guid; name = $_.Name; state = [string]$_.State; cpu = [double]$_.CPUUsage; cores = [int]$_.ProcessorCount
-     mem = [uint64]$_.MemoryAssigned; startup = [uint64]$_.MemoryStartup; uptime = [long]$_.Uptime.TotalSeconds }
+     mem = [uint64]$_.MemoryAssigned; startup = [uint64]$_.MemoryStartup; uptime = [long]$_.Uptime.TotalSeconds
+     generation = [int]$_.Generation }
 })
 @{ host = $env:COMPUTERNAME; version = [string]$os.Caption; cpu = [double]$load; cores = [int]$vmHost.LogicalProcessorCount
    mem = [uint64](($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 1024); max_mem = [uint64]($os.TotalVisibleMemorySize * 1024)
@@ -43,7 +44,7 @@ $snapshots = @(Get-VMSnapshot -VM $vm | ForEach-Object {
 })
 @{ state = [string]$vm.State; autostart = ([string]$vm.AutomaticStartAction -ne 'Nothing'); description = [string]$vm.Notes
    addresses = @($adapters | ForEach-Object { $_.IPAddresses }); networks = @($adapters | ForEach-Object { [string]$_.SwitchName })
-   disk = $disk; current = [string]$vm.ParentSnapshotId; snapshots = $snapshots } | ConvertTo-Json -Depth 4 -Compress
+   disk = $disk; current = [string]$vm.ParentSnapshotId; snapshots = $snapshots; generation = [int]$vm.Generation } | ConvertTo-Json -Depth 4 -Compress
 `
 
 // hvActions are the scripts of the actions. A restart is a shutdown (or a power off, for a reset) and a start: what the
@@ -87,6 +88,8 @@ type hvMachine struct {
 	Mem     uint64  `json:"mem"`
 	Startup uint64  `json:"startup"`
 	Uptime  int64   `json:"uptime"`
+
+	Generation int `json:"generation"`
 }
 
 type hvList struct {
@@ -133,7 +136,7 @@ func hvReadList(raw []byte) (*VirtList, error) {
 		Nodes: []VirtNode{{Name: in.Host, Online: true, CPU: in.CPU, Cores: in.Cores, Mem: in.Mem, MaxMem: in.MaxMem}}}
 	for _, m := range in.Machines {
 		state, busy := hvState(m.State)
-		v := VirtMachine{ID: m.ID, Name: m.Name, Kind: "vm", Node: in.Host, State: state, Cores: m.Cores, MaxMem: max(m.Mem, m.Startup)}
+		v := VirtMachine{ID: m.ID, Name: m.Name, Kind: "vm", Node: in.Host, State: state, Cores: m.Cores, MaxMem: max(m.Mem, m.Startup), Generation: m.Generation}
 		if state == "running" || state == "paused" {
 			v.CPU, v.Mem, v.Uptime = m.CPU, m.Mem, m.Uptime
 		}
@@ -157,6 +160,7 @@ func hvReadInfo(raw []byte) (*VirtInfo, error) {
 		Networks    []string `json:"networks"`
 		Disk        uint64   `json:"disk"`
 		Current     string   `json:"current"`
+		Generation  int      `json:"generation"`
 		Snapshots   []struct {
 			ID          string `json:"id"`
 			Name        string `json:"name"`
@@ -171,7 +175,7 @@ func hvReadInfo(raw []byte) (*VirtInfo, error) {
 		return nil, errors.New("unexpected answer of Hyper-V")
 	}
 	state, _ := hvState(in.State)
-	out := &VirtInfo{State: state, Autostart: in.Autostart, Description: strings.TrimSpace(in.Description), Disk: in.Disk, CanSnapshot: true,
+	out := &VirtInfo{State: state, Generation: in.Generation, Autostart: in.Autostart, Description: strings.TrimSpace(in.Description), Disk: in.Disk, CanSnapshot: true,
 		Addresses: []string{}, Tags: []string{}, Networks: []string{}, Snapshots: []VirtSnapshot{}}
 	var found []string
 	for _, a := range in.Addresses {

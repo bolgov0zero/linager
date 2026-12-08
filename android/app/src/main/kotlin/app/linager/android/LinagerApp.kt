@@ -47,6 +47,7 @@ class LinagerApp : Application() {
         super.onCreate()
         Strings.load(this)
         Icons.load(this)
+        app.linager.android.ui.OsGlyphs.load(this)
         // the files of servers that were opened are not kept from one start to the next
         java.io.File(cacheDir, "shared").deleteRecursively()
         val store = SecureStore(this)

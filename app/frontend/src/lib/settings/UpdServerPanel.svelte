@@ -1,17 +1,19 @@
 <script lang="ts">
   import type { UpdateStep, UpdatesInfo } from '../api';
-  import CustomSelect from '../CustomSelect.svelte';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import Modal from '../Modal.svelte';
   import { fmtDateTime, fmtDuration, SERVER_STEPS } from './upd-format';
 
-  let { info, busy, restarting, channelBusy, onchannel, onupdate }: {
+  let { info, busy, restarting, channelBusy, checking, oncheck, onchannel, onupdate }: {
     info: UpdatesInfo;
     /** Server update running or being started. */
     busy: boolean;
     restarting: boolean;
     channelBusy: boolean;
+    /** The releases are being asked for. */
+    checking: boolean;
+    oncheck: () => void;
     onchannel: (channel: 'stable' | 'beta') => void;
     onupdate: (version: string) => void;
   } = $props();
@@ -86,7 +88,7 @@
   const notes = $derived(srv.notes ?? []);
   const notesVersion = $derived(srv.notes_version ?? available ?? srv.current);
   // the same names as in the settings of the application ("Стабильный", "Бета"), not the raw values
-  const channelOptions = $derived([{ v: 'stable', t: t('set.upd.ch.stable') }, { v: 'beta', t: t('set.upd.ch.beta') }]);
+  const channels = $derived([{ v: 'stable', t: t('set.upd.ch.stable') }, { v: 'beta', t: t('set.upd.ch.beta') }]);
 
   function confirmUpdate(): void {
     confirmOpen = false;
@@ -98,26 +100,40 @@
   }
 </script>
 
-<section class="panel hero">
-  <div class="h-row">
-    <div class="hv">
-      <b class="ubig mono cur">{srv.current}</b>
-      {#if available}<span class="dim arr">→</span><b class="ubig mono new">{available}</b><span class="badge b-warn hb">{t('st.upd.srv.availableShort')}</span>{:else}<span class="badge b-ok hb">{t('st.upd.srv.current')}</span>{/if}
+<section>
+  <h4 class="gr-t">{t('st.upd.srv.title')}</h4>
+  <div class="pf-list">
+    <div class="pfr gr">
+      <span class="gr-l">
+        <span class="mono gr-ver">{srv.current}{#if available}<span class="dim"> → </span><span class="gr-new">{available}</span>{/if}</span>
+        {#if srv.check_error}<small class="gr-bad" role="alert">{srv.check_error}</small>
+        {:else}<small>{#if available}{t('st.upd.srv.newVersion')} · {/if}{t('st.upd.srv.checked')}: {fmtDateTime(srv.checked_at)}</small>{/if}
+      </span>
+      <span class="grow"></span>
+      {#if !available && !srv.check_error}<span class="badge b-ok">{t('st.upd.srv.current')}</span>{/if}
+      {#if notes.length > 0}<button class="linkbtn" type="button" onclick={() => (notesOpen = true)}>{t('st.upd.srv.whatsNew')}</button>{/if}
+      <button class="btn sm" type="button" disabled={busy || checking} onclick={oncheck}>{checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>
+      {#if canUpdate}<button class="btn sm primary" type="button" disabled={busy} title={t('st.upd.srv.update', { version: available ?? '' })} onclick={() => (confirmOpen = true)}>{t('st.upd.srv.updateShort')}</button>{/if}
     </div>
-    <span class="grow"></span>
-    <span class="ufact sel"><span class="fl">{t('st.upd.srv.channel')}</span><CustomSelect small value={info.channel} options={channelOptions} onchange={(v) => (busy || channelBusy ? undefined : onchannel(v as 'stable' | 'beta'))} /></span>
-    <div class="hbtn">
-      <button class="btn sm" type="button" disabled={notes.length === 0} title={t('st.upd.notes.button')} onclick={() => (notesOpen = true)}><Icon name="scroll-text" size={14} /><span class="t-long">{t('st.upd.notes.button')}</span></button>
-      {#if canUpdate}<button class="btn sm primary" type="button" disabled={busy} title={t('st.upd.srv.update', { version: available ?? '' })} onclick={() => (confirmOpen = true)}><span class="t-long">{t('st.upd.srv.update', { version: available ?? '' })}</span><span class="t-short">{t('st.upd.srv.updateShort')}</span></button>{/if}
+    {#if noUpdater}<div class="gr-more"><p class="dim">{t('st.upd.srv.noUpdater')}</p></div>{/if}
+    <div class="pfr gr">
+      <span class="gr-l"><b>{t('st.upd.srv.channel')}</b><small>{t('set.upd.channelSub')}</small></span>
+      <span class="grow"></span>
+      <span class="seg" role="radiogroup" aria-label={t('st.upd.srv.channelAria')}>
+        {#each channels as c (c.v)}<button type="button" role="radio" aria-checked={info.channel === c.v} class:on={info.channel === c.v} disabled={busy || channelBusy} onclick={() => info.channel !== c.v && onchannel(c.v as 'stable' | 'beta')}>{c.t}</button>{/each}
+      </span>
+    </div>
+    <div class="pfr gr">
+      <span class="gr-l"><b>{t('st.upd.srv.migrationsTitle')}</b></span>
+      <span class="grow"></span>
+      <span class="badge {srv.db_migrations.pending > 0 ? 'b-warn' : 'b-ok'}">{srv.db_migrations.pending > 0 ? t('st.upd.srv.migrationsPending') : t('st.upd.srv.migrationsOk')}</span>
+    </div>
+    <div class="pfr gr">
+      <span class="gr-l"><b>{t('st.upd.srv.source')}</b></span>
+      <span class="grow"></span>
+      <span class="mono dim">{srv.source}</span>
     </div>
   </div>
-  <div class="h-facts">
-    <span class="ufact p3"><span class="fl">{t('st.upd.srv.checked')}</span> <b>{fmtDateTime(srv.checked_at)}</b></span>
-    <span class="ufact p2"><span class="fl">{t('st.upd.srv.migrations')}</span> <b>{srv.db_migrations.pending > 0 ? t('st.upd.srv.migrationsPending') : t('st.upd.srv.migrationsOk')}</b></span>
-    <span class="ufact p1"><span class="fl">{t('st.upd.srv.source')}</span> <b class="mono">{srv.source}</b></span>
-  </div>
-  {#if srv.check_error}<div class="err">{srv.check_error}</div>{/if}
-  {#if noUpdater}<p class="dim">{t('st.upd.srv.noUpdater')}</p>{/if}
 </section>
 
 {#if statusOpen}

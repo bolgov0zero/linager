@@ -33,7 +33,7 @@ data class VirtSnapshot(val id: String, val name: String = "", val parent: Strin
 
 @Serializable
 data class VirtInfo(
-    val state: String = "stopped", val addresses: List<String> = emptyList(), val system: String = "", val autostart: Boolean = false, val description: String = "",
+    val state: String = "stopped", val addresses: List<String> = emptyList(), val system: String = "", val generation: Int = 0, val autostart: Boolean = false, val description: String = "",
     val tags: List<String> = emptyList(), val networks: List<String> = emptyList(), val storage: String = "", val disk: Long = 0, val canSnapshot: Boolean = false,
     val snapshots: List<VirtSnapshot> = emptyList(), val current: String = "",
 ) {

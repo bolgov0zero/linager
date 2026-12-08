@@ -12,7 +12,8 @@
   import { hasModule, isAdmin, tabVisible } from '../me.svelte';
   import { native } from '../native';
   import { leftServerGone, openDashboard, openServer } from '../route.svelte';
-  import { assistantOffered, isMacOs, isWindows, levelOf, osMark } from '../status';
+  import { assistantOffered, isMacOs, isWindows, levelOf } from '../status';
+  import OsIcon from '../OsIcon.svelte';
   import DiskTab from './DiskTab.svelte';
   import DockerTab from './DockerTab.svelte';
   import VirtTab from './VirtTab.svelte';
@@ -148,7 +149,7 @@
     <aside class="sp-nav">
       <div class="sp-id">
         <button class="btn ghost sm back" type="button" onclick={openDashboard} title={t('sp.back')}><Icon name="arrow-left" size={14} /><span>{t('sp.back')}</span></button>
-        <div class="sp-name"><span class="dot {level}"></span><b>{s.name}</b><span class="os {osMark(s.os).cls}" title={osMark(s.os).name}>{osMark(s.os).letter}</span></div>
+        <div class="sp-name"><span class="dot {level}"></span><b>{s.name}</b><OsIcon os={s.os} /></div>
         <div class="sp-ip mono">{s.address}</div>
       </div>
       <div class="sp-groups">

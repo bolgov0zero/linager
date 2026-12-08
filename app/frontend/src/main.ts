@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import './app.css';
 import { loadPrefs } from './lib/prefs';
 import { initTheme } from './lib/theme';
+import { initLook } from './lib/look.svelte';
 
 // no browser menu (reload, inspect, ...) except where text is copied or pasted
 document.addEventListener('contextmenu', (e) => {
@@ -12,6 +13,7 @@ document.addEventListener('contextmenu', (e) => {
 void (async () => {
   await loadPrefs();
   initTheme();
+  initLook();
   const { default: App } = await import('./App.svelte');
   mount(App, { target: document.getElementById('app')! });
 })();

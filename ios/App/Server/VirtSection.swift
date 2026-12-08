@@ -361,7 +361,7 @@ private struct VirtMachineSheet: View {
             tile(L("virt.disks"), sizeText(info.map { $0.disk > 0 ? $0.disk : m.disk } ?? m.disk), info?.storage ?? (hyperV ? "VHDX" : " "), nil)
         }
         .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 6)
-        SheetFact(title: L("virt.type"), value: L(m.isContainer ? "virt.type.lxc" : hyperV ? "virt.type.hv" : "virt.type.qemu") + (hyperV ? "" : " · \(m.id)"))
+        SheetFact(title: L("virt.type"), value: hyperV && (info?.generation ?? 0) > 0 ? L("virt.type.hvGen", info?.generation ?? 0) : L(m.isContainer ? "virt.type.lxc" : hyperV ? "virt.type.hv" : "virt.type.qemu") + (hyperV ? "" : " · \(m.id)"))
         SheetFact(title: L(hyperV ? "virt.host" : "virt.node"), value: m.node)
         SheetFact(title: L("virt.address"), value: info?.addresses.isEmpty == false ? info!.addresses.joined(separator: "\n") : "—", mono: true)
         SheetFact(title: L("virt.system"), value: info?.system ?? "—")

@@ -50,6 +50,9 @@ def to_path(el):
     raise SystemExit(f"unknown shape <{tag}>")
 
 
+# the marks of the operating systems (docs/design/icons/gen_os.py)
+shutil.copyfile(os.path.join(root, "docs/design/icons/os.json"), os.path.join(assets, "os.json"))
+
 # icons: the table "ios" by its names, and "wi-<name>" for the icons of the web resources
 data = json.load(open(os.path.join(root, "docs/design/icons/icons.json"), encoding="utf-8"))
 names = dict(data["ios"])

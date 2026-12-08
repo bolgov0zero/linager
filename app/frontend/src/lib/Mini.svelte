@@ -5,7 +5,8 @@
   import { openServer } from './route.svelte';
   import type { ServerCard } from './api';
   import TagBadges from './TagBadges.svelte';
-  import { assistantOffered, CHIP_ICON, chipsOf, levelOf, meter, osMark, rdpOffered, visibleChips, worstTone, type AgentFlag, type Chip } from './status';
+  import { assistantOffered, CHIP_ICON, chipsOf, levelOf, meter, rdpOffered, visibleChips, worstTone, type AgentFlag, type Chip } from './status';
+  import OsIcon from './OsIcon.svelte';
 
   let { card, editing = false, agent = null, onopen }: { card: ServerCard; editing?: boolean; agent?: AgentFlag; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
 
@@ -44,7 +45,7 @@
     </header>
     <div class="mini-l">
       <span class="mini-bdg">
-        <span class="os {osMark(card.os).cls}" title={osMark(card.os).name}>{osMark(card.os).letter}</span>
+        <OsIcon os={card.os} />
         <TagBadges tags={card.tag_items ?? []} max={3} />
       </span>
       <span class="mini-ip mono" title={card.address}>{card.address}</span>

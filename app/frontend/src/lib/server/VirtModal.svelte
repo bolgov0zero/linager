@@ -204,7 +204,8 @@
           <h5>{t('virt.params')}</h5>
           <div class="vmw-facts">
             <div><small>{t(hv ? 'virt.host' : 'virt.node')}</small><span>{machine.node}</span></div>
-            {#if !hv}<div><small>{t('virt.number')}</small><span class="mono">{machine.id}</span></div>{/if}
+            {#if hv}<div><small>{t('virt.generation')}</small><span>{info?.generation || '—'}</span></div>
+            {:else}<div><small>{t('virt.number')}</small><span class="mono">{machine.id}</span></div>{/if}
             <div><small>{t('virt.uptime')}</small><span>{machine.uptime ? fmtUptime(machine.uptime, units) : '—'}</span></div>
             <div><small>{t('virt.system')}</small><span>{info?.system || '—'}{#if info?.guest_agent === 'none' && live && !hv} <span class="dim">· {t('virt.noAgent')}</span>{/if}</span></div>
             <div><small>{t('virt.autostart')}</small><span>{info ? t(info.autostart ? 'virt.on' : 'virt.off') : '—'}</span></div>

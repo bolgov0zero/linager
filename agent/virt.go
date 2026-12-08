@@ -35,18 +35,19 @@ type VirtTask struct {
 
 // VirtMachine is a record of the list.
 type VirtMachine struct {
-	ID     string    `json:"id"`
-	Name   string    `json:"name"`
-	Kind   string    `json:"kind"` // vm, lxc
-	Node   string    `json:"node"`
-	State  string    `json:"state"` // running, stopped, paused, saved, template
-	CPU    float64   `json:"cpu"`   // percent
-	Cores  int       `json:"cores"`
-	Mem    uint64    `json:"mem"`
-	MaxMem uint64    `json:"max_mem"`
-	Disk   uint64    `json:"disk"` // 0 when the list does not say
-	Uptime int64     `json:"uptime"`
-	Task   *VirtTask `json:"task,omitempty"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Kind       string    `json:"kind"` // vm, lxc
+	Node       string    `json:"node"`
+	State      string    `json:"state"` // running, stopped, paused, saved, template
+	CPU        float64   `json:"cpu"`   // percent
+	Cores      int       `json:"cores"`
+	Mem        uint64    `json:"mem"`
+	MaxMem     uint64    `json:"max_mem"`
+	Generation int       `json:"generation,omitempty"` // Hyper-V: 1 or 2
+	Disk       uint64    `json:"disk"`                 // 0 when the list does not say
+	Uptime     int64     `json:"uptime"`
+	Task       *VirtTask `json:"task,omitempty"`
 }
 
 // VirtList is the answer of virt.list.
@@ -74,6 +75,7 @@ type VirtInfo struct {
 	State       string         `json:"state"`
 	Addresses   []string       `json:"addresses"`
 	System      string         `json:"system,omitempty"`
+	Generation  int            `json:"generation,omitempty"`  // Hyper-V: 1 or 2
 	GuestAgent  string         `json:"guest_agent,omitempty"` // ok, none; empty when it does not apply
 	Autostart   bool           `json:"autostart"`
 	Description string         `json:"description,omitempty"`

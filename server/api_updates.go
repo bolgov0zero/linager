@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"net/http"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"time"
@@ -274,11 +273,17 @@ func (a *AgentPort) releaseFile(w http.ResponseWriter, r *http.Request) {
 		}
 		file = name
 	}
+	path, err := a.Updates.cachedPath(r.Context(), c, file)
+	if err != nil {
+		a.Log.Warn("release file: not available", "server", srv.Name, "version", ver, "file", file, "err", err.Error())
+		http.Error(w, "the file of the release cannot be fetched", http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	// The journal tells how much was really sent and how fast: it is what a slow or cut update of an agent is judged by.
 	cw := &countingWriter{ResponseWriter: w}
 	sendStart := time.Now()
-	http.ServeFile(cw, r, filepath.Join(c.Dir, file)) //nolint:gosec // path is built from a verified cache entry and a fixed file name
+	http.ServeFile(cw, r, path) //nolint:gosec // path is built from a verified cache entry and a fixed file name
 	took := time.Since(sendStart)
 	fields := []any{"server", srv.Name, "version", ver, "file", file, "sent", cw.n, "ms", took.Milliseconds(),
 		"kib_s", kibPerSec(cw.n, took), "cache_check_ms", checked.Milliseconds(), "remote", r.RemoteAddr}

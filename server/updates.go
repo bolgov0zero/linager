@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -330,6 +331,22 @@ func (u *Updates) CurrentRelease(ctx context.Context) (*update.Cached, error) {
 		return nil, errors.New("the release of this server version is not available for agents: " + err.Error())
 	}
 	return c, nil
+}
+
+// cachedPath is the path of a file of a cached release by its name. A release is downloaded by the version that does
+// the update, which does not know a file that only the new version asks for (the macOS agent on a server that came from
+// a version without it): such a file is fetched now.
+func (u *Updates) cachedPath(ctx context.Context, c *update.Cached, name string) (string, error) {
+	path := filepath.Join(c.Dir, name)
+	if _, err := os.Stat(path); err == nil { //nolint:gosec // the name is one of the fixed names of release files
+		return path, nil
+	}
+	for _, a := range c.Manifest.Assets {
+		if a.Name == name {
+			return u.ReleaseFile(ctx, c, a)
+		}
+	}
+	return "", fmt.Errorf("the release has no file %s", name)
 }
 
 // ReleaseFile returns the path of a file of the cached release of this server, fetching it if the cache lacks it.

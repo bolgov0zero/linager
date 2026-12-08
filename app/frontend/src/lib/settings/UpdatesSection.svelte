@@ -159,13 +159,13 @@
 </script>
 
 <div class="set-sec wide updtab sp-fill">
-  <div class="row"><h3 style="margin:0">{t('st.upd.title')}</h3>{#if info}<span class="dim">{t('st.upd.channel', { channel: t(`set.upd.ch.${info.channel}`) })}</span>{/if}<span class="grow"></span>{#if info}<button class="btn sm" type="button" disabled={serverBusy || checking} onclick={check}>{checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>{/if}</div>
+  <h3>{t('st.upd.title')}</h3>
 
   {#if !info}
     <p class="dim">{loadFailed ? t('st.upd.loadError') : t('st.upd.loading')}</p>
   {:else}
     {#if loadFailed}<div class="err" role="alert">{t('st.upd.loadError')}</div>{/if}
-    <UpdServerPanel {info} busy={serverBusy} {restarting} channelBusy={channelBusy || serverBusy} onchannel={changeChannel} onupdate={startServerUpdate} />
+    <UpdServerPanel {info} busy={serverBusy} {restarting} channelBusy={channelBusy || serverBusy} {checking} oncheck={check} onchannel={changeChannel} onupdate={startServerUpdate} />
 
     <div class="upd-tabs" role="tablist" aria-label={t('st.upd.title')}>
       {#each tabs as x (x.id)}

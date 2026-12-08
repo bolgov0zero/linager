@@ -79,25 +79,30 @@ struct LevelDot: View {
     }
 }
 
-/// "L", "W" or "M": the system of a server, green for Linux, blue for Windows and neutral for a Mac.
+/// The mark of the system of a server (Assets: os-linux, os-windows, os-mac, from docs/design/icons/gen_os.py). Nothing when the person
+/// switched the marks off in the settings.
 struct OSMark: View {
     let card: ServerCard
 
+    var body: some View { SystemMark(windows: isWindows(card.os), mac: isMac(card.os)) }
+}
+
+struct SystemMark: View {
+    let windows: Bool
+    var mac = false
+    @AppStorage(SystemMark.key) private var shown = true
+
+    static let key = "app.osIcons"
+
     var body: some View {
-        let win = isWindows(card.os), mac = isMac(card.os)
-        let c = win ? Theme.accentT : mac ? Theme.fg : Theme.okT
-        let base = win ? Theme.accent : mac ? Theme.fg : Theme.ok
-        Text(win ? "W" : mac ? "M" : "L")
-            .font(.ubMono(11, .bold, relativeTo: .caption2))
-            .tracking(0.4)
-            .foregroundStyle(c)
-            .padding(.horizontal, 5)
-            .frame(minWidth: 18, minHeight: 18)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(base.opacity(win ? 0.12 : 0.10)))
-            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(base.opacity(win ? 0.45 : 0.40), lineWidth: 1))
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(win ? "Windows" : mac ? "macOS" : "Linux")
+        if shown {
+            Image(windows ? "os-windows" : mac ? "os-mac" : "os-linux")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 18, height: 18)
+                .fixedSize()
+                .accessibilityLabel(windows ? "Windows" : mac ? "macOS" : "Linux")
+        }
     }
 }
 

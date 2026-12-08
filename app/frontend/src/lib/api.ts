@@ -391,10 +391,10 @@ export interface Health {
 export type VirtPlatform = 'proxmox' | 'hyperv';
 export type VirtState = 'running' | 'stopped' | 'paused' | 'saved' | 'template';
 export interface VirtNode { name: string; online: boolean; cpu: number; cores: number; mem: number; max_mem: number }
-export interface VirtMachine { id: string; name: string; kind: 'vm' | 'lxc'; node: string; state: VirtState; cpu: number; cores: number; mem: number; max_mem: number; disk: number; uptime: number; task?: { action: string; since: number; error?: string } }
+export interface VirtMachine { generation?: number; id: string; name: string; kind: 'vm' | 'lxc'; node: string; state: VirtState; cpu: number; cores: number; mem: number; max_mem: number; disk: number; uptime: number; task?: { action: string; since: number; error?: string } }
 export interface VirtList { available?: boolean; platform: VirtPlatform; version: string; cluster?: string; nodes: VirtNode[]; machines: VirtMachine[] }
 export interface VirtSnapshot { id: string; name: string; parent?: string; time: number; description?: string; memory: boolean; type?: 'standard' | 'production' }
-export interface VirtInfo { state: VirtState; addresses: string[]; system?: string; guest_agent?: 'ok' | 'none'; autostart: boolean; description?: string; tags: string[]; networks: string[]; storage?: string; disk: number; can_snapshot: boolean; snapshots: VirtSnapshot[]; current?: string }
+export interface VirtInfo { state: VirtState; addresses: string[]; system?: string; generation?: number; guest_agent?: 'ok' | 'none'; autostart: boolean; description?: string; tags: string[]; networks: string[]; storage?: string; disk: number; can_snapshot: boolean; snapshots: VirtSnapshot[]; current?: string }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };

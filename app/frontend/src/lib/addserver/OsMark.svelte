@@ -1,10 +1,8 @@
 <script lang="ts">
-  import { osMark } from '../status';
+  import OsIcon from '../OsIcon.svelte';
 
-  // "L", "W" or "M", as beside the name of a server everywhere.
+  // the mark of a system in the lists of "Add device", as beside the name of a device everywhere
   let { os }: { os: string } = $props();
-
-  const mark = $derived(osMark(os));
 </script>
 
-<span class="asv-os" class:win={mark.letter === 'W'} class:mac={mark.letter === 'M'} title={mark.name}>{mark.letter}</span>
+<span class="asv-os"><OsIcon {os} /></span>

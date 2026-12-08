@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { api, type Session } from '../api';
   import { t } from '../i18n.svelte';
+  import AboutSection from '../settings/AboutSection.svelte';
   import AppSection from '../settings/AppSection.svelte';
   import FoldersSection from '../settings/FoldersSection.svelte';
   import TagsSection from '../settings/TagsSection.svelte';
@@ -30,7 +31,7 @@
 
   const isAdmin = $derived((session.role ?? 'admin') === 'admin');
   const sections = $derived(SETTINGS_SECTIONS.filter((s) => isAdmin || !s.admin));
-  const current = $derived(sections.some((s) => s.id === section) ? section : 'app');
+  const current = $derived(section === 'about' || sections.some((s) => s.id === section) ? section : 'app');
 
   async function refresh(): Promise<void> {
     try {
@@ -51,12 +52,13 @@
       <button class="sn" type="button" aria-current={current === s.id} onclick={() => (section = s.id)}><Icon name={s.icon} size={15} /><span>{t(`st.settings.section.${s.id}`)}</span></button>
     {/each}
     <div class="set-foot">w/ ❤️ by bolgov0zero</div>
-    <div class="set-lic">{t('st.settings.fontLicense')}</div>
+    <button class="sn set-about" type="button" aria-current={current === 'about'} onclick={() => (section = 'about')}><Icon name="info" size={15} /><span>{t('about.title')}</span></button>
   </nav>
   <div class="set-body">
     {#if lost}<div class="err" role="alert" style="margin-bottom:12px">{t('st.settings.lost')}</div>{/if}
     {#key current}
       {#if current === 'app'}<AppSection />
+      {:else if current === 'about'}<AboutSection />
       {:else if current === 'profile'}<ProfileSection {session} onrefresh={refresh} onauthlost={() => (lost = true)} />
       {:else if current === 'users'}<UsersSection onauthlost={() => (lost = true)} />
       {:else if current === 'access'}<AccessSection onauthlost={() => (lost = true)} />

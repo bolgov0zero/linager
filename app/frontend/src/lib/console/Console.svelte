@@ -16,7 +16,8 @@
   import TagBadges from '../TagBadges.svelte';
   import AssistantPane from '../assistant/AssistantPane.svelte';
   import DesktopPane from '../desktop/DesktopPane.svelte';
-  import { assistantOffered, isMacOs, isWindows, levelOf, osMark } from '../status';
+  import { assistantOffered, isMacOs, isWindows, levelOf } from '../status';
+  import OsIcon from '../OsIcon.svelte';
   import Terminal from '../Terminal.svelte';
   import { MAX_SHELLS, type Shell } from '../terminal-layout';
   import { activate, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
@@ -343,7 +344,7 @@
           {#if e.k === 's'}
             {@const c = e.card}
             <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.id === con.active && holds(x, c.id, e.mode))} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
-                  <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><span class="os {osMark(c.os).cls}" title={osMark(c.os).name}>{osMark(c.os).letter}</span><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
+                  <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><OsIcon os={c.os} size={15} /><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
                 </button>
           {:else if e.k === 'w'}
             {@const r = e.res}

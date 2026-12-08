@@ -123,6 +123,18 @@ class ShellState(
             put("theme", value.name)
         }
 
+    /** The marks of the operating systems beside the names of the servers. */
+    var osIcons: Boolean
+        get() = OsGlyphs.shown
+        set(value) {
+            OsGlyphs.shown = value
+            put("osIcons", value.toString())
+        }
+
+    init {
+        OsGlyphs.shown = store.getString("osIcons", null) != "false"
+    }
+
     private var languageState by mutableStateOf(stored("language", LanguageChoice.SYSTEM))
     var language: LanguageChoice
         get() = languageState

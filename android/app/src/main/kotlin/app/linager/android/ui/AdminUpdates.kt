@@ -264,7 +264,7 @@ private fun AgentRow(a: UpdateAgent, target: String, open: () -> Unit) {
             }
             else -> Txt("…", 16f, theme.accentT)
         }
-        if (a.isWindows) TextBadge("W", BadgeTone.INFO) else if (a.isMac) TextBadge("M", BadgeTone.MUTE) else TextBadge("L", BadgeTone.OK)
+        SystemMark(a.isWindows, a.isMac)
     }
 }
 

@@ -187,12 +187,13 @@
           </div>
           <div class="vm-scroll" onscroll={() => (menu = null)}>
             <table class="tbl rows tall">
-              <colgroup><col /><col style="width:150px" /><col style="width:130px" /><col style="width:196px" /><col style="width:90px" /><col style="width:112px" /></colgroup>
+              <colgroup>{#if hv}<col style="width:280px" /><col />{:else}<col />{/if}<col style="width:150px" /><col style="width:130px" /><col style="width:196px" /><col style="width:90px" /><col style="width:112px" /></colgroup>
               <tbody>
                 {#each nodeItems(n) as m (m.id)}
                   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
                   <tr data-row tabindex="0" class:dimrow={m.state === 'template'} class:vm-busy={isBusy(m)} onclick={() => (open = { id: m.id, tab: 'info' })} oncontextmenu={(e) => openMenu(m, e)} onkeydown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (open = { id: m.id, tab: 'info' }))}>
-                    <td title={m.name}><span class="two-l"><b class="mono">{m.name}</b><small class="mono"><span class="badge mini vm-kind" class:lxc={m.kind === 'lxc'}>{t(`virt.kind.${m.kind}`)}</span>{hv ? '' : m.id}</small></span></td>
+                    <td title={m.name}><span class="two-l"><span class="vm-name"><b class="mono">{m.name}</b><span class="badge mini vm-kind" class:lxc={m.kind === 'lxc'}>{t(`virt.kind.${m.kind}`)}</span></span>{#if !hv}<small class="mono">{m.id}</small>{/if}</span></td>
+                    {#if hv}<td class="dim">{m.generation ? t('virt.generationN', { n: m.generation }) : '—'}</td>{/if}
                     <td>{#if isBusy(m)}<span class="state"><span class="spin"><i></i><i></i></span>{t(`virt.busy.${m.task?.action}`)}</span>{:else}<span class="state"><span class="dot {stateTone(m.state)}"></span>{t(stateKey(m))}</span>{/if}</td>
                     <td title={t('health.cpu')}>{#if m.state === 'running'}{@render bar(m.cpu, `${Math.round(m.cpu)}%`)}{:else}<span class="dim">—</span>{/if}</td>
                     <td title={t('health.memory')}>{#if m.state === 'running' || m.state === 'paused'}{@render bar(memPct(m), `${fmtBytes(m.mem)} / ${fmtBytes(m.max_mem)}`)}{:else}<span class="dim mono">{fmtBytes(m.max_mem)}</span>{/if}</td>

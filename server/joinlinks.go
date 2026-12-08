@@ -11,7 +11,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -145,8 +144,14 @@ func (a *AgentPort) joinBinary(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this release has no binary for the requested architecture", http.StatusNotFound)
 		return
 	}
+	path, err := a.Updates.cachedPath(r.Context(), c, name)
+	if err != nil {
+		a.Log.Warn("install link: the file of the release is not available", "file", name, "err", err.Error())
+		http.Error(w, "the file of the release cannot be fetched: "+err.Error(), http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, filepath.Join(c.Dir, name)) //nolint:gosec // a verified cache entry and a name from its manifest
+	http.ServeFile(w, r, path) //nolint:gosec // a verified cache entry and a name from its manifest
 }
 
 // joinScript serves the shell script that the install command runs. It is plain text a person can read first.

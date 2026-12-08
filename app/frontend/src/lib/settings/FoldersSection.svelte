@@ -11,7 +11,7 @@
   import { t } from '../i18n.svelte';
   import { getPref, setPref } from '../prefs';
   import SearchField from '../SearchField.svelte';
-  import { osMark } from '../status';
+  import OsIcon from '../OsIcon.svelte';
   import { showToast } from '../toast';
 
   // Settings → Folders: the groups of the servers as a tree. A folder is dragged to change its order (between rows) or to go into
@@ -684,7 +684,7 @@
             <span class="ft-cv nil"></span>
             <span class="ft-ico"><Icon name="computer" size={15} /></span>
             <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
-            <span class="ft-os" class:win={osMark(s.os).letter === 'W'} title={osMark(s.os).name}>{osMark(s.os).letter}</span>
+            <span class="ft-sys"><OsIcon os={s.os} size={15} /></span>
             <span class="ft-addr">{s.address}</span>
             <span class="ft-sp"></span>
             <span class="ft-ra"><button class="btn xs" type="button" data-a="menu" title={t('fld.more')} aria-label={t('fld.more')}><Icon name="ellipsis" size={15} /></button></span>

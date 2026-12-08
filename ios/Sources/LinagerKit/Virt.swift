@@ -80,6 +80,8 @@ public struct VirtInfo: Decodable, Hashable, Sendable {
     public var state: String
     public var addresses: [String]
     public var system: String?
+    /// Hyper-V: 1 or 2; an older agent does not say.
+    public var generation: Int?
     public var guestAgent: String?
     public var autostart: Bool
     public var description: String?

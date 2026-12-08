@@ -16508,6 +16508,23 @@
         }
       }
     },
+    "settings.osIcons": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marks of operating systems"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Значки операционных систем"
+          }
+        }
+      }
+    },
     "settings.security": {
       "extractionState": "manual",
       "localizations": {
@@ -34626,6 +34643,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "ВМ Hyper-V"
+          }
+        }
+      }
+    },
+    "virt.type.hvGen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VM, generation %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ВМ, поколение %lld"
           }
         }
       }

@@ -1,6 +1,6 @@
 // The sections of the Settings window, in the order of the list. An operator and an auditor only have the application
-// and their own profile; the rest is for an administrator.
-export type SettingsSection = 'app' | 'profile' | 'users' | 'access' | 'connection' | 'server' | 'metrics' | 'updates' | 'audit' | 'snippets' | 'folders' | 'tags' | 'devices' | 'quicksupport';
+// and their own profile; the rest is for an administrator. "About" is not in the list: its button stands at the foot.
+export type SettingsSection = 'app' | 'profile' | 'users' | 'access' | 'connection' | 'server' | 'metrics' | 'updates' | 'audit' | 'snippets' | 'folders' | 'tags' | 'devices' | 'quicksupport' | 'about';
 
 export const SETTINGS_SECTIONS: { id: SettingsSection; admin: boolean; icon: string }[] = [
   { id: 'app', icon: 'sliders-horizontal', admin: false },
@@ -20,5 +20,5 @@ export const SETTINGS_SECTIONS: { id: SettingsSection; admin: boolean; icon: str
 ];
 
 export function isSection(v: string): v is SettingsSection {
-  return SETTINGS_SECTIONS.some((s) => s.id === v);
+  return v === 'about' || SETTINGS_SECTIONS.some((s) => s.id === v);
 }

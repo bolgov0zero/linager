@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.17.0-beta.3
+
+- Fix: **the generation of a Hyper-V virtual machine** is shown in its window (computer, iPhone, Android) and, on the computer, in a column of the list. Update the agent of the Hyper-V host.
+- Change (computer): in the list of virtual machines the badge of the kind (VM, LXC) stands right after the name.
+- New: **marks of the operating systems** (Linux, Windows, macOS) instead of the letters L, W and M beside the names of devices in the computer, iPhone and Android applications; they can be switched off (computer: Settings → Application → View; phones: Settings, the block of the look).
+- New (computer): **"About the application"** at the foot of the settings: version, source code, what is new, licences. It replaces the line about the font licence.
+- Change (computer): the section "Application" of the settings is made of rows, with the updates of the application laid out anew.
+- Change (computer): the block of the update of the server (Settings → Updates) is laid out in the same rows; "Check" stands in the block, the channel is a switch.
+- Fix (server): **the macOS agent could not be installed (error 404)** on a server that was updated from a version without it: the file of the release is now fetched when a Mac asks for it.
+
 ## 1.17.0-beta.2
 
 - New (macOS agent): **a window that leads through the permissions** of macOS (screen recording, accessibility, full disk access) with buttons to the right panes of System Settings. It opens after the installation (or at the next sign-in), and when an operator connects and a permission is missing.

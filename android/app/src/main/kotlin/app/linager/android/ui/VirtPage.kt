@@ -313,7 +313,12 @@ private fun Overview(m: VirtMachine, state: String, info: VirtInfo?, hv: Boolean
         val disk = info?.disk?.takeIf { it > 0 } ?: m.disk
         Tile(L("virt.disks"), if (disk > 0) sizeText(disk) else "—", info?.storage?.ifEmpty { null } ?: if (hv) "VHDX" else " ", null)
     }
-    SheetFact(L("virt.type"), L(if (m.isContainer) "virt.type.lxc" else if (hv) "virt.type.hv" else "virt.type.qemu") + if (hv) "" else " · ${m.id}")
+    val generation = info?.generation ?: 0
+    SheetFact(
+        L("virt.type"),
+        if (hv && generation > 0) L("virt.type.hvGen", generation)
+        else L(if (m.isContainer) "virt.type.lxc" else if (hv) "virt.type.hv" else "virt.type.qemu") + if (hv) "" else " · ${m.id}",
+    )
     SheetFact(L(if (hv) "virt.host" else "virt.node"), m.node)
     SheetFact(L("virt.address"), info?.addresses?.joinToString("\n")?.ifEmpty { null } ?: "—", mono = true)
     SheetFact(L("virt.system"), info?.system?.ifEmpty { null } ?: "—")
