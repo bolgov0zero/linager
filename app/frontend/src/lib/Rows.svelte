@@ -8,7 +8,7 @@
   import { openServer } from './route.svelte';
   import type { ServerCard } from './api';
   import type { RowEdit } from './dash-edit';
-  import { assistantOffered, CHIP_ICON, chipsOf, fmtAgo, fmtUptime, isWindows, levelOf, meter, rdpOffered, shortOs, tagsOf, type AgentFlag, type Chip } from './status';
+  import { assistantOffered, CHIP_ICON, chipsOf, fmtAgo, fmtUptime, levelOf, meter, osMark, rdpOffered, shortOs, tagsOf, type AgentFlag, type Chip } from './status';
 
   let { cards, now, edit = null, agents = {}, onmenu, onopen }: { cards: ServerCard[]; now: number; edit?: RowEdit | null; agents?: Record<string, AgentFlag>; onmenu?: (e: MouseEvent, c: ServerCard) => void; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
   // the column "Status" shows the same chips as the footer of the compact card (an icon and a number); the list has the room for all of them
@@ -95,7 +95,7 @@
           <span class="dl-who">
             <span class="dot {lv}"></span><b>{c.name}</b>
             <span class="dl-bdg">
-              <span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span>
+              <span class="os {osMark(c.os).cls}" title={osMark(c.os).name}>{osMark(c.os).letter}</span>
               <TagBadges tags={c.tag_items ?? []} max={4} />
             </span>
           </span>

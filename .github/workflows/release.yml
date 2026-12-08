@@ -12,6 +12,32 @@ jobs:
     with:
       version: ${{ github.ref_name }}
 
+  # the macOS agent: built on a Mac (it needs cgo)
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: make build-macos VERSION="${GITHUB_REF_NAME}"
+      # one certificate for every version: the permissions given to the agent on a Mac survive its updates
+      - name: Sign with the project's certificate
+        env:
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+        run: |
+          [ -n "$MACOS_SIGN_P12" ] || { echo "no certificate in the secrets: run packaging/macos-signing-setup.sh" >&2; exit 1; }
+          sh packaging/macos-sign.sh bin/linager-agent_macos_arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-agent
+          path: bin/linager-agent_macos_arm64
+          if-no-files-found: error
+
   # the desktop application
   app:
     uses: ./.github/workflows/app-release.yml
@@ -32,7 +58,7 @@ jobs:
 
   # a release is published only when every build succeeded: a job that failed above skips this one
   release:
-    needs: [windows, app, ios, android]
+    needs: [windows, macos, app, ios, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +73,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: windows
+          path: bin
+      - name: macOS agent
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-agent
           path: bin
       - name: Desktop application
         uses: actions/download-artifact@v4
@@ -68,7 +99,7 @@ jobs:
       - name: Every file of the release is there
         run: |
           missing=""
-          for f in linager_linux_amd64 linager_linux_arm64 linager-agent_windows_amd64.exe linager-agent_windows_amd64.msi linager-quicksupport_windows_amd64.exe linager-desktop_macos_arm64.zip linager-desktop-autoupdate_windows_x64.zip linager-desktop_windows_x64.msi linager-desktop_linux_x64.tar.gz linager-ios_arm64.ipa linager-android.apk; do
+          for f in linager_linux_amd64 linager_linux_arm64 linager-agent_windows_amd64.exe linager-agent_windows_amd64.msi linager-quicksupport_windows_amd64.exe linager-agent_macos_arm64 linager-desktop_macos_arm64.zip linager-desktop-autoupdate_windows_x64.zip linager-desktop_windows_x64.msi linager-desktop_linux_x64.tar.gz linager-ios_arm64.ipa linager-android.apk; do
             [ -f "bin/$f" ] || missing="$missing $f"
           done
           [ -z "$missing" ] || { echo "no release, not built:$missing" >&2; exit 1; }
@@ -76,7 +107,7 @@ jobs:
         run: |
           git fetch --tags --force
           sh packaging/make-manifest.sh "${GITHUB_REF_NAME}"
-          cd bin && sha256sum linager_linux_amd64 linager_linux_arm64 $(ls linager-agent_windows_amd64.exe linager-agent_windows_amd64.msi linager-quicksupport_windows_amd64.exe linager-desktop_macos_arm64.zip linager-desktop-autoupdate_windows_x64.zip linager-desktop_windows_x64.msi linager-desktop_linux_x64.tar.gz linager-ios_arm64.ipa linager-android.apk 2>/dev/null) > SHA256SUMS
+          cd bin && sha256sum linager_linux_amd64 linager_linux_arm64 $(ls linager-agent_windows_amd64.exe linager-agent_windows_amd64.msi linager-quicksupport_windows_amd64.exe linager-agent_macos_arm64 linager-desktop_macos_arm64.zip linager-desktop-autoupdate_windows_x64.zip linager-desktop_windows_x64.msi linager-desktop_linux_x64.tar.gz linager-ios_arm64.ipa linager-android.apk 2>/dev/null) > SHA256SUMS
       - name: Sign (minisign)
         env:
           MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
@@ -96,7 +127,7 @@ jobs:
           flags=""
           case "$GITHUB_REF_NAME" in *-*) flags="--prerelease";; esac
           files="bin/linager_linux_amd64 bin/linager_linux_arm64 bin/SHA256SUMS bin/manifest.json"
-          for w in bin/linager-agent_windows_amd64.exe bin/linager-agent_windows_amd64.msi bin/linager-quicksupport_windows_amd64.exe bin/linager-desktop_macos_arm64.zip bin/linager-desktop-autoupdate_windows_x64.zip bin/linager-desktop_windows_x64.msi bin/linager-desktop_linux_x64.tar.gz bin/linager-ios_arm64.ipa bin/linager-android.apk; do [ -f "$w" ] && files="$files $w"; done
+          for w in bin/linager-agent_windows_amd64.exe bin/linager-agent_windows_amd64.msi bin/linager-quicksupport_windows_amd64.exe bin/linager-agent_macos_arm64 bin/linager-desktop_macos_arm64.zip bin/linager-desktop-autoupdate_windows_x64.zip bin/linager-desktop_windows_x64.msi bin/linager-desktop_linux_x64.tar.gz bin/linager-ios_arm64.ipa bin/linager-android.apk; do [ -f "$w" ] && files="$files $w"; done
           if [ -n "${UNSIGNED:-}" ]; then flags="--prerelease"; else files="$files bin/SHA256SUMS.minisig bin/manifest.json.minisig"; fi
           # Release notes: this version's section of CHANGELOG.md (the server shows them on the updates page).
           ver="${GITHUB_REF_NAME#v}"

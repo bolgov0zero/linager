@@ -13,6 +13,7 @@ import (
 // of the modules, built from the real types, so that the tabs of the panel have data to show.
 
 func init() {
+	DevLinuxHost() // the canned answers are those of a Linux host, also on a Mac
 	ok := func(v any) CmdFunc {
 		return func(context.Context, json.RawMessage, bool) (any, error) { return v, nil }
 	}

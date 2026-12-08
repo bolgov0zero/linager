@@ -32,8 +32,11 @@ test('the badge of the system is one letter, with the full name in its title, ev
   for (const f of ['./Mini.svelte', './Rows.svelte', './server/ServerPage.svelte', './console/Console.svelte', './settings/FoldersSection.svelte']) {
     const s = read(f);
     assert.doesNotMatch(s, /'WIN'|'LIN'/, f);
-    assert.match(s, /'W' : 'L'|'W'\s*:\s*'L'/, f);
+    assert.match(s, /osMark\([a-zA-Z.]+\)\.letter/, f);
+    assert.match(s, /title=\{osMark\([a-zA-Z.]+\)\.name\}/, f);
   }
+  const status = read('./status.ts');
+  for (const mark of [/letter: 'W', name: 'Windows'/, /letter: 'M', name: 'macOS'/, /letter: 'L', name: 'Linux'/]) assert.match(status, mark);
 });
 
 test('a web resource in the sidebar of the Console does not name its server (it is in the tooltip)', () => {

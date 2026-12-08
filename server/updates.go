@@ -415,9 +415,11 @@ func (u *Updates) agentRows(ctx context.Context) ([]AgentRow, int) {
 	rows, _ := u.DB.AgentUpdates(ctx)
 	minAgent := ""
 	winBuild := false // the cached release has the Windows agent
+	macBuild := false // and the macOS one
 	if c, err := update.LoadCached(u.Key, u.Cache, version.Version); err == nil {
 		minAgent = c.Manifest.MinAgent
 		_, winBuild = c.Manifest.WindowsAsset()
+		_, macBuild = c.Manifest.DarwinAsset()
 	}
 	out := make([]AgentRow, 0, len(servers))
 	count := 0
@@ -434,6 +436,9 @@ func (u *Updates) agentRows(ctx context.Context) ([]AgentRow, int) {
 			r.Status, r.Target, r.Message, r.Steps = "rollback", au.Version, au.Message, au.Steps
 		case has && au.Status == "failed":
 			r.Status, r.Target, r.Message, r.Steps = "failed", au.Version, au.Message, au.Steps
+		case isMacOS(s.OS) && !macBuild:
+			// the release of this server has no macOS file: there is nothing to offer, and no MSI to speak of
+			r.Status, r.Target = "current", version.Version
 		case windowsByHand(s.OS, s.AgentVersion, winBuild):
 			// An agent older than the first one that updates itself, or a release without the Windows file: a new MSI
 			// is installed by hand, the panel only shows that one is out and never queues the agent.
@@ -967,3 +972,6 @@ func windowsByHand(osName, agentVersion string, releaseHasWindows bool) bool {
 
 // isWindowsOS reports whether the OS name an agent sent is a Windows one (Linux names never start so).
 func isWindowsOS(name string) bool { return strings.HasPrefix(name, "Windows") }
+
+// isMacOS reports whether the agent runs on a Mac.
+func isMacOS(name string) bool { return strings.HasPrefix(name, "macOS") }

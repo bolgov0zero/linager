@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { filesStart } from '../status';
   import { onMount } from 'svelte';
   import { api } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
@@ -54,7 +55,6 @@
     { v: 'local', t: t('files.peer.local'), i: 'monitor' },
     ...servers.filter((s) => s.online).map((s) => ({ v: `s:${s.id}`, t: s.name, i: 'server' })),
   ]);
-  const isWin = (os: string): boolean => os.startsWith('Windows');
   const serverName = $derived(servers.find((s) => s.id === serverId)?.name ?? '');
   const same = $derived(thisServer === serverId ? t('files.peer.same') : '');
 
@@ -92,7 +92,7 @@
     serverId = v.slice(2);
     onstate({ kind: 'server', id: serverId, path: '' });
     const s = servers.find((x) => x.id === serverId);
-    first = s && isWin(s.os) ? '/C:/' : '/root';
+    first = s ? filesStart(s.os) : '/root';
   }
 
   onMount(async () => {

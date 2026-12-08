@@ -79,15 +79,15 @@ struct LevelDot: View {
     }
 }
 
-/// "L" or "W": the system of a server, green for Linux and blue for Windows.
+/// "L", "W" or "M": the system of a server, green for Linux, blue for Windows and neutral for a Mac.
 struct OSMark: View {
     let card: ServerCard
 
     var body: some View {
-        let win = isWindows(card.os)
-        let c = win ? Theme.accentT : Theme.okT
-        let base = win ? Theme.accent : Theme.ok
-        Text(win ? "W" : "L")
+        let win = isWindows(card.os), mac = isMac(card.os)
+        let c = win ? Theme.accentT : mac ? Theme.fg : Theme.okT
+        let base = win ? Theme.accent : mac ? Theme.fg : Theme.ok
+        Text(win ? "W" : mac ? "M" : "L")
             .font(.ubMono(11, .bold, relativeTo: .caption2))
             .tracking(0.4)
             .foregroundStyle(c)
@@ -97,7 +97,7 @@ struct OSMark: View {
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(base.opacity(win ? 0.45 : 0.40), lineWidth: 1))
             .fixedSize()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(win ? "Windows" : "Linux")
+            .accessibilityLabel(win ? "Windows" : mac ? "macOS" : "Linux")
     }
 }
 

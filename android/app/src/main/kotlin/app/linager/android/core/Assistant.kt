@@ -36,8 +36,9 @@ object AssistFrame {
 @Serializable data class AssistMonitor(val x: Int = 0, val y: Int = 0, val w: Int = 0, val h: Int = 0, val primary: Boolean = false)
 
 @Serializable
-data class AssistHello(val w: Int = 0, val h: Int = 0, val user: String = "", val monitors: List<AssistMonitor> = emptyList(), val monitor: Int = -1, val platform: String = "") {
+data class AssistHello(val w: Int = 0, val h: Int = 0, val user: String = "", val monitors: List<AssistMonitor> = emptyList(), val monitor: Int = -1, val platform: String = "", @SerialName("no_input") val noInput: Boolean = false) {
     val isLinux get() = platform == "linux"
+    val isMac get() = platform == "mac"
 }
 
 @Serializable

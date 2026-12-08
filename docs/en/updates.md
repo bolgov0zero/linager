@@ -1,7 +1,7 @@
 # Updates, backups, and rollback
 
 ## How releases are built
-Each GitHub release contains the binaries `linager_linux_amd64` and `linager_linux_arm64`, the files of the Windows agent (`linager-agent_windows_amd64.exe` and `.msi`), the application (`linager-desktop_…`), `SHA256SUMS`, and a signed `manifest.json` (version, channel, per-architecture binary checksums, number of DB migrations, minimum agent version, changelog). The minisign signature (Ed25519) is verified with the public key **embedded in the binary**. A binary that does not match the signed manifest is not installed, neither on the server nor on an agent.
+Each GitHub release contains the binaries `linager_linux_amd64` and `linager_linux_arm64`, the files of the Windows agent (`linager-agent_windows_amd64.exe` and `.msi`), the macOS agent (`linager-agent_macos_arm64`), the application (`linager-desktop_…`), `SHA256SUMS`, and a signed `manifest.json` (version, channel, per-architecture binary checksums, number of DB migrations, minimum agent version, changelog). The minisign signature (Ed25519) is verified with the public key **embedded in the binary**. A binary that does not match the signed manifest is not installed, neither on the server nor on an agent.
 
 ![Linager updates](../screenshots/en/settings-updates.png)
 

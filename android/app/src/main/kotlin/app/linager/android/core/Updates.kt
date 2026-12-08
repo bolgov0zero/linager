@@ -47,6 +47,7 @@ data class UpdateAgent(
     @SerialName("rollback_at") val rollbackAt: Long = 0,
 ) {
     val isWindows get() = os.lowercase().contains("windows")
+    val isMac get() = os.lowercase().startsWith("macos")
     val canUpdate get() = (status == "available" || status == "failed") && online && !manual
     val isBusy get() = status == "updating" || status == "queued" || status == "rollback"
     val isProblem get() = status == "failed" || !online

@@ -57,19 +57,25 @@ public struct AssistHello: Decodable, Hashable, Sendable {
     public let monitors: [AssistMonitor]
     /// The index of the monitor shown, -1 for all of them as one picture.
     public let monitor: Int
-    /// "linux" for a Linux computer, empty for Windows.
+    /// "linux" or "mac", empty for Windows.
     public let platform: String
+    /// The screen can only be watched: a Mac without the Accessibility permission.
+    public let noInput: Bool
 
-    public init(w: Int, h: Int, user: String = "", monitors: [AssistMonitor] = [], monitor: Int = -1, platform: String = "") {
+    public init(w: Int, h: Int, user: String = "", monitors: [AssistMonitor] = [], monitor: Int = -1, platform: String = "", noInput: Bool = false) {
         self.w = w
         self.h = h
         self.user = user
         self.monitors = monitors
         self.monitor = monitor
         self.platform = platform
+        self.noInput = noInput
     }
 
-    enum CodingKeys: String, CodingKey { case w, h, user, monitors, monitor, platform }
+    enum CodingKeys: String, CodingKey {
+        case w, h, user, monitors, monitor, platform
+        case noInput = "no_input"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -80,9 +86,11 @@ public struct AssistHello: Decodable, Hashable, Sendable {
         monitors = ((try? c.decodeIfPresent([AssistMonitor].self, forKey: .monitors)) ?? nil)?.filter { $0.w > 0 && $0.h > 0 } ?? []
         monitor = try c.decodeIfPresent(Int.self, forKey: .monitor) ?? -1
         platform = try c.decodeIfPresent(String.self, forKey: .platform) ?? ""
+        noInput = try c.decodeIfPresent(Bool.self, forKey: .noInput) ?? false
     }
 
     public var isLinux: Bool { platform == "linux" }
+    public var isMac: Bool { platform == "mac" }
 }
 
 public struct AssistStats: Decodable, Hashable, Sendable {

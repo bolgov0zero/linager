@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { serverApi } from '../api';
   import { t } from '../i18n.svelte';
-  import { isWindows } from '../status';
+  import { filesStart } from '../status';
   import FilesDual from '../server/FilesDual.svelte';
 
   let { id, title, nativeWindows, start = '' }: { id: string; title: string; nativeWindows: boolean; start?: string } = $props();
@@ -14,7 +14,7 @@
       first = start;
       return;
     }
-    first = await serverApi.detail(id).then((s) => (isWindows(s.os) ? '/C:/' : '/root')).catch(() => '/root');
+    first = await serverApi.detail(id).then((s) => filesStart(s.os)).catch(() => '/root');
   });
 </script>
 

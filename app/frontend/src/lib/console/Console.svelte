@@ -16,7 +16,7 @@
   import TagBadges from '../TagBadges.svelte';
   import AssistantPane from '../assistant/AssistantPane.svelte';
   import DesktopPane from '../desktop/DesktopPane.svelte';
-  import { assistantOffered, isWindows, levelOf } from '../status';
+  import { assistantOffered, isMacOs, isWindows, levelOf, osMark } from '../status';
   import Terminal from '../Terminal.svelte';
   import { MAX_SHELLS, type Shell } from '../terminal-layout';
   import { activate, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
@@ -67,7 +67,7 @@
     if (mode === 'asst') return canAssistant() && assistantOffered(c.os, c.sample);
     return hasModule('desktop') && isWindows(c.os) && c.sample?.desktop_off !== true;
   }
-  const shownCards = $derived(cards.filter((c) => passes(con.filter, isWindows(c.os), c.online) && (!q.trim() || `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase()))));
+  const shownCards = $derived(cards.filter((c) => passes(con.filter, isWindows(c.os), c.online, isMacOs(c.os)) && (!q.trim() || `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase()))));
   /** The records of a rail mode: the servers that have the mode; in the favourites, the marked ones of every mode. */
   type Rec = { card: ServerCard; mode: ConMode };
   function recsOf(rail: RailMode): Rec[] {
@@ -82,7 +82,7 @@
   const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
   // the computers of Quick Support stand on top of the mode "Assistant" and of the favourites (all that are connected, nothing to
   // mark: a program started again is another computer); they are Windows, and connected as long as they are listed
-  const qsShown = $derived(con.filter.os === 'linux' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q)));
+  const qsShown = $derived(con.filter.os === 'linux' || con.filter.os === 'macos' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q)));
   const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' || m.id === 'fav' ? qsShown.length : 0)])) as Record<RailMode, number>);
   const qsOnTop = $derived(con.mode === 'asst' || con.mode === 'fav' ? qsShown : []);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds
@@ -343,7 +343,7 @@
           {#if e.k === 's'}
             {@const c = e.card}
             <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.id === con.active && holds(x, c.id, e.mode))} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
-                  <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><span class="os" class:os-windows={isWindows(c.os)} title={isWindows(c.os) ? 'Windows' : 'Linux'}>{isWindows(c.os) ? 'W' : 'L'}</span><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
+                  <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><span class="os {osMark(c.os).cls}" title={osMark(c.os).name}>{osMark(c.os).letter}</span><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
                 </button>
           {:else if e.k === 'w'}
             {@const r = e.res}
@@ -361,7 +361,7 @@
       {#if filtersOpen}
         <div class="con-filters">
           <span class="lbl">{t('pult.filter.os')}</span>
-          <div class="seg sm">{#each ['all', 'linux', 'windows'] as v (v)}<button type="button" aria-pressed={con.filter.os === v} onclick={() => setFilter({ os: v as 'all' | 'linux' | 'windows' })}>{t(`pult.filter.os.${v}`)}</button>{/each}</div>
+          <div class="seg sm">{#each ['all', 'linux', 'windows', ...(cards.some((c) => isMacOs(c.os)) || con.filter.os === 'macos' ? ['macos'] : [])] as v (v)}<button type="button" aria-pressed={con.filter.os === v} onclick={() => setFilter({ os: v as 'all' | 'linux' | 'windows' | 'macos' })}>{t(`pult.filter.os.${v}`)}</button>{/each}</div>
           <span class="lbl">{t('pult.filter.status')}</span>
           <div class="seg sm">{#each ['all', 'online', 'offline'] as v (v)}<button type="button" aria-pressed={con.filter.status === v} onclick={() => setFilter({ status: v as 'all' | 'online' | 'offline' })}>{t(`pult.filter.status.${v}`)}</button>{/each}</div>
         </div>

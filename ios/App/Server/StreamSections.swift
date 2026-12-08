@@ -234,7 +234,7 @@ func stateText(_ s: PackageState) -> String {
 
 /// A small button of the head of an updates page.
 /// A button of the head of a page of updates: small, three in a row that share the width (no scroll).
-private struct HeadButton: View {
+struct HeadButton: View {
     let icon: String
     let title: LocalizedStringKey
     var enabled = true

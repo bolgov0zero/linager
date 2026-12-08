@@ -454,6 +454,7 @@ input{cursor:text}
 /* ---- the system badge: Linux and Windows have their own colour ---- */
 .os{color:var(--ok-t);border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .os-windows{color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.os-mac{color:var(--text);border-color:var(--border-h);background:color-mix(in srgb,var(--text) 8%,transparent)}
 
 /* ---- charts: the hover marker and its tooltip ---- */
 .ch-wrap{position:relative}
@@ -876,6 +877,7 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .asv-group .asv-txt b.mono{font-weight:400;font-size:11.5px}
 .asv-os{flex:none;width:20px;height:18px;border:1px solid var(--border-h);border-radius:4px;color:var(--text2);font:600 10px/16px var(--mono);text-align:center}
 .asv-os.win{color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.asv-os.mac{color:var(--text)}
 .asv-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:26px}
 .asv-title>b{flex:1 1 auto;min-width:0;max-width:calc(100% - 28px);font-size:15px;overflow-wrap:anywhere}
 .asv-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}

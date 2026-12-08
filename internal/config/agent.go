@@ -12,16 +12,20 @@ import (
 // AgentModules lists the agent modules of this platform in display order.
 var AgentModules = ModulesFor(runtime.GOOS)
 
-// ModulesFor lists the agent modules of a platform ("windows" or anything else for Linux). The Windows agent
-// has the modules that map onto Windows directly; the others (apt, firewall, docker, security) are Linux-only.
+// ModulesFor lists the agent modules of a platform ("windows", "darwin" or anything else for Linux). The Windows
+// and macOS agents have the modules that map onto those systems directly; the others (apt, firewall, docker,
+// security) are Linux-only.
 func ModulesFor(goos string) []string {
 	if goos == "windows" {
 		return []string{"metrics", "terminal", "desktop", "assistant", "services", "processes", "logs", "files", "disk", "users", "programs", "winupdate", "network", "proxy", "virt"}
 	}
+	if goos == "darwin" {
+		return []string{"metrics", "terminal", "assistant", "services", "processes", "logs", "files", "disk", "macupdate", "proxy"}
+	}
 	return []string{"metrics", "terminal", "assistant", "services", "apt", "processes", "logs", "files", "disk", "network", "firewall", "security", "users", "docker", "proxy", "virt"}
 }
 
-// Agent is /etc/linager/agent.yaml. Every module can be switched off.
+// Agent is agent.yaml (/etc/linager on Linux). Every module can be switched off.
 type Agent struct {
 	Modules map[string]bool `yaml:"modules"`
 }

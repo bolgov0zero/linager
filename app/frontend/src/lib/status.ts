@@ -125,6 +125,17 @@ export function shortOs(os: string): string {
 }
 
 export const isWindows = (os: string): boolean => os.startsWith('Windows');
+export const isMacOs = (os: string): boolean => os.startsWith('macOS');
+
+/** The letter beside the name of a device and the system it stands for. */
+export function osMark(os: string): { letter: 'W' | 'M' | 'L'; name: 'Windows' | 'macOS' | 'Linux'; cls: string } {
+  if (isWindows(os)) return { letter: 'W', name: 'Windows', cls: 'os-windows' };
+  if (isMacOs(os)) return { letter: 'M', name: 'macOS', cls: 'os-mac' };
+  return { letter: 'L', name: 'Linux', cls: '' };
+}
+
+/** Where the file manager starts: the drive C: on Windows, the accounts of people on a Mac, root's folder on Linux. */
+export const filesStart = (os: string): string => (isWindows(os) ? '/C:/' : isMacOs(os) ? '/Users' : '/root');
 
 const MB = 1024 * 1024;
 export function fmtRate(bps: number | undefined): string {

@@ -136,7 +136,10 @@ type Hello struct {
 	User     string    `json:"user,omitempty"`
 	Monitors []Monitor `json:"monitors,omitempty"` // the primary one first
 	Monitor  int       `json:"monitor"`            // the index shown, -1 for all of them as one picture
-	Platform string    `json:"platform,omitempty"` // "linux" for a Linux computer (the buttons that are Windows keys are not offered), empty for Windows
+	Platform string    `json:"platform,omitempty"` // "linux" or "mac" (the buttons that are Windows keys are not offered), empty for Windows
+	// NoInput: the picture can be watched, but the computer does not let the mouse and the keys be pressed (a Mac whose
+	// Accessibility permission is not given).
+	NoInput bool `json:"no_input,omitempty"`
 }
 
 // Stats is what the helper measured in the last second.

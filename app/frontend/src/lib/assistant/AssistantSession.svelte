@@ -16,7 +16,7 @@
     /** The monitors of the computer (primary first; empty when it did not say) and the picked one, -1 for all as one picture. */
     monitors: Monitor[];
     monitor: number;
-    /** "linux" for a Linux computer: the keys of Windows (Ctrl+Alt+Del, the task manager, Win+R) are not offered. */
+    /** "linux" or "mac": the keys of Windows (Ctrl+Alt+Del, the task manager, Win+R) are not offered there. */
     platform: string;
   }
 </script>
@@ -303,6 +303,10 @@
           monitor: Number.isInteger(hello.monitor) ? (hello.monitor as number) : -1,
           platform: hello.platform ?? '',
         };
+        if (hello.no_input && !toldNoInput) {
+          toldNoInput = true;
+          showToast(t('assist.noInput'));
+        }
         phase = 'open';
         quiet = false;
         waking = false;
@@ -465,17 +469,21 @@
   // ---- keyboard: the keys go to the computer as scan codes; the clipboard shortcuts also carry the text ----
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  /** The computer on the other side is a Mac: Command is Command there (the Windows key of this keyboard, or Cmd). */
+  const toMac = (): boolean => info?.platform === 'mac';
   /** On a Mac Cmd works as Ctrl on the computer (Cmd+C, Cmd+V, Cmd+A...); a Cmd tapped alone is the Windows key. */
   let metaUsed = false;
   let ctrlFromMeta = false;
   let pasteTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The warning that the screen cannot be controlled is shown once for a window. */
+  let toldNoInput = false;
   let pasteMeta = false;
   /** Key-ups of keys the browser event of which was taken over (the V of a paste is typed by the code below). */
   const swallowUp = new Set<string>();
 
   const isMeta = (code: string): boolean => code === 'MetaLeft' || code === 'MetaRight';
   const isClipKey = (e: KeyboardEvent): boolean =>
-    (e.code === 'KeyC' || e.code === 'KeyV' || e.code === 'KeyX') && !e.altKey && !e.shiftKey && (e.ctrlKey || (isMac && e.metaKey));
+    (e.code === 'KeyC' || e.code === 'KeyV' || e.code === 'KeyX') && !e.altKey && !e.shiftKey && (toMac() ? e.metaKey && !e.ctrlKey : e.ctrlKey || (isMac && e.metaKey));
 
   function sendKey(code: string, down: boolean): void {
     const k = scanKey(code);
@@ -506,13 +514,13 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
-    if (isMac && isMeta(e.code)) {
+    if (isMac && !toMac() && isMeta(e.code)) {
       e.preventDefault();
       e.stopPropagation();
       metaUsed = false;
       return;
     }
-    const viaMeta = isMac && e.metaKey && !isModifier(e.code);
+    const viaMeta = isMac && !toMac() && e.metaKey && !isModifier(e.code);
     if (e.code === 'KeyV' && isClipKey(e)) {
       // Not prevented: the browser then gives the paste event with the text of the local clipboard (no permission asked).
       // The text goes to the computer first, then the V; if the event does not come, the V goes alone.
@@ -557,7 +565,7 @@
   function onkeyup(e: KeyboardEvent): void {
     e.preventDefault();
     e.stopPropagation();
-    if (isMac && isMeta(e.code)) {
+    if (isMac && !toMac() && isMeta(e.code)) {
       // a Mac browser sends no key-up for the keys pressed together with Cmd: let go of them with it
       for (const [code, key] of [...pressedKeys]) {
         if (isModifier(code)) continue;

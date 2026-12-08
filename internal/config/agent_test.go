@@ -28,6 +28,9 @@ func TestCompleteAgent(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the test uses the module list of Linux and unix file modes")
 	}
+	was := AgentModules
+	AgentModules = ModulesFor("linux")
+	defer func() { AgentModules = was }()
 	dir := t.TempDir()
 	if added, err := CompleteAgent(filepath.Join(dir, "none.yaml")); err != nil || added != nil {
 		t.Fatalf("a missing file stays missing: %v %v", added, err)

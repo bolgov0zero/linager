@@ -65,6 +65,7 @@ public protocol LinagerAPI: Sendable {
     func deleteServer(serverID: String, name: String, uninstall: Bool) async throws
     /// The updates Windows Update has for a Windows computer. The search can take minutes.
     func winUpdates(serverID: String) async throws -> WinUpdateList
+    func macUpdates(serverID: String, force: Bool) async throws -> MacUpdateList
     /// Opens a stream of text of a server: the journal, or the output of a job of the updates.
     func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection
     /// The picture settings of the computer, kept on the server (one set per computer).
@@ -521,6 +522,12 @@ public actor LinagerClient: LinagerAPI {
         struct Empty: Encodable {}
         // Windows Update searches for a long time (the server waits up to six minutes), so the phone waits as long
         return try await send("POST", "api/servers/\(try Self.escaped(serverID))/win/winupdate/list", body: Empty(), timeout: 400)
+    }
+
+    public func macUpdates(serverID: String, force: Bool) async throws -> MacUpdateList {
+        struct Body: Encodable { let force: Bool }
+        // the Mac asks the servers of Apple (the server waits up to three minutes)
+        return try await send("POST", "api/servers/\(try Self.escaped(serverID))/win/macupdate/list", body: Body(force: force), timeout: 200)
     }
 
     public func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection {

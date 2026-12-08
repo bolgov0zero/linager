@@ -354,7 +354,7 @@ struct UpdateAgentRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(agent.name).font(.ub(15, .medium)).foregroundStyle(agent.online ? Theme.fg : Theme.mute).lineLimit(1)
-                        UpdateOSMark(windows: agent.isWindows)
+                        UpdateOSMark(windows: agent.isWindows, mac: agent.isMac)
                     }
                     Text(subtitle).font(.ub(12.5)).foregroundStyle(agent.status == "failed" ? Theme.critT : Theme.mute).lineLimit(1)
                 }
@@ -418,11 +418,12 @@ struct UpdateAgentRow: View {
 /// "L" or "W" as on the other lists.
 struct UpdateOSMark: View {
     let windows: Bool
+    var mac = false
 
     var body: some View {
-        let c = windows ? Theme.accentT : Theme.okT
-        let base = windows ? Theme.accent : Theme.ok
-        Text(windows ? "W" : "L")
+        let c = windows ? Theme.accentT : mac ? Theme.fg : Theme.okT
+        let base = windows ? Theme.accent : mac ? Theme.fg : Theme.ok
+        Text(windows ? "W" : mac ? "M" : "L")
             .font(.ubMono(11, .bold, relativeTo: .caption2))
             .foregroundStyle(c)
             .frame(minWidth: 18, minHeight: 18)

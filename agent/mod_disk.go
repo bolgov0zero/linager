@@ -96,6 +96,10 @@ type diskModule struct {
 	scanMu  sync.Mutex
 	scans   map[string]*diskScan
 	started bool
+
+	// a Mac cleans nothing, and scans the volume where the files are rather than the mount it shows
+	noClean  bool
+	scanRoot func(mount string) string
 }
 
 func newDiskModule(dir string) *diskModule {
@@ -106,23 +110,6 @@ func newDiskModule(dir string) *diskModule {
 	}
 	m.load()
 	return m
-}
-
-// listFilesystems reads the mounted real filesystems and their usage (the numbers are the same as df shows).
-func listFilesystems() []fsInfo {
-	b, _ := os.ReadFile("/proc/mounts")
-	var out []fsInfo
-	for _, mt := range parseMounts(string(b)) {
-		st, ok := statfs.stat(mt.point)
-		if !ok || st.Blocks == 0 {
-			continue
-		}
-		bs := uint64(st.Bsize) //nolint:gosec // block size is positive
-		out = append(out, fsInfo{mount: mt.point, device: mt.device, fs: mt.fs, total: st.Blocks * bs, used: (st.Blocks - st.Bfree) * bs,
-			avail: st.Bavail * bs, files: st.Files, free: st.Ffree})
-	}
-	sort.Slice(out, func(i, j int) bool { return len(out[i].mount) < len(out[j].mount) })
-	return out
 }
 
 // ---- history ----
@@ -281,7 +268,7 @@ func (m *diskModule) stateCmd(ctx context.Context, _ json.RawMessage, _ bool) (a
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	st := diskState{Filesystems: []DiskFS{}, Cleanup: []cleanItem{}, Docker: dockerAvailable()}
+	st := diskState{Filesystems: []DiskFS{}, Cleanup: []cleanItem{}, Docker: !m.noClean && dockerAvailable()}
 	now := m.now().Unix()
 	m.record() // make sure the numbers on the screen are in the history
 	m.mu.Lock()
@@ -296,7 +283,9 @@ func (m *diskModule) stateCmd(ctx context.Context, _ json.RawMessage, _ bool) (a
 		st.Filesystems = append(st.Filesystems, d)
 	}
 	m.mu.Unlock()
-	st.Cleanup = m.cleanCandidates(ctx)
+	if !m.noClean {
+		st.Cleanup = m.cleanCandidates(ctx)
+	}
 	b, err := json.Marshal(st)
 	if err != nil {
 		return nil, err
@@ -315,17 +304,18 @@ func (m *diskModule) forget() {
 
 // ---- scan ----
 
-// Paths of the categories of the pie, relative to the root of the filesystem tree.
+// Paths of the categories of the pie, relative to the root of the filesystem tree. Those of a Mac (relative to its
+// data volume) stand beside those of Linux: neither system has the folders of the other.
 var diskCategories = []struct {
 	id    string
 	paths []string
 }{
-	{"sys", []string{"/usr", "/opt", "/boot", "/etc", "/snap", "/bin", "/sbin", "/lib", "/lib64", "/var/lib/apt", "/var/lib/dpkg"}},
+	{"sys", []string{"/usr", "/opt", "/boot", "/etc", "/snap", "/bin", "/sbin", "/lib", "/lib64", "/var/lib/apt", "/var/lib/dpkg", "/Applications", "/Library", "/System"}},
 	{"docker", []string{"/var/lib/docker", "/var/lib/containerd"}},
-	{"logs", []string{"/var/log"}},
+	{"logs", []string{"/var/log", "/private/var/log"}},
 	{"db", []string{"/var/lib/postgresql", "/var/lib/mysql", "/var/lib/mongodb", "/var/lib/redis", "/var/lib/clickhouse", "/var/lib/elasticsearch"}},
-	{"tmp", []string{"/var/cache", "/tmp", "/var/tmp"}},
-	{"home", []string{"/home", "/root"}},
+	{"tmp", []string{"/var/cache", "/tmp", "/var/tmp", "/private/tmp", "/private/var/tmp", "/private/var/folders"}},
+	{"home", []string{"/home", "/root", "/Users", "/private/var/root"}},
 }
 
 func isKnownDiskPath(p string) bool {
@@ -487,14 +477,18 @@ func (m *diskModule) scanCmd(ctx context.Context, raw json.RawMessage, _ bool) (
 		return nil, errors.New("another scan is running, try again in a minute")
 	}
 	defer m.scanMu.Unlock()
+	top := p.Mount
+	if m.scanRoot != nil {
+		top = m.scanRoot(p.Mount)
+	}
 	var st unix.Stat_t
-	if err := unix.Stat(p.Mount, &st); err != nil {
+	if err := unix.Stat(top, &st); err != nil {
 		return nil, err
 	}
 	sctx, cancel := context.WithTimeout(ctx, diskScanLimit)
 	defer cancel()
-	sc := &scanner{ctx: sctx, dev: uint64(st.Dev), root: strings.TrimSuffix(p.Mount, "/"), seen: map[uint64]struct{}{}} //nolint:gosec,unconvert // device ids are not negative
-	tree := sc.walk(p.Mount, 0)
+	sc := &scanner{ctx: sctx, dev: uint64(st.Dev), root: strings.TrimSuffix(top, "/"), seen: map[uint64]struct{}{}} //nolint:gosec,unconvert // device ids are not negative
+	tree := sc.walk(top, 0)
 	tree.Name = p.Mount
 	res := &diskScan{At: m.now().Unix(), Mount: p.Mount, Partial: sc.partial, Tree: tree, Categories: categorize(tree, *fs)}
 	m.mu.Lock()

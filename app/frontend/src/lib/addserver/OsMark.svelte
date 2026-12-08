@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { isWindows } from '../status';
+  import { osMark } from '../status';
 
-  // "L" or "W", as beside the name of a server everywhere.
+  // "L", "W" or "M", as beside the name of a server everywhere.
   let { os }: { os: string } = $props();
 
-  const win = $derived(isWindows(os));
+  const mark = $derived(osMark(os));
 </script>
 
-<span class="asv-os" class:win title={win ? 'Windows' : 'Linux'}>{win ? 'W' : 'L'}</span>
+<span class="asv-os" class:win={mark.letter === 'W'} class:mac={mark.letter === 'M'} title={mark.name}>{mark.letter}</span>

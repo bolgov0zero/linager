@@ -143,10 +143,10 @@ After either install the Linager menu opens on the new host. Details and the sec
 |---|---|---|---|
 | Debian 12, 13 · Ubuntu 22.04, 24.04, 26.04 | amd64 | amd64, arm64 | |
 | Windows 10 / 11, Server 2016+ | — | amd64 (MSI), see [docs/en/windows.md](docs/en/windows.md); no firewall, security or Docker | x64 |
-| macOS | — | — | Apple Silicon |
+| macOS | — | arm64 (macOS 14+), see [docs/en/macos.md](docs/en/macos.md); no firewall, network, users or Docker | Apple Silicon |
 | Linux desktop | — | — | x64 (WebKitGTK 6.0) |
 | iOS 26 | — | — | iPhone, see [docs/en/ios.md](docs/en/ios.md) |
-| Init system | systemd | systemd (Windows: service) | |
+| Init system | systemd | systemd (Windows: service, macOS: launchd) | |
 
 The Assistant for Linux needs GNOME on Wayland (the Ubuntu Desktop default) and somebody signed in at the screen or the sign-in screen showing; the Assistant for Windows works on Windows 10/11 and Server, Home included; RDP needs Pro, Enterprise or Server.
 
@@ -203,6 +203,7 @@ Details and known limits: [docs/en/security.md](docs/en/security.md). To report 
 | Web resources | [web](docs/en/web.md) | [веб-ресурсы](docs/ru/web.md) |
 | Keys (a personal encrypted file of logins and passwords) | [keys](docs/en/keys.md) | [ключи](docs/ru/keys.md) |
 | Windows agent | [windows](docs/en/windows.md) | [windows](docs/ru/windows.md) |
+| macOS agent | [macos](docs/en/macos.md) | [macos](docs/ru/macos.md) |
 | Security | [security](docs/en/security.md) | [безопасность](docs/ru/security.md) |
 | Architecture | [architecture](docs/en/architecture.md) | [архитектура](docs/architecture.md) |
 

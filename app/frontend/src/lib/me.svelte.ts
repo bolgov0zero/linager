@@ -32,8 +32,8 @@ const TAB_MODULE: Record<string, string> = {
 export function tabVisible(key: string, agentModules: readonly string[]): boolean {
   const module = TAB_MODULE[key];
   if (!module) return true;
-  // Windows Update has its own agent module behind the same tab
-  if (key === 'updates' && agentModules.includes('winupdate') && hasModule('apt')) return true;
+  // Windows Update and the updates of macOS have agent modules of their own behind the same tab
+  if (key === 'updates' && (agentModules.includes('winupdate') || agentModules.includes('macupdate')) && hasModule('apt')) return true;
   // the Assistant is offered to the one who controls and to the one who only watches; the tab "Management" is for the first
   if (key === 'assistant' ? !canAssistant() : !hasModule(module)) return false;
   if (agentModules.length === 0) return !['virt', 'docker', 'security', 'disk', 'users', 'assistant', 'programs', 'manage'].includes(key);

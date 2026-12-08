@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -232,13 +233,18 @@ func newAgentUpdateCmds(dataDir *string) []*cobra.Command {
 	}
 
 	var exe string
+	var after time.Duration
 	rollback := &cobra.Command{
 		Use:    "rollback-update",
 		Short:  "Restore the previous binary of an unconfirmed update (run by the systemd timer)",
 		Hidden: true,
-		RunE:   func(*cobra.Command, []string) error { return agent.RollbackUpdate(*dataDir, exe) },
+		RunE: func(*cobra.Command, []string) error {
+			time.Sleep(after) // launchd has no timers of its own for this: the job waits itself
+			return agent.RollbackUpdate(*dataDir, exe)
+		},
 	}
 	rollback.Flags().StringVar(&exe, "binary", "/usr/local/bin/linager", "path of the installed binary")
+	rollback.Flags().DurationVar(&after, "after", 0, "wait this long before looking")
 	rollbackChange := &cobra.Command{
 		Use:    "rollback-change",
 		Short:  "Roll back an unconfirmed network or firewall change (run by the systemd timer)",

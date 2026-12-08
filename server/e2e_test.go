@@ -14,6 +14,7 @@ import (
 	"net/http/cookiejar"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -647,7 +648,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	// a Linux agent lists the graphical sessions of its computer (none on a server), another host has no Assistant
 	wantSessions := http.StatusNotImplemented
-	if runtime.GOOS == "linux" {
+	if runtime.GOOS == "linux" || (runtime.GOOS == "darwin" && slices.Contains(detail.Modules, "assistant")) {
 		wantSessions = http.StatusOK
 	}
 	if code := api.do("GET", "/api/servers/"+id+"/assistant/sessions", nil, nil); code != wantSessions {

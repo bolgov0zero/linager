@@ -45,6 +45,7 @@ struct FilesSection: View {
 
     /// Places that are worth a jump.
     private static let places: [(String, String)] = [("/", "home"), ("/home", "user"), ("/etc", "gears"), ("/var/log", "lines"), ("/var/www", "globe"), ("/opt", "box"), ("/tmp", "clock")]
+    private static let macPlaces: [(String, String)] = [("/", "home"), ("/Users", "user"), ("/Applications", "box"), ("/Library", "gears"), ("/var/log", "lines"), ("/tmp", "clock")]
 
     init(card: ServerCard) {
         self.card = card
@@ -225,7 +226,7 @@ struct FilesSection: View {
 
     private func placesMenu() {
         pop.show(.topTrailing, width: 280) {
-            ForEach(Self.places, id: \.0) { p in PopRow(icon: p.1, title: p.0) { go(p.0) } }
+            ForEach(isMac(card.os) ? Self.macPlaces : Self.places, id: \.0) { p in PopRow(icon: p.1, title: p.0) { go(p.0) } }
         }
     }
 

@@ -74,7 +74,7 @@ func (a *Admin) joinList(w http.ResponseWriter, r *http.Request, _ *store.User) 
 
 type joinCommand struct {
 	Kind     string `json:"kind"`     // external or local
-	Platform string `json:"platform"` // linux or windows
+	Platform string `json:"platform"` // linux, windows or macos
 	Host     string `json:"host"`
 	Command  string `json:"command"`
 }
@@ -143,14 +143,21 @@ func (a *Admin) joinCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		return
 	}
 	out := joinCreated{joinView: a.joinViewOf(r.Context(), t), Token: secret}
-	fp := pki.Fingerprint(a.Keys.TLSAltDER) // the pin of the Windows command: the certificate a Windows client is given
+	fp := pki.Fingerprint(a.Keys.TLSAltDER)  // the pin of the Windows command: the certificate a Windows client is given
+	macPin, err := spkiPin(a.Keys.TLSAltDER) // the same certificate for the curl of macOS, which has no Ed25519 either
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
 	if ext != "" {
 		out.Commands = append(out.Commands, joinCommand{Kind: "external", Platform: "linux", Host: ext, Command: installCommand(ext, port, pin, secret)},
-			joinCommand{Kind: "external", Platform: "windows", Host: ext, Command: winjoin.InstallCommand(ext, port, fp, secret)})
+			joinCommand{Kind: "external", Platform: "windows", Host: ext, Command: winjoin.InstallCommand(ext, port, fp, secret)},
+			joinCommand{Kind: "external", Platform: "macos", Host: ext, Command: macInstallCommand(ext, port, macPin, secret)})
 	}
 	if loc != "" {
 		out.Commands = append(out.Commands, joinCommand{Kind: "local", Platform: "linux", Host: loc, Command: installCommand(loc, port, pin, secret)},
-			joinCommand{Kind: "local", Platform: "windows", Host: loc, Command: winjoin.InstallCommand(loc, port, fp, secret)})
+			joinCommand{Kind: "local", Platform: "windows", Host: loc, Command: winjoin.InstallCommand(loc, port, fp, secret)},
+			joinCommand{Kind: "local", Platform: "macos", Host: loc, Command: macInstallCommand(loc, port, macPin, secret)})
 	}
 	// the first host that uses the link should not wait for the release to be downloaded
 	if a.Updates != nil {

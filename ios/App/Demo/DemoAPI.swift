@@ -184,6 +184,7 @@ actor DemoAPI: LinagerAPI {
     func reboot(serverID: String) async throws {}
     func deleteServer(serverID: String, name: String, uninstall: Bool) async throws {}
     func winUpdates(serverID: String) async throws -> WinUpdateList { WinUpdateList() }
+    func macUpdates(serverID: String, force: Bool) async throws -> MacUpdateList { MacUpdateList() }
     func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection { throw LinagerError.agentOffline }
 
     // MARK: the management of a server (the data of docs/design/ios/manage.html)

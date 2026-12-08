@@ -109,6 +109,7 @@ actor FakeAPI: LinagerAPI {
     func reboot(serverID: String) async throws { throw LinagerError.agentOffline }
     func deleteServer(serverID: String, name: String, uninstall: Bool) async throws { deleted.append(name) }
     func winUpdates(serverID: String) async throws -> WinUpdateList { throw LinagerError.agentOffline }
+    func macUpdates(serverID: String, force: Bool) async throws -> MacUpdateList { MacUpdateList() }
     func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection { throw LinagerError.agentOffline }
     func assistantSettings(serverID: String) async throws -> AssistSettings { AssistSettings() }
     func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws {}

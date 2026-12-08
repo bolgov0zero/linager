@@ -291,7 +291,7 @@ export interface JoinLink {
   used: { host: string; at: number }[];
 }
 export interface JoinLinkInput { ttl_seconds: number; max_uses: number; auto_approve: boolean; networks: string[]; group_id: number | null }
-export interface JoinCommand { kind: 'external' | 'local'; platform?: 'linux' | 'windows'; host: string; command: string }
+export interface JoinCommand { kind: 'external' | 'local'; platform?: 'linux' | 'windows' | 'macos'; host: string; command: string }
 /** The answer of the creation: the token and the commands exist only in this answer. */
 export interface JoinLinkCreated extends JoinLink { token: string; commands: JoinCommand[] }
 
@@ -939,6 +939,8 @@ export interface WinUser {
 export interface WinSession { id: number; user: string; state: string; type: 'console' | 'rdp' | 'other' }
 export interface WinUsersState { users: WinUser[]; groups: string[]; sessions: WinSession[] }
 export interface WinApp { name: string; version: string; publisher: string; installed: string; size: number; scope: 'machine' | 'user'; arch: string }
+/** An update that Software Update of a Mac offers. */
+export interface MacUpdate { label: string; title: string; version: string; size: number; recommended: boolean; restart: boolean }
 export interface WinUpdate { id: string; title: string; kb: string; size: number; severity: string; security: boolean; downloaded: boolean; need_reboot: boolean }
 export interface WinAdapter {
   index: number; name: string; description: string; mac: string; up: boolean; virtual: boolean; mtu: number; speed_mbps: number;

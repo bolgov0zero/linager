@@ -37,7 +37,7 @@ struct ServerPageView: View {
                 case .logs: LogsSection(card: live)
                 case .disk: DiskSection(card: live)
                 case .updates:
-                    if windows { WinUpdatesSection(card: live) } else { UpdatesSection(card: live) }
+                    if windows { WinUpdatesSection(card: live) } else if isMac(live.os) { MacUpdatesSection(card: live) } else { UpdatesSection(card: live) }
                 case .network:
                     if windows { WinNetworkSection(card: live) } else { NetworkSection(card: live) }
                 case .manage: WinManageSection(card: live)

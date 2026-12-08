@@ -143,10 +143,10 @@ curl -fsSL https://raw.githubusercontent.com/bolgov0zero/linager/main/install.sh
 |---|---|---|---|
 | Debian 12, 13 · Ubuntu 22.04, 24.04, 26.04 | amd64 | amd64, arm64 | |
 | Windows 10 / 11, Server 2016+ | — | amd64 (MSI), см. [docs/ru/windows.md](docs/ru/windows.md); без файрвола, безопасности и Docker | x64 |
-| macOS | — | — | Apple Silicon |
+| macOS | — | arm64 (macOS 14+), см. [docs/ru/macos.md](docs/ru/macos.md); без файрвола, сети, пользователей и Docker | Apple Silicon |
 | Рабочий стол Linux | — | — | x64 (WebKitGTK 6.0) |
 | iOS 26 | — | — | iPhone, см. [docs/ru/ios.md](docs/ru/ios.md) |
-| Система инициализации | systemd | systemd (Windows: служба) | |
+| Система инициализации | systemd | systemd (Windows: служба, macOS: launchd) | |
 
 Помощнику для Linux нужен GNOME на Wayland (так по умолчанию в Ubuntu Desktop) и человек, вошедший за экраном, либо показанный экран входа; Помощник для Windows работает на Windows 10/11 и Server, включая Home; RDP нужны Pro, Enterprise или Server.
 
@@ -203,6 +203,7 @@ flowchart LR
 | Веб-ресурсы | [веб-ресурсы](docs/ru/web.md) | [web](docs/en/web.md) |
 | Ключи (личный зашифрованный файл с логинами и паролями) | [ключи](docs/ru/keys.md) | [keys](docs/en/keys.md) |
 | Агент для Windows | [windows](docs/ru/windows.md) | [windows](docs/en/windows.md) |
+| Агент для macOS | [macos](docs/ru/macos.md) | [macos](docs/en/macos.md) |
 | Безопасность | [безопасность](docs/ru/security.md) | [security](docs/en/security.md) |
 | Архитектура | [архитектура](docs/architecture.md) | [architecture](docs/en/architecture.md) |
 

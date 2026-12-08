@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -110,7 +111,11 @@ func fillStat(info fs.FileInfo, st *FileStat, fallbackMode string) {
 func birthTime(ctx context.Context, path string) int64 {
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, "stat", "-c", "%W", "--", path).Output() //nolint:gosec // fixed command, the path follows "--"
+	format := []string{"-c", "%W"} // GNU stat
+	if runtime.GOOS == "darwin" {
+		format = []string{"-f", "%B"}
+	}
+	out, err := exec.CommandContext(cctx, "stat", append(format, "--", path)...).Output() //nolint:gosec // fixed command, the path follows "--"
 	if err != nil {
 		return 0
 	}

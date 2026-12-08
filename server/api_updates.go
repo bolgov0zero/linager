@@ -239,6 +239,10 @@ func releaseBinary(m release.Manifest, arch string) (string, bool) {
 		a, ok := m.WindowsAsset()
 		return a.Name, ok
 	}
+	if arch == release.DarwinKey {
+		a, ok := m.DarwinAsset()
+		return a.Name, ok && a.Name == release.DarwinBinaryAsset
+	}
 	a, ok := m.AssetList()[arch]
 	return a.Name, ok
 }

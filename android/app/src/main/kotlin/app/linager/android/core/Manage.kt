@@ -114,6 +114,13 @@ data class WinUpdateList(val updates: List<WinUpdate> = emptyList(), val rebootP
     val securityCount get() = updates.count { it.security }
 }
 
+/** An update that Software Update of a Mac offers. */
+@Serializable
+data class MacUpdate(val label: String, val title: String = "", val version: String = "", val size: Long = 0, val restart: Boolean = false)
+
+@Serializable
+data class MacUpdateList(val updates: List<MacUpdate> = emptyList())
+
 // Docker
 
 @Serializable

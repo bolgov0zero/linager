@@ -513,6 +513,17 @@ var unitNameRe = regexp.MustCompile(`^[a-zA-Z0-9:_.@-]{1,120}\.service$`)
 // winServiceNameRe is the name of a Windows service: it has no ".service" suffix.
 var winServiceNameRe = regexp.MustCompile(`^[a-zA-Z0-9:_.@$()-]{1,256}$`)
 
+// macServiceNameRe is the label of a launchd job.
+var macServiceNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_.@-]{0,199}$`)
+
+// validServiceName tells whether a name from the address is a service of the system the agent reports.
+func validServiceName(unit, osName string) bool {
+	if isMacOS(osName) {
+		return macServiceNameRe.MatchString(unit)
+	}
+	return validUnit(unit, isWindowsOS(osName))
+}
+
 // validUnit tells whether a name from the address is a service of that system.
 func validUnit(unit string, win bool) bool {
 	if win {
@@ -528,7 +539,7 @@ func (a *Admin) serviceInfo(w http.ResponseWriter, r *http.Request, _ *store.Use
 		return
 	}
 	unit := r.PathValue("unit")
-	if !validUnit(unit, isWindowsOS(s.OS)) {
+	if !validServiceName(unit, s.OS) {
 		jsonErr(w, http.StatusBadRequest, "invalid unit")
 		return
 	}
@@ -542,7 +553,7 @@ func (a *Admin) serviceAction(w http.ResponseWriter, r *http.Request, u *store.U
 	}
 	unit, action := r.PathValue("unit"), r.PathValue("action")
 	win := isWindowsOS(s.OS)
-	if !validUnit(unit, win) {
+	if !validServiceName(unit, s.OS) {
 		jsonErr(w, http.StatusBadRequest, "invalid unit")
 		return
 	}
@@ -557,8 +568,11 @@ func (a *Admin) serviceAction(w http.ResponseWriter, r *http.Request, u *store.U
 		return
 	}
 	danger := agent.IsDangerousService(unit, action)
-	if win {
+	switch {
+	case win:
 		danger = agent.IsDangerousWinService(unit, action)
+	case isMacOS(s.OS):
+		danger = agent.IsDangerousMacService(unit, action)
 	}
 	if danger && !req.Confirm {
 		needConfirm(w)

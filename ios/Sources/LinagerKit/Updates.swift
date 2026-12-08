@@ -280,6 +280,7 @@ public struct UpdateAgent: Decodable, Hashable, Sendable, Identifiable {
     }
 
     public var isWindows: Bool { os.lowercased().contains("windows") }
+    public var isMac: Bool { os.lowercased().hasPrefix("macos") }
     /// An update can be started now: it is offered (or the last one failed and can be tried again), the agent is on the line and the panel may
     /// install it (not a Windows agent that needs its MSI).
     public var canUpdate: Bool { (status == "available" || status == "failed") && online && !manual }

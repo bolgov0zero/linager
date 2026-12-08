@@ -33,7 +33,7 @@ export interface ConTab {
 }
 
 export interface ConFilter {
-  os: 'all' | 'linux' | 'windows';
+  os: 'all' | 'linux' | 'windows' | 'macos';
   status: 'all' | 'online' | 'offline';
 }
 
@@ -80,7 +80,7 @@ function read(): Saved {
       tabs,
       active: tabs.some((x) => x.id === v.active) ? (v.active as number) : (tabs[0]?.id ?? 0),
       collapsed: v.collapsed && typeof v.collapsed === 'object' ? v.collapsed : {},
-      filter: { os: f.os === 'linux' || f.os === 'windows' ? f.os : 'all', status: f.status === 'online' || f.status === 'offline' ? f.status : 'all' },
+      filter: { os: f.os === 'linux' || f.os === 'windows' || f.os === 'macos' ? f.os : 'all', status: f.status === 'online' || f.status === 'offline' ? f.status : 'all' },
     };
   } catch {
     return empty;
@@ -302,9 +302,10 @@ export function setFilter(f: Partial<ConFilter>): void {
 }
 
 /** A server passes the filter: the system and the state match. */
-export function passes(f: ConFilter, windows: boolean, online: boolean): boolean {
+export function passes(f: ConFilter, windows: boolean, online: boolean, mac = false): boolean {
   if (f.os === 'windows' && !windows) return false;
-  if (f.os === 'linux' && windows) return false;
+  if (f.os === 'macos' && !mac) return false;
+  if (f.os === 'linux' && (windows || mac)) return false;
   if (f.status === 'online' && !online) return false;
   if (f.status === 'offline' && online) return false;
   return true;

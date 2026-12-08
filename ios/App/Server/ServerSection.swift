@@ -46,9 +46,9 @@ enum ServerSection: String, CaseIterable, Hashable {
     var isManage: Bool { self != .overview && self != .metrics && self != .files }
 
     /// The module of the agent behind the page (the settings of Windows are the matter of the module of the Assistant).
-    func module(windows: Bool) -> String {
+    func module(windows: Bool, mac: Bool = false) -> String {
         switch self {
-        case .updates: windows ? "winupdate" : "apt"
+        case .updates: windows ? "winupdate" : mac ? "macupdate" : "apt"
         case .manage: "assistant"
         default: rawValue
         }

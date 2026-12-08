@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 // The files of a server (ios/App/Server/FilesSection.swift).
 
 private val PLACES = listOf("/" to "home", "/home" to "user", "/etc" to "gears", "/var/log" to "lines", "/var/www" to "globe", "/opt" to "box", "/tmp" to "clock")
+private val MAC_PLACES = listOf("/" to "home", "/Users" to "user", "/Applications" to "box", "/Library" to "gears", "/var/log" to "lines", "/tmp" to "clock")
 
 private sealed interface FileSheet {
     data object NewFile : FileSheet
@@ -243,7 +244,7 @@ fun FilesPage(ui: ServerUi) {
             listOf(
                 order("lines", "srv.files.sort.name", FileSort.NAME), order("clock", "srv.files.sort.date", FileSort.DATE), order("disk", "srv.files.sort.size", FileSort.SIZE),
                 MenuItem("eye", L("srv.files.hidden"), checked = hidden, gap = true) { hidden = !hidden; ui.state.keep("srv.files.hidden", if (hidden) "1" else "0") },
-                MenuItem("star", L("srv.files.places")) { ui.popups.menu(PLACES.map { (path, icon) -> MenuItem(icon, path) { go(path) } }) },
+                MenuItem("star", L("srv.files.places")) { ui.popups.menu((if (isMac(ui.card.os)) MAC_PLACES else PLACES).map { (path, icon) -> MenuItem(icon, path) { go(path) } }) },
                 MenuItem("copy", L("srv.files.copyPath")) { copyText(context, folder); ui.say(L("srv.files.copied")) },
                 MenuItem("rotate", L("dash.menu.refresh")) { reload() },
             ),

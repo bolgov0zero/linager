@@ -351,7 +351,16 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                 item(icon, key, gap = gap) { session.shortcut(stroke, with, label) }
             val ctrl = setOf(PcModifier.CTRL)
             val items: List<MenuItem> = when (open) {
-                PanelMenu.KEYS -> buildList {
+                PanelMenu.KEYS -> if (hello?.isMac == true) buildList {
+                    // a Mac: Command is the key the others call Windows
+                    val cmd = setOf(PcModifier.WIN)
+                    add(shortcut("grid", "remote.keys.cmd", ScanCodes.WIN, emptySet(), "⌘"))
+                    add(shortcut("search", "remote.keys.spotlight", ScanCodes.of(' ')!!, cmd, "⌘ Space"))
+                    add(shortcut("copy", "remote.keys.alttab", ScanCodes.TAB, cmd, "⌘ Tab"))
+                    add(shortcut("x", "remote.keys.esc", ScanCodes.ESC, emptySet(), "Esc"))
+                    add(shortcut("copy", "remote.keys.copy", ScanCodes.of('c')!!, cmd, "⌘ C", gap = true))
+                    add(shortcut("clipboard", "remote.keys.paste", ScanCodes.of('v')!!, cmd, "⌘ V"))
+                } else buildList {
                     if (!linux && !quick) add(item("lock", if (session.isRdp) "remote.keys.cadrdp" else "remote.keys.cad") { session.ctrlAltDel() })
                     add(shortcut("grid", "remote.keys.win", ScanCodes.WIN, emptySet(), "Win"))
                     add(shortcut("copy", "remote.keys.alttab", ScanCodes.TAB, setOf(PcModifier.ALT), "Alt+Tab"))

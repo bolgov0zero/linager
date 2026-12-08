@@ -31,7 +31,7 @@ final class ServerPageModel {
             case .overview, .metrics: true
             case .files: canFiles
             default:
-                s.offered(onWindows: windows) && (session?.can(s.right) ?? false) && (modules.isEmpty ? s.knownByOldAgents : modules.contains(s.module(windows: windows)))
+                s.offered(onWindows: windows) && (session?.can(s.right) ?? false) && (modules.isEmpty ? s.knownByOldAgents : modules.contains(s.module(windows: windows, mac: isMac(card.os))))
             }
         }
     }

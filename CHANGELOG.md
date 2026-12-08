@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0-beta.1
+
+- New: **agent for macOS** (Apple silicon, macOS 14 or newer), installed by one command from a link: metrics, a terminal, the services of launchd, processes, the unified log, files, disks, the list of software updates (read only), web proxy, reboot, update with rollback. The Mac has the badge "M" in the computer, iPhone and Android applications.
+- New: **the Assistant for a Mac**: the screen and the control of the session of the person at the Mac, after "Screen & System Audio Recording" and "Accessibility" are switched on there. Update the server and the applications together with it.
+- The release gets one more file, `linager-agent_macos_arm64`, signed with the project's own certificate so that the permissions given on a Mac survive the updates of the agent.
+
 ## 1.16.1
 
 - Fix (Windows agent): **the free Hyper-V Server was shown as Linux** (the badge "L", and the server treated it so): its name does not say "Windows", which is now put in front. Update the agent of such a host.

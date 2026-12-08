@@ -37,8 +37,8 @@ enum class ServerSection(val icon: String, val key: String) {
 
     /** A Windows computer has no firewall, security, Docker and journal pages; the settings of Windows are its own page. */
     /** The module of the agent behind the page (the settings of Windows are the matter of the module of the Assistant). */
-    fun module(windows: Boolean) = when (this) {
-        UPDATES -> if (windows) "winupdate" else "apt"
+    fun module(windows: Boolean, mac: Boolean = false) = when (this) {
+        UPDATES -> if (windows) "winupdate" else if (mac) "macupdate" else "apt"
         MANAGE -> "assistant"
         else -> name.lowercase()
     }
@@ -197,7 +197,7 @@ class ShellState(
             when (s) {
                 ServerSection.OVERVIEW, ServerSection.METRICS -> true
                 ServerSection.FILES -> isAdmin || modules.isEmpty() || "files" in modules
-                else -> s.offered(windows) && (session?.can(s.right) ?: false) && if (modules.isEmpty()) s.oldAgents else s.module(windows) in modules
+                else -> s.offered(windows) && (session?.can(s.right) ?: false) && if (modules.isEmpty()) s.oldAgents else s.module(windows, isMac(card.os)) in modules
             }
         }
     }

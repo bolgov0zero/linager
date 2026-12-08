@@ -78,6 +78,7 @@ func newAgentCmd() *cobra.Command {
 	uninstall.Flags().BoolVar(&purge, "purge", false, "also delete keys and configuration")
 	run.Flags().StringVar(&cfgPath, "config", agent.DefaultConfigPath, "agent configuration (enabled modules)")
 	cmd.AddCommand(enroll, run, uninstall)
+	cmd.AddCommand(platformAgentCmds(&dataDir)...)
 	cmd.AddCommand(newAgentUpdateCmds(&dataDir)...)
 	return cmd
 }

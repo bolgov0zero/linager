@@ -228,15 +228,6 @@ type linuxCollector struct {
 	}
 }
 
-// NewCollector returns the /proc-based collector and starts background refreshers
-// for the slow-changing values (failed services, apt updates).
-func NewCollector(ctx context.Context) Collector {
-	c := &linuxCollector{lxc: inLXC()}
-	c.slow.updates = -1
-	go c.refreshSlow(ctx)
-	return c
-}
-
 func read(path string) string {
 	b, err := os.ReadFile(path) //nolint:gosec // fixed /proc and /sys paths
 	if err != nil {

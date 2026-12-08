@@ -452,6 +452,18 @@ private struct RemoteScreenBody: View {
         let linux = remote.hello?.isLinux == true
         switch menu {
         case .keys:
+            // a Mac: Command is the key the others call Windows
+            if remote.hello?.isMac == true {
+                return [[
+                    PanelItem("command", "remote.keys.cmd") { remote.shortcut(ScanCodes.win, with: [], label: "⌘") },
+                    PanelItem("magnifyingglass", "remote.keys.spotlight") { remote.shortcut(ScanCodes.space, with: [.win], label: "⌘ Space") },
+                    PanelItem("rectangle.on.rectangle", "remote.keys.alttab") { remote.shortcut(ScanCodes.tab, with: [.win], label: "⌘ Tab") },
+                    PanelItem("escape", "remote.keys.esc") { remote.shortcut(ScanCodes.esc, with: [], label: "Esc") },
+                ], [
+                    PanelItem("doc.on.doc", "remote.keys.copy") { remote.shortcut(KeyStroke(sc: 0x2e), with: [.win], label: "⌘ C") },
+                    PanelItem("doc.on.clipboard", "remote.keys.paste") { remote.shortcut(KeyStroke(sc: 0x2f), with: [.win], label: "⌘ V") },
+                ]]
+            }
             var first: [PanelItem] = []
             // Quick Support runs with the rights of the person: Windows takes no Ctrl+Alt+Del from it
             if !linux, !model.quickSupport.contains(where: { $0.id == card.id }) { first.append(PanelItem("lock.open", remote.isRdp ? "remote.keys.cadrdp" : "remote.keys.cad") { remote.ctrlAltDel() }) }

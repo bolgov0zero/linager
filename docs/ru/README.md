@@ -14,6 +14,7 @@
 - [Веб-ресурсы (посредник)](web.md)
 - [Ключи](keys.md)
 - [Агент для Windows](windows.md)
+- [Агент для macOS](macos.md)
 - [Quick Support](quicksupport.md)
 - [Меню в терминале](menu.md)
 - [Безопасность](security.md)

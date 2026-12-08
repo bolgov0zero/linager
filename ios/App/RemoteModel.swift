@@ -243,6 +243,7 @@ final class RemoteModel {
     private func handle(_ e: AssistantEvent) {
         switch e {
         case .hello(let h):
+            if h.noInput, hello?.noInput != true { show(L("remote.noInput")) }
             hello = h
             pictureSize = CGSize(width: h.w, height: h.h)
             screen.resize(width: h.w, height: h.h)

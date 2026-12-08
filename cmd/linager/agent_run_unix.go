@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -16,7 +17,7 @@ import (
 	"github.com/bolgov0zero/linager/internal/version"
 )
 
-// runAgent is `linager agent run` on Linux: the systemd service.
+// runAgent is `linager agent run` on Linux and macOS: the systemd service or the launchd job.
 func runAgent(c *cobra.Command, dataDir, cfgPath string) error {
 	ctx, stop := signal.NotifyContext(c.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -34,6 +35,11 @@ func runAgent(c *cobra.Command, dataDir, cfgPath string) error {
 	err = agent.Run(ctx, agent.RunOptions{DataDir: dataDir, AgentVersion: version.Version, Config: cfg, Log: log})
 	switch {
 	case errors.Is(err, agent.ErrRevoked), errors.Is(err, agent.ErrUninstalled), errors.Is(err, agent.ErrNotEnrolled):
+		if runtime.GOOS == "darwin" {
+			// launchd has no list of statuses that are not started again: only a clean exit stays stopped
+			log.Error("the agent stops", "err", err)
+			return nil
+		}
 		return &exitError{code: exitCodeConfig, err: err}
 	case ctx.Err() != nil:
 		return nil

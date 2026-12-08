@@ -111,8 +111,17 @@ func TestInstallLinks(t *testing.T) {
 		t.Fatalf("create link: %d %+v", code, l1)
 	}
 	kinds := map[string]joinCmd{}
-	winCmds := 0
+	winCmds, macCmds := 0, 0
 	for _, c := range l1.Commands {
+		if c.Platform == "macos" {
+			macCmds++
+			macPin, _ := server.SPKIPin(keys.TLSAltDER) // curl of macOS has no Ed25519, as Windows
+			if !strings.HasPrefix(c.Command, "curl -fsS --insecure --pinnedpubkey '"+macPin+"'") ||
+				!strings.Contains(c.Command, "/v1/join/"+l1.Token+"/macos") || !strings.HasSuffix(c.Command, " | sudo sh") {
+				t.Fatalf("the macOS command: %s", c.Command)
+			}
+			continue
+		}
 		if c.Platform == "windows" {
 			winCmds++
 			if !strings.Contains(c.Command, "/v1/join/"+l1.Token+"/windows") || !strings.Contains(c.Command, "LinagerPin") || strings.Contains(c.Command, "\n") ||
@@ -123,8 +132,8 @@ func TestInstallLinks(t *testing.T) {
 		}
 		kinds[c.Kind] = c
 	}
-	if winCmds != 2 {
-		t.Fatalf("a Windows command for each address: %d", winCmds)
+	if winCmds != 2 || macCmds != 2 {
+		t.Fatalf("a Windows and a macOS command for each address: %d %d", winCmds, macCmds)
 	}
 	pin, _ := server.SPKIPin(keys.TLSDER)
 	if kinds["external"].Host != "203.0.113.5" || kinds["local"].Host != "10.9.9.9" ||

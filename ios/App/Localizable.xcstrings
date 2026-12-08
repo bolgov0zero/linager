@@ -14978,6 +14978,23 @@
         }
       }
     },
+    "remote.keys.cmd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command key"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клавиша Command"
+          }
+        }
+      }
+    },
     "remote.keys.copy": {
       "extractionState": "manual",
       "localizations": {
@@ -15025,6 +15042,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вставить (Ctrl+V)"
+          }
+        }
+      }
+    },
+    "remote.keys.spotlight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotlight"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotlight"
           }
         }
       }
@@ -15229,6 +15263,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выделение: палец ведёт с зажатой левой кнопкой"
+          }
+        }
+      }
+    },
+    "remote.noInput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View only: Accessibility is not on for linager on the Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только просмотр: на Mac не включён «Универсальный доступ» для linager"
           }
         }
       }
@@ -21791,6 +21842,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Служба (nginx.service), пусто: все"
+          }
+        }
+      }
+    },
+    "srv.mac.byHand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list is read-only: updates of macOS are installed at the Mac itself."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список только для просмотра: обновления macOS устанавливаются на самом Mac."
+          }
+        }
+      }
+    },
+    "srv.mac.searching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking the servers of Apple…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идёт поиск на серверах Apple…"
           }
         }
       }

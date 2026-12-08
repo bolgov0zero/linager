@@ -2,7 +2,7 @@
   import type { ServerDetail } from '../api';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
-  import { fmtBytes, fmtRate, fmtUptime, meter, sparkPath, isWindows } from '../status';
+  import { fmtBytes, fmtRate, fmtUptime, meter, sparkPath, isMacOs, isWindows } from '../status';
 
   let { s }: { s: ServerDetail } = $props();
   const sm = $derived(s.sample);
@@ -18,7 +18,7 @@
 {#if !s.online}<p class="warnbox warn" style="margin-bottom:12px">{t('srv.offlineNotice')}</p>{/if}
 <section class="passport" aria-label={t('sp.system')}>
   <div class="pp-head">
-    <span class="pp-os"><Icon name={isWindows(s.os) ? 'monitor' : 'server'} size={20} /></span>
+    <span class="pp-os"><Icon name={isWindows(s.os) || isMacOs(s.os) ? 'monitor' : 'server'} size={20} /></span>
     <span class="two-l"><h3>{s.system?.os ?? s.os}</h3><small class="mono">{[s.hostname, s.system?.kernel, s.system?.arch].filter(Boolean).join(' · ')}</small></span>
     <span class="grow"></span>
     <span class="two-l pp-link">

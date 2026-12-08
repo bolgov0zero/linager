@@ -12,7 +12,7 @@
   import { hasModule, isAdmin, tabVisible } from '../me.svelte';
   import { native } from '../native';
   import { leftServerGone, openDashboard, openServer } from '../route.svelte';
-  import { assistantOffered, isWindows, levelOf } from '../status';
+  import { assistantOffered, isMacOs, isWindows, levelOf, osMark } from '../status';
   import DiskTab from './DiskTab.svelte';
   import DockerTab from './DockerTab.svelte';
   import VirtTab from './VirtTab.svelte';
@@ -23,6 +23,7 @@
   import WinNetworkTab from './win/WinNetworkTab.svelte';
   import WinProgramsTab from './win/WinProgramsTab.svelte';
   import WinUpdatesTab from './win/WinUpdatesTab.svelte';
+  import MacUpdatesTab from './mac/MacUpdatesTab.svelte';
   import WinUsersTab from './win/WinUsersTab.svelte';
   import SecurityTab from './SecurityTab.svelte';
   import FilesTab from './FilesTab.svelte';
@@ -56,6 +57,7 @@
     window?: 'terminal' | 'rdp' | 'asst';
   }
   const win = $derived(s ? isWindows(s.os) : false);
+  const mac = $derived(s ? isMacOs(s.os) : false);
   const allGroups = $derived<{ key: string; items: Item[] }[]>([
     { key: 'general', items: [
       { key: 'overview', icon: 'activity', label: t('sp.overview'), ready: true },
@@ -146,7 +148,7 @@
     <aside class="sp-nav">
       <div class="sp-id">
         <button class="btn ghost sm back" type="button" onclick={openDashboard} title={t('sp.back')}><Icon name="arrow-left" size={14} /><span>{t('sp.back')}</span></button>
-        <div class="sp-name"><span class="dot {level}"></span><b>{s.name}</b><span class="os" class:os-windows={win} title={win ? 'Windows' : 'Linux'}>{win ? 'W' : 'L'}</span></div>
+        <div class="sp-name"><span class="dot {level}"></span><b>{s.name}</b><span class="os {osMark(s.os).cls}" title={osMark(s.os).name}>{osMark(s.os).letter}</span></div>
         <div class="sp-ip mono">{s.address}</div>
       </div>
       <div class="sp-groups">
@@ -199,7 +201,7 @@
           {:else if current.key === 'services'}<ServicesTab {s} />
           {:else if current.key === 'processes'}<ProcessesTab {s} />
           {:else if current.key === 'logs'}<LogsTab {s} />
-          {:else if current.key === 'updates'}{#if win}<WinUpdatesTab {s} />{:else}<UpdatesTab {s} />{/if}
+          {:else if current.key === 'updates'}{#if win}<WinUpdatesTab {s} />{:else if mac}<MacUpdatesTab {s} />{:else}<UpdatesTab {s} />{/if}
           {:else if current.key === 'programs'}<WinProgramsTab {s} />
           {:else if current.key === 'disk'}<DiskTab {s} />
           {:else if current.key === 'files'}<FilesTab {s} {nativeWindows} />

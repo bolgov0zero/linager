@@ -14,6 +14,7 @@
 - [Web resources (the intermediary)](web.md)
 - [Keys](keys.md)
 - [Windows agent](windows.md)
+- [macOS agent](macos.md)
 - [Quick Support](quicksupport.md)
 - [The terminal menu](menu.md)
 - [Security](security.md)

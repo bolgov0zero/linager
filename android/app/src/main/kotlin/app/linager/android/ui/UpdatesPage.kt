@@ -151,7 +151,7 @@ private fun LazyListScope.upToDate() = item {
 
 @Composable
 fun UpdatesPage(ui: ServerUi) {
-    if (ui.windows) WinUpdatesPage(ui) else AptPage(ui)
+    if (ui.windows) WinUpdatesPage(ui) else if (isMac(ui.card.os)) MacUpdatesPage(ui) else AptPage(ui)
 }
 
 @Composable
@@ -255,6 +255,44 @@ private fun AptPage(ui: ServerUi) {
             ),
             lift = dockLift(ui),
         )
+    }
+}
+
+/** The updates of a Mac: a list only. macOS installs an update with the password of the owner, at the Mac itself. */
+@Composable
+private fun MacUpdatesPage(ui: ServerUi) {
+    val scope = rememberCoroutineScope()
+    var searching by remember { mutableStateOf(false) }
+    var force by remember { mutableStateOf(false) }
+    val load = remember { Load<MacUpdateList>() }
+    // the Mac asks the servers of Apple: it is asked when the page opens and when the person asks, not on a timer
+    load.fetch = {
+        searching = true
+        try {
+            ui.send<MacUpdateList>("POST", "win/macupdate/list", """{"force":$force}""", 200)
+        } finally {
+            searching = false
+        }
+    }
+    LaunchedEffect(Unit) { load.reload() }
+    SectionList(load) {
+        val found = load.data ?: return@SectionList
+        item {
+            Txt(L("srv.mac.byHand"), 13f, theme.mute, Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                HeadButton("rotate", L("srv.upd.check.s"), ui.card.online && !searching) {
+                    force = true
+                    scope.launch { load.reload() }
+                }
+            }
+        }
+        if (found.updates.isEmpty()) upToDate()
+        else {
+            item { BlockTitle(L("srv.upd.packages", found.updates.size)) }
+            items(found.updates, key = { it.label }) { u ->
+                ManageRecord(u.title, u.version) { if (u.restart) Icon("power", 16, theme.mute) }
+            }
+        }
     }
 }
 

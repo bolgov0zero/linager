@@ -83,13 +83,14 @@ private fun Letter(text: String, color: Color, fill: Color, edge: Color, mono: B
     ) { Txt(text, 11f, color, weight = FontWeight.Bold, mono = mono, lines = 1) }
 }
 
-/** "L" or "W": the system of a server. */
+/** "L", "W" or "M": the system of a server. */
 @Composable
 fun OsMark(card: ServerCard) {
     val win = isWindows(card.os)
-    val base = if (win) theme.accent else theme.ok
+    val mac = isMac(card.os)
+    val base = if (win) theme.accent else if (mac) theme.fg else theme.ok
     Letter(
-        if (win) "W" else "L", if (win) theme.accentT else theme.okT,
+        if (win) "W" else if (mac) "M" else "L", if (win) theme.accentT else if (mac) theme.fg else theme.okT,
         base.copy(alpha = if (win) 0.12f else 0.10f), base.copy(alpha = if (win) 0.45f else 0.40f), mono = true,
     )
 }

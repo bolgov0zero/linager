@@ -549,6 +549,7 @@ public final class AppModel {
         await refresh()
     }
     public func winUpdates(serverID: String) async throws -> WinUpdateList { try await page { try await $0.winUpdates(serverID: serverID) } }
+    public func macUpdates(serverID: String, force: Bool) async throws -> MacUpdateList { try await page { try await $0.macUpdates(serverID: serverID, force: force) } }
     public func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection { try await page { try await $0.openStream(serverID: serverID, stream: stream) } }
 
     public func assistantSettings(serverID: String) async throws -> AssistSettings {

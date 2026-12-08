@@ -132,6 +132,7 @@ fun shortOs(os: String): String {
 }
 
 fun isWindows(os: String): Boolean = os.startsWith("Windows")
+fun isMac(os: String): Boolean = os.startsWith("macOS")
 
 // folders
 

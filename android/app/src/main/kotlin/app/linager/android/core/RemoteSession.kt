@@ -270,6 +270,7 @@ class RemoteSession(
     private suspend fun handle(event: AssistEvent) {
         when (event) {
             is AssistEvent.Hello -> {
+                if (event.hello.noInput && hello?.noInput != true) show(words("remote.noInput"))
                 hello = event.hello
                 withContext(decode) { picture.resize(event.hello.w, event.hello.h) }
                 lostAt = null

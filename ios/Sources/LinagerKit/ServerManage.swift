@@ -279,6 +279,51 @@ public struct WinUpdateList: Decodable, Hashable, Sendable {
     public var securityCount: Int { updates.filter(\.security).count }
 }
 
+// MARK: updates of macOS
+
+/// An update that Software Update of a Mac offers.
+public struct MacUpdate: Decodable, Hashable, Sendable, Identifiable {
+    public let label: String
+    public let title: String
+    public let version: String
+    public let size: Int64
+    public let restart: Bool
+
+    public var id: String { label }
+
+    enum CodingKeys: String, CodingKey { case label, title, version, size, restart }
+
+    public init(label: String, title: String, version: String = "", size: Int64 = 0, restart: Bool = false) {
+        self.label = label
+        self.title = title
+        self.version = version
+        self.size = size
+        self.restart = restart
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decode(String.self, forKey: .label)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? label
+        version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
+        size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0
+        restart = try c.decodeIfPresent(Bool.self, forKey: .restart) ?? false
+    }
+}
+
+public struct MacUpdateList: Decodable, Hashable, Sendable {
+    public let updates: [MacUpdate]
+
+    public init(updates: [MacUpdate] = []) { self.updates = updates }
+
+    enum CodingKeys: String, CodingKey { case updates }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        updates = try c.decodeIfPresent([MacUpdate].self, forKey: .updates) ?? []
+    }
+}
+
 // MARK: Docker
 
 public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {

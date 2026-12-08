@@ -256,6 +256,19 @@ const WindowsMSIKey = "windows_msi"
 // WindowsMSIAsset is the release asset name of the Windows installer package.
 const WindowsMSIAsset = "linager-agent_windows_amd64.msi"
 
+// DarwinKey is the key of the macOS agent (Apple silicon) in Manifest.Assets and DarwinBinaryAsset its release asset
+// name. Like the Windows key it is not a GOARCH value, so what does not know it ignores the entry.
+const (
+	DarwinKey         = "darwin_arm64"
+	DarwinBinaryAsset = "linager-agent_macos_arm64"
+)
+
+// DarwinAsset returns the macOS binary of the release, when it has one.
+func (m Manifest) DarwinAsset() (Asset, bool) {
+	a, ok := m.Assets[DarwinKey]
+	return a, ok && a.SHA256 != ""
+}
+
 // QuickSupportKey and QuickSupportAsset are the Quick Support program: the agent for Windows built without a console. The server
 // writes the connection of an issued file after its end when an administrator downloads it.
 const (
@@ -281,18 +294,28 @@ func (m Manifest) WindowsAsset() (Asset, bool) {
 	return a, ok && a.SHA256 != ""
 }
 
-// HostKey is the name this process asks the server for: the Windows key on Windows, the architecture elsewhere.
+// hostOS is the system of this process. Tests may override it.
+var hostOS = runtime.GOOS
+
+// HostKey is the name this process asks the server for: the key of the system on Windows and macOS, the architecture
+// on Linux.
 func HostKey() string {
-	if runtime.GOOS == "windows" {
+	switch hostOS {
+	case "windows":
 		return WindowsKey
+	case "darwin":
+		return DarwinKey
 	}
 	return HostArch
 }
 
 // HostAsset returns the binary of the release for this process (see HostKey).
 func (m Manifest) HostAsset() (Asset, bool) {
-	if runtime.GOOS == "windows" {
+	switch hostOS {
+	case "windows":
 		return m.WindowsAsset()
+	case "darwin":
+		return m.DarwinAsset()
 	}
 	return m.Asset(HostArch)
 }

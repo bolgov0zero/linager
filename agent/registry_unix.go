@@ -13,8 +13,9 @@ import (
 	"github.com/bolgov0zero/linager/internal/version"
 )
 
-// registerPlatform registers the modules of a Linux host (apt, systemd, nftables, Docker and so on).
-func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.Logger, dataDir string) {
+// registerLinux registers the modules of a Linux host (apt, systemd, nftables, Docker and so on). It is compiled on a
+// Mac too: the tests of the server and the simulator act as a Linux host there (DevLinuxHost).
+func (r *Registry) registerLinux(cfg *config.Agent, col Collector, log *slog.Logger, dataDir string) {
 	r.cmds["update.apply"] = r.updateApplyCmd(version.Version)
 	loadIgnores(dataDir)
 	if cfg.Enabled("terminal") {
@@ -153,8 +154,8 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 	r.cmds["system.reboot"] = sysReboot // always available: rebooting is not a toggleable module
 }
 
-// startBackground starts the work that runs next to the connection.
-func (r *Registry) startBackground(ctx context.Context) {
+// startLinuxBackground starts the work that runs next to the connection of a Linux host.
+func (r *Registry) startLinuxBackground(ctx context.Context) {
 	if slices.Contains(r.Modules(), "docker") {
 		startImageChecks(ctx) // the dashboard shows the containers with a newer image
 	}

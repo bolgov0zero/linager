@@ -27,6 +27,13 @@ if [ -f "$WIN" ]; then
   ASSETS=$(printf '%s' "$ASSETS" | jq -c --arg n "linager-agent_windows_amd64.exe" --arg sha "$(sha256 "$WIN")" --argjson size "$WSIZE" \
     '. + {windows_amd64: {name: $n, sha256: $sha, size: $size}}')
 fi
+# The macOS agent (Apple silicon): optional too, built by the macOS job of the release workflow.
+MAC=bin/linager-agent_macos_arm64
+if [ -f "$MAC" ]; then
+  DSIZE=$(wc -c < "$MAC" | tr -d ' ')
+  ASSETS=$(printf '%s' "$ASSETS" | jq -c --arg n "linager-agent_macos_arm64" --arg sha "$(sha256 "$MAC")" --argjson size "$DSIZE" \
+    '. + {darwin_arm64: {name: $n, sha256: $sha, size: $size}}')
+fi
 QS=bin/linager-quicksupport_windows_amd64.exe
 if [ -f "$QS" ]; then
   QSIZE=$(wc -c < "$QS" | tr -d ' ')

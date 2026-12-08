@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -29,6 +30,19 @@ func clampSize(v, def int) int {
 		return def
 	}
 	return v
+}
+
+// The shell of a terminal, its language and whether it can be opened as another account: zsh and no accounts on a Mac.
+var (
+	termShell  = "/bin/bash"
+	termLang   = "C.UTF-8"
+	termAsUser = true
+)
+
+func init() {
+	if runtime.GOOS == "darwin" {
+		termShell, termLang, termAsUser = "/bin/zsh", "en_US.UTF-8", false
+	}
 }
 
 // termGrace is how long a shell may take to exit after the hangup before it is killed.
@@ -65,7 +79,7 @@ func termEnv(shell string, base []string) []string {
 		set("PROMPT_COMMAND", "history -a")
 	}
 	set("TERM", "xterm-256color")
-	set("LANG", "C.UTF-8")
+	set("LANG", termLang)
 	return env
 }
 
@@ -115,7 +129,7 @@ func termCommand(command string, args ...string) *exec.Cmd {
 func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 	var p termParams
 	_ = json.Unmarshal(raw, &p)
-	shell := "/bin/bash"
+	shell := termShell
 	if _, err := os.Stat(shell); err != nil {
 		shell = "/bin/sh"
 	}
@@ -123,6 +137,9 @@ func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 	cmd.Env = termEnv(shell, os.Environ())
 	cmd.Dir = homeDir()
 	if p.User != "" {
+		if !termAsUser {
+			return errors.New("a terminal as another user is not available on this system")
+		}
 		name, err := termUser(p.User)
 		if err != nil {
 			return err

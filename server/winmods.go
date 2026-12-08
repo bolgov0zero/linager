@@ -19,14 +19,16 @@ type winAction struct {
 }
 
 var winActions = map[string]winAction{
-	"users.state":      {"users", false, 30 * time.Second},
-	"users.add":        {"users", true, 60 * time.Second},
-	"users.update":     {"users", true, 60 * time.Second},
-	"users.passwd":     {"users", true, 60 * time.Second},
-	"users.delete":     {"users", true, 60 * time.Second},
-	"users.logoff":     {"users", true, 30 * time.Second},
-	"apps.list":        {"programs", false, 60 * time.Second},
-	"winupdate.list":   {"apt", false, 6 * time.Minute},
+	"users.state":    {"users", false, 30 * time.Second},
+	"users.add":      {"users", true, 60 * time.Second},
+	"users.update":   {"users", true, 60 * time.Second},
+	"users.passwd":   {"users", true, 60 * time.Second},
+	"users.delete":   {"users", true, 60 * time.Second},
+	"users.logoff":   {"users", true, 30 * time.Second},
+	"apps.list":      {"programs", false, 60 * time.Second},
+	"winupdate.list": {"apt", false, 6 * time.Minute},
+	// a Mac lists its software updates and does not install them
+	"macupdate.list":   {"apt", false, 3 * time.Minute},
 	"network.state":    {"network", false, 30 * time.Second},
 	"network.apply":    {"network", true, 90 * time.Second},
 	"network.confirm":  {"network", false, 30 * time.Second},

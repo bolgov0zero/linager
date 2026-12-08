@@ -34,7 +34,7 @@
   let links = $state<JoinLink[]>([]);
   let revoking = $state<Record<number, boolean>>({});
   let now = $state(Date.now());
-  let platform = $state<'linux' | 'windows'>('linux');
+  let platform = $state<'linux' | 'windows' | 'macos'>('linux');
 
   const ttlOptions = $derived(TTLS.map((v) => ({ v: String(v), t: t(`asv.link.ttl.${v}`) })));
   const usesOptions = $derived(USES.map((v) => ({ v: String(v), t: v === 0 ? t('asv.link.uses.0') : String(v) })));
@@ -156,6 +156,7 @@
     <div class="seg sm" aria-label={t('asv.link.platform')}>
       <button type="button" aria-pressed={platform === 'linux'} onclick={() => (platform = 'linux')}>Linux</button>
       <button type="button" aria-pressed={platform === 'windows'} onclick={() => (platform = 'windows')}>Windows</button>
+      <button type="button" aria-pressed={platform === 'macos'} onclick={() => (platform = 'macos')}>macOS</button>
     </div>
   </div>
 
@@ -183,7 +184,7 @@
       </div>
     {/each}
   </div>
-  <p class="asv-run dim">{t(platform === 'windows' ? 'asv.link.runWindows' : 'asv.link.runLinux')}{#if platform === 'windows'}<Hint text={t('asv.link.winHint')} side="left" />{/if}</p>
+  <p class="asv-run dim">{t(platform === 'windows' ? 'asv.link.runWindows' : platform === 'macos' ? 'asv.link.runMac' : 'asv.link.runLinux')}{#if platform === 'windows'}<Hint text={t('asv.link.winHint')} side="left" />{:else if platform === 'macos'}<Hint text={t('asv.link.macHint')} side="left" />{/if}</p>
 
   <div class="asv-block">
     <div class="asv-head"><span class="asv-lbl">{t('asv.link.list')}</span></div>

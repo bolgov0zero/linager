@@ -24,7 +24,7 @@ public enum ConnectKind: String, CaseIterable, Sendable {
 }
 
 public enum SystemFilter: String, CaseIterable, Sendable {
-    case all, windows, linux
+    case all, windows, linux, mac
 }
 
 public enum StatusFilter: String, CaseIterable, Sendable {
@@ -56,7 +56,8 @@ public struct ConsoleFilter: Equatable, Sendable {
         switch system {
         case .all: break
         case .windows: if !isWindows(c.os) { return false }
-        case .linux: if isWindows(c.os) { return false }
+        case .linux: if isWindows(c.os) || isMac(c.os) { return false }
+        case .mac: if !isMac(c.os) { return false }
         }
         switch status {
         case .all: break
@@ -145,8 +146,8 @@ public enum Console {
     /// The ids of every folder, to fold them all.
     public static func allFolderIds(_ folders: [Folder]) -> Set<Int64> { Set(folders.map(\.id)) }
 
-    /// "windows" or "linux": what a search by the system finds.
-    static func systemWord(_ c: ServerCard) -> String { isWindows(c.os) ? "windows" : "linux" }
+    /// "windows", "macos" or "linux": what a search by the system finds.
+    static func systemWord(_ c: ServerCard) -> String { isWindows(c.os) ? "windows" : isMac(c.os) ? "macos" : "linux" }
 
     /// Folded folders as a string for the storage of the app: "3,7,12".
     public static func encode(_ ids: Set<Int64>) -> String { ids.sorted().map(String.init).joined(separator: ",") }
