@@ -71,5 +71,7 @@ configurations.matching { it.name.contains("UnitTest") }.configureEach { exclude
 
 // the tests of the client run against the stand-in server of the iOS tests, which lies outside of this build
 tasks.withType<Test>().configureEach {
+    // the message of a failed test in the journal of a build: the report stays on the machine that built
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     inputs.dir(rootProject.file("../ios/Tests/LinagerKitTests/Fixtures")).withPathSensitivity(PathSensitivity.RELATIVE)
 }

@@ -360,9 +360,21 @@ class H(BaseHTTPRequestHandler):
         OPS.append([op, body])
         return self.send(200, json.dumps({'ok': True, 'name': 'copy of ' + path.rsplit('/', 1)[-1]}).encode())
 
+    # the body of a request, sent with its length or in chunks (an upload of a size the phone does not know): what is left
+    # unread would be taken for the next request of the same connection
+    def read_body(self):
+        if 'chunked' not in (self.headers.get('Transfer-Encoding') or '').lower():
+            return self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        data = b''
+        while True:
+            size = int(self.rfile.readline().split(b';')[0], 16)
+            if size == 0:
+                while self.rfile.readline() not in (b'\r\n', b'\n', b''): pass
+                return data
+            data += self.rfile.read(size)
+            self.rfile.read(2)
     def do_POST(self):
-        n = int(self.headers.get('Content-Length') or 0)
-        raw = self.rfile.read(n)
+        raw = self.read_body()
         if self.path.startswith('/api/servers/') and '/files/upload?' in self.path:
             if not self.authed(): return self.err(401, 'unauthorized')
             if self.headers.get('X-CSRF-Token') != CSRF: return self.err(403, 'bad csrf token')

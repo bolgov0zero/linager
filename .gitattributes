@@ -1,2 +1,4 @@
 # the signature fixtures are compared byte for byte: no line-ending conversion on Windows
-internal/release/testdata/* -text
+internal/release/testdata/** -text
+internal/release/releasetest/* -text
+app/internal/update/testdata/** -text
