@@ -83,7 +83,7 @@ If Android later switches the service off, the guide opens again. The names of t
 
 - Until "Start" is tapped the application connects nowhere. After it the phone is in the Console (with its name and a phone icon) and a notification offers "Stop".
 - Without sessions the access closes by itself after **30 minutes**.
-- Every connection is asked about: "<name> wants to connect"; no answer in a minute is a no. Android then asks about sharing the screen itself; that window cannot be removed.
+- Every connection is asked about: the question names the operator who "wants to connect"; no answer in a minute is a no. Android then asks about sharing the screen itself; that window cannot be removed.
 - During a session a panel "Connected to you: …" with "Disconnect" lies over the screen (it can be shrunk to an icon). The operator sees it too.
 - A broken connection: the same operator window may come back within 10 seconds without a question, as on Windows.
 - A phone locked with a PIN cannot be unlocked remotely; when Android stops the sharing, the session ends and the next one is asked about again.
