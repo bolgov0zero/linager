@@ -8,9 +8,9 @@ test('a Mac has a mark of its own, files that start in /Users and its own filter
   const status = read('../status.ts');
   assert.match(status, /isMacOs = \(os: string\): boolean => os\.startsWith\('macOS'\)/);
   assert.match(status, /isMacOs\(os\) \? '\/Users' : '\/root'/);
-  const store = read('./store.svelte.ts');
-  assert.match(store, /f\.os === 'linux' && \(windows \|\| mac\)/);
-  assert.match(store, /f\.os === 'macos' && !mac/);
+  const filter = read('./filter.ts');
+  assert.match(filter, /osOf = \(windows: boolean, mac: boolean\): FilterOs => \(windows \? 'windows' : mac \? 'macos' : 'linux'\)/);
+  assert.match(filter, /type FilterOs = 'linux' \| 'windows' \| 'macos'/);
 });
 
 test('the updates of a Mac are listed only', () => {

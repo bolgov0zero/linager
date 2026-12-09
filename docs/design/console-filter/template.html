@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linager · макет: фильтр в Консоли</title>
+<!-- Mockup (not wired to anything): four ways to filter the side list of the Console by status, system and tags, and the mark of the filter.
+     Build: python3 docs/design/console-filter/build.py -->
+<style>/*CSS*/</style>
+<style>
+html,body{height:auto;overflow:auto}
+body{padding:0 24px 60px}
+.m-ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:12px 0;position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--border);margin-bottom:18px}
+.m-ctl label{display:flex;align-items:center;gap:8px;color:var(--text3);font-size:12px}
+.m-page{max-width:1320px;margin:0 auto}
+.m-h{font-size:16px;font-weight:650;margin:26px 0 4px}
+.m-lead{color:var(--text2);max-width:104ch;margin:0 0 12px;line-height:1.55}
+.m-box{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.m-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:26px 22px}
+.m-var{display:flex;flex-direction:column;gap:10px;min-width:0}
+.m-var h3{font-size:14.5px;font-weight:650;display:flex;gap:8px;align-items:baseline}
+.m-var h3 span{font:500 11.5px var(--mono);color:var(--text3)}
+.m-var p{color:var(--text2);line-height:1.5;margin:0}
+.m-pm{display:grid;gap:4px;margin:0;padding:0;list-style:none;color:var(--text2);font-size:12.5px;line-height:1.5}
+.m-pm li{display:flex;gap:7px}.m-pm .ic{margin-top:3px}
+.m-pm .p .ic{color:var(--ok-t)}.m-pm .c .ic{color:var(--warn-t)}
+.m-con{display:flex;height:640px;position:relative}
+.m-con .con-side{width:var(--sw,236px)}
+.m-rule{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);padding:12px 14px;color:var(--text2);line-height:1.6;max-width:104ch}
+.m-rule b{color:var(--text);font-weight:600}
+.m-icons{display:flex;gap:12px;flex-wrap:wrap}
+.m-ic{display:grid;gap:8px;justify-items:start;width:200px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);text-align:left;color:var(--text2);font-size:12px;line-height:1.45}
+.m-ic[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.m-ic b{display:block;color:var(--text);font-weight:600;font-size:12.5px}
+.m-ic .row{display:flex;gap:8px;align-items:center}
+
+/* ---------- the pieces of the filters ---------- */
+.mf-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid var(--border-h);border-radius:6px;background:transparent;color:var(--text2);font-size:12px;font-weight:500;white-space:nowrap}
+.mf-chip:hover{background:var(--hover);color:var(--text)}
+.mf-chip[aria-pressed=true]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent-t)}
+.mf-chip.ico{width:30px;padding:0;justify-content:center}
+.mf-chip .dot{width:7px;height:7px;box-shadow:none}
+.mf-chip .x{display:inline-grid;margin:0 -3px 0 1px;opacity:.7}
+.mf-t::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--tg);flex:none}
+.mf-t[aria-pressed=true]{background:color-mix(in srgb,var(--tg) 18%,var(--surface));border-color:color-mix(in srgb,var(--tg) 38%,transparent);color:color-mix(in srgb,var(--tg) 55%,var(--text))}
+.mf-more{color:var(--text3);border-style:dashed}
+.mf-l{width:16px;height:16px;flex:none;display:grid;place-items:center;border-radius:4px;font:600 10px var(--mono);border:1px solid color-mix(in srgb,var(--tg) 38%,transparent);background:color-mix(in srgb,var(--tg) 18%,var(--surface));color:color-mix(in srgb,var(--tg) 55%,var(--text))}
+.mf-row{display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 6px;border:0;border-radius:5px;background:none;font-size:12.5px;text-align:left;color:var(--text)}
+.mf-row:hover{background:var(--hover)}
+.mf-row .bx{width:14px;height:14px;flex:none;display:grid;place-items:center;border:1px solid var(--border-hh);border-radius:4px;color:var(--accent-fg)}
+.mf-row .bx .ic{opacity:0}
+.mf-row[aria-pressed=true] .bx{background:var(--accent);border-color:var(--accent)}.mf-row[aria-pressed=true] .bx .ic{opacity:1}
+.mf-row em{margin-left:auto;font:400 11.5px var(--mono);color:var(--text3);font-style:normal}
+.mf-row.z{color:var(--text3)}
+.mf-row .dot{width:7px;height:7px;box-shadow:none}
+.mf-row svg.g,.mf-chip svg.g{flex:none}
+.mf-h{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px}
+.mf-h .seg{text-transform:none;letter-spacing:0}
+.mf-empty{padding:14px 12px;color:var(--text3);font-size:12.5px;line-height:1.5}
+.mf-empty button{border:0;background:none;color:var(--accent-t);padding:0;font-size:12.5px}
+
+/* A: the chips under the search */
+.mf-a{display:grid;gap:5px;padding:0 8px 8px;flex:none;align-content:start}
+.mf-r{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mf-r .grow{flex:1}
+
+/* B: the button beside the search, the popover, the chips of what is on */
+.mf-sb{display:flex;gap:6px;position:relative}
+.mf-fb{width:30px;padding:0;justify-content:center;position:relative;flex:none}
+.mf-fb[aria-expanded=true]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent-t)}
+.mf-bg{position:absolute;top:-6px;right:-6px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--accent);color:var(--accent-fg);font:600 9.5px/15px var(--mono);text-align:center;font-style:normal}
+.mf-pop{position:absolute;z-index:30;left:0;top:36px;width:296px;border:1px solid var(--border-h);border-radius:var(--radius);background:var(--pop-bg);box-shadow:var(--shadow-pop);padding:10px;display:grid;gap:11px}
+.mf-pop .seg{display:flex}.mf-pop .seg button{flex:1;justify-content:center}.mf-pop .mf-h .seg,.mf-fbody .mf-h .seg{display:inline-flex}.mf-pop .mf-h .seg button,.mf-fbody .mf-h .seg button{flex:none}
+.mf-pop .field{height:26px;width:100%;margin-bottom:4px}
+.mf-os{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.mf-os .mf-chip{height:28px;justify-content:center}
+.mf-tl{max-height:164px;overflow:auto;margin:0 -4px;padding:0 4px}
+.mf-pf{display:flex;align-items:center;gap:6px;padding-top:9px;border-top:1px solid var(--border);color:var(--text3);font-size:12px}
+.mf-act{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px;flex:none}
+
+/* C: the panel of the facets at the foot */
+.mf-cf{padding:0!important;gap:0!important}
+.mf-fh{display:flex;align-items:center;gap:7px;width:100%;height:34px;padding:0 8px 0 10px;border:0;background:none;font-size:12.5px;font-weight:500;color:var(--text);text-align:left}
+.mf-fh .sp{flex:1}.mf-fh small{font:400 11.5px var(--mono);color:var(--text3)}
+.mf-fbody{max-height:338px;overflow:auto;padding:2px 6px 8px;display:grid;gap:10px;border-top:1px solid var(--border)}
+.mf-fbody>div:first-child{margin-top:8px}
+
+/* D: the tokens in the search field and the suggestions */
+.mf-d{position:relative}
+.mf-tf{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:30px;padding:3px 8px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text3);cursor:text}
+.mf-tf:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.mf-tf>.ic{margin-right:3px}
+.mf-tf input{flex:1;min-width:64px;height:22px;border:0;outline:0;background:none;color:var(--text);font-size:12.5px}
+.mf-tf input::placeholder{color:var(--text3)}
+.mf-tk{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 2px 0 7px;border-radius:5px;font-size:11.5px;font-weight:500;border:1px solid var(--border-h);background:var(--bg2);color:var(--text)}
+.mf-tk.s,.mf-tk.o{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent-t)}
+.mf-tk.t{background:color-mix(in srgb,var(--tg) 18%,var(--surface));border-color:color-mix(in srgb,var(--tg) 38%,transparent);color:color-mix(in srgb,var(--tg) 55%,var(--text))}
+.mf-tk.t::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--tg)}
+.mf-tk .dot{width:7px;height:7px;box-shadow:none}
+.mf-tk button{display:grid;place-items:center;width:17px;height:17px;border:0;background:none;border-radius:3px;color:inherit;opacity:.65}
+.mf-tk button:hover{opacity:1;background:var(--hover)}
+.mf-mode{height:18px;padding:0 6px;border:1px solid var(--border-h);border-radius:9px;background:none;color:var(--text2);font:500 10.5px var(--mono)}
+.mf-mode:hover{color:var(--text);background:var(--hover)}
+.mf-sug{position:absolute;z-index:30;left:8px;right:8px;top:calc(100% - 6px);max-height:420px;overflow:auto;border:1px solid var(--border-h);border-radius:var(--radius);background:var(--pop-bg);box-shadow:var(--shadow-pop);padding:4px}
+.mf-sug .mf-h{margin:6px 6px 2px}.mf-sug .mf-h:first-child{margin-top:2px}
+.mf-si{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:0;border-radius:5px;background:none;font-size:12.5px;text-align:left;color:var(--text)}
+.mf-si.hi,.mf-si:hover{background:var(--hover)}
+.mf-si em{margin-left:auto;font:400 11.5px var(--mono);color:var(--text3);font-style:normal}
+.mf-si .dot{width:7px;height:7px;box-shadow:none}
+.mf-hint{display:flex;flex-wrap:wrap;gap:4px 10px;padding:7px 8px 4px;margin-top:4px;border-top:1px solid var(--border);color:var(--text3);font-size:11.5px}
+.con-srv{position:relative}
+.con-srv.mo::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--mc)}
+.con-srv.mo .nm{font-weight:600}
+.con-srv .mks{display:inline-flex;gap:5px;flex:none}
+.con-srv .mk svg{color:var(--mc)}
+/* the styles of the bar: .bs1 thin (as M1), .bs2 flush with the edge, .bs3 with a tint, .bs4 one segment per mode, .bs5 the active one bright, .bs6 gradient */
+.con-srv .bars{position:absolute;left:0;top:6px;bottom:6px;width:4px;display:flex;flex-direction:column;gap:2px}
+.con-srv .bars i{flex:1;background:var(--mc);border-radius:0 2px 2px 0}
+.bs2 .con-srv.mo::before{left:-6px;top:0;bottom:0;width:4px}
+.bs3 .con-srv.mo{background:color-mix(in srgb,var(--mc) 9%,transparent)}
+.bs3 .con-srv.mo:hover{background:color-mix(in srgb,var(--mc) 14%,transparent)}
+.bs3 .con-srv.mo.on{background:color-mix(in srgb,var(--mc) 22%,transparent)}
+.bs4 .con-srv.mo::before{display:none}
+.bs5 .con-srv.mo::before{opacity:.4}
+.bs5 .con-srv.mo.on::before{opacity:1;width:4px;top:3px;bottom:3px}
+.bs5 .con-srv.mo:not(.on) .nm{font-weight:500}
+.bs6 .con-srv.mo{background:linear-gradient(90deg,color-mix(in srgb,var(--mc) 20%,transparent),transparent 75%)}
+.bs6 .con-srv.mo.on{background:linear-gradient(90deg,color-mix(in srgb,var(--mc) 34%,transparent),color-mix(in srgb,var(--mc) 6%,transparent))}
+.con-gh.mo-gh{color:var(--accent-t)}.con-gh.mo-gh em{color:inherit}
+.mf-hint kbd{font:500 10.5px var(--mono);padding:1px 4px;border:1px solid var(--border-h);border-radius:4px;background:var(--bg2);color:var(--text2)}
+</style>
+</head>
+<body>
+<div class="m-page" id="app"></div>
+<script>
+/*ICONS*/
+const ic = (n, s = 15) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${typeof ICONS[n] === 'string' ? ICONS[n] : (ICONS[n] || {}).body || ''}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------------- data ---------------- */
+const TAGS = { prod: 'red', stage: 'amber', test: 'gray', web: 'green', db: 'blue', '1С': 'orange', 'бухгалтерия': 'pink', backup: 'slate', vpn: 'sky', 'офис': 'teal' };
+const OSL = ['linux', 'windows', 'macos'];
+const OSN = { linux: 'Linux', windows: 'Windows', macos: 'macOS' };
+const OSK = { linux: 'linux', windows: 'windows', macos: 'mac' };
+const FOLDERS = ['Продакшен', 'Офис', null];
+const DATA = [
+  ['web-01', 'linux', 1, ['prod', 'web'], 'Продакшен'], ['web-02', 'linux', 1, ['prod', 'web'], 'Продакшен'],
+  ['db-main', 'linux', 1, ['prod', 'db', 'backup'], 'Продакшен', 'warn'], ['db-replica', 'linux', 0, ['prod', 'db'], 'Продакшен'],
+  ['vpn-gw', 'linux', 1, ['prod', 'vpn'], 'Продакшен'], ['proxmox-1', 'linux', 1, ['prod'], 'Продакшен'],
+  ['office-dc', 'windows', 1, ['офис', '1С'], 'Офис'], ['buh-pc', 'windows', 1, ['офис', '1С', 'бухгалтерия'], 'Офис'],
+  ['reception', 'windows', 0, ['офис'], 'Офис'], ['designer-mac', 'macos', 1, ['офис'], 'Офис'], ['print-srv', 'windows', 1, ['офис'], 'Офис'],
+  ['stage-web', 'linux', 1, ['stage', 'web'], null], ['stage-db', 'linux', 0, ['stage', 'db'], null],
+  ['test-vm', 'linux', 1, ['test'], null], ['pi-gate', 'linux', 1, ['vpn'], null], ['mac-mini', 'macos', 0, ['backup'], null],
+].map(([name, os, on, tags, folder, lvl]) => ({ name, os, on: !!on, tags, folder, lvl: lvl || 'ok' }));
+const stOf = (s) => (s.on ? 'online' : 'offline');
+const STN = { online: 'В сети', offline: 'Не в сети' };
+const tagsSorted = () => Object.keys(TAGS).sort((a, b) => DATA.filter((s) => s.tags.includes(b)).length - DATA.filter((s) => s.tags.includes(a)).length);
+
+/* ---------------- state ---------------- */
+const S = { theme: 'dark', width: 236, icon: 'funnel' };
+const mk = () => ({ status: new Set(['online']), os: new Set(), tags: new Set(['prod']), conn: new Set(), mode: 'any', q: '', open: false, more: false, tq: '', hi: 0 });
+const V = { A: mk(), B: mk(), C: mk(), D: mk() };
+V.B.open = true; V.C.open = true; V.D.open = true;
+const nOn = (st) => st.status.size + st.os.size + st.tags.size + st.conn.size;
+
+function match(s, st, skip) {
+  const q = st.q.trim().toLowerCase();
+  if (skip !== 'q' && q && !q.startsWith('#') && !s.name.toLowerCase().includes(q)) return false;
+  if (skip !== 'status' && st.status.size && !st.status.has(stOf(s))) return false;
+  if (skip !== 'os' && st.os.size && !st.os.has(s.os)) return false;
+  if (skip !== 'conn' && st.conn.size && !tabsOf(st, s.name).length) return false;
+  if (skip !== 'tags' && st.tags.size) {
+    const a = [...st.tags];
+    if (st.mode === 'any' ? !a.some((t) => s.tags.includes(t)) : !a.every((t) => s.tags.includes(t))) return false;
+  }
+  return true;
+}
+const facet = (st, g, v) => DATA.filter((s) => match(s, st, g) && (g === 'status' ? stOf(s) === v : g === 'os' ? s.os === v : g === 'conn' ? tabsOf(st, s.name).length > 0 : s.tags.includes(v))).length;
+const shown = (st) => DATA.filter((s) => match(s, st));
+
+/* ---------------- pieces ---------------- */
+const FI = (n = 14) => ic(S.icon, n);
+const glyph = (os, size = 14) => `<svg class="g" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${OSG[OSK[os]]}</svg>`;
+const L = (n) => `<span class="mf-l tc-${TAGS[n]}">${esc([...n][0].toUpperCase())}</span>`;
+const tog = (v, g, val) => `data-act="tog" data-v="${v}" data-g="${g}" data-val="${esc(val)}"`;
+
+function badges(tags, max = 3) {
+  if (!tags.length) return '';
+  const fit = tags.length <= max, sh = fit ? tags : tags.slice(0, max - 1), rest = fit ? [] : tags.slice(max - 1);
+  const b = (cls, l, n) => `<span class="tb ${cls}" role="img" aria-label="${esc(n)}"><span class="tb-i"><span class="tb-l"><i>${esc(l)}</i></span><span class="tb-n">${esc(n)}</span></span></span>`;
+  return `<span class="tbs">${sh.map((n) => b('tc-' + TAGS[n], [...n][0].toUpperCase(), n)).join('')}${rest.length ? b('tb-more', '+' + rest.length, rest.join(', ')) : ''}</span>`;
+}
+
+const MODE_IC = { term: 'terminal', rdp: 'monitor', asst: 'bot' };
+const MODE_N = { term: 'Терминал', rdp: 'RDP', asst: 'Помощник' };
+const tabsOf = (st, name) => (st.tabs || []).filter((t) => t.server === name);
+const byName = (n) => DATA.find((s) => s.name === n);
+
+function srvRow(s, st, depth, showIcons) {
+  const ts = tabsOf(st, s.name), isOpen = ts.length > 0, isActive = ts.some((t) => t.id === st.active);
+  const mode = (ts.find((t) => t.id === st.active) || ts[0] || {}).mode;
+  const bar = isOpen && (st.mark === 'bar' || st.mark === 'combo');
+  const icons = isOpen && (showIcons || st.mark === 'icons' || st.mark === 'combo');
+  const modes = [...new Set(ts.map((t) => t.mode))];
+  const act = st.tabs ? `data-act="srv" data-v="${st.id}" data-name="${esc(s.name)}"` : '';
+  return `<button class="con-srv ${s.on ? '' : 'off'} ${isActive ? 'on' : ''} ${bar ? 'mo' : ''}" ${mode ? `data-mode="${mode}"` : ''} ${act} style="--d:${depth}" type="button">${bar && st.bs === 4 ? `<span class="bars">${modes.map((m) => `<i data-mode="${m}"></i>`).join('')}</span>` : ''}<span class="dot ${s.on ? s.lvl : 'off'}"></span><span class="nm sn">${esc(s.name)}</span><span class="os-ic">${glyph(s.os, 15)}</span>${badges(s.tags)}<span class="sp"></span>${icons ? `<span class="mks">${modes.map((m) => `<span class="mk" data-mode="${m}" title="${MODE_N[m]}">${ic(MODE_IC[m], 14)}</span>`).join('')}</span>` : ''}</button>`;
+}
+
+function listHtml(st) {
+  const rows = shown(st);
+  if (!rows.length) return `<div class="mf-empty">Ничего не найдено.<br><button type="button" data-act="clr" data-v="${st.id}">Сбросить фильтры</button></div>`;
+  let top = '';
+  if (st.mark === 'group') {
+    const opened = rows.filter((s) => tabsOf(st, s.name).length);
+    if (opened.length) top = `<button class="con-gh mo-gh" style="--d:0" type="button" data-act="grp" data-v="${st.id}" aria-expanded="${!st.gcol}">${ic(st.gcol ? 'chevron-right' : 'chevron-down', 13)}${ic('app-window', 13)}<span>Открытые</span><em>${opened.length}</em></button>${st.gcol ? '' : opened.map((s) => srvRow(s, st, 0, true)).join('')}`;
+  }
+  return top + FOLDERS.map((f) => {
+    const part = rows.filter((s) => s.folder === f);
+    if (!part.length) return '';
+    const head = f ? `<button class="con-gh" style="--d:0" type="button">${ic('chevron-down', 13)}${ic('folder', 13)}<span>${f}</span><em>${part.length}</em></button>` : '';
+    return head + part.map((s) => srvRow(s, st, f ? 1 : 0, false)).join('');
+  }).join('');
+}
+
+function mainHtml(st) {
+  if (!st.tabs) return `<section class="con-main"><div class="empty big" data-mode="term">${ic('terminal', 28)}<h3>Терминал</h3><p>Выберите устройство в списке слева</p></div></section>`;
+  const tabs = st.tabs.map((t) => { const s = byName(t.server); return `<div class="ctab ${t.id === st.active ? 'on' : ''}" data-mode="${t.mode}"><button class="ctab-b" type="button" data-act="tab" data-v="${st.id}" data-id="${t.id}"><span class="dot ${s.on ? s.lvl : 'off'}"></span>${ic(MODE_IC[t.mode], 13)}<span class="nm">${esc(t.server)}</span></button><button class="ctab-x" type="button" aria-label="Закрыть" data-act="tabx" data-v="${st.id}" data-id="${t.id}">${ic('x', 12)}</button></div>`; }).join('');
+  const a = st.tabs.find((t) => t.id === st.active);
+  const body = a ? `<div class="empty big" data-mode="${a.mode}">${ic(MODE_IC[a.mode], 28)}<h3>${esc(a.server)}</h3><p>${MODE_N[a.mode]}: сессия идёт</p></div>` : `<div class="empty big">${ic('terminal', 28)}<h3>Нет открытых вкладок</h3><p>Выберите устройство в списке слева</p></div>`;
+  return `<section class="con-main"><div class="con-tabs"><div class="strip">${tabs}</div></div>${body}</section>`;
+}
+
+const RAIL = [['star', 'fav'], null, ['terminal', 'term'], ['monitor', 'rdp'], ['bot', 'asst'], ['globe', 'web']];
+function frame(st, top, foot = '') {
+  const rail = RAIL.map((r) => (r ? `<button type="button" data-mode="${r[1]}" aria-pressed="${r[1] === 'term'}">${ic(r[0], 17)}</button>` : '<hr>')).join('');
+  return `<div class="m-con ${st.bs ? 'bs' + st.bs : ''}"><nav class="con-rail">${rail}</nav>
+    <aside class="con-side"><div class="con-head" data-mode="term">${ic('terminal', 14)}Терминал</div>${top}
+      <div class="con-list">${listHtml(st)}</div>${foot}</aside>${mainHtml(st)}</div>`;
+}
+
+const search = (st, v) => `<label class="field sf">${ic('search', 14)}<input data-fk="q" data-v="${v}" placeholder="Поиск" value="${esc(st.q)}" spellcheck="false">${st.q ? `<button class="clr" type="button" data-act="clrq" data-v="${v}" aria-label="Очистить">${ic('x', 13)}</button>` : ''}</label>`;
+const modeSeg = (v, st) => `<span class="seg sm" title="Как сочетать несколько тегов"><button type="button" data-act="mode" data-v="${v}" data-val="any" aria-pressed="${st.mode === 'any'}">любой</button><button type="button" data-act="mode" data-v="${v}" data-val="all" aria-pressed="${st.mode === 'all'}">все</button></span>`;
+
+/* ---------------- A: chips under the search ---------------- */
+function varA(st) {
+  const v = 'A', tags = tagsSorted(), sh = st.more ? tags : tags.slice(0, 6);
+  const stRow = ['online', 'offline'].map((x) => `<button class="mf-chip" type="button" aria-pressed="${st.status.has(x)}" ${tog(v, 'status', x)}><span class="dot ${x === 'online' ? 'ok' : 'off'}"></span>${STN[x]}</button>`).join('');
+  const osRow = OSL.map((o) => `<button class="mf-chip ico" type="button" title="${OSN[o]}" aria-label="${OSN[o]}" aria-pressed="${st.os.has(o)}" ${tog(v, 'os', o)}>${glyph(o, 14)}</button>`).join('');
+  const tgRow = sh.map((n) => `<button class="mf-chip mf-t tc-${TAGS[n]}" type="button" aria-pressed="${st.tags.has(n)}" ${tog(v, 'tags', n)}>${esc(n)}</button>`).join('')
+    + (tags.length > 6 ? `<button class="mf-chip mf-more" type="button" data-act="more" data-v="${v}">${st.more ? 'Меньше' : '+' + (tags.length - 6)}</button>` : '');
+  const top = `<div class="con-search">${search(st, v)}</div><div class="mf-a">
+    <div class="mf-r">${stRow}</div>
+    <div class="mf-r">${osRow}<span class="grow"></span>${nOn(st) ? `<button class="btn xs ghost" type="button" data-act="clr" data-v="${v}" title="Сбросить фильтры" aria-label="Сбросить фильтры">${ic('rotate-ccw', 13)}</button>` : ''}</div>
+    <div class="mf-r">${tgRow}</div>${st.tags.size > 1 ? `<div class="mf-r">${modeSeg(v, st)}</div>` : ''}</div>`;
+  return frame(st, top);
+}
+
+/* ---------------- B: the button + the popover ---------------- */
+function varB(st) {
+  const v = 'B', n = nOn(st);
+  const act = [...[...st.status].map((x) => ['status', x, STN[x], '']), ...[...st.os].map((x) => ['os', x, OSN[x], glyph(x, 13)]), ...[...st.tags].map((x) => ['tags', x, x, ''])]
+    .map(([g, x, lb, pre]) => `<button class="mf-chip ${g === 'tags' ? 'mf-t tc-' + TAGS[x] : ''}" type="button" aria-pressed="true" title="Убрать" ${tog(v, g, x)}>${g === 'status' ? `<span class="dot ${x === 'online' ? 'ok' : 'off'}"></span>` : pre}${esc(lb)}<span class="x">${ic('x', 12)}</span></button>`).join('');
+  const cnt = (g, x) => facet(st, g, x);
+  const tq = st.tq.trim().toLowerCase();
+  const tl = tagsSorted().filter((t) => !tq || t.toLowerCase().includes(tq));
+  const pop = st.open ? `<div class="mf-pop">
+    <div><div class="mf-h">Статус</div><span class="seg sm">${[['all', 'Все'], ['online', 'В сети'], ['offline', 'Не в сети']].map(([x, lb]) => `<button type="button" data-act="status1" data-v="${v}" data-val="${x}" aria-pressed="${x === 'all' ? st.status.size !== 1 : st.status.has(x) && st.status.size === 1}">${lb}</button>`).join('')}</span></div>
+    <div><div class="mf-h">Система</div><div class="mf-os">${OSL.map((o) => `<button class="mf-chip" type="button" aria-pressed="${st.os.has(o)}" ${tog(v, 'os', o)}>${glyph(o, 14)}${OSN[o]}</button>`).join('')}</div></div>
+    <div><div class="mf-h">Теги ${modeSeg(v, st)}</div>
+      <label class="field sf">${ic('search', 13)}<input data-fk="tq" data-v="${v}" placeholder="Найти тег" value="${esc(st.tq)}" spellcheck="false"></label>
+      <div class="mf-tl">${tl.map((t) => `<button class="mf-row ${cnt('tags', t) ? '' : 'z'}" type="button" aria-pressed="${st.tags.has(t)}" ${tog(v, 'tags', t)}><span class="bx">${ic('check', 11)}</span>${L(t)}<span>${esc(t)}</span><em>${cnt('tags', t)}</em></button>`).join('') || '<div class="mf-empty">Такого тега нет</div>'}</div></div>
+    <div class="mf-pf"><span>Показано ${shown(st).length} из ${DATA.length}</span><span style="flex:1"></span>${n ? `<button class="btn sm ghost" type="button" data-act="clr" data-v="${v}">Сбросить</button>` : ''}<button class="btn sm primary" type="button" data-act="pop" data-v="${v}" aria-label="Готово" title="Готово">${ic('check', 14)}</button></div>
+  </div>` : '';
+  const top = `<div class="con-search mf-sb">${search(st, v)}<button class="btn mf-fb" type="button" data-act="pop" data-v="${v}" aria-expanded="${st.open}" title="Фильтры" aria-label="Фильтры">${FI(15)}${n ? `<i class="mf-bg">${n}</i>` : ''}</button>${pop}</div>${n ? `<div class="mf-act">${act}</div>` : ''}`;
+  return frame(st, top);
+}
+
+/* ---------------- C: facets with counts at the foot ---------------- */
+function facetsFoot(st, v) {
+  const n = nOn(st), cnt = (g, x) => facet(st, g, x);
+  const row = (g, x, label, pre) => `<button class="mf-row ${cnt(g, x) ? '' : 'z'}" type="button" aria-pressed="${st[g].has(x)}" ${tog(v, g, x)}><span class="bx">${ic('check', 11)}</span>${pre}<span>${esc(label)}</span><em>${cnt(g, x)}</em></button>`;
+  const body = st.open ? `<div class="mf-fbody">
+    ${st.tabs ? `<div><div class="mf-h">Подключения</div>${row('conn', 'open', 'Открытые сейчас', ic('app-window', 14))}</div>` : ''}
+    <div><div class="mf-h">Статус</div>${['online', 'offline'].map((x) => row('status', x, STN[x], `<span class="dot ${x === 'online' ? 'ok' : 'off'}"></span>`)).join('')}</div>
+    <div><div class="mf-h">Система</div>${OSL.map((o) => row('os', o, OSN[o], glyph(o, 14))).join('')}</div>
+    <div><div class="mf-h">Теги ${modeSeg(v, st)}</div>${tagsSorted().map((t) => row('tags', t, t, L(t))).join('')}</div></div>` : '';
+  return `<div class="con-foot mf-cf"><button class="mf-fh" type="button" data-act="pop" data-v="${v}" aria-expanded="${st.open}">${FI(14)}<span>Фильтры</span>${n ? `<span class="badge b-info" title="Показано ${shown(st).length} из ${DATA.length}">${shown(st).length}/${DATA.length}</span>` : ''}<span class="sp"></span>${n ? `<span class="btn xs ghost" role="button" data-act="clr" data-v="${v}" title="Сбросить фильтры" aria-label="Сбросить фильтры" style="width:22px;padding:0;justify-content:center">${ic('rotate-ccw', 13)}</span>` : ''}${ic(st.open ? 'chevron-down' : 'chevron-up', 14)}</button>${body}</div>`;
+}
+const varC = (st) => frame(st, `<div class="con-search">${search(st, 'C')}</div>`, facetsFoot(st, 'C'));
+const varM = (st) => frame(st, `<div class="con-search">${search(st, st.id)}</div>`, facetsFoot(st, st.id));
+
+/* ---------------- D: tokens in the search field ---------------- */
+function sugg(st) {
+  const q = st.q.trim().toLowerCase(), tagOnly = q.startsWith('#'), nd = tagOnly ? q.slice(1) : q, out = [];
+  const add = (g, val, label) => { if (!st[g].has(val) && (!nd || label.toLowerCase().includes(nd))) out.push({ g, val, label }); };
+  if (!tagOnly) { ['online', 'offline'].forEach((x) => add('status', x, STN[x])); OSL.forEach((o) => add('os', o, OSN[o])); }
+  tagsSorted().forEach((t) => add('tags', t, t));
+  return out;
+}
+const tokens = (st) => [...[...st.status].map((x) => ['status', x]), ...[...st.os].map((x) => ['os', x]), ...[...st.tags].map((x) => ['tags', x])];
+function varD(st) {
+  const v = 'D', toks = tokens(st);
+  const tk = toks.map(([g, x]) => {
+    const rm = `<button type="button" aria-label="Убрать" ${tog(v, g, x)}>${ic('x', 11)}</button>`;
+    if (g === 'status') return `<span class="mf-tk s"><span class="dot ${x === 'online' ? 'ok' : 'off'}"></span>${STN[x]}${rm}</span>`;
+    if (g === 'os') return `<span class="mf-tk o">${glyph(x, 12)}${OSN[x]}${rm}</span>`;
+    return `<span class="mf-tk t tc-${TAGS[x]}">${esc(x)}${rm}</span>`;
+  }).join('');
+  const list = sugg(st), hi = Math.min(st.hi, Math.max(0, list.length - 1));
+  const G = { status: 'Статус', os: 'Система', tags: 'Теги' };
+  let sug = '';
+  if (st.open) {
+    let last = '';
+    sug = `<div class="mf-sug" data-keep>${list.map((s, i) => {
+      const h = s.g !== last ? `<div class="mf-h">${G[s.g]}</div>` : ''; last = s.g;
+      const pre = s.g === 'status' ? `<span class="dot ${s.val === 'online' ? 'ok' : 'off'}"></span>` : s.g === 'os' ? glyph(s.val, 14) : L(s.val);
+      return `${h}<button class="mf-si ${i === hi ? 'hi' : ''}" type="button" ${tog(v, s.g, s.val)}>${pre}<span>${esc(s.label)}</span><em>${facet(st, s.g, s.val)}</em></button>`;
+    }).join('') || '<div class="mf-empty">Подходящих фильтров нет: поиск идёт по названию</div>'}
+      <div class="mf-hint"><span><kbd>#</kbd> только теги</span><span><kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> выбрать</span><span><kbd>⌫</kbd> убрать последний</span></div></div>`;
+  }
+  const mode = st.tags.size > 1 ? `<button class="mf-mode" type="button" data-act="mode" data-v="${v}" data-val="${st.mode === 'any' ? 'all' : 'any'}" title="Теги: ${st.mode === 'any' ? 'любой из них (нажмите: все сразу)' : 'все сразу (нажмите: любой из них)'}">${st.mode === 'any' ? 'или' : 'и'}</button>` : '';
+  const top = `<div class="con-search mf-d"><div class="mf-tf">${ic('search', 14)}${tk}${mode}<input data-fk="tf" data-v="${v}" placeholder="${toks.length ? '' : 'Поиск и фильтры'}" value="${esc(st.q)}" spellcheck="false" autocomplete="off"></div>${sug}</div>`;
+  return frame(st, top);
+}
+
+const INIT = [[1, 'web-01', 'term'], [2, 'db-main', 'term'], [3, 'office-dc', 'rdp'], [4, 'buh-pc', 'rdp'], [5, 'buh-pc', 'asst'], [6, 'web-02', 'term']];
+let TABID = 6;
+for (const k of ['M1', 'M2', 'M3', 'M4']) V[k] = Object.assign(mk(), { status: new Set(), tags: new Set(), mark: { M1: 'bar', M2: 'icons', M3: 'group', M4: 'combo' }[k], tabs: INIT.map(([id, server, mode]) => ({ id, server, mode })), active: 2, gcol: false });
+for (let n = 1; n <= 6; n++) V['P' + n] = Object.assign(mk(), { status: new Set(), tags: new Set(), mark: 'bar', bs: n, tabs: INIT.map(([id, server, mode]) => ({ id, server, mode })), active: 2, gcol: false });
+const FN = { P1: varM, P2: varM, P3: varM, P4: varM, P5: varM, P6: varM, A: varA, B: varB, C: varC, D: varD, M1: varM, M2: varM, M3: varM, M4: varM };
+for (const k in V) V[k].id = k;
+
+/* ---------------- render with the focus kept ---------------- */
+function render(v, force) {
+  const box = document.querySelector(`.m-box[data-v="${v}"]`);
+  if (!box) return;
+  const a = document.activeElement;
+  let fk = force || null, ss = null, se = null;
+  if (a && a.dataset && a.dataset.fk && box.contains(a)) { fk = a.dataset.fk; ss = a.selectionStart; se = a.selectionEnd; }
+  const sels = ['.con-list', '.mf-tl', '.mf-fbody', '.mf-sug'], sc = sels.map((s) => box.querySelector(s)?.scrollTop ?? 0);
+  box.innerHTML = FN[v](V[v]);
+  sels.forEach((s, i) => { const n = box.querySelector(s); if (n) n.scrollTop = sc[i]; });
+  if (fk) {
+    const n = box.querySelector(`[data-fk="${fk}"]`);
+    if (n) { n.focus(); const e = ss === null ? n.value.length : se; n.setSelectionRange(ss ?? e, e); }
+  }
+}
+const renderAll = () => Object.keys(V).forEach((v) => render(v));
+
+/* ---------------- page ---------------- */
+const seg = (key, items) => `<span class="seg sm">${items.map(([v, l]) => `<button type="button" data-set="${key}:${v}" aria-pressed="${String(S[key]) === String(v)}">${l}</button>`).join('')}</span>`;
+const ICONS_OPT = [['funnel', 'Воронка', 'Узнаётся сразу, как «фильтр» везде. Предлагаю её. Сейчас её нет в общем наборе значков: добавлю в icons.json и сгенерирую для iPhone и Android.'], ['list-filter', 'Воронка со строками', 'Уже есть в наборе. Читается как «фильтр и сортировка», слегка тяжелее на 14 px.'], ['sliders-horizontal', 'Ползунки (сейчас)', 'Это «настройки/параметры», а не «отобрать из списка»; поэтому и кажется не по смыслу.']];
+function controls() {
+  return `<div class="m-ctl"><b>Фильтр Консоли</b><label>Тема ${seg('theme', [['light', 'Молоко'], ['dark', 'Графит']])}</label><label>Ширина панели ${seg('width', [[236, '236 px (как сейчас)'], [300, '300 px']])}</label><label>Значок фильтра ${seg('icon', ICONS_OPT.map(([k, l]) => [k, l]))}</label></div>`;
+}
+const pm = (p, c) => `<ul class="m-pm">${p.map((x) => `<li class="p">${ic('plus', 13)}<span>${x}</span></li>`).join('')}${c.map((x) => `<li class="c">${ic('minus', 13)}<span>${x}</span></li>`).join('')}</ul>`;
+const VARS = [
+  ['A', 'Чипы под поиском', 'Всё на виду: статус, система и теги это кнопки-переключатели прямо под строкой поиска. Нажал — список сразу отфильтровался.',
+    ['Один клик, ничего не надо открывать', 'Текущий фильтр виден всегда, не нужно вспоминать'], ['Съедает ~110 px высоты списка, а тегов будет больше, чем помещается: часть прячется за «+4»', 'Нужен переключатель «любой/все» для нескольких тегов']],
+  ['B', 'Кнопка рядом с поиском и всплывающая панель', 'У поиска появляется кнопка-значок с числом включённых фильтров. Панель открывается поверх Консоли: статус, система, теги с поиском по ним и счётчиками. Включённые фильтры видны чипами под поиском и снимаются крестиком.',
+    ['В покое занимает 0 px, пока фильтров нет; при включённых одна строка чипов', 'Много тегов не проблема: в панели есть прокрутка и поиск по тегам', 'Привычная схема (как в почте, на GitHub)'], ['Два клика на первый фильтр', 'Панель накрывает часть Консоли, пока открыта']],
+  ['C', 'Панель фасетов внизу, со счётчиками (выбрана)', 'Нынешнее место фильтров, но переделанное: раскрывается вверх, строки-флажки вместо кнопок «Все/Linux/Windows», у каждой строки число устройств с учётом остальных фильтров.',
+    ['Видно, сколько устройств будет, до выбора; нули серые', 'Теги тоже влезают, раскрытая панель прокручивается'], ['Раскрытая панель отнимает до 340 px у списка', 'Самый «тяжёлый» вариант по виду']],
+  ['D', 'Фильтры-«токены» в строке поиска', 'Одна строка для всего. Кликнули в поле — под ним подсказки: статус, система, теги со счётчиками. Выбранное становится «токеном» в самом поле. «#» показывает только теги, Backspace убирает последний токен.',
+    ['Не занимает места вообще: один элемент вместо двух', 'Быстрее всех с клавиатуры, теги ищутся набором'], ['Не очевидно новичку, что в поле можно выбирать фильтры (спасает подсказка в списке)', 'При многих токенах поле вырастает в 2–3 строки']],
+];
+const MARKS = [
+  ['M1', 'Цветная полоса слева', 'У открытого устройства слева тонкая полоса цвета режима (зелёный терминал, синий RDP, оранжевый Помощник), название жирнее. Активная вкладка, как и сейчас, подсвечена фоном.',
+    ['Проще некуда, места не занимает', 'Цвета те же, что у значков слева и у вкладок'], ['Какой именно режим открыт, видно только по цвету', 'Если у устройства открыто два режима, полоса одного цвета']],
+  ['M2', 'Значки режимов справа', 'Справа в строке значки открытых режимов в их цветах: терминал, монитор (RDP), робот (Помощник). Так же уже устроено «Избранное».',
+    ['Сразу видно, что именно открыто и сколько режимов', 'Ничего нового для глаза: те же значки, что слева'], ['Значки спорят с тегами за место: в 236 px три тега и два значка тесно', 'Без полосы открытое «теряется» среди остальных строк']],
+  ['M3', 'Группа «Открытые» сверху', 'Над папками закреплена группа «Открытые» со всеми устройствами, где есть сессия, и значками режимов. Как группа Quick Support. Устройства в папках остаются на своих местах.',
+    ['Все активные сессии в одном месте, переключаться быстро', 'Работает, даже когда список длинный и открытое далеко внизу'], ['Строки дублируются: устройство и в группе, и в папке', 'Список сдвигается вниз при открытии и закрытии сессий']],
+  ['M4', 'Полоса и значки вместе', 'Полоса слева говорит «открыто», значки справа говорят «что именно». Минимум нового, максимум ясности.',
+    ['Видно и сразу, и подробно', 'Строки не дублируются, список не прыгает'], ['Самый «насыщенный» вид строки', 'На узкой панели значки могут теснить теги']],
+];
+const BARS = [
+  ['P1', 'Тонкая полоса', 'Как в M1: полоса 3 px с небольшим отступом сверху и снизу, цвет по режиму, название жирнее. Активная строка ещё и залита фоном, как сейчас.',
+    ['Самый спокойный вид, почти не отвлекает', 'Ничего не меняет в ширине строки'], ['Открытая и активная различаются только фоном', 'Две соседние открытые строки не складываются в одну линию']],
+  ['P2', 'Полоса у края панели', 'Полоса 4 px во всю высоту строки прижата к левому краю панели, как у активного пункта в боковых меню. Соседние открытые устройства сливаются в одну сплошную линию.',
+    ['Хорошо видна на краю глаза, когда пробегаешь по списку', 'Группа открытых подряд читается как один блок'], ['Сплошная линия скрывает, где кончается одно устройство и начинается другое', 'Чуть «тяжелее» первого варианта']],
+  ['P3', 'Полоса и лёгкая подложка', 'К тонкой полосе добавлена едва заметная заливка всей строки цветом режима. Активная заливается сильнее.',
+    ['Открытая строка заметна и издалека', 'Активная выделяется степенью заливки'], ['В списке с десятком открытых будет пёстро', 'Цветные подложки могут спорить с цветными значками тегов']],
+  ['P4', 'Полоса из сегментов', 'Если у устройства открыто несколько режимов, полоса делится на цветные отрезки, по одному на режим (смотрите buh-pc: RDP синим и Помощник оранжевым). Режим виден без значков.',
+    ['Закрывает слабое место M1: видно, какие режимы открыты', 'По-прежнему одна тонкая полоса'], ['Цвета надо знать (зелёный, синий, оранжевый), но они те же, что слева и во вкладках', 'Отрезки в 3 px мелковаты, когда режимов больше двух']],
+  ['P5', 'Активная яркая, остальные приглушённые', 'Две ступени: у открытого устройства полоса бледная, а у того, чья вкладка сейчас на экране, яркая и чуть толще, название обычного веса. Видно и «открыто», и «вот это сейчас перед вами».',
+    ['Одним признаком отвечает на два вопроса', 'Ничего не добавляется, меняется только яркость'], ['Бледную полосу на светлой теме надо проверить на контрастность', 'Для строгого чёрно-белого взгляда различие тонкое']],
+  ['P6', 'Полоса и градиент', 'Полоса плюс заливка, которая от левого края плавно гаснет вправо. Активная заливается сильнее. Выглядит мягче, чем сплошная подложка в P3.',
+    ['Красиво и заметно, но не пёстро: заливка растворяется', 'Направляет взгляд к левому краю, где полоса'], ['Самое «декоративное» решение, непохоже на остальной интерфейс', 'Градиент читается хуже на светлой теме']],
+];
+const box = ([k, t, d, p, c]) => `<div class="m-var"><h3>${k}. ${t}</h3><div class="m-box" data-v="${k}"></div><p>${d}</p>${pm(p, c)}</div>`;
+function page() {
+  document.documentElement.dataset.theme = S.theme;
+  document.documentElement.style.setProperty('--sw', S.width + 'px');
+  const app = document.getElementById('app');
+  app.innerHTML = controls()
+    + `<h2 class="m-h" style="margin-top:0">Значок фильтра</h2><p class="m-lead">Сейчас стоят ползунки (<code>sliders-horizontal</code>): они про «настройки», а не про «отобрать из списка». Ниже три кандидата; выбор применяется везде на этой странице (заголовок панели фильтров).</p>`
+    + `<div class="m-icons">${ICONS_OPT.map(([k, l, d]) => `<button class="m-ic" type="button" data-set="icon:${k}" aria-pressed="${S.icon === k}"><span class="row"><span class="btn mf-fb" style="pointer-events:none">${ic(k, 15)}</span><span class="btn mf-fb" style="pointer-events:none;background:var(--accent-soft);color:var(--accent-t);border-color:color-mix(in srgb,var(--accent) 45%,transparent)">${ic(k, 15)}<i class="mf-bg">2</i></span></span><span><b>${l}</b>${d}</span></button>`).join('')}</div>`
+    + `<h2 class="m-h">Полоса: шесть вариантов оформления</h2><p class="m-lead">Те же данные и поведение: клик по устройству открывает вкладку или переключает на открытую, крестик закрывает. Для сравнения у web-01 и web-02 открыты терминалы (соседние строки), у buh-pc сразу два режима, активна вкладка db-main. Полосу можно комбинировать: например, P4 (сегменты) с яркой активной из P5.</p>`
+    + `<div class="m-grid">${BARS.map(box).join('')}</div>`
+    + `<h2 class="m-h">Прежние варианты выделения (для сравнения)</h2><p class="m-lead">Сейчас подсвечена только строка активной вкладки, а у остальных открытых сессий в списке никаких признаков нет. В панели фильтров есть строка «Открытые сейчас»: показать только устройства с сессиями. Панель свёрнута, чтобы список был длиннее; кнопка «Фильтры» внизу раскрывает её.</p>`
+    + `<div class="m-grid">${MARKS.map(box).join('')}</div>`
+    + `<h2 class="m-h">Фильтр: выбран вариант C</h2><p class="m-lead">Прежние четыре варианта оставил для сравнения. В каждом для примера уже включено «В сети» и тег «prod». Тема и ширина переключаются сверху: в приложении боковую панель можно растягивать.</p>`
+    + `<div class="m-grid">${VARS.map(box).join('')}</div>`
+    + `<h2 class="m-h">Как фильтры сочетаются</h2><div class="m-rule"><b>Между группами «и»</b>: «В сети» и «Linux» и тег «prod» оставят только онлайновые Linux-серверы с тегом prod. <b>Внутри группы «или»</b>: «Linux» и «Windows» покажут оба вида. Для нескольких тегов есть переключатель <b>«любой из» / «все сразу»</b> (по умолчанию «любой»). Поиск по названию работает вместе с фильтрами. Выбор запоминается, как сейчас. Если все папки отфильтровались, пустые папки не показываются. Строки Quick Support скрываются так же, как сегодня (по системе и «не в сети»).</div>`
+    + `<h2 class="m-h">Что бы я взял</h2><div class="m-rule">Фильтр: <b>C</b>, как вы выбрали. Для открытых: <b>M1</b> (полоса слева), если нужно «просто и понятно»: один признак, ничего лишнего. Если важно видеть режим не по цвету, то <b>M4</b>. <b>M3</b> полезен при очень длинном списке, но дублирует строки.</div>`;
+  renderAll();
+}
+
+/* ---------------- events ---------------- */
+const flip = (set, x) => (set.has(x) ? set.delete(x) : set.add(x));
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const sb = t.closest('[data-set]');
+  if (sb) { const [k, v] = sb.dataset.set.split(':'); S[k] = k === 'width' ? +v : v; page(); return; }
+  // clicks outside close the popover of B and the suggestions of D
+  if (V.B.open && !t.closest('.mf-pop') && !t.closest('[data-act=pop][data-v=B]')) { V.B.open = false; render('B'); }
+  if (V.D.open && !t.closest('.mf-d')) { V.D.open = false; render('D'); }
+  const a = t.closest('[data-act]');
+  if (!a) { const tf = t.closest('.mf-tf'); if (tf) tf.querySelector('input').focus(); return; }
+  const v = a.dataset.v, st = V[v], d = a.dataset;
+  let keep = null;
+  switch (d.act) {
+    case 'tog': flip(st[d.g], d.val); if (v === 'D') { st.q = ''; st.hi = 0; keep = 'tf'; } break;
+    case 'status1': st.status = d.val === 'all' ? new Set() : new Set([d.val]); break;
+    case 'clr': st.status.clear(); st.os.clear(); st.tags.clear(); st.conn.clear(); break;
+    case 'srv': {
+      const sv = byName(d.name); if (!sv.on) break;
+      const ts = tabsOf(st, sv.name);
+      if (ts.length) st.active = ts[(ts.findIndex((x) => x.id === st.active) + 1) % ts.length].id;
+      else { st.tabs.push({ id: ++TABID, server: sv.name, mode: sv.os === 'windows' ? 'rdp' : 'term' }); st.active = TABID; }
+      break;
+    }
+    case 'tab': st.active = +d.id; break;
+    case 'tabx': st.tabs = st.tabs.filter((x) => x.id !== +d.id); if (st.active === +d.id) st.active = st.tabs.length ? st.tabs[st.tabs.length - 1].id : 0; break;
+    case 'grp': st.gcol = !st.gcol; break;
+    case 'clrq': st.q = ''; keep = 'q'; break;
+    case 'more': st.more = !st.more; break;
+    case 'pop': st.open = !st.open; break;
+    case 'mode': st.mode = d.val; break;
+  }
+  render(v, keep);
+});
+document.addEventListener('input', (e) => {
+  const n = e.target; if (!n.dataset || !n.dataset.fk || e.isComposing) return;
+  const st = V[n.dataset.v];
+  if (n.dataset.fk === 'tq') st.tq = n.value; else { st.q = n.value; st.hi = 0; if (st.id === 'D') st.open = true; }
+  render(st.id);
+});
+document.addEventListener('focusin', (e) => {
+  const n = e.target;
+  if (n.dataset && n.dataset.fk === 'tf' && !V.D.open) { V.D.open = true; render('D', 'tf'); }
+});
+document.addEventListener('keydown', (e) => {
+  const n = e.target; if (!n.dataset || n.dataset.fk !== 'tf') return;
+  const st = V.D, list = sugg(st);
+  if (e.key === 'ArrowDown') { st.hi = Math.min(st.hi + 1, list.length - 1); e.preventDefault(); render('D'); }
+  else if (e.key === 'ArrowUp') { st.hi = Math.max(st.hi - 1, 0); e.preventDefault(); render('D'); }
+  else if (e.key === 'Enter') { const s = list[Math.min(st.hi, list.length - 1)]; if (s) { st[s.g].add(s.val); st.q = ''; st.hi = 0; e.preventDefault(); render('D'); } }
+  else if (e.key === 'Escape') { st.open = false; render('D'); }
+  else if (e.key === 'Backspace' && n.value === '') { const tk = tokens(st).pop(); if (tk) { st[tk[0]].delete(tk[1]); render('D'); } }
+});
+page();
+</script>
+</body>
+</html>

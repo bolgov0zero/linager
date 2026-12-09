@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -51,5 +52,20 @@ func TestLimiterAndLock(t *testing.T) {
 	}
 	if lockDuration(4) != 0 || lockDuration(5) != time.Minute || lockDuration(50) != 15*time.Minute {
 		t.Fatal("lockDuration wrong")
+	}
+}
+
+func TestLoginNetIsTheSiteNotTheHost(t *testing.T) {
+	for addr, want := range map[string]string{
+		"203.0.113.77:5555":          "203.0.113.0/24",
+		"203.0.113.5:1":              "203.0.113.0/24",
+		"[2001:db8:1:2:3:4:5:6]:443": "2001:db8:1:2::/64",
+		"[::ffff:198.51.100.9]:443":  "198.51.100.0/24",
+		"garbage":                    "unknown",
+	} {
+		r := &http.Request{RemoteAddr: addr}
+		if got := loginNet(r); got != want {
+			t.Errorf("%s: %s, want %s", addr, got, want)
+		}
 	}
 }

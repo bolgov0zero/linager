@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -39,15 +40,75 @@ func scanEnr(r pgx.Row) (*Enrollment, error) {
 	return &e, nil
 }
 
-// CreateEnrollment registers a pairing request; an existing pending request for the same key is replaced.
-func (s *Store) CreateEnrollment(ctx context.Context, e *Enrollment, ttl time.Duration) (*Enrollment, error) {
+// EnrollLimits caps the pending requests, so that nobody can fill the queue and keep a real host from enrolling. A request that came
+// with an install link counts against its link only (the link proves the right); a request without one counts against the requests
+// without a link, all together and from one network.
+type EnrollLimits struct {
+	Anon    int // pending requests without a link, all together
+	PerNet  int // ... from one network
+	PerLink int // pending requests of one link
+	// NetOf turns the address of a request into its network (the /24 of IPv4, the /64 of IPv6).
+	NetOf func(addr string) string
+}
+
+// ErrEnrollFull says that a limit of EnrollLimits was reached.
+var ErrEnrollFull = errors.New("too many pending enrollment requests")
+
+// PendingOfLink counts the pending requests that came with the link.
+func (s *Store) PendingOfLink(ctx context.Context, tokenID int64) (n int, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT count(*) FROM enrollments WHERE status='pending' AND expires_at>now() AND token_id=$1`, tokenID).Scan(&n)
+	return
+}
+
+// CreateEnrollment registers a pairing request; an existing pending request for the same key is replaced (and so does not count
+// against the limits). The count and the insert happen under one lock, so a flood of requests cannot go over the limits.
+func (s *Store) CreateEnrollment(ctx context.Context, e *Enrollment, ttl time.Duration, lim EnrollLimits) (*Enrollment, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(727275)`); err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM enrollments WHERE agent_pubkey=$1 AND status='pending'`, e.AgentPubkey); err != nil {
 		return nil, err
+	}
+	if e.TokenID != 0 {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM enrollments WHERE status='pending' AND expires_at>now() AND token_id=$1`, e.TokenID).Scan(&n); err != nil {
+			return nil, err
+		}
+		if lim.PerLink > 0 && n >= lim.PerLink {
+			return nil, ErrEnrollFull
+		}
+	} else {
+		rows, err := tx.Query(ctx, `SELECT remote_addr FROM enrollments WHERE status='pending' AND expires_at>now() AND token_id IS NULL`)
+		if err != nil {
+			return nil, err
+		}
+		total, mine, my := 0, 0, e.RemoteAddr
+		if lim.NetOf != nil {
+			my = lim.NetOf(e.RemoteAddr)
+		}
+		for rows.Next() {
+			var addr string
+			if err := rows.Scan(&addr); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			total++
+			if lim.NetOf == nil && addr == my || lim.NetOf != nil && lim.NetOf(addr) == my {
+				mine++
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		if lim.Anon > 0 && total >= lim.Anon || lim.PerNet > 0 && mine >= lim.PerNet {
+			return nil, ErrEnrollFull
+		}
 	}
 	out, err := scanEnr(tx.QueryRow(ctx, `INSERT INTO enrollments (agent_pubkey,hostname,address,remote_addr,os,agent_version,protocol,nonce,expires_at,token_id)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now()+make_interval(secs => $9), NULLIF($10::bigint,0)) RETURNING `+enrCols,

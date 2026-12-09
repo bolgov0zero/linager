@@ -298,12 +298,26 @@ func TestUsersPasswordRecoveryAndSnippets(t *testing.T) {
 	}
 }
 
+// lockDurationForTest is the lock a pair gets after n failures in a row, as the server counts it.
+func lockDurationForTest(n int) time.Duration {
+	if n < 5 {
+		return 0
+	}
+	return time.Minute
+}
+
 func TestResetPasswordCLI(t *testing.T) {
 	base, db := startAccountsServer(t)
 	old := mustLogin(t, base, "admin", "a-long-test-password")
 	ctx := context.Background()
-	if err := db.RecordLoginFailure(ctx, 1, time.Hour); err != nil {
-		t.Fatal(err)
+	// a pair that was locked is free again after the reset
+	for i := 0; i < 5; i++ {
+		if err := db.RecordLoginFail(ctx, "admin", "127.0.0.0/24", lockDurationForTest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if pair, _, err := db.LoginBlocked(ctx, "admin", "127.0.0.0/24"); err != nil || !pair {
+		t.Fatalf("the pair must be locked: %v %v", pair, err)
 	}
 	if err := server.ResetPassword(ctx, db, " Admin ", "brand-new-long-password"); err != nil {
 		t.Fatal(err)
@@ -315,6 +329,9 @@ func TestResetPasswordCLI(t *testing.T) {
 		t.Fatal("the old password still works")
 	}
 	mustLogin(t, base, "admin", "brand-new-long-password")
+	if pair, _, _ := db.LoginBlocked(ctx, "admin", "127.0.0.0/24"); pair {
+		t.Fatal("the reset must lift the lock")
+	}
 	if err := server.ResetPassword(ctx, db, "nobody", "brand-new-long-password"); err == nil {
 		t.Fatal("an unknown user must be refused")
 	}

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linager · макет: настройки → Предупреждения</title>
+<!-- Mockup (not wired to anything): a server-wide setting that tells which problems of a device put it among the "Problem" ones
+     on every client. Two ways to draw the same choice: a list and tiles. Build: python3 docs/design/warnings/build.py -->
+<style>/*CSS*/</style>
+<style>
+html,body{height:auto;overflow:auto}
+body{padding:0 24px 60px}
+.m-ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:12px 0;position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--border);margin-bottom:18px}
+.m-ctl label{display:flex;align-items:center;gap:8px;color:var(--text3);font-size:12px}
+.m-page{max-width:1180px;margin:0 auto}
+.m-h{font-size:16px;font-weight:650;margin:26px 0 4px}
+.m-lead{color:var(--text2);max-width:104ch;margin:0 0 12px;line-height:1.55}
+.m-box{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.m-box .set{height:var(--wh,600px)}
+.m-pm{display:grid;gap:4px;margin:10px 0 0;padding:0;list-style:none;color:var(--text2);font-size:12.5px;line-height:1.5}
+.m-pm li{display:flex;gap:7px}.m-pm .ic{margin-top:3px}
+.m-pm .p .ic{color:var(--ok-t)}.m-pm .c .ic{color:var(--warn-t)}
+
+/* ---------- the section ---------- */
+.wk{max-width:640px}
+/* as in the other sections with a long table (sp-fill): the section takes the height of the window, the panel stays, only the list scrolls */
+.wk-panel{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.wk-panel>*{flex:none}
+.wk-scroll{flex:1 1 0!important;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:1px solid var(--border)}
+.wk-scope{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:22px;padding:0 9px 0 7px;border-radius:11px;background:var(--accent-soft);color:var(--accent-t);font-size:11.5px;font-weight:500}
+.wk-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 8px}
+.wk-head .ph{padding:0}
+.wk-all{display:flex;gap:2px}
+.wk-all button{height:22px;padding:0 8px;border:0;border-radius:5px;background:none;color:var(--text2);font-size:12px;font-weight:500}
+.wk-all button:hover{background:var(--hover);color:var(--text)}
+.wk-gh{position:sticky;top:0;z-index:1;padding:9px 14px 5px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);background:var(--panel-bg);box-shadow:inset 0 -1px 0 var(--border)}
+.wk-scroll .wk-row:last-child{margin-bottom:4px}
+
+/* the tile of an icon, in the tone of what the problem is */
+.wk-ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:9px;border:1px solid color-mix(in srgb,var(--tn) 30%,transparent);background:color-mix(in srgb,var(--tn) 13%,transparent);color:var(--tn)}
+.t-info{--tn:var(--accent-t)}.t-warn{--tn:var(--warn-t)}.t-crit{--tn:var(--crit-t)}.t-mute{--tn:var(--text2)}
+
+/* the check box: a rounded square, the tick is drawn when it is on */
+.wk-cb{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:6px;border:1.5px solid var(--border-hh);background:var(--input-bg);color:var(--accent-fg);transition:background .14s,border-color .14s,box-shadow .14s}
+.wk-cb svg{stroke-width:2.8;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .2s ease}
+[aria-checked=true] .wk-cb{background:var(--accent);border-color:var(--accent)}
+[aria-checked=true] .wk-cb svg{stroke-dashoffset:0}
+[role=checkbox]:hover .wk-cb{border-color:var(--accent)}
+[role=checkbox]:focus-visible .wk-cb{box-shadow:0 0 0 3px var(--accent-soft)}
+@media (prefers-reduced-motion:reduce){.wk-cb,.wk-cb svg{transition:none}}
+
+/* A: the list */
+.wk-row{display:flex;align-items:center;gap:12px;width:100%;padding:8px 14px;border:0;background:none;text-align:left;color:var(--text)}
+.wk-row:hover{background:var(--hover)}
+.wk-row .tx{flex:1;min-width:0;display:grid;gap:1px}
+.wk-row .tx b{font-weight:550;font-size:13px}
+.wk-row .tx small{color:var(--text3);font-size:12px}
+.wk-row[aria-checked=false] .wk-ic{filter:grayscale(1);opacity:.55}
+.wk-row[aria-checked=false] .tx b{color:var(--text2);font-weight:500}
+
+/* the foot: what it will give, and the buttons */
+.wk-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--border);background:var(--th-bg)}
+.wk-sum{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;color:var(--text2);font-size:12.5px}
+.wk-sum b{color:var(--text);font:600 12.5px var(--mono)}
+.wk-sum .ic{color:var(--warn-t)}
+.wk-ok{display:inline-flex;align-items:center;gap:5px;color:var(--ok-t);font-size:12.5px;font-weight:500}
+.wk-names{color:var(--text3);font-size:11.5px;padding:0 14px 10px;line-height:1.5}
+.wk-names code{font:500 11.5px var(--mono);color:var(--text2)}
+</style>
+</head>
+<body>
+<div class="m-page" id="app"></div>
+<script>
+/*ICONS*/
+const ic = (n, s = 15) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${typeof ICONS[n] === 'string' ? ICONS[n] : (ICONS[n] || {}).body || ''}</svg>`;
+
+/* ---------------- what can put a device among the problem ones ---------------- */
+// id, group, icon, tone, title, one short line, on by default (what the dashboard counts today)
+const KINDS = [
+  ['cpu', 'res', 'cpu', 'info', 'Процессор', 'нагрузка выше 75%', 1],
+  ['mem', 'res', 'microchip', 'info', 'Память', 'занято больше 85%', 1],
+  ['disk', 'res', 'hard-drive', 'info', 'Диск', 'занято больше 80%', 1],
+  ['svc', 'sys', 'server-cog', 'crit', 'Службы', 'есть упавшие', 1],
+  ['reboot', 'sys', 'power', 'warn', 'Перезагрузка', 'нужна после обновления', 1],
+  ['upd', 'sys', 'download', 'warn', 'Обновления', '10 и больше', 1],
+  ['img', 'more', 'container', 'warn', 'Образы Docker', '5 и больше', 0],
+  ['agent', 'more', 'circle-arrow-up', 'warn', 'Агент', 'устарел или есть новый', 0],
+  ['off', 'more', 'wifi-off', 'mute', 'Нет связи', 'устройство не в сети', 0],
+];
+const GROUPS = { res: 'Ресурсы', sys: 'Система', more: 'Прочее' };
+// a sample fleet: the problems each device has
+const FLEET = [
+  ['web-01', []], ['web-02', ['cpu']], ['db-main', ['disk', 'upd']], ['db-replica', ['off']], ['vpn-gw', ['agent']],
+  ['proxmox-1', ['reboot']], ['office-dc', ['mem', 'svc']], ['buh-pc', ['upd']], ['reception', ['off']], ['designer-mac', []],
+  ['stage-web', ['img']], ['pi-gate', ['reboot', 'agent']],
+];
+
+/* ---------------- state ---------------- */
+const NAV = [['app', 'sliders-horizontal', 'Приложение'], ['profile', 'circle-user-round', 'Профиль'], ['users', 'users', 'Пользователи'], ['snippets', 'code', 'Сниппеты'], ['folders', 'folders', 'Папки'], ['tags', 'tag', 'Теги'], ['quicksupport', 'life-buoy', 'Quick Support'], ['access', 'shield-check', 'Доступ к серверу'], ['devices', 'smartphone', 'Клиенты'], ['connection', 'network', 'Подключение'], ['server', 'server-cog', 'Сервер'], ['metrics', 'chart-line', 'Метрики'], ['warnings', 'triangle-alert', 'Предупреждения'], ['updates', 'download', 'Обновления'], ['audit', 'scroll-text', 'Журнал']];
+const DEF = KINDS.filter((k) => k[6]).map((k) => k[0]);
+const S = { theme: 'dark', h: '600' };
+const V = { A: { saved: new Set(DEF), on: new Set(DEF), ok: false } };
+const hit = (v) => FLEET.filter(([, p]) => p.some((x) => V[v].on.has(x)));
+const dirty = (v) => V[v].on.size !== V[v].saved.size || [...V[v].on].some((x) => !V[v].saved.has(x));
+
+/* ---------------- drawing ---------------- */
+const cb = (on) => `<span class="wk-cb">${ic('check', 13)}</span>`;
+const rowA = (v, k) => `<button class="wk-row" type="button" role="checkbox" aria-checked="${V[v].on.has(k[0])}" data-v="${v}" data-k="${k[0]}"><span class="wk-ic t-${k[3]}">${ic(k[2], 17)}</span><span class="tx"><b>${k[4]}</b><small>${k[5]}</small></span>${cb()}</button>`;
+
+function foot(v) {
+  const n = hit(v).length;
+  return `<div class="wk-foot"><span class="wk-sum">${ic('triangle-alert', 15)}<span>В «Проблемные» попадут: <b>${n} из ${FLEET.length}</b></span></span>${V[v].ok ? `<span class="wk-ok">${ic('check', 14)}Сохранено</span>` : ''}<button class="btn" type="button" data-act="cancel" data-v="${v}" ${dirty(v) ? '' : 'disabled'}>Отмена</button><button class="btn primary" type="button" data-act="save" data-v="${v}" ${dirty(v) ? '' : 'disabled'}>Сохранить</button></div>`;
+}
+function names(v) {
+  const h = hit(v);
+  return `<div class="wk-names">${h.length ? h.map(([n]) => `<code>${n}</code>`).join(', ') : 'Ни одно устройство не попадёт в «Проблемные»'}</div>`;
+}
+
+function section(v) {
+  const list = Object.keys(GROUPS).map((g) => `<div class="wk-gh">${GROUPS[g]}</div>${KINDS.filter((k) => k[1] === g).map((k) => rowA(v, k)).join('')}`).join('');
+  return `<div class="set-sec wk sp-fill"><h3>Предупреждения</h3>
+    <p class="dim">Какие проблемы переводят устройство в «Проблемные».</p>
+    <span class="wk-scope">${ic('layers', 13)}Для всех клиентов</span>
+    <section class="panel cfg wk-panel">
+      <div class="wk-head"><h4 class="ph">Проблемы устройства</h4><span class="wk-all"><button type="button" data-act="all" data-v="${v}">Все</button><button type="button" data-act="none" data-v="${v}">Ничего</button></span></div>
+      <div class="wk-scroll">${list}</div>${names(v)}${foot(v)}
+    </section></div>`;
+}
+
+function win(v) {
+  return `<div class="set"><nav class="set-nav"><h2>Настройки</h2>${NAV.map(([id, icon, name]) => `<button class="sn" type="button" aria-current="${id === 'warnings'}">${ic(icon, 15)}<span>${name}</span></button>`).join('')}<div class="set-foot">w/ ❤️ by bolgov0zero</div><button class="sn set-about" type="button">${ic('info', 15)}<span>О приложении</span></button></nav><div class="set-body">${section(v)}</div></div>`;
+}
+
+const pm = (p, c) => `<ul class="m-pm">${p.map((x) => `<li class="p">${ic('plus', 13)}<span>${x}</span></li>`).join('')}${c.map((x) => `<li class="c">${ic('minus', 13)}<span>${x}</span></li>`).join('')}</ul>`;
+function page() {
+  document.documentElement.dataset.theme = S.theme;
+  const hb = (v, l) => `<button type="button" data-set="h:${v}" aria-pressed="${S.h === v}">${l}</button>`;
+  document.getElementById('app').innerHTML = `<div class="m-ctl"><b>Настройки → Предупреждения</b><label>Тема <span class="seg sm"><button type="button" data-set="theme:light" aria-pressed="${S.theme === 'light'}">Молоко</button><button type="button" data-set="theme:dark" aria-pressed="${S.theme === 'dark'}">Графит</button></span></label><label>Высота окна <span class="seg sm">${hb('520', 'Низкое')}${hb('600', 'Обычное')}${hb('780', 'Высокое')}</span></label></div>`
+    + `<h2 class="m-h" style="margin-top:0">Новый раздел настроек</h2><p class="m-lead">Серверная настройка: хранится на сервере и одинаково действует в приложении, на iPhone и в Android, в меню трея. Администратор отмечает флажками, какие проблемы переводят устройство в «Проблемные». Страница не прокручивается: заголовок, панель и нижняя строка стоят на месте, прокручивается только список (названия групп липнут к верху). Высоту окна можно менять сверху. Внизу видно, сколько устройств из примера (12 штук) попадёт в «Проблемные». По умолчанию включено то, что считается сейчас: процессор, память, диск, службы, перезагрузка, обновления.</p>`
+    + `<div class="m-box" data-v="A"></div>`;
+  draw('A');
+}
+function draw(v) { const b = document.querySelector(`.m-box[data-v="${v}"]`); b.style.setProperty('--wh', S.h + 'px'); b.innerHTML = win(v); }
+
+document.addEventListener('click', (e) => {
+  const sb = e.target.closest('[data-set]');
+  if (sb) { const [k, val] = sb.dataset.set.split(':'); S[k] = val; page(); return; }
+  const a = e.target.closest('[data-k],[data-act]');
+  if (!a) return;
+  const v = a.dataset.v, st = V[v];
+  if (a.dataset.k) { st.ok = false; st.on.has(a.dataset.k) ? st.on.delete(a.dataset.k) : st.on.add(a.dataset.k); }
+  else if (a.dataset.act === 'all') { st.ok = false; st.on = new Set(KINDS.map((k) => k[0])); }
+  else if (a.dataset.act === 'none') { st.ok = false; st.on = new Set(); }
+  else if (a.dataset.act === 'cancel') { st.on = new Set(st.saved); }
+  else if (a.dataset.act === 'save') { st.saved = new Set(st.on); st.ok = true; }
+  const y = document.querySelector(`.m-box[data-v="${v}"] .wk-scroll`).scrollTop;
+  draw(v);
+  document.querySelector(`.m-box[data-v="${v}"] .wk-scroll`).scrollTop = y;
+});
+page();
+</script>
+</body>
+</html>

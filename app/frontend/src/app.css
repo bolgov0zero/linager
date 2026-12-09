@@ -674,7 +674,6 @@ textarea.cfg{min-height:300px}
 .view:has(>.web),.view:has(>.dash.with-side){padding:0;overflow:hidden;display:flex}
 .dash.with-side{gap:0}.dash.with-side>.dash-main{padding:var(--pad)}
 
-.con-filters{display:grid;gap:5px}.con-filters .lbl{font-size:11px;color:var(--text3)}
 .con-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .con-tabs{display:flex;align-items:center;gap:4px;height:36px;padding:0 6px;border-bottom:1px solid var(--border);background:var(--bg2);flex:none}
 .con-tabs .strip{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.con-tabs .strip::-webkit-scrollbar{display:none}
@@ -997,8 +996,30 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .kfold.quiet{border:0;background:none}.kfold.quiet .kfold-h{width:auto;min-height:24px;padding:0;gap:6px;font-weight:400;font-size:12.5px;color:var(--text3)}.kfold.quiet .kfold-h>span{flex:none}
 .kfold.quiet .kfold-b{padding:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--text2)}
 /* the filters of the Console: the choices share the width of the panel */
-.con-filters{gap:4px}.con-filters .lbl{font-size:11.5px;color:var(--text2);margin-top:4px;padding-left:2px}
-.con-filters .seg{display:flex;width:100%}.con-filters .seg button{flex:1;justify-content:center;padding:0 4px}
+/* the filter of the Console: a panel at the foot of the side list, opening upwards; the number beside a choice is what is left with it on */
+.con-foot.cf{padding:0;gap:0}
+.cf-hd{display:flex;align-items:center;gap:4px;padding-right:6px}
+.cf-h{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:34px;padding:0 6px 0 10px;border:0;background:none;color:var(--text);font-size:12.5px;font-weight:500;text-align:left}
+.cf-h .sp{flex:1}.cf-h svg{color:var(--text2)}
+.cf-body{max-height:338px;overflow:auto;padding:8px 6px 8px;display:grid;gap:10px;border-top:1px solid var(--border)}
+.cf-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px;margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.cf-sec .seg{text-transform:none;letter-spacing:0}
+.cf-row{display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 6px;border:0;border-radius:5px;background:none;color:var(--text);font-size:12.5px;text-align:left}
+.cf-row:hover{background:var(--hover)}
+.cf-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-row .bx{width:14px;height:14px;flex:none;display:grid;place-items:center;border:1px solid var(--border-hh);border-radius:4px;color:var(--accent-fg)}
+.cf-row .bx svg{opacity:0}
+.cf-row[aria-pressed=true] .bx{background:var(--accent);border-color:var(--accent)}.cf-row[aria-pressed=true] .bx svg{opacity:1}
+.cf-row em{margin-left:auto;font:400 11.5px var(--mono);color:var(--text3);font-style:normal}
+.cf-row.z{color:var(--text3)}
+.cf-row svg{color:var(--text3);flex:none}.cf-row .bx svg{color:var(--accent-fg)}
+.cf-row .dot{width:7px;height:7px;box-shadow:none}
+.cf-l{width:16px;height:16px;flex:none;display:grid;place-items:center;border-radius:4px;font:600 10px var(--mono);border:1px solid color-mix(in srgb,var(--tg) 38%,transparent);background:color-mix(in srgb,var(--tg) 18%,var(--surface));color:color-mix(in srgb,var(--tg) 55%,var(--text))}
+/* an open session: a thin bar of the colour of its mode at the left edge of the row, the name a little bolder */
+.con-srv{position:relative}
+.con-srv[data-om=term]{--mo:var(--m-term)}.con-srv[data-om=rdp]{--mo:var(--m-rdp)}.con-srv[data-om=asst]{--mo:var(--m-asst)}.con-srv[data-om=web]{--mo:var(--m-web)}
+.con-srv.mo::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--mo)}
+.con-srv.mo .nm{font-weight:600}
 /* a removable tag chip: the cross sits in the middle of the chip */
 .chip .btn.xs{width:18px;height:18px;margin:0 -6px 0 4px;border-radius:4px;flex:none}
 .chip{gap:0}

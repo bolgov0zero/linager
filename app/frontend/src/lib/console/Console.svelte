@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import SideGrip from '../SideGrip.svelte';
   import { side } from '../side-width.svelte';
-  import { api, subscribeLive, type Group, type ServerCard, type WebResource } from '../api';
+  import { api, subscribeLive, type Group, type ServerCard, type TagItem, type WebResource } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { errorText } from '../errors';
   import { buildTree, chainOf, type FolderNode } from '../folders';
@@ -18,9 +18,13 @@
   import DesktopPane from '../desktop/DesktopPane.svelte';
   import { assistantOffered, isMacOs, isWindows, levelOf } from '../status';
   import OsIcon from '../OsIcon.svelte';
+  import { OS_GLYPHS } from '../os-glyphs';
+  import { tagColor } from '../tag-colors';
+  import { letterOf } from '../tag-badges';
+  import { activeCount, countOf, emptyFilter, osOf, passes, passesQS, pruneTags, toggled, type ConFilter, type FilterOs, type FilterStatus, type Subject } from './filter';
   import Terminal from '../Terminal.svelte';
   import { MAX_SHELLS, type Shell } from '../terminal-layout';
-  import { activate, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, passes, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
+  import { activate, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
   import { showToast } from '../toast';
   import { dropWeb, loadWeb, putWeb, resource, web } from '../web/store.svelte';
   import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
@@ -70,7 +74,30 @@
     if (mode === 'asst') return canAssistant() && assistantOffered(c.os, c.sample);
     return hasModule('desktop') && isWindows(c.os) && c.sample?.desktop_off !== true;
   }
-  const shownCards = $derived(cards.filter((c) => passes(con.filter, isWindows(c.os), c.online, isMacOs(c.os)) && (!q.trim() || `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase()))));
+  // the servers that have a session open (not a web resource, not Quick Support), and the mode the mark of the row takes its colour
+  // from: the session that is on the screen, else the first one
+  const openMap = $derived.by(() => {
+    const m = new Map<string, ConMode>();
+    const own = con.tabs.filter((x) => x.mode !== 'web' && !x.qs);
+    for (const x of own) if (x.id === con.active) m.set(x.serverId, x.mode as ConMode);
+    for (const x of own) if (!m.has(x.serverId)) m.set(x.serverId, x.mode as ConMode);
+    return m;
+  });
+  const webOpen = $derived(new Set(con.tabs.filter((x) => x.mode === 'web' && x.resId !== undefined).map((x) => x.resId)));
+  const qsOpen = $derived(new Set(con.tabs.filter((x) => x.qs).map((x) => x.serverId)));
+  const subjectOf = (c: ServerCard): Subject => ({ os: osOf(isWindows(c.os), isMacOs(c.os)), online: c.online, tags: (c.tag_items ?? []).map((x) => x.id), open: openMap.has(c.id) });
+  const subjects = $derived(cards.map(subjectOf));
+  // the tags of the servers that are listed (what the person may see), the commonest first
+  const tagList = $derived.by(() => {
+    const known = new Map<number, TagItem>();
+    for (const c of cards) for (const x of c.tag_items ?? []) known.set(x.id, x);
+    return [...known.values()].sort((x, y) => countOf(emptyFilter(), subjects, 'tags', y.id) - countOf(emptyFilter(), subjects, 'tags', x.id) || x.name.localeCompare(y.name));
+  });
+  // a tag that was deleted since the choice was kept does not hide the list
+  const flt = $derived(loaded ? pruneTags(con.filter, new Set(tagList.map((x) => x.id))) : con.filter);
+  const textMatch = (c: ServerCard): boolean => !q.trim() || `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase());
+  const shownCards = $derived(cards.filter((c) => passes(flt, subjectOf(c)) && textMatch(c)));
+
   /** The records of a rail mode: the servers that have the mode; in the favourites, the marked ones of every mode. */
   type Rec = { card: ServerCard; mode: ConMode };
   function recsOf(rail: RailMode): Rec[] {
@@ -85,7 +112,7 @@
   const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
   // the computers of Quick Support stand on top of the mode "Assistant" and of the favourites (all that are connected, nothing to
   // mark: a program started again is another computer); they are Windows, and connected as long as they are listed
-  const qsShown = $derived(con.filter.os === 'linux' || con.filter.os === 'macos' || con.filter.status === 'offline' ? [] : qs.computers.filter((c) => qsMatches(c, q) && !(con.filter.os === 'windows' && c.os.startsWith('Android'))));
+  const qsShown = $derived(qs.computers.filter((c) => qsMatches(c, q) && passesQS(flt, !c.os.startsWith('Android'), qsOpen.has(c.id))));
   const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' || m.id === 'fav' ? qsShown.length : 0)])) as Record<RailMode, number>);
   const qsOnTop = $derived(con.mode === 'asst' || con.mode === 'fav' ? qsShown : []);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds
@@ -124,7 +151,13 @@
     }
     return out;
   });
-  const filterCount = $derived((con.filter.os !== 'all' ? 1 : 0) + (con.filter.status !== 'all' ? 1 : 0));
+  const filterCount = $derived(activeCount(flt));
+  // the numbers beside the choices of the panel: with the choice on, the other choices as they are, and the search
+  const facetSubjects = $derived(cards.filter(textMatch).map(subjectOf));
+  const facet = (g: 'os' | 'status' | 'tags' | 'open', v?: string | number): number => countOf(flt, facetSubjects, g, v);
+  const osChoices = $derived<FilterOs[]>(['linux', 'windows', ...(cards.some((c) => isMacOs(c.os)) || flt.os.includes('macos') ? (['macos'] as FilterOs[]) : [])]);
+  const OS_GLYPH: Record<FilterOs, 'linux' | 'windows' | 'mac'> = { linux: 'linux', windows: 'windows', macos: 'mac' };
+  const setList = (key: 'os' | 'status' | 'tags', v: FilterOs | FilterStatus | number): void => setFilter({ [key]: toggled(flt[key] as (FilterOs | FilterStatus | number)[], v) } as Partial<ConFilter>);
   const byId = $derived(new Map(cards.map((c) => [c.id, c])));
 
   async function load(): Promise<void> {
@@ -345,19 +378,21 @@
           <button class="con-gh qs-gh" style="--d:0" type="button" aria-expanded={!con.collapsed.qs} onclick={() => toggleGroup('qs')}><Icon name={con.collapsed.qs ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="life-buoy" size={13} /><span>Quick Support</span><em>{qsOnTop.length}</em></button>
           {#if !con.collapsed.qs}
             {#each qsOnTop as c (c.id)}
-              <QSRow computer={c} mark={con.mode === 'fav'} on={con.tabs.some((x) => x.qs && x.serverId === c.id && x.id === con.active)} onopen={() => openQSTab(c.id, c.name)} />
+              <QSRow computer={c} mark={con.mode === 'fav'} on={con.tabs.some((x) => x.qs && x.serverId === c.id && x.id === con.active)} open={qsOpen.has(c.id)} onopen={() => openQSTab(c.id, c.name)} />
             {/each}
           {/if}
         {/if}
         {#each entries as e (e.k + e.key)}
           {#if e.k === 's'}
             {@const c = e.card}
-            <button class="con-srv" data-mode={e.mode} style="--d:{e.depth}" class:off={!c.online} class:on={con.tabs.some((x) => x.id === con.active && holds(x, c.id, e.mode))} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
+            {@const om = openMap.get(c.id)}
+            <button class="con-srv" data-mode={e.mode} data-om={om} style="--d:{e.depth}" class:mo={om !== undefined} class:off={!c.online} class:on={con.tabs.some((x) => x.id === con.active && holds(x, c.id, e.mode))} type="button" title={c.online ? t('pult.hintOpen') : t('pult.offline')} onclick={() => open(c, e.mode)} oncontextmenu={(ev) => rowMenu(c, e.mode, ev)}>
                   <span class="dot {levelOf(c)}"></span><span class="nm sn">{c.name}</span><OsIcon os={c.os} size={15} /><TagBadges tags={c.tag_items ?? []} max={3} /><span class="sp"></span>{#if con.mode === 'fav'}<span class="mk"><Icon name={tabIcon(e.mode)} size={14} /></span>{/if}
                 </button>
           {:else if e.k === 'w'}
             {@const r = e.res}
-            <button class="con-srv" data-mode="web" style="--d:{e.depth}" class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title="{r.address} · {r.server_name}" onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
+            {@const wo = webOpen.has(r.id)}
+            <button class="con-srv" data-mode="web" data-om={wo ? 'web' : undefined} style="--d:{e.depth}" class:mo={wo} class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title="{r.address} · {r.server_name}" onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
               <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={r.kind === 'tcp' ? 'cable' : 'globe'} size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
             </button>
           {:else}
@@ -366,14 +401,39 @@
         {/each}
       {/if}
     </div>
-    <div class="con-foot">
-      <button class="btn sm ghost" type="button" aria-expanded={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}><Icon name="sliders-horizontal" size={14} />{t('pult.filters')}{#if filterCount > 0} <span class="badge b-info">{filterCount}</span>{/if}</button>
+    <div class="con-foot cf">
+      <div class="cf-hd">
+        <button class="cf-h" type="button" aria-expanded={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}><Icon name="funnel" size={14} /><span>{t('pult.filters')}</span>{#if filterCount > 0}<span class="badge b-info">{filterCount}</span>{/if}<span class="sp"></span><Icon name={filtersOpen ? 'chevron-down' : 'chevron-up'} size={14} /></button>
+        {#if filterCount > 0}<button class="btn xs ghost" type="button" aria-label={t('pult.filter.reset')} title={t('pult.filter.reset')} onclick={() => setFilter(emptyFilter())}><Icon name="rotate-ccw" size={13} /></button>{/if}
+      </div>
       {#if filtersOpen}
-        <div class="con-filters">
-          <span class="lbl">{t('pult.filter.os')}</span>
-          <div class="seg sm">{#each ['all', 'linux', 'windows', ...(cards.some((c) => isMacOs(c.os)) || con.filter.os === 'macos' ? ['macos'] : [])] as v (v)}<button type="button" aria-pressed={con.filter.os === v} onclick={() => setFilter({ os: v as 'all' | 'linux' | 'windows' | 'macos' })}>{t(`pult.filter.os.${v}`)}</button>{/each}</div>
-          <span class="lbl">{t('pult.filter.status')}</span>
-          <div class="seg sm">{#each ['all', 'online', 'offline'] as v (v)}<button type="button" aria-pressed={con.filter.status === v} onclick={() => setFilter({ status: v as 'all' | 'online' | 'offline' })}>{t(`pult.filter.status.${v}`)}</button>{/each}</div>
+        <div class="cf-body">
+          <div>
+            <div class="cf-sec">{t('pult.filter.conn')}</div>
+            <button class="cf-row" class:z={facet('open') === 0} type="button" aria-pressed={flt.open} onclick={() => setFilter({ open: !flt.open })}><span class="bx"><Icon name="check" size={11} /></span><Icon name="app-window" size={14} /><span>{t('pult.filter.open')}</span><em>{facet('open')}</em></button>
+          </div>
+          <div>
+            <div class="cf-sec">{t('pult.filter.status')}</div>
+            {#each ['online', 'offline'] as v (v)}
+              <button class="cf-row" class:z={facet('status', v) === 0} type="button" aria-pressed={flt.status.includes(v as FilterStatus)} onclick={() => setList('status', v as FilterStatus)}><span class="bx"><Icon name="check" size={11} /></span><span class="dot {v === 'online' ? 'ok' : 'off'}"></span><span>{t(`pult.filter.status.${v}`)}</span><em>{facet('status', v)}</em></button>
+            {/each}
+          </div>
+          <div>
+            <div class="cf-sec">{t('pult.filter.os')}</div>
+            {#each osChoices as v (v)}
+              <button class="cf-row" class:z={facet('os', v) === 0} type="button" aria-pressed={flt.os.includes(v)} onclick={() => setList('os', v)}><span class="bx"><Icon name="check" size={11} /></span><svg class="g" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">{@html OS_GLYPHS[OS_GLYPH[v]]}</svg><span>{t(`pult.filter.os.${v}`)}</span><em>{facet('os', v)}</em></button>
+            {/each}
+          </div>
+          {#if tagList.length > 0}
+            <div>
+              <div class="cf-sec">{t('pult.filter.tags')}
+                {#if flt.tags.length > 1}<span class="seg sm" title={t('pult.filter.tagsMode')}>{#each ['any', 'all'] as m (m)}<button type="button" aria-pressed={flt.tagMode === m} onclick={() => setFilter({ tagMode: m as 'any' | 'all' })}>{t(`pult.filter.tags.${m}`)}</button>{/each}</span>{/if}
+              </div>
+              {#each tagList as tg (tg.id)}
+                <button class="cf-row" class:z={facet('tags', tg.id) === 0} type="button" aria-pressed={flt.tags.includes(tg.id)} onclick={() => setList('tags', tg.id)}><span class="bx"><Icon name="check" size={11} /></span><span class="cf-l tc-{tagColor(tg.color)}">{letterOf(tg.name)}</span><span class="nm">{tg.name}</span><em>{facet('tags', tg.id)}</em></button>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
     </div>

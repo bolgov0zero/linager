@@ -48,7 +48,7 @@ func ResetPassword(ctx context.Context, db *store.Store, login, password string)
 	if err := db.SetPassword(ctx, u.ID, hash); err != nil {
 		return err
 	}
-	if err := db.RecordLoginSuccess(ctx, u.ID); err != nil {
+	if err := db.ClearLoginAll(ctx, u.Login); err != nil {
 		return err
 	}
 	if _, err := db.Pool.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, u.ID); err != nil {

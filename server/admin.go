@@ -431,16 +431,30 @@ func (a *Admin) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	login := strings.ToLower(strings.TrimSpace(req.Login))
+	net := loginNet(r)
 	u, err := a.DB.UserByLogin(r.Context(), login)
+	// Failures lock a pair (this login from this network), never the account: whoever types a wrong password for a login he knows
+	// cannot shut its owner out. A device the user is known by (it signed in before and has its secret) is not stopped by a lock at all,
+	// and while the login fails everywhere, only such devices may try it. A login that does not exist is counted and locked the same way,
+	// so the answer tells nothing about which logins exist.
+	known := false
+	if err == nil {
+		if tok, has := deviceToken(r); has {
+			known, _ = a.DB.KnownDevice(r.Context(), u.ID, tok)
+		}
+	}
+	if !known {
+		if pair, attack, _ := a.DB.LoginBlocked(r.Context(), login, net); pair || attack {
+			a.audit(r, u, "auth.login", "user", "", login, "locked", nil)
+			jsonErr(w, http.StatusTooManyRequests, "too many attempts, try later")
+			return
+		}
+	}
 	if err != nil {
 		VerifyPassword(req.Password, dummyHash) // equalize timing
+		_ = a.DB.RecordLoginFail(r.Context(), login, net, lockDuration)
 		a.audit(r, nil, "auth.login", "user", "", login, "failed", nil)
 		jsonErr(w, http.StatusUnauthorized, "invalid credentials")
-		return
-	}
-	if u.LockedUntil != nil && u.LockedUntil.After(time.Now()) {
-		a.audit(r, u, "auth.login", "user", "", login, "locked", nil)
-		jsonErr(w, http.StatusTooManyRequests, "account is temporarily locked")
 		return
 	}
 	ok := VerifyPassword(req.Password, u.PasswordHash)
@@ -473,7 +487,7 @@ func (a *Admin) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !ok {
-		_ = a.DB.RecordLoginFailure(r.Context(), u.ID, lockDuration(u.FailedAttempts+1))
+		_ = a.DB.RecordLoginFail(r.Context(), login, net, lockDuration)
 		a.audit(r, u, "auth.login", "user", "", login, "failed", nil)
 		jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
@@ -488,7 +502,7 @@ func (a *Admin) finishLogin(w http.ResponseWriter, r *http.Request, u *store.Use
 		jsonErr(w, http.StatusForbidden, "account has no role")
 		return
 	}
-	_ = a.DB.RecordLoginSuccess(r.Context(), u.ID)
+	_ = a.DB.ClearLoginPair(r.Context(), strings.ToLower(u.Login), loginNet(r))
 	token, hash := NewToken()
 	csrf := NewCSRF()
 	ttl, sliding := appSessionTTL, true // seven days, renewed by every request

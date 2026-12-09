@@ -27,9 +27,14 @@ import (
 )
 
 const (
-	enrollTTL        = 15 * time.Minute
-	maxPendingGlobal = 100
-	maxBody          = 16 << 10
+	enrollTTL = 15 * time.Minute
+	// The queue of requests that wait for an approval. A request with an install link counts against its link only; one without a
+	// link counts against the other requests without a link, all together and from one network, so nobody can fill the queue and
+	// shut a real host out.
+	maxPendingAnon    = 30
+	maxPendingPerNet  = 3
+	maxPendingPerLink = 20
+	maxBody           = 16 << 10
 )
 
 // AgentPort serves enrollment and the agent WebSocket on the agent listener.
@@ -53,13 +58,15 @@ type AgentPort struct {
 	// Conn follows which port the agents use while the agent port changes (nil in tests).
 	Conn    *Connection
 	enrollL *ipLimiter
-	joinL   *ipLimiter
-	qsL     *ipLimiter
+	// enrollNetL limits the requests without a link by network: a /64 of IPv6 has as many addresses as anybody wants.
+	enrollNetL *ipLimiter
+	joinL      *ipLimiter
+	qsL        *ipLimiter
 }
 
 // NewAgentPort builds the handler set.
 func NewAgentPort(db *store.Store, keys *Keys, hub *Hub, metrics *Metrics, updates *Updates, log *slog.Logger) *AgentPort {
-	return &AgentPort{DB: db, AgentDB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute)}
+	return &AgentPort{DB: db, AgentDB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), enrollNetL: newLimiter(30, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute)}
 }
 
 // SetListenPort sets the port the install scripts use when the request names none.
@@ -160,12 +167,8 @@ func (a *AgentPort) enroll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad signature", http.StatusUnauthorized)
 		return
 	}
-	if pend, err := a.DB.PendingEnrollments(r.Context()); err == nil && len(pend) >= maxPendingGlobal {
-		http.Error(w, "too many pending requests", http.StatusServiceUnavailable)
-		return
-	}
 	// An install link names who asked for this agent: its use is counted here, so the last use of a link
-	// goes to one agent only.
+	// goes to one agent only. The link comes first: a request with a valid one is not stopped by the requests of strangers.
 	var tok *store.JoinToken
 	if req.JoinToken != "" {
 		t, ok := a.lookupJoin(r.Context(), req.JoinToken, remoteAddr(r))
@@ -173,11 +176,19 @@ func (a *AgentPort) enroll(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "the install link is not valid", http.StatusUnauthorized)
 			return
 		}
+		// refused before a use is spent; CreateEnrollment checks again under its lock
+		if n, err := a.DB.PendingOfLink(r.Context(), t.ID); err == nil && n >= maxPendingPerLink {
+			http.Error(w, "too many pending requests", http.StatusServiceUnavailable)
+			return
+		}
 		if used, err := a.DB.UseJoinToken(r.Context(), t.ID, req.Hostname); err != nil || !used {
 			http.Error(w, "the install link is not valid", http.StatusUnauthorized)
 			return
 		}
 		tok = t
+	} else if a.enrollNetL != nil && !a.enrollNetL.Allow(netOf(remoteAddr(r))) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
 	}
 	nonce := make([]byte, 16)
 	_, _ = rand.Read(nonce)
@@ -188,7 +199,11 @@ func (a *AgentPort) enroll(w http.ResponseWriter, r *http.Request) {
 	if tok != nil {
 		pending.TokenID = tok.ID
 	}
-	e, err := a.DB.CreateEnrollment(r.Context(), pending, enrollTTL)
+	e, err := a.DB.CreateEnrollment(r.Context(), pending, enrollTTL, store.EnrollLimits{Anon: maxPendingAnon, PerNet: maxPendingPerNet, PerLink: maxPendingPerLink, NetOf: netOfText})
+	if errors.Is(err, store.ErrEnrollFull) {
+		http.Error(w, "too many pending requests", http.StatusServiceUnavailable)
+		return
+	}
 	if err != nil {
 		a.Log.Error("create enrollment", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)

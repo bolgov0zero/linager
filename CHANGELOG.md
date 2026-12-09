@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.0
+
+- Fix (security): **the queue of enrollment requests can no longer be filled by strangers**. Before, a hundred requests without any link (signed by keys made up on the spot, from a few addresses or one IPv6 /64) stopped every new host, even one with a valid install link. Now a request with a valid link counts in the queue of its link only (20 waiting), and requests without a link are held to 3 per network (/24, /64) and 30 in all. **Update the server.**
+- Fix (security): **a stranger can no longer lock the administrator out**. Failed sign-ins used to lock the account itself, so anybody who knew the login kept the owner out with one wrong password every 15 minutes. Now a pause (1 to 15 minutes after five failures in a row) is given to the pair "login and network" only; a device the user has signed in from before is never stopped by it; while a login is being guessed from everywhere, only such devices may try it. A login that does not exist is locked the same way, so the answer no longer tells which logins exist. **Update the server.**
+- New (computer): **the filter of the Console is a panel with check boxes and numbers**, with a funnel icon. "Open now", status, system and **tags**; several tags combine as "any" or "all at once"; the number beside a choice is how many devices stay with it on. The old choice (one system, one state) is read and carried over. **Update the desktop application.**
+- New (computer): **an open session is marked in the list**: a thin bar of the colour of its mode (terminal, RDP, Assistant, web resource) at the left of the row, and a bolder name. Before, only the row of the tab on the screen was highlighted.
+
 ## 1.19.2
 
 - Change (Android, Quick Support "screen only"): the mark where the helper clicked is a soft light that breathes, without words and much smaller than the ring with "Tap here". **Update the application on the phone.**

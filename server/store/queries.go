@@ -10,14 +10,12 @@ import (
 
 // User is an administrator account.
 type User struct {
-	ID             int64
-	Login          string
-	PasswordHash   string
-	TOTPSecret     string
-	TOTPEnabled    bool
-	TOTPLastStep   int64
-	FailedAttempts int
-	LockedUntil    *time.Time
+	ID           int64
+	Login        string
+	PasswordHash string
+	TOTPSecret   string
+	TOTPEnabled  bool
+	TOTPLastStep int64
 	// Disabled: the account cannot sign in (it is kept, an administrator turns it on again).
 	Disabled bool
 	// NotifyConnect: a Windows computer shows a notice while this user is connected to it through the Assistant.
@@ -26,11 +24,11 @@ type User struct {
 	Role string
 }
 
-const userCols = `id, login, password_hash, coalesce(totp_secret,''), totp_enabled, totp_last_step, failed_attempts, locked_until, disabled, notify_connect`
+const userCols = `id, login, password_hash, coalesce(totp_secret,''), totp_enabled, totp_last_step, disabled, notify_connect`
 
 func scanUser(r pgx.Row) (*User, error) {
 	var u User
-	err := r.Scan(&u.ID, &u.Login, &u.PasswordHash, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPLastStep, &u.FailedAttempts, &u.LockedUntil, &u.Disabled, &u.NotifyConnect)
+	err := r.Scan(&u.ID, &u.Login, &u.PasswordHash, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPLastStep, &u.Disabled, &u.NotifyConnect)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -85,19 +83,6 @@ func (s *Store) UserCount(ctx context.Context) (n int, err error) {
 // SetPassword replaces a user's password hash.
 func (s *Store) SetPassword(ctx context.Context, id int64, hash string) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE users SET password_hash=$2 WHERE id=$1`, id, hash)
-	return err
-}
-
-// RecordLoginFailure increments the failure counter and sets a lock-out when needed.
-func (s *Store) RecordLoginFailure(ctx context.Context, id int64, lockFor time.Duration) error {
-	_, err := s.Pool.Exec(ctx, `UPDATE users SET failed_attempts=failed_attempts+1,
-		locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(secs => $2) ELSE locked_until END WHERE id=$1`, id, lockFor.Seconds())
-	return err
-}
-
-// RecordLoginSuccess clears the failure counter.
-func (s *Store) RecordLoginSuccess(ctx context.Context, id int64) error {
-	_, err := s.Pool.Exec(ctx, `UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1`, id)
 	return err
 }
 

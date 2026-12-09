@@ -2,6 +2,7 @@
 // It is kept by the application (prefs), so that after a restart the work comes back.
 import { getPref, setPref } from '../prefs';
 import { MAX_SHELLS, type Shell } from '../terminal-layout';
+import { emptyFilter, readFilter, type ConFilter } from './filter';
 
 /** What a click on a server opens: a terminal, the remote desktop (RDP) or the Assistant. */
 export type ConMode = 'term' | 'rdp' | 'asst';
@@ -34,11 +35,6 @@ export interface ConTab {
   path?: string;
 }
 
-export interface ConFilter {
-  os: 'all' | 'linux' | 'windows' | 'macos';
-  status: 'all' | 'online' | 'offline';
-}
-
 interface Saved {
   mode: RailMode;
   tabs: ConTab[];
@@ -69,20 +65,19 @@ function readShells(tabs: ConTab[]): void {
 }
 
 function read(): Saved {
-  const empty: Saved = { mode: 'term', tabs: [], active: 0, collapsed: {}, filter: { os: 'all', status: 'all' } };
+  const empty: Saved = { mode: 'term', tabs: [], active: 0, collapsed: {}, filter: emptyFilter() };
   try {
     const raw = getPref(KEY);
     if (!raw) return empty;
     const v = JSON.parse(raw) as Partial<Saved>;
     const tabs = Array.isArray(v.tabs) ? v.tabs.filter((x): x is ConTab => !!x && typeof x.id === 'number' && typeof x.serverId === 'string' && typeof x.name === 'string' && (isMode(x.mode) || (x.mode === 'web' && typeof x.resId === 'number'))) : [];
     readShells(tabs);
-    const f = (v.filter ?? {}) as Partial<ConFilter>;
     return {
       mode: isRail(v.mode) ? v.mode : 'term',
       tabs,
       active: tabs.some((x) => x.id === v.active) ? (v.active as number) : (tabs[0]?.id ?? 0),
       collapsed: v.collapsed && typeof v.collapsed === 'object' ? v.collapsed : {},
-      filter: { os: f.os === 'linux' || f.os === 'windows' || f.os === 'macos' ? f.os : 'all', status: f.status === 'online' || f.status === 'offline' ? f.status : 'all' },
+      filter: readFilter(v.filter),
     };
   } catch {
     return empty;
@@ -302,16 +297,6 @@ export function toggleGroup(key: string): void {
 export function setFilter(f: Partial<ConFilter>): void {
   Object.assign(con.filter, f);
   save();
-}
-
-/** A server passes the filter: the system and the state match. */
-export function passes(f: ConFilter, windows: boolean, online: boolean, mac = false): boolean {
-  if (f.os === 'windows' && !windows) return false;
-  if (f.os === 'macos' && !mac) return false;
-  if (f.os === 'linux' && (windows || mac)) return false;
-  if (f.status === 'online' && !online) return false;
-  if (f.status === 'offline' && online) return false;
-  return true;
 }
 
 /** The names of servers change: a tab keeps the name of its server. */

@@ -161,7 +161,7 @@ func (l *ipLimiter) Allow(key string) bool {
 	return true
 }
 
-// lockDuration is the lock-out after n consecutive failures: none below 5, then doubling up to 15 minutes.
+// lockDuration is the lock-out of a login from a network after n failures in a row: none below 5, then doubling up to 15 minutes.
 func lockDuration(n int) time.Duration {
 	if n < 5 {
 		return 0

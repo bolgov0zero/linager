@@ -421,7 +421,7 @@ func (a *Admin) userSetPassword(w http.ResponseWriter, r *http.Request, u *store
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	_ = a.DB.RecordLoginSuccess(r.Context(), t.ID) // also lifts a lock-out
+	_ = a.DB.ClearLoginAll(r.Context(), strings.ToLower(t.Login)) // also lifts a lock-out
 	_ = a.DB.DeleteSessionsOf(r.Context(), t.ID, nil)
 	a.kickUser(t.ID, nil)
 	a.audit(r, u, "user.password.reset", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", nil)
