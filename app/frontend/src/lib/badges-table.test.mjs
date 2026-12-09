@@ -13,8 +13,8 @@ test('a badge in a table looks as it does on a card: the rule of the icons of a 
   assert.match(css, /\.tbl \.rtile \.ic\{display:block;margin:0/);
 });
 
-test('the badge of the system in the rows is a box of 18 px like the one of a card, not a stretched inline span', () => {
-  assert.match(css, /\.os\{[^}]*line-height:16px/);
+test('the mark of the system in the rows is an inline box that does not take the line height of the text', () => {
+  assert.match(css, /\.os-ic\{[^}]*line-height:0/);
   assert.match(css, /\.dl-bdg\{display:flex;align-items:center/); // a flex item, so the box is not stretched
 });
 

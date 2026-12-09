@@ -5,16 +5,15 @@ import { readFileSync } from 'node:fs';
 
 const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
-test('the tab "Application" has no explaining paragraphs: the hints are behind "?", the notes and the token are folded', () => {
+test('the tab "Application" is rows of the list of the settings: a name with a small line under it, the notes and the token are folded', () => {
   const s = src('./AppSection.svelte');
   for (const gone of ['set.upd.hint', 'set.upd.channelHint', 'set.upd.token.hint', 'set.tray.hint']) assert.doesNotMatch(s, new RegExp(gone.replace(/\./g, '\\.')), gone);
-  assert.match(s, /data-tip=\{t\('set\.upd\.tipChannel'\)\}/);
-  assert.match(s, /data-tip=\{t\('set\.upd\.tipToken'\)\}/);
-  assert.match(s, /data-tip=\{t\('set\.tray\.tip'\)\}/);
+  assert.match(s, /class="pf-list"/);
+  assert.match(s, /class="pfr gr"/);
+  assert.match(s, /<small>\{t\('set\.upd\.channelSub'\)\}<\/small>/);
+  assert.match(s, /<small>\{t\('set\.tray\.tip'\)\}<\/small>/);
   assert.match(s, /aria-expanded=\{notesOpen\}/);
   assert.match(s, /aria-expanded=\{tokenOpen\}/);
-  assert.match(s, /class="u-row"/); // the version line and the lines of the controls do not wrap
-  assert.match(s, /class="u-ctl"/);
   assert.match(s, /role="radiogroup"/);
 });
 

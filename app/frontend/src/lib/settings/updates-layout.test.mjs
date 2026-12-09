@@ -13,17 +13,16 @@ test('the tab "Updates" is the summary card, the tabs and one section at a time'
   assert.doesNotMatch(s, /Fold/); // no folds any more: the tabs replace them
   assert.match(s, /<UpdServerPanel /);
   assert.match(s, /\{#if tab === 'agents'\}/);
-  // the check stays in the header of the tab, next to the title
-  assert.match(s, /onclick=\{check\}/);
+  // the check is the button of the row of the server
+  assert.match(s, /oncheck=\{check\}/);
 });
 
-test('the summary card shows the version, what is available and the facts, all in one line', () => {
+test('the server block is rows: the version with what is available in the first, then the channel, the migrations and the source', () => {
   const s = src('./UpdServerPanel.svelte');
-  assert.match(s, /class="panel hero"/);
-  assert.match(s, /st\.upd\.srv\.availableShort/);
-  assert.match(s, /class="ufact p1"/); // the facts go away by their weight, no fold and no second line
+  assert.match(s, /class="mono gr-ver"/);
+  assert.match(s, /st\.upd\.srv\.updateShort/);
+  assert.match(s, /onclick=\{oncheck\}/);
   assert.doesNotMatch(s, /detailsOpen/);
-  assert.doesNotMatch(s, /oncheck/);
   const css = src('../../app.css');
   assert.match(css, /container-type:inline-size;container-name:upd/);
   assert.match(css, /@container upd \(max-width: 640px\)/);
@@ -33,11 +32,9 @@ test('no line of the update blocks wraps: the rows do not wrap, long texts have 
   const css = src('../../app.css');
   assert.match(css, /\.h-row,\.h-facts,\.a-ctl,\.u-row,\.u-ctl\{display:flex;[^}]*flex-wrap:nowrap\}/);
   assert.match(css, /\.h-row>\*,\.h-facts>\*,\.a-ctl>\*,\.u-row>\*,\.u-ctl>\*\{flex:none;white-space:nowrap\}/);
-  for (const f of ['./AppSection.svelte', './UpdServerPanel.svelte', './UpdAgentsPanel.svelte']) {
-    const s = src(f);
-    assert.match(s, /class="t-long"/, f);
-    assert.match(s, /class="t-short"/, f);
-  }
+  const agents = src('./UpdAgentsPanel.svelte');
+  assert.match(agents, /class="t-long"/);
+  assert.match(agents, /class="t-short"/);
   assert.match(src('./UpdAgentsPanel.svelte'), /class="dim one"/); // the intro is one line
   assert.match(css, /@container app \(max-width: 640px\)/);
   const ru = JSON.parse(src('../locales/ru.json')), en = JSON.parse(src('../locales/en.json'));
@@ -72,7 +69,8 @@ test('the locales have the texts of the tabs', () => {
 test('the channel is named in the language of the interface, not by the raw value', () => {
   assert.match(src('./UpdServerPanel.svelte'), /t: t\('set\.upd\.ch\.stable'\)/);
   assert.doesNotMatch(src('./UpdServerPanel.svelte'), /t: 'stable'/);
-  assert.match(src('./UpdatesSection.svelte'), /set\.upd\.ch\.\$\{info\.channel\}/);
+  assert.match(src('./AppSection.svelte'), /t: t\('set\.upd\.ch\.stable'\)/);
+  assert.doesNotMatch(src('./AppSection.svelte'), /t: 'stable'/);
 });
 
 test('the buttons of the rollout stand at the right of one line, and the summary has no backup fact', () => {

@@ -28,15 +28,15 @@ test('the three sidebars (Console, Servers, Web) share one width and one grip', 
   assert.match(read('./side-width.svelte.ts'), /setPref\(KEY/); // kept between starts
 });
 
-test('the badge of the system is one letter, with the full name in its title, everywhere', () => {
+test('the mark of the system is the one component OsIcon, with the full name in its title, everywhere', () => {
   for (const f of ['./Mini.svelte', './Rows.svelte', './server/ServerPage.svelte', './console/Console.svelte', './settings/FoldersSection.svelte']) {
     const s = read(f);
     assert.doesNotMatch(s, /'WIN'|'LIN'/, f);
-    assert.match(s, /osMark\([a-zA-Z.]+\)\.letter/, f);
-    assert.match(s, /title=\{osMark\([a-zA-Z.]+\)\.name\}/, f);
+    assert.match(s, /<OsIcon os=\{[a-zA-Z.]+\}/, f);
   }
+  assert.match(read('./OsIcon.svelte'), /title=\{mark\.name\}/);
   const status = read('./status.ts');
-  for (const mark of [/letter: 'W', name: 'Windows'/, /letter: 'M', name: 'macOS'/, /letter: 'L', name: 'Linux'/]) assert.match(status, mark);
+  for (const mark of [/kind: 'windows', name: 'Windows'/, /kind: 'mac', name: 'macOS'/, /kind: 'linux', name: 'Linux'/, /kind: 'android', name: 'Android'/]) assert.match(status, mark);
 });
 
 test('a web resource in the sidebar of the Console does not name its server (it is in the tooltip)', () => {
