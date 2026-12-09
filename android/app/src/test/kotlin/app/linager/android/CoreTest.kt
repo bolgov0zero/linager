@@ -35,6 +35,22 @@ class CoreTest {
     }
 
     @Test
+    fun theServerDecidesWhatIsAProblem() {
+        val hot = card(Sample(95.0, 1.0)).copy(problems = emptyList()) // the colour says trouble, the server says it does not count
+        val quiet = card(Sample(1.0, 1.0)).copy(problems = listOf("img"))
+        val off = card(Sample(1.0, 1.0), online = false).copy(problems = emptyList())
+        val cards = listOf(hot, quiet, off)
+        assertEquals(listOf(quiet), cards.filter { passes(it, DashboardFilter.PROBLEMS) })
+        assertEquals(1, summarize(cards).problems)
+        // an older server sends no list: the colours decide, as they always did
+        assertEquals(true, isProblem(card(Sample(95.0, 1.0))))
+        assertEquals(false, isProblem(card(Sample(1.0, 1.0))))
+        val parsed = Wire.decodeFromString(ServerCard.serializer(), """{"id":"a","problems":["cpu","disk"]}""")
+        assertEquals(listOf("cpu", "disk"), parsed.problems)
+        assertEquals(null, Wire.decodeFromString(ServerCard.serializer(), """{"id":"b"}""").problems)
+    }
+
+    @Test
     fun totalsOfTheDemo() {
         assertEquals(Totals(13, 11, 2, 6), summarize(Demo.cards))
     }

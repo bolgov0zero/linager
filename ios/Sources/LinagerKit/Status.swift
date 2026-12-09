@@ -17,6 +17,13 @@ public func levelOf(_ c: ServerCard) -> Level {
     return .ok
 }
 
+/// A device is a "problem" one. The server decides (Settings, Warnings) and sends `problems`; an older server sends none, then the
+/// colours decide (a device without a connection is among them, as it always was on the phone).
+public func isProblem(_ c: ServerCard) -> Bool {
+    if let p = c.problems { return !p.isEmpty }
+    return levelOf(c) != .ok
+}
+
 /// The colour of a meter: warn from 75, critical from 90.
 public enum MeterLevel: Sendable { case ok, warn, crit }
 
@@ -91,7 +98,7 @@ public func summarize(_ cards: [ServerCard]) -> Totals {
     for c in cards {
         let lv = levelOf(c)
         if c.online { t.online += 1 }
-        if lv != .ok { t.problems += 1 }
+        if isProblem(c) { t.problems += 1 }
         if lv == .crit { t.critical += 1 }
         guard let s = c.sample else { continue }
         if s.updates > 0 { t.updates += s.updates }

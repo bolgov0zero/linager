@@ -5577,6 +5577,23 @@
         }
       }
     },
+    "audit.action.warnings.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnings: the set of problems changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предупреждения: набор проблем изменён"
+          }
+        }
+      }
+    },
     "audit.action.web.close": {
       "extractionState": "manual",
       "localizations": {
@@ -6321,6 +6338,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Виртуальные машины"
+          }
+        }
+      }
+    },
+    "audit.group.warnings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предупреждения"
           }
         }
       }

@@ -190,3 +190,27 @@ func TestStateRowTellsWhatIsWrong(t *testing.T) {
 		t.Fatalf("cut: %d rows, %+v", len(sub), sub[len(sub)-1])
 	}
 }
+
+// A server that sends `problems` decides which servers need a look: the thresholds of the interface are not used then.
+func TestSummarizeFollowsTheProblemsOfTheServer(t *testing.T) {
+	st, err := Summarize([]byte(`{"items":[
+	 {"id":"a","name":"a","online":true,"sample":{"cpu":99,"mem_pct":20,"disk_pct":30},"problems":[]},
+	 {"id":"b","name":"b","online":true,"sample":{"cpu":10,"mem_pct":20,"disk_pct":30,"image_updates":7},"problems":["img","agent"]},
+	 {"id":"c","name":"c","online":true,"sample":{"cpu":80,"mem_pct":20,"disk_pct":30},"problems":["cpu"]},
+	 {"id":"d","name":"d","online":false,"problems":["off"]}]}`))
+	if err != nil || st.Total != 4 || st.Online != 3 || st.Attention != 2 || len(st.Troubles) != 2 {
+		t.Fatalf("%+v %v", st, err)
+	}
+	if st.Troubles[0].Name != "b" || st.Troubles[0].Images != 7 || !st.Troubles[0].Agent || st.Troubles[0].CPU != 0 {
+		t.Fatalf("b: %+v", st.Troubles[0])
+	}
+	if got := problems(words["en"], st.Troubles[0]); got != "b: Docker images: 7, agent is outdated" {
+		t.Fatalf("the line: %q", got)
+	}
+	if st.Troubles[1].Name != "c" || st.Troubles[1].CPU != 80 {
+		t.Fatalf("c: %+v", st.Troubles[1])
+	}
+	if len(st.Offline) != 1 || st.Offline[0].Name != "d" {
+		t.Fatalf("offline: %+v", st.Offline)
+	}
+}

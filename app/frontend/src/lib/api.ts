@@ -26,6 +26,8 @@ export interface DeviceRow {
   /** The device of this very application. */
   current: boolean;
 }
+/** The setting of the server: which kinds of trouble put a device among the problem ones. */
+export interface WarningsState { kinds: string[]; all: string[]; default: string[] }
 export interface DevicesState { enabled: boolean; since?: string; pending: number; can_enable: boolean; devices: DeviceRow[] }
 
 export interface Sample {
@@ -71,6 +73,8 @@ export interface ServerCard {
   group_id: number | null;
   /** The tags of the server with their colours (an older server does not send them). */
   tag_items?: TagItem[];
+  /** The kinds of trouble the device has among those that count (Settings, Warnings); an older server does not send the list. */
+  problems?: string[];
 }
 
 export interface SystemInfo {
@@ -568,6 +572,8 @@ export const api = {
   /** An administrator: how many connections of each kind may be open at once (Settings, Connection). */
   connectionLimits: () => request<ConnectionLimits>('GET', 'api/connection/limits'),
   setConnectionLimits: (l: Omit<ConnectionLimits, 'max'>) => request<ConnectionLimits>('PUT', 'api/connection/limits', l),
+  warnings: () => request<WarningsState>('GET', 'api/warnings'),
+  setWarnings: (kinds: string[]) => request<WarningsState>('PUT', 'api/warnings', { kinds }),
   metricsSettings: () => request<MetricsState>('GET', 'api/metrics/settings'),
   setMetricsSettings: (v: MetricsValues & { confirm: boolean }) => request<MetricsState>('PUT', 'api/metrics/settings', v),
   audit: (params: { before?: number; limit?: number; action?: string; actor?: string; result?: string; q?: string } = {}) => {

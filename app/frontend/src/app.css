@@ -1911,3 +1911,43 @@ tr.vm-busy{background:var(--accent-soft)}
 .amsg-st{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg2);line-height:1.45}
 .amsg-st b{display:block;font-weight:600}.amsg-st small{color:var(--text3);font-size:11.5px}
 .amsg-st.ok .ic{color:var(--ok-t)}.amsg-st.warn .ic{color:var(--warn-t)}.amsg-st.info .ic{color:var(--accent-t)}
+
+/* Settings, Warnings: which problems put a device among the problem ones. The section takes the height of the window (sp-fill): the
+   panel stays, only the list scrolls, the names of the group stick to its top. */
+.wn{max-width:640px}
+.wn-scope{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:22px;padding:0 9px 0 7px;border-radius:11px;background:var(--accent-soft);color:var(--accent-t);font-size:11.5px;font-weight:500}
+.wn-panel{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.wn-panel>*{flex:none}
+.wn-scroll{flex:1 1 0!important;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:1px solid var(--border)}
+.wn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 8px}
+.wn-head .ph{padding:0}
+.wn-all{display:flex;gap:2px}
+.wn-all button{height:22px;padding:0 8px;border:0;border-radius:5px;background:none;color:var(--text2);font-size:12px;font-weight:500}
+.wn-all button:hover{background:var(--hover);color:var(--text)}
+.wn-gh{position:sticky;top:0;z-index:1;padding:9px 14px 5px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);background:var(--panel-bg);box-shadow:inset 0 -1px 0 var(--border)}
+.wn-scroll .wn-row:last-child{margin-bottom:4px}
+/* the tile of an icon, in the tone of what the problem is */
+.wn-ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:9px;border:1px solid color-mix(in srgb,var(--tn) 30%,transparent);background:color-mix(in srgb,var(--tn) 13%,transparent);color:var(--tn)}
+.wn-t-info{--tn:var(--accent-t)}.wn-t-warn{--tn:var(--warn-t)}.wn-t-crit{--tn:var(--crit-t)}.wn-t-mute{--tn:var(--text2)}
+/* the check box: a rounded square, the tick is drawn when it is on */
+.wn-cb{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:6px;border:1.5px solid var(--border-hh);background:var(--input-bg);color:var(--accent-fg);transition:background .14s,border-color .14s,box-shadow .14s}
+.wn-cb svg{stroke-width:2.8;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .2s ease}
+[aria-checked=true]>.wn-cb{background:var(--accent);border-color:var(--accent)}
+[aria-checked=true]>.wn-cb svg{stroke-dashoffset:0}
+.wn-row:hover>.wn-cb{border-color:var(--accent)}
+.wn-row:focus-visible>.wn-cb{box-shadow:0 0 0 3px var(--accent-soft)}
+@media (prefers-reduced-motion:reduce){.wn-cb,.wn-cb svg{transition:none}}
+.wn-row{display:flex;align-items:center;gap:12px;width:100%;padding:8px 14px;border:0;background:none;text-align:left;color:var(--text)}
+.wn-row:hover{background:var(--hover)}
+.wn-row .tx{flex:1;min-width:0;display:grid;gap:1px}
+.wn-row .tx b{font-weight:550;font-size:13px}
+.wn-row .tx small{color:var(--text3);font-size:12px}
+.wn-row[aria-checked=false] .wn-ic{filter:grayscale(1);opacity:.55}
+.wn-row[aria-checked=false] .tx b{color:var(--text2);font-weight:500}
+.wn-names{color:var(--text3);font-size:11.5px;padding:8px 14px 10px;line-height:1.5;border-top:1px solid var(--border)}
+.wn-names code{font:500 11.5px var(--mono);color:var(--text2)}
+.wn-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--border);background:var(--th-bg)}
+.wn-sum{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;color:var(--text2);font-size:12.5px}
+.wn-sum b{color:var(--text);font:600 12.5px var(--mono)}
+.wn-sum svg{color:var(--warn-t)}
+.wn-ok{display:inline-flex;align-items:center;gap:5px;color:var(--ok-t);font-size:12.5px;font-weight:500}

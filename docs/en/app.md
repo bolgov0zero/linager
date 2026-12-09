@@ -93,6 +93,12 @@ Administrators only: the machine Linager itself runs on. Every 30 seconds the se
 
 The iPhone and Android applications have the same section: Settings → menu → "Server health".
 
+## Warnings (Settings → Warnings)
+
+For administrators only. One setting of the server, the same on every client: which problems put a device among the "Problem" ones. Check boxes: **Resources** (processor above 75%, memory above 85%, disk above 80%), **System** (failed services, a reboot is needed, 10 updates or more) and **Other** (5 Docker images or more with a newer version, the agent is outdated or a new one is out, no connection). By default what has always counted is on: processor, memory, disk, services, reboot, updates. "No connection" is off by default: a device that is offline is already in the "Offline" filter. Under the list you see how many devices, and which ones, will be among the "Problem" ones with the boxes as they are; "Save" applies the choice. The page does not scroll as a whole, only the list does.
+
+The server decides: every card of the dashboard comes with the field `problems` (the kinds of trouble that count), and the application (the filter and the number on the tile), the tray (the number and the submenu "attention"), the iPhone and Android all list the "Problem" devices by it. The colour of the dot and the badges on the cards do not depend on the setting. A change is written to the audit log (`warnings.settings`, the group "Warnings") and the open windows refresh at once. A new application on an older server that sends no `problems` counts by the colours, as before.
+
 ## The tray
 
 The application lives in the notification area (the menu bar of macOS, the tray of Windows and Linux). The icon is the logo without a background: macOS colours it itself, on Windows and Linux it is dark or white to suit the bar of the system. Closing the window **hides** the application in the tray instead of quitting; the Dock icon stays. Quit with "Quit" of the icon menu or with Cmd+Q. A click on the icon, with either button, opens its menu ("Open" brings the window back). A second start does not open a second copy, it shows the window of the first.

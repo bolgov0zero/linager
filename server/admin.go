@@ -194,6 +194,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/server/health", "admin", a.healthGet)
 	a.route(mux, "PUT /api/server/health/thresholds", "admin", a.healthThresholdsPut)
 	a.route(mux, "GET /api/metrics/settings", "admin", a.metricsSettingsGet)
+	a.route(mux, "GET /api/warnings", "admin", a.warningsGet)
+	a.route(mux, "PUT /api/warnings", "admin", a.warningsPut)
 	a.route(mux, "PUT /api/metrics/settings", "admin", a.metricsSettingsPut)
 	a.route(mux, "GET /api/connection", "admin", a.connGet)
 	a.route(mux, "PUT /api/connection", "admin", a.connPut)

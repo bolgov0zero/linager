@@ -78,7 +78,7 @@ public enum Dashboard {
         var out = cards.filter { c in
             switch filter {
             case .all: break
-            case .problems: if levelOf(c) == .ok { return false }
+            case .problems: if !isProblem(c) { return false }
             case .offline: if levelOf(c) != .off { return false }
             }
             if let inside, !(c.folderId.map(inside.contains) ?? false) { return false }

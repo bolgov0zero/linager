@@ -25,7 +25,7 @@
   import { issueText } from './settings/health-util';
   import type { HealthIssue } from './api';
   import { openTab } from './console/store.svelte';
-  import { assistantOffered, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
+  import { assistantOffered, isProblem, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
 
   let { nativeWindows, host = '' }: { nativeWindows: boolean; /** The address of the Linager server (without the port): the agents connect to it. */ host?: string } = $props();
 
@@ -309,11 +309,10 @@
   }
 
   const totals = $derived(summarize(cards));
-  const counts = $derived({ all: cards.length, bad: cards.filter((c) => c.online && levelOf(c) !== 'ok').length, off: cards.filter((c) => !c.online).length });
+  const counts = $derived({ all: cards.length, bad: cards.filter(isProblem).length, off: cards.filter((c) => !c.online).length });
   const shown = $derived(
     cards.filter((c) => {
-      const lv = levelOf(c);
-      if (filter === 'bad' && !(c.online && lv !== 'ok')) return false;
+      if (filter === 'bad' && !isProblem(c)) return false;
       if (filter === 'off' && c.online) return false;
       if (group === 'none' ? c.group_id !== null && knownGroups.has(c.group_id) : inGroup && !(c.group_id !== null && inGroup.has(c.group_id))) return false;
       const needle = q.trim().toLowerCase();

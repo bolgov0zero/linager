@@ -76,3 +76,45 @@ func TestFailedSigninsDoNotLockTheOwnerOut(t *testing.T) {
 		t.Fatal("ClearLoginAll must lift everything")
 	}
 }
+
+// The warnings are a setting of the server: an administrator reads and writes them, anybody else is refused, a wrong kind is
+// refused, and the change is written to the journal.
+func TestWarningsSetting(t *testing.T) {
+	base, _ := startAccountsServer(t)
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	type body struct {
+		Kinds   []string `json:"kinds"`
+		All     []string `json:"all"`
+		Default []string `json:"default"`
+	}
+	var b body
+	if c := admin.do("GET", "/api/warnings", nil, &b); c != 200 || len(b.Kinds) != 6 || b.Kinds[0] != "cpu" || len(b.All) != 9 || len(b.Default) != 6 {
+		t.Fatalf("default: %d %+v", c, b)
+	}
+	if c := admin.do("PUT", "/api/warnings", map[string]any{"kinds": []string{"disk", "off", "svc"}}, &b); c != 200 || len(b.Kinds) != 3 || b.Kinds[0] != "disk" || b.Kinds[1] != "svc" || b.Kinds[2] != "off" {
+		t.Fatalf("put: %d %+v", c, b)
+	}
+	var again body
+	admin.do("GET", "/api/warnings", nil, &again)
+	if len(again.Kinds) != 3 {
+		t.Fatalf("kept: %+v", again)
+	}
+	if c := admin.do("PUT", "/api/warnings", map[string]any{"kinds": []string{"cpu", "rocket"}}, nil); c != http.StatusUnprocessableEntity {
+		t.Fatalf("a wrong kind: %d", c)
+	}
+	// nothing at all is allowed: then no device is a problem one
+	if c := admin.do("PUT", "/api/warnings", map[string]any{"kinds": []string{}}, &b); c != 200 || len(b.Kinds) != 0 {
+		t.Fatalf("empty: %d %+v", c, b)
+	}
+	var mk map[string]any
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "anna", "password": "operator-long-password", "role": "operator"}, &mk); c != 200 {
+		t.Fatalf("user: %d", c)
+	}
+	op := mustLogin(t, base, "anna", "operator-long-password")
+	if c := op.do("GET", "/api/warnings", nil, nil); c != http.StatusForbidden {
+		t.Fatalf("an operator reads it: %d", c)
+	}
+	if c := op.do("PUT", "/api/warnings", map[string]any{"kinds": []string{"cpu"}}, nil); c != http.StatusForbidden {
+		t.Fatalf("an operator writes it: %d", c)
+	}
+}

@@ -182,6 +182,8 @@ type Trouble struct {
 	FailedServices int
 	Reboot         bool
 	Updates        int
+	Images         int  // Docker images with a newer version (counted when the administrator counts them)
+	Agent          bool // the agent is outdated or a newer one is out (likewise)
 }
 
 // Agent is an agent that asks to be approved.
@@ -190,7 +192,8 @@ type Agent struct {
 	Address  string `json:"address"`
 }
 
-// Summarize reads the answer of api/dashboard (the same thresholds as levelOf of the interface).
+// Summarize reads the answer of api/dashboard. A server that sends `problems` (the kinds of trouble that count, Settings, Warnings)
+// decides which servers need a look; an older one sends none, and the thresholds of levelOf of the interface decide.
 func Summarize(dashboard []byte) (Status, error) {
 	var d struct {
 		Items []struct {
@@ -204,7 +207,9 @@ func Summarize(dashboard []byte) (Status, error) {
 				FailedServices int     `json:"failed_services"`
 				RebootRequired bool    `json:"reboot_required"`
 				Updates        int     `json:"updates"`
+				ImageUpdates   int     `json:"image_updates"`
 			} `json:"sample"`
+			Problems []string `json:"problems"` // nil: the server does not send it
 		} `json:"items"`
 		Health *struct {
 			Issues []struct{} `json:"issues"`
@@ -226,6 +231,37 @@ func Summarize(dashboard []byte) (Status, error) {
 		st.Online++
 		s := it.Sample
 		if s == nil {
+			continue
+		}
+		if it.Problems != nil {
+			has := map[string]bool{}
+			for _, k := range it.Problems {
+				has[k] = true
+			}
+			if has["cpu"] {
+				t.CPU = s.CPU
+			}
+			if has["mem"] {
+				t.Mem = s.MemPct
+			}
+			if has["disk"] {
+				t.Disk = s.DiskPct
+			}
+			if has["svc"] {
+				t.FailedServices = s.FailedServices
+			}
+			t.Reboot = has["reboot"]
+			if has["upd"] {
+				t.Updates = s.Updates
+			}
+			if has["img"] {
+				t.Images = s.ImageUpdates
+			}
+			t.Agent = has["agent"]
+			if len(it.Problems) > 0 {
+				st.Attention++
+				st.Troubles = append(st.Troubles, t)
+			}
 			continue
 		}
 		bad := false
@@ -312,10 +348,10 @@ const maxDetails = 15
 var words = map[string]map[string]string{
 	"ru": {"open": "Открыть", "quit": "Закрыть", "status": "В сети %d из %d", "attention": ", внимание: %d", "waiting": ", ждут: %d",
 		"nofolder": "Без папки", "offline": "Нет связи", "agents": "Ждут подтверждения", "more": "Ещё %d, открыть дашборд",
-		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d", "health": "Сервер Linager: замечаний %d"},
+		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d", "images": "образов Docker: %d", "agent": "агент устарел", "health": "Сервер Linager: замечаний %d"},
 	"en": {"open": "Open", "quit": "Quit", "status": "Online %d of %d", "attention": ", attention: %d", "waiting": ", waiting: %d",
 		"nofolder": "No folder", "offline": "Offline", "agents": "Waiting for approval", "more": "%d more, open the dashboard",
-		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d", "health": "Linager server: %d issues"},
+		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d", "images": "Docker images: %d", "agent": "agent is outdated", "health": "Linager server: %d issues"},
 }
 
 // problems is the line of a server with trouble: its name and everything that is wrong with it.
@@ -338,6 +374,12 @@ func problems(w map[string]string, t Trouble) string {
 	}
 	if t.Updates > 0 {
 		p = append(p, sprintf(w["updates"], t.Updates))
+	}
+	if t.Images > 0 {
+		p = append(p, sprintf(w["images"], t.Images))
+	}
+	if t.Agent {
+		p = append(p, w["agent"])
 	}
 	return t.Name + ": " + strings.Join(p, ", ")
 }

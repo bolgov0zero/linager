@@ -100,13 +100,19 @@ export interface Totals {
   cpuAvg: number | null;
 }
 
+/**
+ * A device is a "problem" one. The server decides (Settings, Warnings) and sends `problems`; an older server sends none, then the
+ * colours decide: connected and not ok.
+ */
+export const isProblem = (c: ServerCard): boolean => (c.problems !== undefined ? c.problems.length > 0 : c.online && levelOf(c) !== 'ok');
+
 export function summarize(cards: ServerCard[]): Totals {
   const t: Totals = { total: cards.length, online: 0, offline: 0, problems: 0, critical: 0, updates: 0, rebootPending: 0, cpuAvg: null };
   let cpu = 0;
   for (const c of cards) {
     const lv = levelOf(c);
     if (c.online) t.online++;
-    if (lv !== 'ok') t.problems++;
+    if (c.problems !== undefined ? c.problems.length > 0 : lv !== 'ok') t.problems++;
     if (lv === 'crit') t.critical++;
     const s = c.sample;
     if (!s) continue;

@@ -120,9 +120,11 @@ public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
     public var spark: [Double]
     public var folderId: Int64?
     public var tags: [TagItem]
+    /// The kinds of trouble the device has among those the administrator counts (Settings, Warnings). Nil: an older server does not send it.
+    public var problems: [String]?
 
     public init(id: String, name: String, address: String = "", os: String = "", agentVersion: String = "", online: Bool = true, lastSeenAt: Date? = nil,
-                sample: Sample? = nil, spark: [Double] = [], folderId: Int64? = nil, tags: [TagItem] = []) {
+                sample: Sample? = nil, spark: [Double] = [], folderId: Int64? = nil, tags: [TagItem] = [], problems: [String]? = nil) {
         self.id = id
         self.name = name
         self.address = address
@@ -134,10 +136,11 @@ public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
         self.spark = spark
         self.folderId = folderId
         self.tags = tags
+        self.problems = problems
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, address, os, online, sample, spark
+        case id, name, address, os, online, sample, spark, problems
         case agentVersion = "agent_version"
         case lastSeenAt = "last_seen_at"
         case folderId = "group_id"
@@ -157,10 +160,12 @@ public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
         spark = try c.decodeIfPresent([Double].self, forKey: .spark) ?? []
         folderId = try c.decodeIfPresent(Int64.self, forKey: .folderId)
         tags = try c.decodeIfPresent([TagItem].self, forKey: .tags) ?? []
+        problems = try c.decodeIfPresent([String].self, forKey: .problems)
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(problems, forKey: .problems)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
         try c.encode(address, forKey: .address)

@@ -124,6 +124,9 @@ type serverCard struct {
 	GroupID      *int64           `json:"group_id"`
 	// Tags are the tags of the server with their colours (an empty list, not null, when there are none).
 	Tags []store.TagRef `json:"tag_items"`
+	// Problems are the kinds of trouble the device has among those the administrator counts (Settings, Warnings): the device is a
+	// "problem" one when the list is not empty. An older server does not send the field, a client then judges by the colours.
+	Problems []string `json:"problems"`
 }
 
 func (a *Admin) card(ctx context.Context, s *store.Server) serverCard {
@@ -132,7 +135,7 @@ func (a *Admin) card(ctx context.Context, s *store.Server) serverCard {
 		v.Spark = []float64{}
 	}
 	return serverCard{ID: s.ID, Name: s.Name, Address: s.Address, OS: s.OS, AgentVersion: s.AgentVersion,
-		Online: a.Hub.Online(s.ID), LastSeenAt: s.LastSeenAt, Sample: v.Sample, Spark: v.Spark, Tags: []store.TagRef{}}
+		Online: a.Hub.Online(s.ID), LastSeenAt: s.LastSeenAt, Sample: v.Sample, Spark: v.Spark, Tags: []store.TagRef{}, Problems: []string{}}
 }
 
 func (a *Admin) dashID(r *http.Request, u *store.User) (int64, bool) {
@@ -163,9 +166,20 @@ func (a *Admin) dashboard(w http.ResponseWriter, r *http.Request, u *store.User)
 	}
 	groups, _ := a.DB.ServerGroups(r.Context())
 	tags, _ := a.DB.AllServerTags(r.Context()) // the tags are optional: a failure shows the cards without them
+	on := a.warnOn(r.Context())
+	agents := map[string]string{} // the state of the agents, asked for only when it counts
+	if on["agent"] && a.Updates != nil {
+		rows, _ := a.Updates.agentRows(r.Context())
+		for _, row := range rows {
+			if row.Status == "available" || row.Status == "unsupported" {
+				agents[row.ID] = row.Status
+			}
+		}
+	}
 	items := make([]serverCard, 0, len(list))
 	for _, s := range list {
 		c := a.card(r.Context(), s)
+		c.Problems = problemsOf(c, on, agents[s.ID])
 		if g, ok := groups[s.ID]; ok {
 			c.GroupID = &g
 		}

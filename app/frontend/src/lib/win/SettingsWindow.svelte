@@ -16,6 +16,7 @@
   import DevicesSection from '../settings/DevicesSection.svelte';
   import ConnectionSection from '../settings/ConnectionSection.svelte';
   import MetricsSection from '../settings/MetricsSection.svelte';
+  import WarningsSection from '../settings/WarningsSection.svelte';
   import ServerSection from '../settings/ServerSection.svelte';
   import UpdatesSection from '../settings/UpdatesSection.svelte';
   import UsersSection from '../settings/UsersSection.svelte';
@@ -66,6 +67,7 @@
       {:else if current === 'connection'}<ConnectionSection onauthlost={() => (lost = true)} />
       {:else if current === 'server'}<ServerSection onauthlost={() => (lost = true)} />
       {:else if current === 'metrics'}<MetricsSection onauthlost={() => (lost = true)} />
+      {:else if current === 'warnings'}<WarningsSection onauthlost={() => (lost = true)} />
       {:else if current === 'updates'}<UpdatesSection />
       {:else if current === 'audit'}<AuditSection />
       {:else if current === 'snippets'}<SnippetsSection onauthlost={() => (lost = true)} />

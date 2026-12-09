@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.1
+
+- New (computer): **Settings → Warnings**: an administrator chooses with check boxes which problems put a device among the "Problem" ones (processor, memory, disk, services, reboot, updates, Docker images, the agent, no connection). One setting of the server, the same in the application, the tray, on the iPhone and on Android. The server sends every card the list `problems`; by default the same six problems count as always, "no connection" is off. The change is written to the audit log. **Update the server, the desktop application and the phone applications.**
+
 ## 1.20.0
 
 - Fix (security): **the queue of enrollment requests can no longer be filled by strangers**. Before, a hundred requests without any link (signed by keys made up on the spot, from a few addresses or one IPv6 /64) stopped every new host, even one with a valid install link. Now a request with a valid link counts in the queue of its link only (20 waiting), and requests without a link are held to 3 per network (/24, /64) and 30 in all. **Update the server.**

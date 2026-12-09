@@ -7,7 +7,7 @@ const KINDS: Record<string, { icon: string; tone?: 'term' | 'rdp' | 'asst' | 'we
   enroll: { icon: 'computer' }, server: { icon: 'computer' }, join: { icon: 'link' }, ssh: { icon: 'computer' }, win: { icon: 'app-window' },
   network: { icon: 'network' }, firewall: { icon: 'shield-check' }, files: { icon: 'folder' }, disk: { icon: 'hard-drive' },
   service: { icon: 'list-checks' }, process: { icon: 'cpu' }, docker: { icon: 'container' }, apt: { icon: 'package' }, update: { icon: 'refresh-cw' },
-  virt: { icon: 'boxes' }, health: { icon: 'server-cog' },
+  virt: { icon: 'boxes' }, health: { icon: 'server-cog' }, warnings: { icon: 'triangle-alert' },
   metrics: { icon: 'chart-line' }, dashboard: { icon: 'layout-dashboard' }, group: { icon: 'folders' }, tag: { icon: 'tag' },
   access: { icon: 'lock' }, appaccess: { icon: 'lock' }, connection: { icon: 'plug' }, device: { icon: 'smartphone' }, quicksupport: { icon: 'life-buoy' },
 };

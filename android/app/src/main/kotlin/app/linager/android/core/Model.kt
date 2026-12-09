@@ -29,6 +29,8 @@ data class ServerCard(
     val id: String, val name: String = id, val address: String = "", val os: String = "", @SerialName("agent_version") val agentVersion: String = "",
     val online: Boolean = false, @SerialName("last_seen_at") val lastSeenAt: String? = null, val sample: Sample? = null,
     @SerialName("group_id") val folderId: Long? = null, @SerialName("tag_items") val tags: List<Tag> = emptyList(),
+    /** The kinds of trouble the device has among those the administrator counts (Settings, Warnings). Null: an older server does not send it. */
+    val problems: List<String>? = null,
 )
 
 @Serializable
@@ -109,16 +111,19 @@ fun chipsFor(c: ServerCard, agent: AgentFlag? = null): List<Chip> {
 
 data class Totals(val total: Int, val online: Int, val offline: Int, val problems: Int)
 
+/** A device is a "problem" one. The server decides (Settings, Warnings) and sends `problems`; an older server sends none, then the colours decide. */
+fun isProblem(c: ServerCard): Boolean = c.problems?.isNotEmpty() ?: (levelOf(c) != Level.OK)
+
 fun summarize(cards: List<ServerCard>): Totals {
     val online = cards.count { it.online }
-    return Totals(cards.size, online, cards.size - online, cards.count { levelOf(it) != Level.OK })
+    return Totals(cards.size, online, cards.size - online, cards.count { isProblem(it) })
 }
 
 enum class DashboardFilter { ALL, PROBLEMS, OFFLINE }
 
 fun passes(c: ServerCard, filter: DashboardFilter): Boolean = when (filter) {
     DashboardFilter.ALL -> true
-    DashboardFilter.PROBLEMS -> levelOf(c) != Level.OK
+    DashboardFilter.PROBLEMS -> isProblem(c)
     DashboardFilter.OFFLINE -> levelOf(c) == Level.OFF
 }
 

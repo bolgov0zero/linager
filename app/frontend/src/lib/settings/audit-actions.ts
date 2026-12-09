@@ -26,7 +26,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'assistant.type', 'assistant.message', 'assistant.reply', 'disk.scan', 'disk.clean', 'docker.check', 'group.reorder', 'join.create', 'join.revoke', 'network.dns', 'server.note', 'server.tags', 'tag.create', 'tag.rename', 'tag.color', 'tag.delete', 'appaccess.update', 'user.access', 'user.role.restored', 'user.password_reset', 'security.fail2ban.ban', 'security.fail2ban.unban', 'security.fail2ban.settings', 'security.key.remove', 'ssh.check', 'ssh.install', 'enroll.join', 'win.users.add', 'win.users.update', 'win.users.passwd', 'win.users.delete', 'win.users.logoff', 'win.network.apply', 'win.network.rollback',
   'quicksupport.connect', 'quicksupport.disconnect', 'quicksupport.file.create', 'quicksupport.file.update', 'quicksupport.file.download', 'quicksupport.file.revoke', 'quicksupport.file.delete', 'quicksupport.elevate', 'quicksupport.access', 'quicksupport.tag.create', 'quicksupport.tag.update', 'quicksupport.tag.delete',
   'web.create', 'web.update', 'web.delete', 'web.move', 'web.open', 'web.close', 'server.proxy', 'server.autorun',
-  'health.settings', 'health.problem', 'health.recovered',
+  'health.settings', 'health.problem', 'health.recovered', 'warnings.settings',
   'virt.machine.start', 'virt.machine.shutdown', 'virt.machine.reboot', 'virt.machine.stop', 'virt.machine.reset', 'virt.machine.resume', 'virt.machine.pause', 'virt.machine.save',
   'virt.snapshot.create', 'virt.snapshot.rollback', 'virt.snapshot.delete',
 ]);
@@ -58,6 +58,7 @@ export const ACTION_GROUPS: Option[] = [
   { value: 'docker.', key: 'st.audit.group.docker' },
   { value: 'virt.', key: 'st.audit.group.virt' },
   { value: 'health.', key: 'st.audit.group.health' },
+  { value: 'warnings.', key: 'st.audit.group.warnings' },
   { value: 'process.', key: 'st.audit.group.process' },
   { value: 'metrics.', key: 'st.audit.group.metrics' },
   { value: 'dashboard.', key: 'st.audit.group.dashboard' },

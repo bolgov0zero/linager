@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import LinagerKit
 
@@ -54,6 +55,25 @@ struct DashboardTests {
         #expect(ids(.all) == ["ok", "hot", "warm", "off"])
         #expect(ids(.problems) == ["hot", "warm", "off"])
         #expect(ids(.offline) == ["off"])
+    }
+
+    @Test func theServerDecidesWhatIsAProblem() throws {
+        var hot = srv("hot", folder: 1, cpu: 95) // the colour says trouble, the server says it does not count
+        hot.problems = []
+        var quiet = srv("quiet", folder: 1)
+        quiet.problems = ["img"]
+        var off = srv("off", folder: 1, online: false)
+        off.problems = []
+        let cards = [hot, quiet, off]
+        #expect(Dashboard.visible(cards, filter: .problems, query: "", folder: nil, folders: tree, order: .dashboard).map(\.id) == ["quiet"])
+        #expect(summarize(cards).problems == 1)
+        // the list comes with the card; a card of an older server has none, and then the colours decide
+        let listed = try JSONDecoder().decode(ServerCard.self, from: Data(#"{"id":"a","problems":["cpu","disk"]}"#.utf8))
+        #expect(listed.problems == ["cpu", "disk"])
+        #expect(isProblem(listed))
+        let plain = try JSONDecoder().decode(ServerCard.self, from: Data(#"{"id":"b","online":true}"#.utf8))
+        #expect(plain.problems == nil)
+        #expect(!isProblem(plain))
     }
 
     @Test func searchByNameOrAddressIgnoresCase() {
