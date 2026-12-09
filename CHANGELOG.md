@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.1
+
+- Change (all clients): the section "Resources" has a general icon (connected points). A web page keeps the globe and a TCP port the cable: the icon marks the kind of a record, in the Console too.
+- Fix (iPhone, Android): in the compact menu of a device the rows with a number (updates, Docker images) have a dot, as in the whole menu.
+
 ## 1.19.0
 
 - New: **TCP port resources**. A port of a device, or of any host the device can reach (a database, SSH, VNC, a printer, a camera), is opened on this computer at `127.0.0.1`; the tab shows the way, the traffic, the speed and the connections. Only the desktop application opens them; TCP only. **Update the server, the agents and the desktop application.**

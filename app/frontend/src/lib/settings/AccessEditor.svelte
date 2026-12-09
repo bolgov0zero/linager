@@ -84,7 +84,7 @@
       {@render pick('server', t('st.acc.servers.button'), serverCount, () => void openServers())}
       {@render pick('tag', t('st.acc.tags.button'), access.tags.length, () => void openTags())}
       {#if role === 'operator'}
-        {@render pick('cable', t('st.acc.web.button'), access.web.length, () => void openWeb())}
+        {@render pick('waypoints', t('st.acc.web.button'), access.web.length, () => void openWeb())}
         {@render pick('blocks', t('st.acc.modules.button'), moduleCount, () => (modulesOpen = true))}
         <div class="pick-row">
           <Icon name="life-buoy" size={16} />

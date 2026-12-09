@@ -118,7 +118,7 @@
   <aside class="con-side" style:width="{side.w}px">
     <div class="con-head"><Icon name="computer" size={14} />{t('web.servers')}</div>
     <div class="con-list">
-      <button class="con-srv" class:on={sel.t === 'all'} type="button" onclick={() => (sel = { t: 'all' })}><Icon name="cable" size={14} /><span class="nm">{t('web.all')}</span><em>{web.list.length}</em></button>
+      <button class="con-srv" class:on={sel.t === 'all'} type="button" onclick={() => (sel = { t: 'all' })}><Icon name="waypoints" size={14} /><span class="nm">{t('web.all')}</span><em>{web.list.length}</em></button>
       {#each rows as e (e.k === 'f' ? 'f' + e.node.id : 's' + e.s.id)}
         {#if e.k === 'f'}
           <div class="con-fo" class:on={sel.t === 'folder' && sel.id === e.node.id} style="--d:{e.node.depth}">
@@ -153,7 +153,7 @@
       {#if !web.loaded}<p class="dim pad">{t('dash.loading')}</p>
       {:else if web.failed && web.list.length === 0}<p class="dim pad">{t('web.loadFailed')}</p>
       {:else if web.list.length === 0}
-        <div class="empty big"><Icon name={admin ? 'cable' : 'lock'} size={32} /><h3>{admin ? t('web.empty.title') : t('web.empty.opTitle')}</h3><p>{admin ? t('web.empty.text') : t('web.empty.opText')}</p>{#if admin}<button class="btn primary" type="button" onclick={() => (form = { r: null })}><Icon name="plus" size={14} />{t('web.empty.add')}</button>{/if}</div>
+        <div class="empty big"><Icon name={admin ? 'waypoints' : 'lock'} size={32} /><h3>{admin ? t('web.empty.title') : t('web.empty.opTitle')}</h3><p>{admin ? t('web.empty.text') : t('web.empty.opText')}</p>{#if admin}<button class="btn primary" type="button" onclick={() => (form = { r: null })}><Icon name="plus" size={14} />{t('web.empty.add')}</button>{/if}</div>
       {:else if shown.length === 0}
         <div class="empty big"><Icon name="search" size={28} /><h3>{t('web.none.title')}</h3><p>{q ? t('web.none.search') : t('web.none.server')}</p>{#if admin && !q}<button class="btn primary" type="button" onclick={() => (form = { r: null })}><Icon name="plus" size={14} />{t('web.empty.add')}</button>{/if}</div>
       {:else}

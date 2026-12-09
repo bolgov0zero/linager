@@ -120,7 +120,7 @@ test('the route has a badge of the scheme (a key and a dot, red for http, amber 
 });
 
 test('the section Web is the third section of the top bar, and an operator gets no buttons to change', () => {
-  assert.match(read('../Shell.svelte'), /setSection\('web'\)[\s\S]*name="cable"[\s\S]*t\('nav\.web'\)/);
+  assert.match(read('../Shell.svelte'), /setSection\('web'\)[\s\S]*name="waypoints"[\s\S]*t\('nav\.web'\)/);
   const s = read('./WebSection.svelte');
   assert.match(s, /\{#if admin\}<button class="btn primary"[^>]*>[^<]*<Icon name="plus"/);
   assert.match(s, /\{#if admin\}<span class="ra">/);

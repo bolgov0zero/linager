@@ -107,7 +107,7 @@ struct WebRecordRow: View {
                 }
                 Spacer(minLength: 8)
                 answer
-                if wayIcon { Icon("cable", 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
+                if wayIcon { Icon("globe", 18).foregroundStyle(Theme.mute).padding(.leading, 4) }
             }
             .padding(.horizontal, inset)
             .padding(.vertical, 8)

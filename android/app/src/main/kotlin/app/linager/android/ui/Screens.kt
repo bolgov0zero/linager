@@ -204,7 +204,7 @@ fun ConsoleScreen(state: ShellState) {
                 nothing = {
                     when {
                         mode == ConsoleMode.FAVORITES -> EmptyNote("star", L("console.noFavorites"), L("console.noFavorites.text"))
-                        mode == ConsoleMode.WEB -> EmptyNote("cable", L("console.noWeb"), L("console.noWeb.text"))
+                        mode == ConsoleMode.WEB -> EmptyNote("waypoints", L("console.noWeb"), L("console.noWeb.text"))
                         else -> EmptyNote("folder", L(if (state.folder == null) "console.nothing.kind" else "ui.emptyFolder"))
                     }
                 },
@@ -296,7 +296,7 @@ private fun BoxScope.ConsolePanel(state: ShellState, mode: ConsoleMode, records:
                 val on = !list.all { it.favorite }
                 mark(L(if (on) "act.favorited" else "act.unfavorited")) { list.filter { it.favorite != on }.forEach { state.model.setWebFavorite(it.id, on) } }
             }
-            ActionPanel(selection, popups, listOf(opening("cable", L("act.open")), favorite, copy(L("act.copyLink"))), listOf(page), lift)
+            ActionPanel(selection, popups, listOf(opening("globe", L("act.open")), favorite, copy(L("act.copyLink"))), listOf(page), lift)
         }
         else -> {
             val kind = mode.kind ?: ConnectKind.TERMINAL
@@ -383,7 +383,7 @@ fun WebRow(w: WebResource, wayIcon: Boolean, nameOnly: Boolean = false) { // the
             "warn" -> TextBadge(if (ms != null) L("web.ms", ms) else L("st.warn"), BadgeTone.WARN)
             "crit", "off" -> TextBadge(L("web.unreachable"), BadgeTone.BAD)
         }
-        if (wayIcon) Icon("cable", 18, theme.mute)
+        if (wayIcon) Icon("globe", 18, theme.mute)
     }
 }
 

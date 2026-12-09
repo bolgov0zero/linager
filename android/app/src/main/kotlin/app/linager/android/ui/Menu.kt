@@ -273,8 +273,16 @@ private fun RailRow(icon: String, title: String, on: Boolean, badge: Chip? = nul
         Row(Modifier.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box {
                 Icon(icon, 20, theme.accentT)
-                // something waits there: it is seen in the rail too
-                if (dot) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-2).dp).size(7.dp).background(theme.crit, CircleShape))
+                // something waits there, or the row has a number (it comes with the whole menu): it is seen in the rail too
+                if (dot || badge != null) {
+                    val color = when (badge?.tone) {
+                        ChipTone.CRIT -> theme.crit
+                        ChipTone.WARN -> theme.warn
+                        ChipTone.INFO -> theme.accent
+                        else -> theme.crit
+                    }
+                    Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-2).dp).size(7.dp).alpha(if (dot) 1f else 1f - whole).background(color, CircleShape))
+                }
             }
             Txt(title, 16.5f, if (on) theme.accentT else theme.fg, Modifier.weight(1f).alpha(whole), weight = if (on) FontWeight.Medium else FontWeight.Normal, lines = 1)
             if (badge != null && whole > 0.05f) Box(Modifier.alpha(whole)) { StateChip(badge) }

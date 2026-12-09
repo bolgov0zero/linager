@@ -259,7 +259,7 @@ private fun KeyDetail(state: ShellState, entry: VaultEntry, back: () -> Unit) {
         }
         entry.servers.forEach { r ->
             val web = r.id.removePrefix("web:").toLongOrNull()?.takeIf { r.id.startsWith("web:") }
-            if (web != null) bound("cable", r.name, state.model.webResources.firstOrNull { it.id == web }?.name)
+            if (web != null) bound("globe", r.name, state.model.webResources.firstOrNull { it.id == web }?.name)
             else bound("computer", r.name, state.cards.firstOrNull { it.id == r.id }?.name)
         }
         entry.groups.forEach { r -> bound("folder", r.name, state.folders.firstOrNull { it.id.toString() == r.id }?.name) }

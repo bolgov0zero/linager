@@ -103,7 +103,7 @@ class WebHandle(
     private var files: ValueCallback<Array<Uri>>? = null
 
     override val key get() = "web:${resource.id}"
-    override val icon get() = "cable"
+    override val icon get() = "globe"
     override val kind get() = "mode.web"
     override val title get() = resource.name
     override val note get() = if (lost) L("web.unreachable") else L("web.via", resource.serverName)

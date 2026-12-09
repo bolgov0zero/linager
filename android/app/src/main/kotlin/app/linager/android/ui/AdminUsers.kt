@@ -280,7 +280,7 @@ private fun AccessSheet(state: ShellState, user: UserRow, close: () -> Unit) {
                 ActionRow("computer", L("users.servers"), trailing = "${access.servers.size + access.groups.size}") { step = Step.SERVERS }
                 ActionRow("tag", L("users.tags"), trailing = "${access.tags.size}") { step = Step.TAGS }
                 if (role == UserRole.OPERATOR) {
-                    ActionRow("cable", L("users.web"), trailing = "${access.web.size}") { step = Step.WEB }
+                    ActionRow("waypoints", L("users.web"), trailing = "${access.web.size}") { step = Step.WEB }
                     ActionRow("layers", L("users.modules"), trailing = "${access.agentModules.size}") { step = Step.MODULES }
                     ActionRow("buoy", "Quick Support", trailing = if (access.quickSupport) "${access.qsTags.size}" else L("qs.access.off")) { step = Step.QUICK }
                 }

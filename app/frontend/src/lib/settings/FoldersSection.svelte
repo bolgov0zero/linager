@@ -432,7 +432,7 @@
     document.body.classList.add('ft-dnd');
     const label = start.k === 'f' ? (byId.get(start.id as number)?.name ?? '') : start.k === 'w' ? (webs.find((w) => w.id === start!.id)?.name ?? '') : (servers.find((s) => s.id === start!.id)?.name ?? '');
     const n = start.k === 'f' ? (counts.get(start.id as number) ?? 0) + subtreeIds(folders, start.id as number).size - 1 : 0;
-    ghost = { x: lastPt.x, y: lastPt.y, label, n, icon: start.k === 'f' ? 'folder' : start.k === 'w' ? 'cable' : 'server' };
+    ghost = { x: lastPt.x, y: lastPt.y, label, n, icon: start.k === 'f' ? 'folder' : start.k === 'w' ? 'waypoints' : 'server' };
     scrollLoop();
   }
   function onMove(e: PointerEvent): void {

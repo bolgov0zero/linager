@@ -96,7 +96,7 @@ struct ConsoleScreen: View {
         } else if mode == .favorites {
             EmptyNote(icon: "star", title: "console.noFavorites", text: "console.noFavorites.text")
         } else if mode == .web {
-            EmptyNote(icon: "cable", title: "console.noWeb", text: "console.noWeb.text")
+            EmptyNote(icon: "waypoints", title: "console.noWeb", text: "console.noWeb.text")
         } else {
             EmptyNote(icon: "folder", title: shell.folder == nil ? "console.nothing.kind" : "ui.emptyFolder")
         }
@@ -165,7 +165,7 @@ struct ConsoleScreen: View {
             }
             return ActionPanel(main: [connect], icons: [fav], more: [page, copy])
         case .web:
-            let open = PanelAction(icon: "cable", title: L("act.open"), single: true) { ids in
+            let open = PanelAction(icon: "globe", title: L("act.open"), single: true) { ids in
                 guard let w = first(ids)?.web else { return }
                 finish()
                 openWeb(w)

@@ -61,7 +61,7 @@
     { id: 'term', icon: 'terminal', ready: true },
     { id: 'rdp', icon: 'monitor', ready: true },
     { id: 'asst', icon: 'life-buoy', ready: true },
-    { id: 'web', icon: 'cable', ready: true },
+    { id: 'web', icon: 'waypoints', ready: true },
   ];
 
   /** The server has the mode: a terminal everywhere, the remote desktop on Windows, the Assistant on Windows. */
@@ -277,7 +277,7 @@
   // the remote desktop is closed when it leaves the page).
   const panels = $derived([...con.tabs].sort((a, b) => a.id - b.id));
   const tabIcon = (m: ConMode): string => MODES.find((x) => x.id === m)!.icon;
-  const iconOfTab = (tab: { mode: TabMode; icon?: string; watch?: boolean }): string => (tab.mode === 'web' ? (tab.icon ?? 'cable') : tab.watch ? 'eye' : tabIcon(tab.mode));
+  const iconOfTab = (tab: { mode: TabMode; icon?: string; watch?: boolean; tcp?: boolean }): string => (tab.mode === 'web' ? (tab.icon ?? (tab.tcp ? 'cable' : 'globe')) : tab.watch ? 'eye' : tabIcon(tab.mode));
 
   // ---- the web resources ----
   let webForm = $state<WebResource | null>(null);
@@ -358,7 +358,7 @@
           {:else if e.k === 'w'}
             {@const r = e.res}
             <button class="con-srv" data-mode="web" style="--d:{e.depth}" class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title="{r.address} · {r.server_name}" onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
-              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name="cable" size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
+              <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={r.kind === 'tcp' ? 'cable' : 'globe'} size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
             </button>
           {:else}
             <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={13} /><span>{e.name}</span><em>{e.count}</em></button>

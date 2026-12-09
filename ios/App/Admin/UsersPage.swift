@@ -442,7 +442,7 @@ struct UserAccessSheet: View {
                     ActionRow(icon: "computer", title: L("users.servers"), trailing: "\(access.servers.count + access.groups.count)") { step = .servers }
                     ActionRow(icon: "tag", title: L("users.tags"), trailing: "\(access.tags.count)") { step = .tags }
                     if role == .operator {
-                        ActionRow(icon: "cable", title: L("users.web"), trailing: "\(access.web.count)") { step = .web }
+                        ActionRow(icon: "waypoints", title: L("users.web"), trailing: "\(access.web.count)") { step = .web }
                         ActionRow(icon: "layers", title: L("users.modules"), trailing: "\(access.agentModules.count)") { step = .modules }
                         ActionRow(icon: "buoy", title: "Quick Support", trailing: access.quickSupport ? "\(access.qsTags.count)" : L("qs.access.off")) { step = .quickSupport }
                     }

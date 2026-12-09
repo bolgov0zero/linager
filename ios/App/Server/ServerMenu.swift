@@ -145,14 +145,23 @@ struct RailRow: View {
     @Environment(\.drawerReveal) private var reveal
     @Environment(ShellModel.self) private var shell
 
+    /// The colour of the dot in the rail: the one of the number the row has.
+    private var railDot: Color {
+        switch badge?.tone {
+        case .crit: Theme.crit
+        case .warn: Theme.warn
+        default: Theme.accent
+        }
+    }
+
     var body: some View {
         let whole = reveal.whole
         Button(action: action) {
             HStack(spacing: 14) {
                 Icon(icon, 20).foregroundStyle(Theme.accentT)
                     .overlay(alignment: .topTrailing) {
-                        // in the rail the dot stands at the icon
-                        if dot { Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 4, y: -3).opacity(1 - whole) }
+                        // in the rail the dot stands at the icon: for a row that waits, and for a row with a number (the number itself comes with the whole menu)
+                        if dot || badge != nil { Circle().fill(railDot).frame(width: 7, height: 7).offset(x: 4, y: -3).opacity(1 - whole) }
                     }
                     .keyframeAnimator(initialValue: CGFloat(1), trigger: on ? shell.menuBloom : 0) { icon, scale in
                         icon.scaleEffect(scale)
