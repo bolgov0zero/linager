@@ -49,8 +49,18 @@ func stopRollbackTimer() {
 	_ = exec.Command("launchctl", "bootout", "system/"+macRollbackLabel).Run()
 }
 
-// restartService restarts the agent service.
+// restartService restarts the agent service by loading its job again (see restartScript). The new job starts the agent a moment after
+// this process has been asked to end. When that cannot be arranged the job is only kicked, as before.
 func restartService() error {
+	job := launchdJob{Label: macRestartLabel, Log: macLogDir + "/restart.log", Args: []string{"/bin/sh", "-c", restartScript(macPlistPath, macRestartPath)}}
+	_ = exec.Command("launchctl", "bootout", "system/"+macRestartLabel).Run()        // one that an earlier restart left
+	_ = os.MkdirAll(macLogDir, 0o755)                                                //nolint:gosec // the log directory of the system
+	if err := os.WriteFile(macRestartPath, []byte(job.plist()), 0o644); err == nil { //nolint:gosec // launchd wants a readable file owned by root
+		if exec.Command("launchctl", "bootstrap", "system", macRestartPath).Run() == nil {
+			return nil
+		}
+		_ = os.Remove(macRestartPath)
+	}
 	return exec.Command("launchctl", "kickstart", "-k", "system/"+macServiceLabel).Run()
 }
 

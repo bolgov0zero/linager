@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -136,5 +137,33 @@ func TestBackupRollbackTakesOverTheJournal(t *testing.T) {
 	}
 	if got := parseSSHPorts("port 2222\nPort 22\naddressfamily any\n"); len(got) != 2 || got[0] != 2222 {
 		t.Fatalf("ssh ports: %v", got)
+	}
+}
+
+// A connection that brings nothing for longer than the limit is given up (a server that was restarted behind a device that keeps the
+// connection open), and one that keeps hearing from the server is not.
+func TestWatchSilence(t *testing.T) {
+	var last atomic.Int64
+	last.Store(time.Now().UnixNano())
+	fired := make(chan struct{}, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go watchSilence(ctx, &last, 120*time.Millisecond, 20*time.Millisecond, func() { fired <- struct{}{} })
+	for range 8 { // the server keeps talking for 240 ms: no alarm
+		time.Sleep(30 * time.Millisecond)
+		last.Store(time.Now().UnixNano())
+	}
+	select {
+	case <-fired:
+		t.Fatal("a connection that is heard from was given up")
+	default:
+	}
+	select { // then it goes quiet
+	case <-fired:
+	case <-time.After(time.Second):
+		t.Fatal("a silent connection was not given up")
+	}
+	if got := silenceLimit(15 * time.Second); got != 45*time.Second {
+		t.Fatalf("limit %v", got)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -126,6 +127,33 @@ func Run(ctx context.Context, o RunOptions) error {
 	}
 }
 
+// errSilent ends a session whose server has said nothing for too long.
+var errSilent = errors.New("the server went silent")
+
+// silenceLimit is how long a connection may bring nothing before the agent gives it up. The server answers every ping of the agent with a
+// pong, so a quiet connection is a dead one: a server that was restarted, a network that was cut or a device in the middle that keeps
+// the connection open without a server behind it all look like this, and the agent cannot tell them from a quiet one by itself (TCP
+// notices only after many minutes, or never when something in the middle answers for the server).
+func silenceLimit(pingEvery time.Duration) time.Duration { return 3 * pingEvery }
+
+// watchSilence calls fire once when nothing was heard for longer than limit. last is the time of the last message (unix nanoseconds); it
+// is looked at every `every`. A computer that slept is noticed at its first look after waking.
+func watchSilence(ctx context.Context, last *atomic.Int64, limit, every time.Duration, fire func()) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if time.Since(time.Unix(0, last.Load())) > limit {
+				fire()
+				return
+			}
+		}
+	}
+}
+
 const (
 	minBackoff = time.Second
 	maxBackoff = time.Minute
@@ -189,11 +217,14 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 	}
 
 	var guard protocol.SeqGuard
+	var heard atomic.Int64 // when the server last said anything
+	heard.Store(time.Now().UnixNano())
 	read := func() (*protocol.Envelope, error) {
 		_, b, err := ws.Read(ctx)
 		if err != nil {
 			return nil, err
 		}
+		heard.Store(time.Now().UnixNano())
 		var env protocol.Envelope
 		if err := json.Unmarshal(b, &env); err != nil {
 			return nil, err
@@ -243,6 +274,12 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 	}(leaf)
 
 	errc := make(chan error, 1)
+	go watchSilence(ctx, &heard, silenceLimit(o.PingEvery), o.PingEvery, func() {
+		select {
+		case errc <- errSilent:
+		default:
+		}
+	})
 	go func() {
 		t := time.NewTicker(o.PingEvery)
 		defer t.Stop()

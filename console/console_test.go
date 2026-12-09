@@ -12,6 +12,12 @@ import (
 	"github.com/bolgov0zero/linager/installer"
 )
 
+// the tests below are for Linux unless one says otherwise (the machine they run on may be a Mac)
+func TestMain(m *testing.M) {
+	goos = "linux"
+	os.Exit(m.Run())
+}
+
 func layoutIn(t *testing.T, server, agent bool) Layout {
 	t.Helper()
 	d := t.TempDir()
@@ -208,5 +214,48 @@ func TestNarrowAndNoData(t *testing.T) {
 	m.root = false
 	if v := m.View(); !strings.Contains(v, "sudo linager") || !strings.Contains(v, "root needed") {
 		t.Fatalf("a user without root must see the hint:\n%s", v)
+	}
+}
+
+// On a Mac the menu finds the agent where the Mac installer put it, reads its state from launchd, offers no server, and restarts and
+// reads the log the way of a Mac.
+func TestMac(t *testing.T) {
+	goos = "darwin"
+	defer func() { goos = "linux" }()
+	l := DefaultLayout()
+	if l.AgentUnit != "/Library/LaunchDaemons/app.linager.agent.plist" || l.AgentConfig != "/Library/Application Support/Linager/agent.yaml" || l.ServerConfig != "" {
+		t.Fatalf("layout of a Mac: %+v", l)
+	}
+	if got := (Layout{}).Detect(); len(got) != 0 {
+		t.Fatalf("an empty layout finds nothing: %v", got)
+	}
+	// nothing installed: only the agent is offered, through its own installer
+	m := newTestModel(t, false, false)
+	view := m.View()
+	if m.scr != scrInstall || strings.Contains(view, "Install the server") || !strings.Contains(view, "Install the agent") {
+		t.Fatalf("a Mac offers the agent only:\n%s", view)
+	}
+	// installed: the menu of the agent, and its commands are those of launchd
+	a := newTestModel(t, false, true)
+	if a.scr != scrMenu || a.role != RoleAgent {
+		t.Fatalf("agent menu expected, got %v %v", a.scr, a.role)
+	}
+	if r := a.systemctl("restart", "linager-agent"); r.argv[0] != "/bin/sh" || !strings.Contains(r.argv[len(r.argv)-1], "launchctl bootstrap system "+macPlist) {
+		t.Fatalf("restart: %v", r.argv)
+	}
+	if r := a.logs("linager-agent"); r.argv[0] != "tail" || r.argv[len(r.argv)-1] != macAgentLog {
+		t.Fatalf("logs: %v", r.argv)
+	}
+}
+
+// What `launchctl print` says about the job of the agent, as it was seen on a Mac whose job could not start.
+func TestParseLaunchd(t *testing.T) {
+	running := "system/app.linager.agent = {\n\tactive count = 1\n\tstate = running\n\n\tpid = 4242\n\tlast exit code = (never exited)\n\n\tresource coalition = {\n\t\tstate = active\n\t}\n\tjob state = running\n}\n"
+	stuck := "system/app.linager.agent = {\n\tactive count = 0\n\tstate = spawn scheduled\n\n\truns = 89\n\tlast exit code = 78: EX_CONFIG\n\n\tresource coalition = {\n\t\tstate = active\n\t}\n\tjob state = spawn failed\n}\n"
+	waiting := "system/app.linager.agent = {\n\tactive count = 0\n\tstate = not running\n\tlast exit code = 0\n}\n"
+	for out, want := range map[string]string{running: "active", stuck: "failed", waiting: "inactive", "": "unknown"} {
+		if got := parseLaunchd(out).State; got != want {
+			t.Errorf("%q: got %s want %s", out[:min(len(out), 40)], got, want)
+		}
 	}
 }

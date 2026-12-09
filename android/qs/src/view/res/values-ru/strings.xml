@@ -10,5 +10,4 @@
     <string name="on_text">Вернитесь в настройку и включите «Linager QS».</string>
     <string name="lost_text">Разрешение «Поверх других приложений» выключено. Пока его нет, подключиться нельзя.</string>
     <string name="asks_text">Сможет видеть ваш экран и показывать, куда нажать. Управлять телефоном не сможет.</string>
-    <string name="tap_here">Нажмите здесь</string>
 </resources>

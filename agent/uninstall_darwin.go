@@ -10,6 +10,7 @@ import (
 const (
 	macPlistPath    = "/Library/LaunchDaemons/" + macServiceLabel + ".plist"
 	macRollbackPath = "/Library/LaunchDaemons/" + macRollbackLabel + ".plist"
+	macRestartPath  = "/Library/LaunchDaemons/" + macRestartLabel + ".plist"
 	macLogDir       = "/Library/Logs/Linager"
 	macNewsyslog    = "/etc/newsyslog.d/linager.conf"
 )

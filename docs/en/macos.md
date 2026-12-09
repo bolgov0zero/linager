@@ -117,6 +117,8 @@ sudo ./linager-agent_macos_arm64 agent install --server host:port
 It shows the fingerprint of the server and asks whether to trust it; with `--fingerprint SHA256:...` it does not ask.
 
 ## Other
+- The command `linager` without arguments in the terminal of a Mac opens the menu of the agent: the state of the launchd job, the installation, the update, "Restart" (the job is loaded again) and the log `/Library/Logs/Linager/agent.log`. There is no server on a Mac, so it is not offered.
+- If the agent does not come up after an update and the log of launchd (`log show --last 20m --predicate 'process == "launchd"'`) says "Unable to get updated LWCR", load the job again: `sudo launchctl bootout system/app.linager.agent`, then `sudo launchctl bootstrap system /Library/LaunchDaemons/app.linager.agent.plist` (the item "Restart" of the menu does the same). Since 1.19.2 the agent does this by itself when it updates.
 - A sleeping Mac is shown as offline. For a server such as a Mac mini switch sleep off: System Settings → Energy.
 - There is no install over SSH for a Mac, only by link.
 - macOS may not tell a program the real MAC addresses of the interfaces: the field is empty then.

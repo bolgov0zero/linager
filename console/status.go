@@ -90,6 +90,9 @@ func (p *Probe) Close() {
 }
 
 func (p *Probe) service(ctx context.Context, unit string) Service {
+	if goos == "darwin" {
+		return p.macService(ctx)
+	}
 	out, err := p.Exec(ctx, "systemctl", "show", unit, "-p", "ActiveState", "-p", "LoadState", "-p", "ActiveEnterTimestamp", "--timestamp=unix")
 	if err != nil && out == "" {
 		return Service{State: "unknown"}
@@ -116,6 +119,48 @@ func (p *Probe) service(ctx context.Context, unit string) Service {
 		s.State = "unknown"
 	}
 	return s
+}
+
+// macService is the state of the launchd job of the agent. launchd tells it to anybody; the job itself is the first "state" line of
+// the answer (the lines of the coalitions below it are indented deeper).
+func (p *Probe) macService(ctx context.Context) Service {
+	out, err := p.Exec(ctx, "launchctl", "print", "system/"+macAgentLabel)
+	if err != nil && out == "" {
+		if exists(p.Layout.AgentUnit) {
+			return Service{State: "inactive"} // the file is there, the job is not loaded
+		}
+		return Service{State: "not-found"}
+	}
+	return parseLaunchd(out)
+}
+
+// parseLaunchd reads the answer of `launchctl print`: running is active; a job that launchd could not start, or keeps starting again
+// after it ended with an error, is failed; anything else waits.
+func parseLaunchd(out string) Service {
+	state, code, pid := "", "", false
+	for _, l := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(l, "\tstate = "):
+			if state == "" {
+				state = strings.TrimSpace(strings.TrimPrefix(l, "\tstate = "))
+			}
+		case strings.HasPrefix(l, "\tpid = "):
+			pid = true
+		case strings.HasPrefix(l, "\tlast exit code = "):
+			code = strings.TrimSpace(strings.TrimPrefix(l, "\tlast exit code = "))
+		case strings.HasPrefix(l, "\tjob state = spawn failed"):
+			return Service{State: "failed"}
+		}
+	}
+	switch {
+	case state == "running" || pid:
+		return Service{State: "active"}
+	case state == "spawn scheduled" || (code != "" && code != "0" && !strings.HasPrefix(code, "(never")):
+		return Service{State: "failed"}
+	case state == "":
+		return Service{State: "unknown"}
+	}
+	return Service{State: "inactive"}
 }
 
 // db returns a connection pool for dsn, reusing the previous one.

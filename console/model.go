@@ -252,10 +252,17 @@ func (m *model) goHome() { m.scr = m.home; m.cursor = 0 }
 // ---- menus ----
 
 func (m *model) systemctl(verb, unit string) run {
+	if goos == "darwin" { // the only verb of the menu is "restart": the job is loaded again, which also mends a job that launchd refuses to start
+		script := "launchctl bootout system/" + macAgentLabel + " 2>/dev/null; sleep 1; launchctl bootstrap system " + macPlist + " && launchctl kickstart -k system/" + macAgentLabel
+		return run{raw: true, argv: []string{"/bin/sh", "-c", script}, sudo: true, pause: true}
+	}
 	return run{raw: true, argv: []string{"systemctl", verb, unit}, sudo: true, pause: true}
 }
 
 func (m *model) logs(unit string) run {
+	if goos == "darwin" {
+		return run{raw: true, argv: []string{"tail", "-n", "200", "-f", macAgentLog}, sudo: true}
+	}
 	return run{raw: true, argv: []string{"journalctl", "-u", unit, "-n", "200", "-f", "--no-pager"}, sudo: true}
 }
 
@@ -275,6 +282,9 @@ func (m *model) entries() []entry {
 		items = []entry{
 			{label: t("m.i.server"), sudo: true, do: runIt(run{argv: []string{"install", "server"}, sudo: true, pause: true})},
 			{label: t("m.i.agent"), sudo: true, do: runIt(run{argv: []string{"install", "agent"}, sudo: true, pause: true})},
+		}
+		if goos == "darwin" { // a Mac has no server, and its agent is installed with its own command, which asks for the server
+			items = []entry{{label: t("m.i.agent"), sudo: true, do: m.openEnroll}}
 		}
 		last = entry{label: t("exit"), do: func() tea.Cmd { return tea.Quit }}
 	case scrChoose:
@@ -445,6 +455,12 @@ func (m *model) openEnroll() tea.Cmd {
 		},
 		done: func(v []string) (run, error) {
 			argv := []string{"agent", "enroll", "--server", v[0]}
+			if goos == "darwin" {
+				argv = []string{"agent", "install", "--server", v[0]}
+				if m.agt != nil && m.agt.Enrolled {
+					argv = append(argv, "--force")
+				}
+			}
 			if v[1] != "" {
 				argv = append(argv, "--fingerprint", v[1])
 			}

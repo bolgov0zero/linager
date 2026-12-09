@@ -72,7 +72,7 @@ A phone or a tablet with Android 13 or newer (arm64 or 32-bit ARM). No terminal,
 
 | | Screen only | With control |
 |---|---|---|
-| The operator | sees the screen and **points**: a click shows a "Tap here" ring on the phone for 3 seconds, which does not stop the person's touches | sees the screen, taps and types |
+| The operator | sees the screen and **points**: a click shows a mark on the phone for 3 seconds (a soft light without words), which does not stop the person's touches | sees the screen, taps and types |
 | Permissions | notifications and "Display over other apps" | notifications and an accessibility service |
 | Installing from a browser or a messenger | goes through | a phone may block it: Play Protect refuses such applications with accessibility access (not in every country) |
 

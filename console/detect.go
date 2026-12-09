@@ -5,6 +5,18 @@ package console
 import (
 	"os"
 	"path/filepath"
+	"runtime"
+)
+
+// goos is the system the menu runs on; tests set it.
+var goos = runtime.GOOS
+
+// On a Mac there is only the agent, and it lives in other places: the data and the configuration of the application support folder, a
+// job of launchd instead of a unit of systemd, a log file instead of the journal.
+const (
+	macAgentLabel = "app.linager.agent"
+	macAgentLog   = "/Library/Logs/Linager/agent.log"
+	macPlist      = "/Library/LaunchDaemons/" + macAgentLabel + ".plist"
 )
 
 // Role is what Linager does on this host.
@@ -27,6 +39,13 @@ type Layout struct {
 
 // DefaultLayout is what `linager install` creates.
 func DefaultLayout() Layout {
+	if goos == "darwin" {
+		return Layout{
+			AgentDir:    "/Library/Application Support/Linager/agent",
+			AgentConfig: "/Library/Application Support/Linager/agent.yaml",
+			AgentUnit:   macPlist,
+		}
+	}
 	return Layout{
 		ServerConfig: "/etc/linager/server.yaml",
 		ServerUnit:   "/etc/systemd/system/linager-server.service",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.19.2
+
+- Change (Android, Quick Support "screen only"): the mark where the helper clicked is a soft light that breathes, without words and much smaller than the ring with "Tap here". **Update the application on the phone.**
+- Fix (agent): the agent gives a connection up when the server has said nothing for 45 seconds and connects again. Before, a server that was restarted behind a device that keeps the connection open (a proxy, a port forwarding) left the agent attached to a connection that was dead, and it never came back. **Update the agents.**
+- Fix (Mac): `linager` without arguments on a Mac finds the agent, shows its state from launchd and offers its installation only (no server); "Restart" loads the job again, "Logs" shows the log file.
+- Fix (Mac agent): after a self-update the job of the agent is loaded again instead of being kicked. Before, launchd could keep a record of the old program and refuse to start the new one ("Unable to get updated LWCR", status 78), so the agent did not come back. **Update the Mac agents by the 1.19.2 binary; the update of the agents that are older than 1.19.2 may still need `sudo launchctl bootout` and `bootstrap` once (docs/ru/macos.md).**
+- Fix (computer): in the rows of the settings ("Application", the update of the application) the link "What's new" stands in the middle of the row with the buttons, not at the top.
+
 ## 1.19.1
 
 - Change (all clients): the section "Resources" has a general icon (connected points). A web page keeps the globe and a TCP port the cable: the icon marks the kind of a record, in the Console too.

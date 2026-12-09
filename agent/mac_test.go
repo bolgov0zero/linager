@@ -183,3 +183,16 @@ func TestMacPermissions(t *testing.T) {
 		}
 	}
 }
+
+// The restart of the agent on a Mac loads its job again, in a job of its own that removes itself at the end.
+func TestRestartScript(t *testing.T) {
+	got := restartScript("/Library/LaunchDaemons/app.linager.agent.plist", "/Library/LaunchDaemons/app.linager.agent.restart.plist")
+	for _, want := range []string{"launchctl bootout system/app.linager.agent;", "launchctl bootstrap system '/Library/LaunchDaemons/app.linager.agent.plist'", "rm -f '/Library/LaunchDaemons/app.linager.agent.restart.plist'", "launchctl bootout system/app.linager.agent.restart"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is not in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "kickstart") {
+		t.Error("kickstart does not mend a job that launchd refuses")
+	}
+}

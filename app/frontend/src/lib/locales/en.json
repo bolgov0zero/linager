@@ -3615,7 +3615,7 @@
   "qs.files.androidView": "Android: screen only",
   "qs.files.androidControl": "Android: with control",
   "assist.pointer": "Pointer only",
-  "assist.pointerHint": "The phone cannot be controlled: a click shows a \"Tap here\" mark on it",
+  "assist.pointerHint": "The phone cannot be controlled: a click shows a mark (a soft light) on it",
   "qs.files.antivirus": "Antivirus programs may block Quick Support for Windows: the program is not signed.",
   "qs.files.asking": "Waiting for the terminal and files to be allowed…",
   "qs.files.refused": "The terminal and files were not allowed.",

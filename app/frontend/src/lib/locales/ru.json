@@ -3616,7 +3616,7 @@
   "qs.files.androidView": "Android: только экран",
   "qs.files.androidControl": "Android: с управлением",
   "assist.pointer": "Только указка",
-  "assist.pointerHint": "Телефоном управлять нельзя: по щелчку на нём появляется метка «Нажмите здесь»",
+  "assist.pointerHint": "Телефоном управлять нельзя: по щелчку на нём появляется метка (мягкий свет)",
   "qs.files.antivirus": "Антивирусы могут блокировать Quick Support для Windows: программа не подписана.",
   "qs.files.asking": "Ждём разрешения на терминал и файлы…",
   "qs.files.refused": "Терминал и файлы не разрешили.",

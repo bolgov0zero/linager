@@ -18,6 +18,7 @@ import (
 const (
 	macServiceLabel  = "app.linager.agent"
 	macRollbackLabel = "app.linager.agent.rollback"
+	macRestartLabel  = "app.linager.agent.restart"
 )
 
 // ---- launchd ----
@@ -60,6 +61,14 @@ func (j launchdJob) plist() string {
 	}
 	b.WriteString("</dict>\n</plist>\n")
 	return b.String()
+}
+
+// restartScript loads the job of the agent again. It is not `launchctl kickstart -k`: after the program of the job was replaced
+// launchd may keep a record of the old one and then refuse to start the new one for good ("Unable to get updated LWCR", status 78),
+// and only loading the job again makes a new record. It runs as a job of its own, so that ending the agent does not end it.
+func restartScript(plist, ownPlist string) string {
+	return "sleep 1; launchctl bootout system/" + macServiceLabel + "; sleep 1; launchctl bootstrap system '" + plist + "'; rm -f '" + ownPlist +
+		"'; launchctl bootout system/" + macRestartLabel
 }
 
 // launchdState reads the state of `launchctl print system/<label>`: "running", "waiting" and so on.

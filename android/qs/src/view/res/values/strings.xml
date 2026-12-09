@@ -10,5 +10,4 @@
     <string name="on_text">Go back to the setting and switch on “Linager QS”.</string>
     <string name="lost_text">“Display over other apps” is switched off. While it is off nobody can connect.</string>
     <string name="asks_text">They will see your screen and point where to tap. They cannot control the phone.</string>
-    <string name="tap_here">Tap here</string>
 </resources>
