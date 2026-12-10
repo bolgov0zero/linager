@@ -405,11 +405,11 @@ input{cursor:text}
 .fmv{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}
 /* the messages and the progress of the file manager lie over the bottom of the panel, so the list never jumps */
 .fm-float{position:absolute;left:12px;right:12px;bottom:12px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
-.fm-toast,.fm-work{max-width:min(560px,100%);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop);font-size:12.5px;animation:fm-up .2s ease-out}
+.fm-toast,.fm-work{max-width:min(620px,100%);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop);font-size:12.5px;animation:fm-up .2s ease-out}
 .fm-toast{padding:8px 14px;background:var(--text);color:var(--bg);font-weight:500;overflow-wrap:anywhere}
 .fm-toast.bad{background:var(--crit);color:#fff}
 .fm-work{display:flex;align-items:center;gap:12px;width:100%;padding:7px 8px 7px 14px;border:1px solid var(--border-h);background:var(--pop-bg);color:var(--text);pointer-events:auto}
-.fm-work .fm-what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fm-work .bar{flex:none;width:30%;height:4px}.fm-work .btn{flex:none}
+.fm-work .fm-what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fm-work .bar{flex:none;width:22%;height:4px;--fill:var(--accent)}.fm-work .btn{flex:none;width:auto;padding:0 10px}
 .fmv.working .fm-list{padding-bottom:56px}
 @keyframes fm-up{from{opacity:0;transform:translateY(8px)}}
 .fm-page{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;height:calc(100vh - 170px);min-height:320px;overflow:hidden}
@@ -516,17 +516,32 @@ input[type=checkbox]:disabled{opacity:.4}
 .ctx button.open{background:var(--hover)}.ctx .cmore{margin-left:auto;padding-left:10px;display:grid;place-items:center;color:var(--text3)}.ctx.ctx-sub{min-width:150px;z-index:301}
 .ctx button.danger{color:var(--crit-t)}.ctx button.danger:hover:not(:disabled){background:var(--crit-s)}
 .ctx .ci{width:16px;display:grid;place-items:center;color:var(--text3);flex:none}.ctx button.danger .ci{color:var(--crit-t)}
-.dlg.props{width:min(500px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
-.pr-grid{display:grid;grid-template-columns:130px 1fr;gap:5px 10px;font-size:12.5px}.pr-grid span{color:var(--text3)}.pr-grid b{font-weight:500;word-break:break-all}
-.pr-perm{display:grid;gap:9px}.pr-h{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
-.pr-bits{display:grid;grid-template-columns:110px repeat(3,70px);gap:7px 6px;align-items:center;font-size:12.5px}.pr-bits em{font-style:normal;color:var(--text3);font-size:11.5px}
-.pr-bits input{justify-self:start;margin-left:14px}
+.dlg.props{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;gap:12px}
+.pr-head{display:flex;align-items:center;gap:10px;min-width:0}.pr-head>.ic{color:var(--accent-t)}
+.pr-name{flex:1;min-width:0}.pr-name h3{overflow-wrap:anywhere}.pr-name small{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--text3);min-width:0}.pr-name small span{overflow-wrap:anywhere}.pr-name small .btn{flex:none;width:20px;height:20px}
+.pr-facts{display:grid;grid-template-columns:1fr 1fr;margin:0;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);overflow:hidden}
+.pr-facts>div{padding:7px 11px;min-width:0;border-top:1px solid var(--border);margin-top:-1px}.pr-facts>div:nth-child(2n){border-left:1px solid var(--border)}.pr-facts>div.wide{grid-column:1/-1}
+.pr-facts dt{font-size:11px;color:var(--text3)}.pr-facts dd{margin:2px 0 0;min-height:22px;display:flex;align-items:center;font-size:12.5px;font-weight:500;overflow-wrap:anywhere}.pr-facts dd .btn{height:22px}
+.pr-cap{display:flex;align-items:center;justify-content:space-between;gap:8px}.pr-h{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}.pr-cap .field{width:68px}
+.pr-who{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:12.5px}.pr-who .field input{min-width:0;width:100%}.pr-rest{padding-left:10px;font-size:12px}
+.pr-rwx{display:inline-flex;border:1px solid var(--border-h);border-radius:var(--radius-sm);overflow:hidden}
+.pr-rwx button{width:32px;height:28px;border:0;background:none;color:var(--text3)}.pr-rwx button+button{border-left:1px solid var(--border-h)}
+.pr-rwx button[aria-pressed=true],.pr-special button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-t)}
+.pr-special{display:flex;gap:6px;flex-wrap:wrap}.pr-special button{padding:3px 10px;border:1px solid var(--border-h);border-radius:99px;background:none;color:var(--text2);font-size:11.5px}.pr-special button[aria-pressed=true]{border-color:var(--accent)}
+.pr-rwx button:disabled,.pr-special button:disabled{opacity:.55;cursor:default}
+.pr-foot{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border);padding-top:12px}.pr-foot .ck{margin:0}
 .dlg .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ok-t{color:var(--ok-t);font-size:12.5px}
 .crumbs{overflow:hidden;white-space:nowrap;flex:0 1 auto}
 .fm-bar .grow{flex:1 1 0;min-width:8px}
 .fm-note{display:flex;align-items:center;gap:10px;padding:4px 12px;font-size:12px;color:var(--text2);border-bottom:1px solid var(--border);flex:none;background:var(--bg2)}
 .fm-list{outline:0}.fm-list.drop{box-shadow:inset 0 0 0 2px var(--accent)}
+/* selecting with the mouse: the box lies in the scrolled content of the list */
+.fm-list{position:relative}
+.fm-band{position:absolute;z-index:2;pointer-events:none;border:1px solid var(--accent);background:var(--accent-soft);border-radius:2px}
+.fm-nm{display:inline-flex;align-items:center;gap:6px;max-width:100%}
+/* the folder that takes what is dragged: a row, a folder of the tree, a part of the path, "up" */
+.fm-list tr.fr.over td{background:var(--accent-soft)}.tr.over,.fmv .crumbs button.over{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}.fm-bar .btn.over{border-color:var(--accent);background:var(--accent-soft)}
 /* the two panels of the file manager */
 .fm-dual{display:flex;flex:1;min-height:0;min-width:0}.fm-dual .fm-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .fm-dual.two .fm-main{flex:1 1 50%}.fm-dual .fm-side{flex:1 1 50%;min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--border)}
@@ -541,7 +556,7 @@ input[type=checkbox]:disabled{opacity:.4}
 .xf-bar{flex:none;border-top:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;max-height:140px;overflow:auto}
 .xf-row{display:flex;align-items:center;gap:10px;padding:5px 12px;font-size:12px}.xf-row+.xf-row{border-top:1px solid var(--border)}
 .xf-row .xf-t{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-.xf-row .bar{flex:1;max-width:260px;height:4px}.xf-row .xf-s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xf-row .bar{flex:1;max-width:260px;height:4px;--fill:var(--accent)}.xf-row .xf-s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xf-row.bad .xf-s{color:var(--crit-t)}
 .xf-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.xf-cmp>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg2);font-size:12.5px}
 .fr.sel,.fr.sel:hover{background:var(--accent-soft)}

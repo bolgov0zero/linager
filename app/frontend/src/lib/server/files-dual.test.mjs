@@ -13,7 +13,16 @@ test('the file manager has a second panel: the disk of this computer or another 
   assert.match(dual, /<TransferBar \/>/);
   for (const f of ['./FilesTab.svelte', '../win/FilesWindow.svelte']) assert.match(read(f), /<FilesDual /, f);
   const view = read('./FilesView.svelte');
-  assert.match(view, /draggable=\{dual\?\.peerReady \? 'true' : undefined\}/, 'rows are dragged only when there is a place to drag to');
+  assert.match(view, /draggable="true"/, 'with one panel the rows are dragged onto its folders');
+  assert.match(view, /dropFolder\(full, ev\)/);
+  for (const f of ['./FilesView.svelte', './FilesPane2.svelte']) {
+    const list = read(f);
+    assert.match(list, /use:band=\{\{ start: bandStart, pick: bandPick \}\}/, `${f}: selecting with the mouse`);
+    assert.match(list, /data-name=\{e\.name\} draggable=\{sel\[e\.name\] \? 'true' : 'false'\}/, `${f}: a row that is not selected is not dragged as a whole`);
+    assert.match(list, /<span class="fm-nm" draggable="true">/, `${f}: the name is what drags`);
+  }
+  assert.match(view, /await confirmAsk\(\{ title: t\('files\.move\.title'\)[\s\S]*await place\('cut'/, 'a move by drag is confirmed');
+  for (const k of ['files.up', 'files.newFolder', 'files.newFile', 'files.upload']) assert.ok(view.includes(`title={t('${k}')}`) && !view.includes(`{t('${k}')}{/if}`), `${k} is an icon`);
   assert.match(view, /if \(p\.side !== side\) ondropped\?\.\(p\)/);
   assert.match(view, /readDrop\(e\.dataTransfer\)\.then\(send/, 'files and folders of the system go up');
   const pane = read('./FilesPane2.svelte');

@@ -6,6 +6,7 @@
   import { promptAsk } from '../dialogs.svelte';
   import CustomSelect from '../CustomSelect.svelte';
   import Icon from '../Icon.svelte';
+  import { band } from '../files-band';
   import FilesView from './FilesView.svelte';
   import { showToast } from '../toast';
   import { localCrumbs } from './path-crumbs';
@@ -51,6 +52,15 @@
   let dragging = $state(false);
 
   const chosen = $derived(entries.filter((e) => sel[e.name]));
+
+  // selecting with the mouse: with Ctrl, Cmd or Shift the box adds to what was selected
+  let banded: Record<string, boolean> = {};
+  const bandStart = (add: boolean): void => {
+    banded = add ? { ...sel } : {};
+  };
+  const bandPick = (names: string[]): void => {
+    sel = { ...banded, ...Object.fromEntries(names.map((n) => [n, true])) };
+  };
   const value = $derived(kind === 'local' ? 'local' : `s:${serverId}`);
   const options = $derived([
     { v: 'local', t: t('files.peer.local'), i: 'monitor' },
@@ -196,7 +206,7 @@
     <div class="crumbs">{#each localCrumbs(path, sep) as c, i (c.path)}{#if i > 0}<i>{sep}</i>{/if}<button type="button" onclick={() => void load(c.path)}>{c.name}</button>{/each}</div>
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-  <div class="fm-list" class:drop={dragging} tabindex="0" oncontextmenu={(ev) => { sel = {}; menuFor([], ev); }} onclick={(e) => e.target === e.currentTarget && (sel = {})}
+  <div class="fm-list" use:band={{ start: bandStart, pick: bandPick }} class:drop={dragging} tabindex="0" oncontextmenu={(ev) => { sel = {}; menuFor([], ev); }} onclick={(e) => e.target === e.currentTarget && (sel = {})}
     ondragover={(e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); dragging = true; } }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
     {#if error}<div class="err" style="margin:10px">{error}</div>{/if}
     <table class="tbl compact">
@@ -204,8 +214,8 @@
       <tbody>
         {#each entries as e (e.name)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-          <tr class="fr" class:sel={sel[e.name]} draggable="true" ondragstart={(ev) => dragStart(e, ev)} onclick={(ev) => { ev.stopPropagation(); pick(e, ev); }} ondblclick={() => open(e)} oncontextmenu={(ev) => rowMenu(e, ev)}>
-            <td><Icon name={e.dir ? 'folder' : 'file-text'} size={14} />{e.name}{e.dir ? '/' : ''}</td>
+          <tr class="fr" class:sel={sel[e.name]} data-name={e.name} draggable={sel[e.name] ? 'true' : 'false'} ondragstart={(ev) => dragStart(e, ev)} onclick={(ev) => { ev.stopPropagation(); pick(e, ev); }} ondblclick={() => open(e)} oncontextmenu={(ev) => rowMenu(e, ev)}>
+            <td><span class="fm-nm" draggable="true"><Icon name={e.dir ? 'folder' : 'file-text'} size={14} />{e.name}{e.dir ? '/' : ''}</span></td>
             <td class="mono r">{e.dir ? '—' : fmtBytes(e.size)}</td><td class="mono dim">{e.mtime ? fmtDate(e.mtime) : ''}</td>
           </tr>
         {:else}

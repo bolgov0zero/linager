@@ -1,8 +1,10 @@
 <script lang="ts">
   import { ApiError, serverApi2, type FileStat } from './api';
   import { confirmAsk } from './dialogs.svelte';
+  import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
   import { fmtBytes } from './status';
+  import { showToast } from './toast';
 
   let { id, path, offline = false, onclose, ondone }: { id: string; path: string; offline?: boolean; onclose: () => void; ondone: () => void } = $props();
 
@@ -20,6 +22,11 @@
   let du = $state<{ size: number; files: number; dirs: number; truncated: boolean } | null>(null);
 
   const dir = $derived(st?.type === 'dir');
+  // what differs from the file as it is now
+  const validOctal = $derived(/^[0-7]{3,4}$/.test(octal));
+  const permsChanged = $derived(!!st && validOctal && parseInt(octal, 8) !== (parseInt(st.mode, 8) || 0));
+  const ownerChanged = $derived(!!st && (owner.trim() !== st.owner || group.trim() !== st.group));
+  const dirty = $derived(permsChanged || ownerChanged);
   const locked = $derived(offline || !!st?.protected || st?.type === 'link' || busy);
 
   function fromMode(m: string): void {
@@ -71,87 +78,126 @@
     }
   }
 
-  async function run(fn: () => Promise<unknown>, done: string): Promise<void> {
+  const canApply = $derived(!locked && validOctal && !!owner.trim() && !!group.trim() && (dirty || recursive));
+
+  /** One button for both: what was changed is written. With "all the contents" and nothing changed, both go to the contents. */
+  async function apply(): Promise<void> {
+    if (!st || !canApply) return;
+    const mode = octal;
+    const who = owner.trim();
+    const grp = group.trim();
+    const setOwner = ownerChanged || (recursive && !dirty);
+    const setPerms = permsChanged || (recursive && !dirty);
+    const sp = setPerms && (special.suid || special.sgid || special.sticky);
+    // a change of the owner, of special bits or of a whole folder is confirmed, and says what it will do
+    if (setOwner || sp || recursive) {
+      const lines = [
+        ...(setOwner ? [t('files.props.confirmOwner', { owner: who, group: grp })] : []),
+        ...(setPerms ? [t('files.props.confirmPerms', { mode })] : []),
+        ...(recursive ? [t('files.props.confirmRec')] : []),
+        t('files.props.confirmWarn'),
+      ];
+      if (!(await confirmAsk({ title: t('files.props.confirmTitle'), text: lines.join('\n'), ok: t('files.props.confirm'), danger: true }))) return;
+    }
     busy = true;
     error = '';
     notice = '';
+    let written = false;
     try {
-      await fn();
-      notice = done;
-      ondone();
-      await load();
+      // the owner first: a change of the owner takes the setuid and setgid bits off, so the rights go after it
+      if (setOwner) {
+        await serverApi2.fileChown(id, path, who, grp, recursive);
+        written = true;
+      }
+      if (setPerms) {
+        await serverApi2.fileChmod(id, path, mode, recursive, recursive || sp);
+        written = true;
+      }
+      notice = t('files.props.applied');
     } catch (e) {
       error = e instanceof ApiError && e.code ? e.code : t('sp.err.action');
     } finally {
+      if (written) {
+        ondone();
+        await load();
+        recursive = false;
+      }
       busy = false;
     }
   }
 
-  async function applyPerms(): Promise<void> {
-    const sp = special.suid || special.sgid || special.sticky;
-    const needs = recursive || sp;
-    if (needs && !(await confirmAsk({ title: t('files.props.applyPerms'), text: t('files.props.confirmPerms', { extra: `${recursive ? t('files.props.extraRec') : ''}${sp ? t('files.props.extraSpecial') : ''}` }), ok: t('files.props.confirm'), danger: true }))) return;
-    await run(() => serverApi2.fileChmod(id, path, octal, recursive, needs), t('files.props.permsDone'));
-  }
-  async function applyOwner(): Promise<void> {
-    if (!(await confirmAsk({ title: t('files.props.applyOwner'), text: t('files.props.confirmOwner', { extra: recursive ? t('files.props.extraRec') : '' }), ok: t('files.props.confirm'), danger: true }))) return;
-    await run(() => serverApi2.fileChown(id, path, owner.trim(), group.trim(), recursive), t('files.props.ownerDone'));
+  async function copyPath(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(st?.path ?? path);
+      showToast(t('st.common.copied'));
+    } catch {
+      showToast(t('st.common.copyFailed'));
+    }
   }
   const ROWS = ['owner', 'group', 'other'] as const;
   const COLS = ['read', 'write', 'exec'] as const;
+  const SPECIAL = ['suid', 'sgid', 'sticky'] as const;
+  function flip(i: number): void {
+    bits[i] = !bits[i];
+    sync();
+  }
+  function flipSpecial(k: (typeof SPECIAL)[number]): void {
+    special[k] = !special[k];
+    sync();
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
 <div class="dlg-scrim" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="dlg props" role="dialog" aria-modal="true" aria-label={t('files.props.title')}>
-    <h3>{t('files.props.title')}{#if st}{' · '}<span class="mono">{st.name}</span>{/if}</h3>
+    <header class="pr-head">
+      <Icon name={dir ? 'folder' : 'file-text'} size={22} />
+      <div class="pr-name">
+        <h3>{st?.name ?? t('files.props.title')}</h3>
+        {#if st}<small class="mono"><span>{st.path}</span><button class="btn xs" type="button" title={t('files.props.copyPath')} aria-label={t('files.props.copyPath')} onclick={() => void copyPath()}><Icon name="copy" size={12} /></button></small>{/if}
+      </div>
+      <button class="btn xs" type="button" aria-label={t('files.props.close')} onclick={onclose}><Icon name="x" size={15} /></button>
+    </header>
     {#if error}<div class="err" role="alert">{error}</div>{/if}
     {#if st}
-      <div class="pr-grid">
-        <span>{t('files.props.path')}</span><b class="mono">{st.path}</b>
-        <span>{t('files.props.type')}</span><b>{kind(st.type)}{#if st.mime} · {st.mime}{/if}</b>
-        <span>{t('files.props.size')}</span><b>{fmtBytes(st.size)}</b>
+      <dl class="pr-facts">
+        <div><dt>{t('files.props.size')}</dt><dd>{fmtBytes(st.size)}</dd></div>
         {#if dir}
-          <span>{t('files.props.content')}</span>
-          <b>{#if du}{du.truncated ? t('files.props.calcPartial', { size: fmtBytes(du.size), files: du.files, dirs: du.dirs }) : t('files.props.calcResult', { size: fmtBytes(du.size), files: du.files, dirs: du.dirs })}{:else}<button class="btn sm" type="button" onclick={calc}>{t('files.props.calc')}</button>{/if}</b>
+          <div><dt>{t('files.props.content')}</dt><dd>{#if du}{du.truncated ? t('files.props.calcPartial', { size: fmtBytes(du.size), files: du.files, dirs: du.dirs }) : t('files.props.calcResult', { size: fmtBytes(du.size), files: du.files, dirs: du.dirs })}{:else}<button class="btn sm" type="button" onclick={calc}>{t('files.props.calc')}</button>{/if}</dd></div>
+        {:else}
+          <div><dt>{t('files.props.type')}</dt><dd>{kind(st.type)}{#if st.mime} · {st.mime}{/if}</dd></div>
         {/if}
-        {#if st.link_target}<span>{t('files.props.target')}</span><b class="mono">{st.link_target}</b>{/if}
-        <span>{t('files.props.modified')}</span><b>{when(st.mtime)}</b>
-        <span>{t('files.props.accessed')}</span><b>{when(st.atime)}</b>
-        <span>{t('files.props.created')}</span><b>{when(st.btime)}</b>
-      </div>
+        <div><dt>{t('files.props.created')}</dt><dd>{when(st.btime)}</dd></div>
+        <div title="{t('files.props.accessed')}: {when(st.atime)}"><dt>{t('files.props.modified')}</dt><dd>{when(st.mtime)}</dd></div>
+        {#if st.link_target}<div class="wide"><dt>{t('files.props.target')}</dt><dd class="mono">{st.link_target}</dd></div>{/if}
+      </dl>
       {#if st.protected}<div class="banner">{t('files.props.system')}</div>{:else if st.type === 'link'}<p class="dim">{t('files.props.linkNote')}</p>{:else if offline}<p class="dim">{t('files.props.offline')}</p>{/if}
-      <div class="pr-perm">
-        <div class="pr-h">{t('files.props.perms')}</div>
-        <div class="pr-bits">
-          <span></span>{#each COLS as c (c)}<em>{t(`files.props.${c}`)}</em>{/each}
-          {#each ROWS as r, ri (r)}
-            <span>{t(`files.props.${r}`)}</span>
-            {#each COLS as c, ci (c)}<input type="checkbox" aria-label="{r} {c}" bind:checked={bits[ri * 3 + ci]} disabled={locked} onchange={sync} />{/each}
-          {/each}
-        </div>
-        <div class="row">
-          <label class="ck"><input type="checkbox" bind:checked={special.suid} disabled={locked} onchange={sync} />{t('files.props.suid')}</label>
-          <label class="ck"><input type="checkbox" bind:checked={special.sgid} disabled={locked} onchange={sync} />{t('files.props.sgid')}</label>
-          <label class="ck"><input type="checkbox" bind:checked={special.sticky} disabled={locked} onchange={sync} />{t('files.props.sticky')}</label>
-        </div>
-        <div class="row">
-          <span class="dim">{t('files.props.octal')}</span>
-          <span class="field" style="width:80px"><input class="mono" bind:value={octal} maxlength="4" disabled={locked} oninput={fromOctal} /></span>
-          <span class="grow"></span>
-          <button class="btn sm" type="button" disabled={locked || !/^[0-7]{3,4}$/.test(octal)} onclick={applyPerms}>{t('files.props.applyPerms')}</button>
-        </div>
-        <div class="row">
-          <span class="field"><input bind:value={owner} placeholder={t('files.props.owner')} aria-label={t('files.props.owner')} disabled={locked} spellcheck="false" /></span>
-          <span class="field"><input bind:value={group} placeholder={t('files.props.group')} aria-label={t('files.props.group')} disabled={locked} spellcheck="false" /></span>
-          <span class="grow"></span>
-          <button class="btn sm" type="button" disabled={locked || !owner.trim() || !group.trim()} onclick={applyOwner}>{t('files.props.applyOwner')}</button>
-        </div>
-        {#if dir}<label class="ck"><input type="checkbox" bind:checked={recursive} disabled={locked} />{t('files.props.recursive')}</label>{/if}
-        {#if notice}<div class="ok-t">{notice}</div>{/if}
+      <div class="pr-cap">
+        <span class="pr-h">{t('files.props.perms')}</span>
+        <span class="field"><input class="mono" aria-label={t('files.props.octal')} title={t('files.props.octal')} bind:value={octal} maxlength="4" disabled={locked} oninput={fromOctal} /></span>
       </div>
+      <div class="pr-who">
+        {#each ROWS as r, ri (r)}
+          <span class="dim">{t(`files.props.${r}`)}</span>
+          {#if r === 'owner'}<span class="field"><input bind:value={owner} aria-label={t('files.props.owner')} disabled={locked} spellcheck="false" /></span>
+          {:else if r === 'group'}<span class="field"><input bind:value={group} aria-label={t('files.props.group')} disabled={locked} spellcheck="false" /></span>
+          {:else}<span class="dim pr-rest">{t('files.props.rest')}</span>{/if}
+          <span class="pr-rwx">
+            {#each COLS as c, ci (c)}<button class="mono" type="button" aria-pressed={bits[ri * 3 + ci]} aria-label="{t(`files.props.${r}`)}: {t(`files.props.${c}`)}" title={t(`files.props.${c}`)} disabled={locked} onclick={() => flip(ri * 3 + ci)}>{c[0] === 'e' ? 'x' : c[0]}</button>{/each}
+          </span>
+        {/each}
+      </div>
+      <div class="pr-special">
+        {#each SPECIAL as k (k)}<button type="button" aria-pressed={special[k]} disabled={locked} onclick={() => flipSpecial(k)}>{t(`files.props.${k}`)}</button>{/each}
+      </div>
+      {#if notice}<div class="ok-t" role="status">{notice}</div>{/if}
     {:else if !error}<p class="dim">{t('dash.loading')}</p>{/if}
-    <div class="row end"><button class="btn" type="button" onclick={onclose}>{t('files.props.close')}</button></div>
+    <footer class="pr-foot">
+      {#if dir}<label class="ck"><input type="checkbox" bind:checked={recursive} disabled={locked} />{t('files.props.recursive')}</label>{/if}
+      <span class="grow"></span>
+      <button class="btn" type="button" onclick={onclose}>{dirty ? t('files.props.cancel') : t('files.props.close')}</button>
+      <button class="btn primary" type="button" disabled={!canApply} onclick={() => void apply()}>{t('files.props.apply')}</button>
+    </footer>
   </div>
 </div>

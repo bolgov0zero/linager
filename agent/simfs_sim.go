@@ -27,7 +27,7 @@ func init() {
 	prev["files.du"] = func(context.Context, json.RawMessage, bool) (any, error) {
 		return map[string]any{"size": int64(48 << 20), "files": 312, "dirs": 41, "truncated": false}, nil
 	}
-	for _, c := range []string{"files.write", "files.mkdir", "files.create", "files.delete", "files.rename", "files.chmod", "files.chown"} {
+	for _, c := range []string{"files.write", "files.mkdir", "files.create", "files.delete", "files.rename", "files.move", "files.copy", "files.chmod", "files.chown"} {
 		prev[c] = func(context.Context, json.RawMessage, bool) (any, error) { return map[string]bool{"ok": true}, nil }
 	}
 	// the check of a web resource: every address answers 200, Prometheus slowly
@@ -194,7 +194,13 @@ func simFilesRead(_ context.Context, raw json.RawMessage, _ bool) (any, error) {
 func simFilesStat(_ context.Context, raw json.RawMessage, _ bool) (any, error) {
 	var p struct{ Path string }
 	_ = json.Unmarshal(raw, &p)
-	return simE(strings.TrimPrefix(simDir(p.Path), "/"), "file", 1024, "0644", "root", 48*time.Hour), nil
+	path := simDir(p.Path)
+	st := FileStat{Name: path[strings.LastIndex(path, "/")+1:], Path: path, Type: "file", Size: 1024, Mode: "0644", Owner: "root", Group: "root",
+		BTime: simNow.Add(-90 * 24 * time.Hour).Unix(), MTime: simNow.Add(-48 * time.Hour).Unix(), ATime: simNow.Add(-time.Hour).Unix()}
+	if _, ok := simTree[path]; ok {
+		st.Type, st.Size, st.Mode = "dir", 4096, "0755"
+	}
+	return st, nil
 }
 
 // simTerminal is a shell that answers a few commands with the text of a Debian host.
