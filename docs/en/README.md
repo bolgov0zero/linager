@@ -3,6 +3,7 @@
 - [Installation](install.md)
 - [Server access](access.md)
 - [Connection: agent and application ports](connection.md)
+- [Certificates of the server and the agents](certificates.md)
 - [The Linager application](app.md)
 - [The iOS application](ios.md)
 - [Android application](android.md)

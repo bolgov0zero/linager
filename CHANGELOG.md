@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.21.0
+
+**Update the server, the agents and all applications.** Replacing the server certificate (below) works only for agents and applications of this version or newer.
+
+- New: **a section "Certificates"** (Settings, for administrators): the server certificates and the CA of the agents with their fingerprints and dates, the certificate of every agent with "Reissue", and who is not ready or has not moved yet.
+- New: **the server certificate can be replaced without pairing anything again.** The new one carries the signature of the one before it and is used at once; agents, the applications for computers, iPhone and Android and Quick Support check it and move by themselves, also if they were away. There is no way back, and install commands issued earlier stop working.
+- New: **the CA of the agents can be replaced**: connected agents get new certificates at once, the others when they connect; the previous CA stays trusted until it is removed.
+- Change (computer): **the side bar of Settings is in groups** (Personal, Security, Devices, System); the copyright and "About" no longer scroll; the window is a little taller and its title is in the language of the application.
+- Change (computer): **the virtual machines are cards** under three tiles of the host: running machines, processor and who holds how much memory. The memory of a Hyper-V machine is shown as assigned, no longer as a full red bar.
+- Change (computer): **a new window of a machine**: actions in one row on top (the rare and dangerous ones under "More"), three tiles instead of rings, no empty fields.
+- Fix (iPhone): **the page "Warnings" showed names such as "warn.group.res" instead of the texts** of the groups and the kinds; VoiceOver now reads the names of the terminal keys too.
+
 ## 1.20.5
 
 - Fix (Windows agent): **Ctrl+Alt+Del in the Assistant did nothing on Hyper-V Server and Server Core**, which come without `sas.dll`; the agent now asks Windows directly there, and writes to its log when the keys could not be sent. Update the agent.

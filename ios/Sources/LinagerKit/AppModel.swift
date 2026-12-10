@@ -123,7 +123,13 @@ public final class AppModel {
         // every request of the client carries the device: this phone's secret token for this server, and what it says about itself
         self.makeClient = makeClient ?? { profile in
             LinagerClient(endpoint: profile.endpoint, fingerprint: profile.fingerprint, credentials: profile.credentials,
-                          device: DeviceIdentity(token: deviceTokens.token(for: profile.endpoint), info: clientInfo))
+                          device: DeviceIdentity(token: deviceTokens.token(for: profile.endpoint), info: clientInfo),
+                          moved: { fingerprint in
+                              // the server replaced its certificate: the new one is pinned from now on
+                              guard var p = store.load(), p.endpoint == profile.endpoint else { return }
+                              p.fingerprint = fingerprint
+                              store.save(p)
+                          })
         }
         self.probe = probe
         self.now = now

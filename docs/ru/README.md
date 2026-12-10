@@ -3,6 +3,7 @@
 - [Установка](install.md)
 - [Доступ к серверу](access.md)
 - [Подключение: порты агентов и приложения](connection.md)
+- [Сертификаты сервера и агентов](certificates.md)
 - [Приложение Linager](app.md)
 - [Приложение для iOS](ios.md)
 - [Приложение для Android](android.md)

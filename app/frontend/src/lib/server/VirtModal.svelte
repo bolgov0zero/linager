@@ -6,7 +6,8 @@
   import Icon from '../Icon.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { fmtBytes, fmtUptime, meter } from '../status';
-  import { ACTION_ICON, actionsFor, canKeepMemory, isBusy, isDanger, memPct, nameError, stateKey, stateTone, type VirtAction } from './virt-util';
+  import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
+  import { ACTION_ICON, actionsFor, canKeepMemory, isBusy, isDanger, isOpenAction, memPct, nameError, share, stateKey, stateTone, type VirtAction } from './virt-util';
 
   let { serverId, list, machine, tab: startTab = 'info', locked, note, onaction, onchanged, onclose }: {
     serverId: string;
@@ -40,6 +41,21 @@
   const snapshots = $derived(info?.snapshots ?? []);
   const acts = $derived(actionsFor(list.platform, status, machine.kind));
   const live = $derived(status === 'running');
+  const held = $derived(status === 'running' || status === 'paused');
+  const node = $derived(list.nodes.find((n) => n.name === machine.node));
+  const given = $derived(share(machine.mem, node?.max_mem ?? 0));
+  const disk = $derived(info?.disk || machine.disk);
+  // the everyday actions stand in the row, the rest is under "More"
+  const rare = $derived(acts.filter((a) => !isOpenAction(a)));
+  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
+  function openMenu(ev: MouseEvent): void {
+    ev.stopPropagation();
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    menu = {
+      x: r.left, y: r.bottom + 4,
+      items: rare.map((a, i) => ({ key: a, label: t(`virt.act.${a}`), icon: ACTION_ICON[a], danger: isDanger(a), separated: isDanger(a) && i > 0 && !isDanger(rare[i - 1]!), disabled: off, onselect: () => onaction(machine, a) })),
+    };
+  }
 
   let seq = 0;
   async function load(): Promise<void> {
@@ -113,6 +129,7 @@
   function escape(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || e.defaultPrevented || dialog.open) return;
     e.preventDefault();
+    if (menu) return void (menu = null);
     if (form) form = null;
     else if (roll) roll = null;
     else onclose();
@@ -120,14 +137,6 @@
 </script>
 
 <svelte:window onkeydown={escape} />
-
-{#snippet ring(pct: number)}
-  <svg class="vm-ring lv-{meter(pct)}" viewBox="0 0 52 52" aria-hidden="true">
-    <circle class="tr" cx="26" cy="26" r="22" />
-    {#if pct > 0}<circle class="fl" cx="26" cy="26" r="22" stroke-dasharray="{(138.2 * pct) / 100} 138.2" transform="rotate(-90 26 26)" />{/if}
-    <text x="26" y="30" text-anchor="middle">{pct > 0 ? `${Math.round(pct)}%` : '—'}</text>
-  </svg>
-{/snippet}
 
 {#snippet branch(parent: string)}
   {@const kids = snapshots.filter((s) => (s.parent ?? '') === parent)}
@@ -173,18 +182,29 @@
 <div class="dlg-scrim" role="presentation">
   <div class="dlg mdl vmw" role="dialog" aria-modal="true" aria-label={machine.name}>
     <div class="vmw-h">
-      <span class="vmw-ico" class:lxc={machine.kind === 'lxc'}><Icon name={machine.kind === 'lxc' ? 'box' : 'monitor'} size={20} /></span>
+      <span class="vmw-ico" class:lxc={machine.kind === 'lxc'}><Icon name={machine.kind === 'lxc' ? 'box' : 'monitor'} size={20} /><u class="dot {stateTone(status)}"></u></span>
       <div class="vmw-t">
         <div>
           <h3>{machine.name}</h3>
           <span class="badge mini vm-kind" class:lxc={machine.kind === 'lxc'}>{t(`virt.kind.${machine.kind}`)}</span>
-          {#if busy}<span class="badge b-info">{t(`virt.busy.${machine.task?.action}`)}</span>
-          {:else}<span class="badge {stateTone(status) === '' ? 'b-ok' : stateTone(status) === 'warn' ? 'b-warn' : 'b-mute'}">{t(stateKey({ state: status, kind: machine.kind }))}</span>{/if}
         </div>
-        <small>{[hv ? '' : machine.id, machine.node, info?.addresses[0]].filter(Boolean).join(' · ')}</small>
+        <small>{[t(stateKey({ state: status, kind: machine.kind })) + (machine.uptime ? ` ${fmtUptime(machine.uptime, units)}` : ''), hv ? '' : machine.id, machine.node].filter(Boolean).join(' · ')}</small>
       </div>
       <button class="btn xs" type="button" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={14} /></button>
     </div>
+    {#if busy}
+      <div class="vmw-acts">
+        <span class="vm-doing"><span class="spin"><i></i><i></i></span>{t(`virt.busy.${machine.task?.action}`)}</span>
+        <span class="grow"></span>
+        {#if machine.task?.action === 'shutdown'}<button class="btn sm danger" type="button" disabled={locked} onclick={() => onaction(machine, 'stop', true)}><Icon name="square" size={14} />{t('virt.forceStop')}</button>{/if}
+      </div>
+    {:else if acts.length}
+      <div class="vmw-acts">
+        {#each acts.filter(isOpenAction) as a (a)}<button class="btn sm" class:primary={a === 'start' || a === 'resume'} type="button" disabled={off} onclick={() => onaction(machine, a)}><Icon name={ACTION_ICON[a]} size={14} />{t(`virt.act.${a}`)}</button>{/each}
+        <span class="grow"></span>
+        {#if rare.length}<button class="btn sm" type="button" aria-haspopup="menu" disabled={off} onclick={openMenu}><Icon name="ellipsis" size={14} />{t('virt.more')}</button>{/if}
+      </div>
+    {/if}
     <div class="vmw-tabs">
       <div class="upd-tabs">
         <button type="button" class:on={tab === 'info'} aria-current={tab === 'info'} onclick={() => (tab = 'info')}>{t('virt.tab.info')}</button>
@@ -196,31 +216,47 @@
       {#if failure}<div class="err">{failure} <button class="btn sm" type="button" onclick={() => void load()}>{t('docker.retry')}</button></div>{/if}
       {#if tab === 'info' || template}
         <div class="vmw-stats">
-          <div class="vmw-stat">{@render ring(live ? machine.cpu : 0)}<span class="two-l"><small>{t('health.cpu')}</small><b>{live ? `${Math.round(machine.cpu)}%` : '—'}</b><em>{t('virt.cores', { n: machine.cores })}</em></span></div>
-          <div class="vmw-stat">{@render ring(live || status === 'paused' ? memPct(machine) : 0)}<span class="two-l"><small>{t('health.memory')}</small><b>{live || status === 'paused' ? fmtBytes(machine.mem) : '—'}</b><em>{t('virt.ofSize', { size: fmtBytes(machine.max_mem) })}</em></span></div>
-          <div class="vmw-stat"><span class="vm-disk"><Icon name="hard-drive" size={18} /></span><span class="two-l"><small>{t('virt.disks')}</small><b>{info?.disk || machine.disk ? fmtBytes(info?.disk || machine.disk) : '—'}</b><em>{info?.storage || (hv ? 'VHDX' : '')}</em></span></div>
-        </div>
-        <div class="vmw-card">
-          <h5>{t('virt.params')}</h5>
-          <div class="vmw-facts">
-            <div><small>{t(hv ? 'virt.host' : 'virt.node')}</small><span>{machine.node}</span></div>
-            {#if hv}<div><small>{t('virt.generation')}</small><span>{info?.generation || '—'}</span></div>
-            {:else}<div><small>{t('virt.number')}</small><span class="mono">{machine.id}</span></div>{/if}
-            <div><small>{t('virt.uptime')}</small><span>{machine.uptime ? fmtUptime(machine.uptime, units) : '—'}</span></div>
-            <div><small>{t('virt.system')}</small><span>{info?.system || '—'}{#if info?.guest_agent === 'none' && live && !hv} <span class="dim">· {t('virt.noAgent')}</span>{/if}</span></div>
-            <div><small>{t('virt.autostart')}</small><span>{info ? t(info.autostart ? 'virt.on' : 'virt.off') : '—'}</span></div>
-            <div><small>{t('virt.type')}</small><span>{t(machine.kind === 'lxc' ? 'virt.type.lxc' : hv ? 'virt.type.hv' : 'virt.type.qemu')}</span></div>
+          <div class="vm-tile">
+            <small>{t('health.cpu')}</small>
+            <b>{live ? `${Math.round(machine.cpu)}%` : '—'}</b>
+            <span class="bar lv-{meter(machine.cpu)}"><i style="width:{live ? machine.cpu : 0}%"></i></span>
+            <small>{t('virt.cores', { n: machine.cores })}</small>
+          </div>
+          <div class="vm-tile">
+            <small>{t('health.memory')}</small>
+            {#if hv}
+              <b>{fmtBytes(held ? machine.mem : machine.max_mem)}</b>
+              <span class="bar vm-given"><i style="width:{held ? given : 0}%"></i></span>
+              <small>{held ? t('virt.mem.assigned', { pct: given }) : t('virt.mem.atStart')}</small>
+            {:else}
+              <b>{held ? fmtBytes(machine.mem) : '—'}</b>
+              <span class="bar lv-{meter(memPct(machine))}"><i style="width:{held ? memPct(machine) : 0}%"></i></span>
+              <small>{t('virt.ofSize', { size: fmtBytes(machine.max_mem) })}</small>
+            {/if}
+          </div>
+          <div class="vm-tile">
+            <small>{t('virt.disks')}</small>
+            <b>{disk ? fmtBytes(disk) : '—'}</b>
+            <span class="bar"></span>
+            <small>{info?.storage || (hv ? 'VHDX' : '')}</small>
           </div>
         </div>
-        <div class="vmw-card">
-          <h5>{t('virt.network')}</h5>
-          {#if info?.addresses.length}
-            {#each info.addresses as a (a)}
-              <div class="vmw-addr"><Icon name="network" size={14} /><span class="mono">{a}</span><button class="btn xs" type="button" title={t('virt.copyAddress')} aria-label={t('virt.copyAddress')} onclick={() => void copy(a)}><Icon name="copy" size={13} /></button></div>
-            {/each}
-          {:else}<div class="vmw-addr dim"><Icon name="network" size={14} />{t('virt.noAddress')}</div>{/if}
-          {#if info?.networks.length}<div class="dim mono" style="font-size:11.5px">{info.networks.join(' · ')}</div>{/if}
-        </div>
+        <dl class="vmw-dl">
+          {#if info?.networks.length}<dt>{t('virt.network')}</dt><dd class="mono">{info.networks.join(' · ')}</dd>{/if}
+          <dt>{t('virt.address')}</dt>
+          <dd>
+            {#if info?.addresses.length}
+              <span class="vmw-addrs">
+                {#each info.addresses as a (a)}
+                  <span class="vmw-addr"><span class="mono">{a}</span><button class="btn xs" type="button" title={t('virt.copyAddress')} aria-label={t('virt.copyAddress')} onclick={() => void copy(a)}><Icon name="copy" size={13} /></button></span>
+                {/each}
+              </span>
+            {:else}<span class="dim">{t(live ? 'virt.noAddress' : 'virt.address.off')}</span>{/if}
+          </dd>
+          {#if info?.system || (info?.guest_agent === 'none' && live && !hv)}<dt>{t('virt.system')}</dt><dd>{info.system || '—'}{#if info.guest_agent === 'none' && live && !hv}<span class="dim"> · {t('virt.noAgent')}</span>{/if}</dd>{/if}
+          <dt>{t('virt.autostart')}</dt><dd>{info ? t(info.autostart ? 'virt.on' : 'virt.off') : '—'}</dd>
+          {#if hv && info?.generation}<dt>{t('virt.generation')}</dt><dd>{info.generation}</dd>{/if}
+        </dl>
         {#if info?.description || info?.tags.length}
           <div class="vmw-card">
             <h5>{t('virt.description')}</h5>
@@ -255,18 +291,6 @@
         {:else}<div class="vmt">{@render branch('')}</div>{/if}
       {/if}
     </div>
-    {#if busy}
-      <div class="mdl-f"><div class="d-foot-btns">
-        <span class="vm-doing"><span class="spin"><i></i><i></i></span>{t(`virt.busy.${machine.task?.action}`)}</span>
-        <span class="grow"></span>
-        {#if machine.task?.action === 'shutdown'}<button class="btn sm danger" type="button" disabled={locked} onclick={() => onaction(machine, 'stop', true)}><Icon name="square" size={14} />{t('virt.forceStop')}</button>{/if}
-      </div></div>
-    {:else if acts.length}
-      <div class="mdl-f"><div class="d-foot-btns">
-        {#each acts.filter((a) => !isDanger(a)) as a (a)}<button class="btn sm" type="button" disabled={off} onclick={() => onaction(machine, a)}><Icon name={ACTION_ICON[a]} size={14} />{t(`virt.act.${a}`)}</button>{/each}
-        <span class="grow"></span>
-        {#each acts.filter((a) => isDanger(a)) as a (a)}<button class="btn sm danger" type="button" disabled={off} onclick={() => onaction(machine, a)}><Icon name={ACTION_ICON[a]} size={14} />{t(`virt.act.${a}`)}</button>{/each}
-      </div></div>
-    {/if}
   </div>
+  {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
 </div>

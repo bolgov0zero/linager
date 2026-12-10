@@ -63,7 +63,7 @@ func (a *AgentPort) joinMacScript(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.joinToken(w, r); !ok {
 		return
 	}
-	pin, err := spkiPin(a.Keys.TLSAltDER)
+	pin, err := spkiPin(a.Keys.AltDER())
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -82,5 +82,5 @@ func (a *AgentPort) joinMacScript(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = fmt.Fprint(w, joinMacScriptText(a.serverAddr(r), pki.Fingerprint(a.Keys.TLSDER), pin, r.PathValue("token"), sum)) //nolint:gosec // plain text for a shell: the token is checked above, the address is made safe by serverAddr
+	_, _ = fmt.Fprint(w, joinMacScriptText(a.serverAddr(r), pki.Fingerprint(a.Keys.DER()), pin, r.PathValue("token"), sum)) //nolint:gosec // plain text for a shell: the token is checked above, the address is made safe by serverAddr
 }

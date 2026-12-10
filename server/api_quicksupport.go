@@ -394,7 +394,7 @@ func (a *Admin) qsFileDownload(w http.ResponseWriter, r *http.Request, u *store.
 		return
 	}
 	pub := a.Keys.CmdPubkey
-	conf := qsfile.Config{Server: f.Server, ServerFP: pki.Fingerprint(a.Keys.TLSDER), CmdPubkey: pub, Token: qsToken(a.Keys.CmdKey, f.ID, f.Nonce)}
+	conf := qsfile.Config{Server: f.Server, ServerFP: pki.Fingerprint(a.Keys.DER()), CmdPubkey: pub, Token: qsToken(a.Keys.CmdKey, f.ID, f.Nonce)}
 	name, kind, build := qsFileName, "application/vnd.microsoft.portable-executable", qsfile.Append
 	if android {
 		name, kind, build = qsAPKName, "application/vnd.android.package-archive", qsfile.AppendAPK

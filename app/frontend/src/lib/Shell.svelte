@@ -17,7 +17,7 @@
   let { server, onlogout, flush = false, nativeWindows = false, children }: { server: string; onlogout: () => void; flush?: boolean; nativeWindows?: boolean; children: Snippet } = $props();
 
   /** Settings are a window of their own. */
-  const openSettings = (): void => void native.openWindow('settings', devs.pending > 0 ? 'devices' : 'app', 'Linager', nativeWindows);
+  const openSettings = (): void => void native.openWindow('settings', devs.pending > 0 ? 'devices' : 'app', `${t('st.settings.window')} · Linager`, nativeWindows);
 
   let theme = $state(currentTheme());
   // an update of the Linager server is available (an administrator): a mark on the gear, like the one of the application

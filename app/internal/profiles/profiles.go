@@ -133,6 +133,20 @@ func NewID() string {
 	return hex.EncodeToString(b)
 }
 
+// SetFingerprint keeps the new certificate of a server that replaced its own. A profile that is not saved yet is left
+// alone: it is saved with what its connection was confirmed with, which leads to the new one.
+func (s *Store) SetFingerprint(id, fp string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.f.Profiles {
+		if s.f.Profiles[i].ID == id {
+			s.f.Profiles[i].Fingerprint = fp
+			return s.save()
+		}
+	}
+	return ErrNotFound
+}
+
 // SetLogin remembers the login of a profile.
 func (s *Store) SetLogin(id, login string) error {
 	s.mu.Lock()

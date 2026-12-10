@@ -36,15 +36,26 @@ type EnrollOptions struct {
 	PollEvery time.Duration
 }
 
-// pinnedTLS returns a client TLS config that accepts only the certificate with fingerprint fp.
-func pinnedTLS(fp string, cert *tls.Certificate) *tls.Config {
+// pinnedTLS returns a client TLS config that accepts only the certificate with fingerprint fp, or the one the server
+// replaced it with (signed by it, see pki.AcceptServer): moved is then told the fingerprint to pin from now on.
+func pinnedTLS(fp string, cert *tls.Certificate, moved ...func(string)) *tls.Config {
 	cfg := &tls.Config{
 		MinVersion:         tls.VersionTLS13,
 		InsecureSkipVerify: true, //nolint:gosec // the server certificate is pinned by fingerprint below
 		// VerifyConnection also runs on resumed sessions, unlike VerifyPeerCertificate.
 		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 || pki.Fingerprint(cs.PeerCertificates[0].Raw) != fp {
-				return errors.New("server certificate does not match the pinned fingerprint")
+			mismatch := errors.New("server certificate does not match the pinned fingerprint")
+			if len(cs.PeerCertificates) == 0 {
+				return mismatch
+			}
+			now, ok := pki.AcceptServer(cs.PeerCertificates[0].Raw, fp)
+			if !ok {
+				return mismatch
+			}
+			if now != fp {
+				for _, f := range moved {
+					f(now)
+				}
 			}
 			return nil
 		},
@@ -77,7 +88,7 @@ func ProbeFingerprint(ctx context.Context, addr string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("cannot reach the server: %w", err)
 	}
-	return pki.Fingerprint(der), nil
+	return pki.Fingerprint(pki.Identity(der)), nil
 }
 
 // Enroll pairs this host with the server and stores the resulting identity.
@@ -95,6 +106,7 @@ func Enroll(ctx context.Context, o EnrollOptions) error {
 	if err != nil {
 		return fmt.Errorf("cannot reach the server: %w", err)
 	}
+	der = pki.Identity(der) // a replaced certificate is known by the fingerprint without its history
 	fp := pki.Fingerprint(der)
 	switch {
 	case o.Fingerprint != "" && o.Fingerprint != fp:

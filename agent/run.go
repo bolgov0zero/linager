@@ -171,7 +171,8 @@ func reconnectPause(backoff, sessionLasted time.Duration) time.Duration {
 }
 
 func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate, key ed25519.PrivateKey, buf *sampleBuffer, reg *Registry) error {
-	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: pinnedTLS(st.ServerFP, &cert)}}
+	var moved string // the fingerprint of a replaced server certificate this connection showed
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: pinnedTLS(st.ServerFP, &cert, func(fp string) { moved = fp })}}
 	leaf, _ := leafOf(cert)
 	target := st.Server
 	if st.Next != "" { // the server asked the agent to move: the new address is tried first
@@ -192,6 +193,15 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 			return errors.Join(ErrCertExpired, err)
 		}
 		return err
+	}
+	if moved != "" {
+		// the server replaced its certificate and the one pinned here signed the new one: from now on it is the new one
+		st.ServerFP = moved
+		if err := saveStateOnly(o.DataDir, st); err != nil {
+			o.Log.Error("new server certificate: state not saved", "err", err)
+		} else {
+			o.Log.Info("the server certificate was replaced", "fingerprint", moved)
+		}
 	}
 	ws.SetReadLimit(1 << 20)
 	defer func() { _ = ws.Close(websocket.StatusNormalClosure, "") }()

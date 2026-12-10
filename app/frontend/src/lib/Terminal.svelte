@@ -77,7 +77,7 @@
   /** paste: the snippet is only typed into the terminal, without the Enter that runs it. With broadcast on it goes to all tiles. */
   function runSnippet(v: string, paste = false): void {
     if (v === MANAGE) {
-      void native.openWindow('settings', 'app', 'Linager', nativeWindows, 'snippets');
+      void native.openWindow('settings', 'app', `${t('st.settings.window')} · Linager`, nativeWindows, 'snippets');
       return;
     }
     const sn = snippets.find((s) => String(s.id) === v);

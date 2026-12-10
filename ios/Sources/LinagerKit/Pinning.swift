@@ -79,21 +79,28 @@ public enum PinMode: Sendable, Equatable {
 }
 
 enum PinPolicy {
-    static func accepts(_ mode: PinMode, seen: String) -> Bool {
-        if case .pinned(let want) = mode { return want == seen }
-        return false
+    /// The fingerprint to trust from now on when the certificate may be used: the pinned one, or the one that replaced it
+    /// and was signed by it. The probe mode never lets a request through.
+    static func accepts(_ mode: PinMode, leaf der: Data) -> String? {
+        guard case .pinned(let want) = mode else { return nil }
+        return Successor.accept(leaf: der, pinned: want) ?? (Fingerprint.of(der: der) == want ? want : nil)
     }
 }
 
 /// Judges the certificate of the server in the TLS handshake of every connection of a session, before any byte of the request
 /// is sent. A refused certificate leaves a trace here, so the error can say "the certificate changed" instead of "failed".
 final class PinDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, URLSessionWebSocketDelegate, @unchecked Sendable {
-    let mode: PinMode
+    private var mode: PinMode
+    /// Called with the new fingerprint when the server replaced its certificate and the pinned one signed the new one.
+    private let moved: (@Sendable (String) -> Void)?
     private let lock = NSLock()
     private var _seen: String?
     private var _mismatch = false
 
-    init(mode: PinMode) { self.mode = mode }
+    init(mode: PinMode, moved: (@Sendable (String) -> Void)? = nil) {
+        self.mode = mode
+        self.moved = moved
+    }
 
     // MARK: web sockets: the end of the handshake. A web socket task only reads from the connection while a `receive` is waiting, so
     // neither a ping nor anything else tells that the upgrade is done: the delegate does.
@@ -158,12 +165,23 @@ final class PinDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, U
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
-        let fp = Fingerprint.of(der: SecCertificateCopyData(leaf) as Data)
-        lock.withLock { _seen = fp }
-        if PinPolicy.accepts(mode, seen: fp) {
+        let der = SecCertificateCopyData(leaf) as Data
+        let fp = Successor.identity(of: der)
+        let (accepted, new): (Bool, String?) = lock.withLock {
+            _seen = fp
+            guard case .pinned(let want) = mode else { return (false, nil) }
+            guard let now = PinPolicy.accepts(mode, leaf: der) else {
+                _mismatch = true
+                return (false, nil)
+            }
+            if now == want { return (true, nil) }
+            mode = .pinned(now)
+            return (true, now)
+        }
+        if let new { moved?(new) }
+        if accepted {
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
-            if case .pinned = mode { lock.withLock { _mismatch = true } }
             completionHandler(.cancelAuthenticationChallenge, nil)
         }
     }

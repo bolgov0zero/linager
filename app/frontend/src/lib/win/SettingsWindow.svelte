@@ -9,7 +9,8 @@
   import TagsSection from '../settings/TagsSection.svelte';
   import QuickSupportSection from '../settings/QuickSupportSection.svelte';
   import ProfileSection from '../settings/ProfileSection.svelte';
-  import { isSection, SETTINGS_SECTIONS, type SettingsSection } from '../settings/sections';
+  import { grouped, isSection, SETTINGS_SECTIONS, type SettingsSection } from '../settings/sections';
+  import CertificatesSection from '../settings/CertificatesSection.svelte';
   import SnippetsSection from '../settings/SnippetsSection.svelte';
   import AccessSection from '../settings/AccessSection.svelte';
   import AuditSection from '../settings/AuditSection.svelte';
@@ -34,6 +35,8 @@
   const sections = $derived(SETTINGS_SECTIONS.filter((s) => isAdmin || !s.admin));
   const current = $derived(section === 'about' || sections.some((s) => s.id === section) ? section : 'app');
 
+  const groups = $derived(grouped(sections));
+
   async function refresh(): Promise<void> {
     try {
       session = await api.me();
@@ -48,10 +51,15 @@
 
 <div class="set">
   <nav class="set-nav" aria-label={t('st.settings.nav')}>
-    <h2>{t('st.settings.title')}</h2>
-    {#each sections as s (s.id)}
-      <button class="sn" type="button" aria-current={current === s.id} onclick={() => (section = s.id)}><Icon name={s.icon} size={15} /><span>{t(`st.settings.section.${s.id}`)}</span></button>
-    {/each}
+    <!-- only the list scrolls: the copyright and "About" stay at the foot -->
+    <div class="set-menu">
+      {#each groups as g (g.group)}
+        <h2>{t(groups.length > 1 ? `st.settings.group.${g.group}` : 'st.settings.title')}</h2>
+        {#each g.sections as s (s.id)}
+          <button class="sn" type="button" aria-current={current === s.id} onclick={() => (section = s.id)}><Icon name={s.icon} size={15} /><span>{t(`st.settings.section.${s.id}`)}</span></button>
+        {/each}
+      {/each}
+    </div>
     <div class="set-foot">w/ ❤️ by bolgov0zero</div>
     <button class="sn set-about" type="button" aria-current={current === 'about'} onclick={() => (section = 'about')}><Icon name="info" size={15} /><span>{t('about.title')}</span></button>
   </nav>
@@ -65,6 +73,7 @@
       {:else if current === 'access'}<AccessSection onauthlost={() => (lost = true)} />
       {:else if current === 'devices'}<DevicesSection onauthlost={() => (lost = true)} />
       {:else if current === 'connection'}<ConnectionSection onauthlost={() => (lost = true)} />
+      {:else if current === 'certificates'}<CertificatesSection onauthlost={() => (lost = true)} />
       {:else if current === 'server'}<ServerSection onauthlost={() => (lost = true)} />
       {:else if current === 'metrics'}<MetricsSection onauthlost={() => (lost = true)} />
       {:else if current === 'warnings'}<WarningsSection onauthlost={() => (lost = true)} />

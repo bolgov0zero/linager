@@ -6,7 +6,8 @@ For a Proxmox cluster one agent on one node is enough: it sees every node and ev
 
 ## What is shown
 
-- **The list** by node: name, number (Proxmox), kind (VM or LXC), state, processor, memory, uptime. The machines of a node that does not answer are left out.
+- **The list** by node. Three tiles of the node on top: how many machines run, the processor (and how many vCPUs the machines are given), the memory with who holds how much. Below, cards of the machines: name, number (Proxmox), kind (VM or LXC), state, processor, memory, vCPUs, uptime and the buttons of the actions. Hyper-V does not tell how much memory a machine uses, only how much it is given: the card shows the size and its share of the host, without a warning colour. The machines of a node that does not answer are left out.
+- **The window of a machine**: the actions on top (the everyday ones in the open, the rest under "More"), the tabs "Overview" and "Checkpoints" ("Snapshots").
 - **The properties of a machine** (asked when it is opened): disks and storage, addresses, system, network, start at boot, tags, description. The addresses of a Proxmox virtual machine come from the QEMU guest agent: without it they are not known. Those of LXC and Hyper-V come from the hypervisor.
 - **Updates** by polling while the section is open: Proxmox every 5 seconds, Hyper-V every 10, more often while something is being done. With the section closed the host is not asked.
 

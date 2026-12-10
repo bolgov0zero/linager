@@ -64,7 +64,7 @@ func TestInstallLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fp := pki.Fingerprint(keys.TLSDER)
+	fp := pki.Fingerprint(keys.DER())
 	db, err := store.Open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestInstallLinks(t *testing.T) {
 	for _, c := range l1.Commands {
 		if c.Platform == "macos" {
 			macCmds++
-			macPin, _ := server.SPKIPin(keys.TLSAltDER) // curl of macOS has no Ed25519, as Windows
+			macPin, _ := server.SPKIPin(keys.AltDER()) // curl of macOS has no Ed25519, as Windows
 			if !strings.HasPrefix(c.Command, "curl -fsS --insecure --pinnedpubkey '"+macPin+"'") ||
 				!strings.Contains(c.Command, "/v1/join/"+l1.Token+"/macos") || !strings.HasSuffix(c.Command, " | sudo sh") {
 				t.Fatalf("the macOS command: %s", c.Command)
@@ -125,7 +125,7 @@ func TestInstallLinks(t *testing.T) {
 		if c.Platform == "windows" {
 			winCmds++
 			if !strings.Contains(c.Command, "/v1/join/"+l1.Token+"/windows") || !strings.Contains(c.Command, "LinagerPin") || strings.Contains(c.Command, "\n") ||
-				!strings.Contains(c.Command, "[LinagerPin]::Fp='"+pki.Fingerprint(keys.TLSAltDER)+"'") {
+				!strings.Contains(c.Command, "[LinagerPin]::Fp='"+pki.Fingerprint(keys.AltDER())+"'") {
 				t.Fatalf("the Windows command: %s", c.Command)
 			}
 			continue
@@ -135,7 +135,7 @@ func TestInstallLinks(t *testing.T) {
 	if winCmds != 2 || macCmds != 2 {
 		t.Fatalf("a Windows and a macOS command for each address: %d %d", winCmds, macCmds)
 	}
-	pin, _ := server.SPKIPin(keys.TLSDER)
+	pin, _ := server.SPKIPin(keys.DER())
 	if kinds["external"].Host != "203.0.113.5" || kinds["local"].Host != "10.9.9.9" ||
 		!strings.Contains(kinds["external"].Command, pin) || !strings.Contains(kinds["local"].Command, "/v1/join/"+l1.Token) || !strings.HasPrefix(kinds["local"].Command, "wget -nv -O- --no-check-certificate --pinnedpubkey ") || strings.Contains(kinds["local"].Command, "sudo") || !strings.HasSuffix(kinds["local"].Command, " | sh") {
 		t.Fatalf("commands: %+v", l1.Commands)

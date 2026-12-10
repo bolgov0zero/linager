@@ -46,3 +46,21 @@ export function nameError(platform: VirtPlatform, snapshots: readonly VirtSnapsh
 
 /** The memory of a running machine can be kept only by a virtual machine of Proxmox. */
 export const canKeepMemory = (platform: VirtPlatform, kind: 'vm' | 'lxc', state: VirtState): boolean => platform === 'proxmox' && kind === 'vm' && (state === 'running' || state === 'paused');
+
+/** Who holds the memory of a host: the largest machines, the others together and the rest of what is in use. */
+export interface MemShares { top: { name: string; bytes: number }[]; more: { n: number; bytes: number } | null; system: number }
+export function memShares(machines: { name: string; node: string; mem: number; state: VirtState }[], node: { name: string; mem: number }, most = 5): MemShares {
+  const holding = machines.filter((m) => m.node === node.name && (m.state === 'running' || m.state === 'paused') && m.mem > 0).sort((a, b) => b.mem - a.mem);
+  const rest = holding.slice(most);
+  return {
+    top: holding.slice(0, most).map((m) => ({ name: m.name, bytes: m.mem })),
+    more: rest.length ? { n: rest.length, bytes: rest.reduce((a, m) => a + m.mem, 0) } : null,
+    system: Math.max(0, node.mem - holding.reduce((a, m) => a + m.mem, 0)),
+  };
+}
+
+/** A share of a host in percent, with a tenth while it is small. */
+export const share = (bytes: number, of: number): number => (of > 0 ? Math.min(100, Math.round((bytes / of) * 1000) / 10) : 0);
+
+/** The actions that stand in the open; the rare and the dangerous ones are under "More". */
+export const isOpenAction = (a: VirtAction): boolean => a === 'start' || a === 'resume' || a === 'shutdown' || a === 'reboot' || a === 'pause';

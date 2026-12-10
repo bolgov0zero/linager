@@ -69,7 +69,7 @@
   }
   // what is wrong with the Linager server itself (only an administrator is told)
   let serverHealth = $state<{ level: 'warn' | 'crit'; issues: HealthIssue[] } | null>(null);
-  const openHealth = (): void => void native.openWindow('settings', 'server', 'Linager', nativeWindows);
+  const openHealth = (): void => void native.openWindow('settings', 'server', `${t('st.settings.window')} · Linager`, nativeWindows);
   let layout = $state<Layout>(((): Layout => {
     try {
       const v = getPref(LKEY);

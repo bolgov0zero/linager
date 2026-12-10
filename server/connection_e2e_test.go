@@ -97,7 +97,7 @@ func TestConnectionPortsAndMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	serverFP := pki.Fingerprint(keys.TLSDER)
+	serverFP := pki.Fingerprint(keys.DER())
 	db, err := store.Open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestConnectionPortsAndMove(t *testing.T) {
 	// --- the state ---
 	var st connStatusView
 	if code := api.do("GET", "/api/connection", nil, &st); code != 200 || st.AgentPort != portOf(cfg.Agents.Listen) || st.AppPort != portOf(cfg.App.Listen) || !st.AppUp ||
-		st.Fingerprint != serverFP || st.FingerprintAlt != pki.Fingerprint(keys.TLSAltDER) || st.MinAgent == "" || st.Move != nil {
+		st.Fingerprint != serverFP || st.FingerprintAlt != pki.Fingerprint(keys.AltDER()) || st.MinAgent == "" || st.Move != nil {
 		t.Fatalf("connection state: %d %+v", code, st)
 	}
 
@@ -345,7 +345,7 @@ func TestAppSessionLifetime(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	waitFor(t, "server", func() bool { return portOpen(cfg.App.Listen) })
 
-	fp := pki.Fingerprint(keys.TLSDER)
+	fp := pki.Fingerprint(keys.DER())
 	jar, _ := cookiejar.New(nil)
 	hc := &http.Client{Jar: jar, Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true, //nolint:gosec // the pin is checked below
 		VerifyConnection: func(cs tls.ConnectionState) error {

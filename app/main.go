@@ -239,7 +239,7 @@ var winSpecs = map[string]winSpec{
 	"editor":   {"Editor", 820, 560, 480, 280, false},
 	"rdp":      {"Remote desktop", 1100, 720, 640, 420, false},
 	"asst":     {"Assistant", 1100, 720, 640, 420, false},
-	"settings": {"Settings", 1000, 680, 780, 460, false},
+	"settings": {"Settings", 1000, 720, 780, 460, false},
 	"note":     {"Note", 440, 320, 320, 220, true},
 }
 
@@ -275,8 +275,12 @@ func (w *windows) place(kind, id, title, arg string, fresh bool) error {
 		win.Focus()
 		return nil
 	}
+	caption := sp.title + " · " + title
+	if kind == "settings" {
+		caption = title // the interface names this window itself, in its language
+	}
 	o := application.WebviewWindowOptions{
-		Title:     sp.title + " · " + title,
+		Title:     caption,
 		Width:     sp.w,
 		Height:    sp.h,
 		MinWidth:  sp.mw,

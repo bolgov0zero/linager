@@ -366,6 +366,15 @@ func (s *Server) open(r *http.Request, p profiles.Profile) error {
 	if old, err := s.o.Secrets.Get(sessionKey(p)); err == nil {
 		sess.RestoreSession(old)
 	}
+	// the server replaced its certificate and the pinned one signed the new one: the profile keeps the new one
+	sess.OnPin(func(fp string) {
+		_ = s.o.Profiles.SetFingerprint(p.ID, fp)
+		s.mu.Lock()
+		if s.prof.ID == p.ID {
+			s.prof.Fingerprint = fp
+		}
+		s.mu.Unlock()
+	})
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, sess.URL("/api/me"), nil)

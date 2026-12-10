@@ -48,9 +48,9 @@ test('a choice counts a device only when it has a trouble that was chosen', () =
   assert.ok(!sameSet(new Set(['a']), new Set(['a', 'b'])));
 });
 
-test('the page is a section of the settings of an administrator, after the metrics', () => {
+test('the page is a section of the settings of an administrator, with the devices', () => {
   const sections = read('./sections.ts');
-  assert.match(sections, /\{ id: 'metrics', icon: 'chart-line', admin: true \},\s*\{ id: 'warnings', icon: 'triangle-alert', admin: true \}/);
+  assert.match(sections, /\{ id: 'warnings', icon: 'triangle-alert', admin: true, group: 'devices' \}/);
   const win = read('../win/SettingsWindow.svelte');
   assert.match(win, /current === 'warnings'\}<WarningsSection onauthlost/);
   const page = read('./WarningsSection.svelte');

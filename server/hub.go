@@ -118,6 +118,19 @@ func (h *Hub) Send(ctx context.Context, id, typ string, payload any) error {
 	return c.send(ctx, typ, payload)
 }
 
+// Drop closes an agent connection so that the agent connects again, which it does by itself: to a new server certificate,
+// or with a new certificate of its own.
+func (h *Hub) Drop(id string) {
+	h.mu.Lock()
+	c := h.conns[id]
+	delete(h.conns, id)
+	h.mu.Unlock()
+	if c != nil {
+		c.cancel()
+		_ = c.ws.Close(websocket.StatusServiceRestart, "certificate changed")
+	}
+}
+
 // Kick closes an agent connection (used after a server is deleted).
 func (h *Hub) Kick(id string) {
 	h.mu.Lock()

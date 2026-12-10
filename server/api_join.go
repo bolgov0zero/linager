@@ -120,7 +120,7 @@ func (a *Admin) joinCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		}
 	}
 	port := a.agentPort()
-	pin, err := spkiPin(a.Keys.TLSDER)
+	pin, err := spkiPin(a.Keys.DER())
 	if err != nil || port == "" {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
@@ -143,8 +143,8 @@ func (a *Admin) joinCreate(w http.ResponseWriter, r *http.Request, u *store.User
 		return
 	}
 	out := joinCreated{joinView: a.joinViewOf(r.Context(), t), Token: secret}
-	fp := pki.Fingerprint(a.Keys.TLSAltDER)  // the pin of the Windows command: the certificate a Windows client is given
-	macPin, err := spkiPin(a.Keys.TLSAltDER) // the same certificate for the curl of macOS, which has no Ed25519 either
+	fp := pki.Fingerprint(a.Keys.AltLeafDER()) // the pin of the Windows command: the certificate a Windows client is shown
+	macPin, err := spkiPin(a.Keys.AltDER())    // the same certificate for the curl of macOS, which has no Ed25519 either
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return

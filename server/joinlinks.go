@@ -159,7 +159,7 @@ func (a *AgentPort) joinScript(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.joinToken(w, r); !ok {
 		return
 	}
-	pin, err := spkiPin(a.Keys.TLSDER)
+	pin, err := spkiPin(a.Keys.DER())
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -175,7 +175,7 @@ func (a *AgentPort) joinScript(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = fmt.Fprint(w, joinScriptText(a.serverAddr(r), pki.Fingerprint(a.Keys.TLSDER), pin, r.PathValue("token"), hashes))
+	_, _ = fmt.Fprint(w, joinScriptText(a.serverAddr(r), pki.Fingerprint(a.Keys.DER()), pin, r.PathValue("token"), hashes))
 }
 
 var hostRe = regexp.MustCompile(`^[A-Za-z0-9.\-]+$`)

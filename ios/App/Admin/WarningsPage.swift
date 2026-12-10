@@ -82,7 +82,7 @@ struct WarningsPage: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 14)
                 ForEach(WarnKind.Group.allCases, id: \.self) { group in
-                    Caption(LocalizedStringKey("warn.group.\(group.rawValue)")).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 6)
+                    Caption(verbatim: NSLocalizedString("warn.group.\(group.rawValue)", comment: "")).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 6)
                     ForEach(WarnKind.allCases.filter { $0.group == group }, id: \.self) { kind in
                         WarnRow(kind: kind, on: model.chosen.contains(kind)) {
                             if model.chosen.remove(kind) == nil { model.chosen.insert(kind) }
@@ -143,8 +143,8 @@ private struct WarnRow: View {
                     .frame(width: 34, height: 34)
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(bg))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LocalizedStringKey("warn.k.\(kind.rawValue)")).font(.ub(15)).foregroundStyle(Theme.fg)
-                    Text(LocalizedStringKey("warn.k.\(kind.rawValue).hint")).font(.ub(12.5)).foregroundStyle(Theme.mute)
+                    Text(verbatim: NSLocalizedString("warn.k.\(kind.rawValue)", comment: "")).font(.ub(15)).foregroundStyle(Theme.fg)
+                    Text(verbatim: NSLocalizedString("warn.k.\(kind.rawValue).hint", comment: "")).font(.ub(12.5)).foregroundStyle(Theme.mute)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)

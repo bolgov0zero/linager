@@ -16,12 +16,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"github.com/bolgov0zero/linager/internal/config"
+	"github.com/bolgov0zero/linager/internal/pki"
 	"github.com/bolgov0zero/linager/internal/protocol"
 	"github.com/bolgov0zero/linager/server/store"
 )
@@ -62,6 +64,8 @@ type AgentPort struct {
 	enrollNetL *ipLimiter
 	joinL      *ipLimiter
 	qsL        *ipLimiter
+	// reissued is when an agent was last sent a certificate of the new CA
+	reissued sync.Map
 }
 
 // NewAgentPort builds the handler set.
@@ -81,30 +85,24 @@ func (a *AgentPort) ListenPort() string {
 // TLSConfig is the agent listener configuration: TLS 1.3, client certificate optional
 // at the TLS layer (enrollment has none) and verified per route.
 func (a *AgentPort) TLSConfig() *tls.Config {
-	pool := x509.NewCertPool()
-	pool.AddCert(a.Keys.CA.Cert)
 	// A client that cannot speak TLS 1.3 (Windows PowerShell on Windows 10 before 2004 and on Windows Server 2019 has
 	// no TLS 1.3) may still fetch the installer through an install link: it gets TLS 1.2 without a client
 	// certificate, and Handler lets it reach the install link routes only. Agents always speak TLS 1.3.
-	legacy := &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{a.Keys.TLS, a.Keys.TLSAlt}, GetCertificate: a.Keys.certificateFor, ClientAuth: tls.NoClientCert}
-	return &tls.Config{
-		MinVersion: tls.VersionTLS13,
-		// the Ed25519 certificate first: Go picks the first one the client can verify, so an agent or wget gets it, and
-		// a client without Ed25519 (Windows PowerShell) gets the ECDSA one. GetCertificate keeps that rule for a client
-		// that names the server.
-		Certificates:   []tls.Certificate{a.Keys.TLS, a.Keys.TLSAlt},
-		GetCertificate: a.Keys.certificateFor,
-		ClientAuth:     tls.VerifyClientCertIfGiven,
-		ClientCAs:      pool,
-		GetConfigForClient: func(hi *tls.ClientHelloInfo) (*tls.Config, error) {
-			for _, v := range hi.SupportedVersions {
-				if v == tls.VersionTLS13 {
-					return nil, nil // the configuration above
-				}
-			}
-			return legacy, nil
-		},
+	legacy := &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: a.Keys.certificateFor, ClientAuth: tls.NoClientCert}
+	// no Certificates: GetCertificate answers every handshake, so a replaced certificate is shown at once
+	current := func() *tls.Config {
+		return &tls.Config{MinVersion: tls.VersionTLS13, GetCertificate: a.Keys.certificateFor, ClientAuth: tls.VerifyClientCertIfGiven, ClientCAs: a.Keys.ClientCAs()}
 	}
+	cfg := current()
+	cfg.GetConfigForClient = func(hi *tls.ClientHelloInfo) (*tls.Config, error) {
+		for _, v := range hi.SupportedVersions {
+			if v == tls.VersionTLS13 {
+				return current(), nil // the CA may have been replaced since the listener was opened
+			}
+		}
+		return legacy, nil
+	}
+	return cfg
 }
 
 // Handler returns the agent-port routes.
@@ -245,7 +243,7 @@ func (a *AgentPort) approveJoined(ctx context.Context, e *store.Enrollment, tok 
 		life = config.DefaultAgentCertLifetime
 	}
 	srv, err := a.DB.ApproveEnrollment(ctx, e, func(serverID string) (string, error) {
-		pem, err := a.Keys.CA.IssueAgentCert(e.AgentPubkey, serverID, life)
+		pem, err := a.Keys.CA().IssueAgentCert(e.AgentPubkey, serverID, life)
 		return string(pem), err
 	})
 	if err != nil {
@@ -284,7 +282,7 @@ func (a *AgentPort) enrollStatus(w http.ResponseWriter, r *http.Request) {
 	out := protocol.EnrollStatus{Status: st}
 	if st == "approved" {
 		out.ServerID, out.CertPEM = e.ServerID, e.CertPEM
-		out.CAPEM = string(a.Keys.CA.CertPEM)
+		out.CAPEM = string(a.Keys.CA().CertPEM)
 		out.CmdPubkey = a.Keys.CmdPubkey
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -295,7 +293,7 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "client certificate required", http.StatusUnauthorized)
 		return
 	}
-	id, err := a.Keys.CA.VerifyAgentCert(r.TLS.PeerCertificates[0])
+	id, oldCA, err := a.Keys.VerifyAgentCert(r.TLS.PeerCertificates[0])
 	if err != nil {
 		var inv x509.CertificateInvalidError
 		if errors.As(err, &inv) && inv.Reason == x509.Expired {
@@ -353,6 +351,12 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 	defer a.Hub.remove(id, c)
 	_ = a.AgentDB.TouchServer(ctx, id, h.OS, h.AgentVersion, hello.V)
 	_ = a.AgentDB.SetModules(ctx, id, h.Modules)
+	// what the connection showed: the page of the certificates tells from it who has moved after a replacement
+	caGen := CAGeneration(a.Keys.CA().Cert)
+	if oldCA {
+		caGen--
+	}
+	_ = a.AgentDB.SetAgentCert(ctx, id, r.TLS.PeerCertificates[0].NotAfter, caGen, pki.Generation(a.Keys.LeafDER()))
 	a.Metrics.Hostname(ctx, id, h.Hostname)
 	if a.Updates != nil {
 		a.Updates.AgentHello(ctx, id, h.AgentVersion)
@@ -368,6 +372,16 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 	certLife := a.CertLifetime
 	if certLife <= 0 {
 		certLife = config.DefaultAgentCertLifetime
+	}
+	// the CA was replaced while the agent was away: it gets a certificate of the new one now (not again and again if it
+	// does not take it)
+	if oldCA {
+		if last, ok := a.reissued.Load(id); !ok || time.Since(last.(time.Time)) > time.Hour {
+			a.reissued.Store(id, time.Now())
+			if err := issueAgentCert(ctx, a.Keys, a.Hub, srv, certLife); err != nil {
+				a.Log.Warn("new agent certificate", "server", srv.Name, "err", err)
+			}
+		}
 	}
 	var lastRenew time.Time
 
@@ -403,7 +417,7 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			lastRenew = time.Now()
-			pem, err := a.Keys.CA.IssueAgentCert(pub, id, certLife)
+			pem, err := a.Keys.CA().IssueAgentCert(pub, id, certLife)
 			if err != nil {
 				a.Log.Error("renew agent certificate", "server", srv.Name, "err", err)
 				continue

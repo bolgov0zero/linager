@@ -182,7 +182,7 @@ func (a *AgentPort) agentServer(w http.ResponseWriter, r *http.Request) (*store.
 		http.Error(w, "client certificate required", http.StatusUnauthorized)
 		return nil, false
 	}
-	id, err := a.Keys.CA.VerifyAgentCert(r.TLS.PeerCertificates[0])
+	id, _, err := a.Keys.VerifyAgentCert(r.TLS.PeerCertificates[0])
 	if err != nil {
 		http.Error(w, "invalid certificate", http.StatusUnauthorized)
 		return nil, false

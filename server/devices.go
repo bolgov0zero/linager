@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bolgov0zero/linager/internal/pki"
 	"github.com/bolgov0zero/linager/server/store"
 )
 
@@ -81,6 +82,16 @@ func deviceToken(r *http.Request) ([]byte, bool) {
 }
 
 // clientInfo reads what the client says about itself: a query string, "platform=ios&app=0.1.0&os=27.1&model=iPhone18%2C1".
+// clientInfo is clientInfo of the request with the server certificate its connection was shown: the connections that were
+// open when a certificate was replaced are closed, so the current one is theirs.
+func (a *Admin) clientInfo(r *http.Request) store.DeviceInfo {
+	info := clientInfo(r)
+	if a.Keys != nil {
+		info.Generation = pki.Generation(a.Keys.LeafDER())
+	}
+	return info
+}
+
 func clientInfo(r *http.Request) store.DeviceInfo {
 	q, err := url.ParseQuery(r.Header.Get(headerClient))
 	if err != nil {
@@ -112,7 +123,7 @@ func pendingMay(r *http.Request) bool {
 func (a *Admin) deviceCheck(w http.ResponseWriter, r *http.Request, se *store.Session, u *store.User, since time.Time) (*store.Device, bool) {
 	ctx := r.Context()
 	tok, hasTok := deviceToken(r)
-	info := clientInfo(r)
+	info := a.clientInfo(r)
 	ip := clientIP(r)
 	on := !since.IsZero()
 
@@ -157,7 +168,8 @@ func (a *Admin) deviceCheck(w http.ResponseWriter, r *http.Request, se *store.Se
 		}
 		d = dev
 		fresh := time.Since(d.LastSeen) < time.Minute && d.LastIP == ip && (info.Kex == "" || info.Kex == d.LastKex) &&
-			(info.AppVersion == "" || info.AppVersion == d.AppVersion) && (info.OSVersion == "" || info.OSVersion == d.OSVersion)
+			(info.AppVersion == "" || info.AppVersion == d.AppVersion) && (info.OSVersion == "" || info.OSVersion == d.OSVersion) &&
+			info.Generation == d.ServerGeneration
 		if !fresh {
 			if err := a.DB.TouchDevice(ctx, d.ID, info, ip); err == nil {
 				d.LastIP, d.LastSeen = ip, time.Now()
@@ -219,7 +231,7 @@ func (a *Admin) loginDevice(w http.ResponseWriter, r *http.Request, u *store.Use
 	if !since.IsZero() {
 		status = store.DevicePending
 	}
-	d, created, err := a.DB.RegisterDevice(r.Context(), u.ID, tok, clientInfo(r), clientIP(r), status)
+	d, created, err := a.DB.RegisterDevice(r.Context(), u.ID, tok, a.clientInfo(r), clientIP(r), status)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return nil, false

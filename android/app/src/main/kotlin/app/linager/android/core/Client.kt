@@ -60,8 +60,10 @@ private const val COOKIE = "linager_session"
 /** The connection to one server: TLS pinned to a fingerprint, the session cookie kept by hand, so it can be stored encrypted. */
 class LinagerClient(
     private val endpoint: Endpoint, fingerprint: String, credentials: Credentials = Credentials(), private val device: DeviceIdentity? = null,
+    // told the new fingerprint when the server replaced its certificate
+    moved: ((String) -> Unit)? = null,
 ) : LinagerApi {
-    private val trust = PinTrust(fingerprint)
+    private val trust = PinTrust(fingerprint, moved)
     private val http = trust.client().readTimeout(60, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
     // the stream of events has no end: only the silence between two bytes is limited (the server pings every 15 seconds)
     private val stream = http.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()

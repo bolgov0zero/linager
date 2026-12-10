@@ -9,7 +9,7 @@ let journalGroups: [(value: String, key: String)] = [
     ("enroll.,server.", "servers"), ("network.", "network"), ("firewall.", "firewall"), ("files.", "files"), ("service.", "services"),
     ("stream.", "stream"), ("desktop.", "desktop"), ("assistant.", "assistant"), ("web.", "web"), ("quicksupport.", "quicksupport"),
     ("update.", "updates"), ("docker.", "docker"), ("process.", "process"), ("virt.", "virt"), ("health.", "health"), ("warnings.", "warnings"), ("metrics.", "metrics"), ("dashboard.", "dashboard"),
-    ("access.", "access"), ("connection.", "connection"), ("device.", "devices"),
+    ("access.,cert.", "access"), ("connection.", "connection"), ("device.", "devices"),
 ]
 
 /// The words of an action; one the application does not know is shown as the server wrote it.

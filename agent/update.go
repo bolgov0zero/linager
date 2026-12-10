@@ -74,7 +74,12 @@ func serverClient(dir string) (*http.Client, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return &http.Client{Timeout: 10 * time.Minute, Transport: &http.Transport{TLSClientConfig: pinnedTLS(st.ServerFP, &cert)}}, "https://" + st.Server, nil
+	cfg := pinnedTLS(st.ServerFP, &cert, func(fp string) {
+		moved := *st
+		moved.ServerFP = fp
+		_ = saveStateOnly(dir, &moved) // not saved: the pinned certificate still leads to the new one next time
+	})
+	return &http.Client{Timeout: 10 * time.Minute, Transport: &http.Transport{TLSClientConfig: cfg}}, "https://" + st.Server, nil
 }
 
 func fetch(ctx context.Context, c *http.Client, url string, limit int64) (io.ReadCloser, error) {

@@ -35,6 +35,10 @@ const (
 // MoveMinAgent is the first agent version that follows TypeServerMove.
 const MoveMinAgent = "0.10.0-beta.1"
 
+// SuccessorMinVersion is the first version of the agent and of the applications that follows a replaced server
+// certificate (see internal/pki, successor.go).
+const SuccessorMinVersion = "1.21.0"
+
 // Values of the X-Linager-Reason header on a refused agent connection.
 const (
 	ReasonRevoked = "revoked" // the server no longer knows this agent

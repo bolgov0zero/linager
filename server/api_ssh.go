@@ -19,8 +19,8 @@ func (a *Admin) newSSHInstaller() *SSHInstaller {
 	_, port, _ := net.SplitHostPort(a.Cfg.Agents.Listen)
 	var pin, fp string
 	if a.Keys != nil { // some tests build an Admin without keys
-		pin, _ = spkiPin(a.Keys.TLSDER)
-		fp = pkiFingerprint(a.Keys.TLSDER)
+		pin, _ = spkiPin(a.Keys.DER())
+		fp = pkiFingerprint(a.Keys.DER())
 	}
 	deps := SSHDeps{
 		Port:        port,

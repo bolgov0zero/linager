@@ -54,7 +54,10 @@ class LinagerApp : Application() {
         val info = ClientInfo(BuildConfig.VERSION_NAME, Build.VERSION.RELEASE.orEmpty(), Build.MODEL.orEmpty())
         // every request carries the device: this phone's secret token for this server, and what it says about itself
         model = AppModel(scope, store, { profile ->
-            LinagerClient(profile.endpoint, profile.fingerprint, Credentials(profile.token, profile.csrf), DeviceIdentity(store.deviceToken(profile.endpoint), info))
+            LinagerClient(profile.endpoint, profile.fingerprint, Credentials(profile.token, profile.csrf), DeviceIdentity(store.deviceToken(profile.endpoint), info), moved = { fingerprint ->
+                // the server replaced its certificate: the new one is pinned from now on
+                store.load()?.takeIf { it.endpoint == profile.endpoint }?.let { store.save(it.copy(fingerprint = fingerprint)) }
+            })
         })
         lock = AppLock(getSharedPreferences("lock", Context.MODE_PRIVATE))
         vaultSecret = VaultSecret(this)

@@ -108,11 +108,13 @@ type Connection struct {
 	agentSrv, appSrv *http.Server
 	errc             chan<- error
 
-	mu     sync.Mutex
-	st     ConnState
-	agent  *portListener
-	legacy *portListener
-	app    *portListener
+	mu sync.Mutex
+	st ConnState
+	// appConns are the open connections of the application port (not the upgraded ones)
+	appConns map[net.Conn]bool
+	agent    *portListener
+	legacy   *portListener
+	app      *portListener
 }
 
 // NewConnection reads the ports from the configuration and from the settings stored by the panel.
@@ -152,7 +154,34 @@ func (c *Connection) agentServer() *http.Server {
 
 // appTLS is the certificate of the agent port, TLS 1.3 only: the application is our own client.
 func (c *Connection) appTLS() *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{c.keys.TLS, c.keys.TLSAlt}, GetCertificate: c.keys.certificateFor}
+	return &tls.Config{MinVersion: tls.VersionTLS13, GetCertificate: c.keys.certificateFor}
+}
+
+func (c *Connection) trackApp(conn net.Conn, state http.ConnState) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch state {
+	case http.StateNew:
+		if c.appConns == nil {
+			c.appConns = map[net.Conn]bool{}
+		}
+		c.appConns[conn] = true
+	case http.StateClosed, http.StateHijacked:
+		delete(c.appConns, conn)
+	}
+}
+
+// DropApplications closes the connections of the applications: they connect again, to the certificate shown now.
+func (c *Connection) DropApplications() {
+	c.mu.Lock()
+	open := make([]net.Conn, 0, len(c.appConns))
+	for conn := range c.appConns {
+		open = append(open, conn)
+	}
+	c.mu.Unlock()
+	for _, conn := range open {
+		_ = conn.Close()
+	}
 }
 
 // stripForwarded removes what a reverse proxy would add. The application port is a direct connection: a client must
@@ -171,7 +200,7 @@ func stripForwarded(next http.Handler) http.Handler {
 func (c *Connection) Start(errc chan<- error, appHandler http.Handler) error {
 	c.errc = errc
 	c.agentSrv = c.agentServer()
-	c.appSrv = &http.Server{Handler: stripForwarded(appHandler), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 64 << 10}
+	c.appSrv = &http.Server{Handler: stripForwarded(appHandler), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 64 << 10, ConnState: c.trackApp}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var err error
@@ -259,7 +288,7 @@ func (c *Connection) Status(ctx context.Context) (*ConnStatus, error) {
 	c.mu.Lock()
 	appUp := c.app != nil
 	c.mu.Unlock()
-	out := &ConnStatus{AgentPort: st.AgentPort, AppPort: st.AppPort, Host: c.agentHost, Fingerprint: pki.Fingerprint(c.keys.TLSDER), FingerprintAlt: pki.Fingerprint(c.keys.TLSAltDER), MinAgent: protocol.MoveMinAgent,
+	out := &ConnStatus{AgentPort: st.AgentPort, AppPort: st.AppPort, Host: c.agentHost, Fingerprint: pki.Fingerprint(c.keys.DER()), FingerprintAlt: pki.Fingerprint(c.keys.AltDER()), MinAgent: protocol.MoveMinAgent,
 		AppUp: appUp, Blockers: []ConnAgent{}}
 	for _, a := range list {
 		if a.Online && !a.Supported {

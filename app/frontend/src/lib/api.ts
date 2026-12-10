@@ -3,6 +3,7 @@
 import { subscribeLive } from './live';
 import { takeLines, type ArchiveLine } from './server/archive';
 
+import type { CertState } from './settings/certificates-util';
 export interface Session {
   csrf: string;
   login: string;
@@ -569,6 +570,12 @@ export const api = {
   accessResolve: (host: string) => request<{ host: string; status: AccessHost }>('POST', 'api/app-access/resolve', { host }),
   appAccessLog: (filter: 'all' | 'denied' | 'login' | 'fail', before = 0) => request<{ rows: AccessLogRow[] }>('GET', `api/app-access/log?filter=${filter}&limit=50${before ? `&before=${before}` : ''}`),
 
+  /** An administrator: the certificates of the server and of the agents (Settings, Certificates). */
+  certificates: () => request<CertState>('GET', 'api/certificates'),
+  certificateReplaceServer: () => request<CertState>('POST', 'api/certificates/server', { confirm: true }),
+  certificateReplaceCA: () => request<CertState>('POST', 'api/certificates/ca', { confirm: true }),
+  certificateDropCA: () => request<CertState>('DELETE', 'api/certificates/ca/previous', { confirm: true }),
+  certificateReissue: (agent?: string) => request<{ sent: number }>('POST', agent ? `api/certificates/agents/${enc(agent)}` : 'api/certificates/agents', {}),
   connection: () => request<ConnectionState>('GET', 'api/connection'),
   connectionSave: (agentPort: number, appPort: number) => request<ConnectionState>('PUT', 'api/connection', { agent_port: agentPort, app_port: appPort }),
   connectionCloseOld: () => request<ConnectionState>('POST', 'api/connection/close-old'),

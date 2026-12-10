@@ -194,6 +194,12 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/warnings", "admin", a.warningsGet)
 	a.route(mux, "PUT /api/warnings", "admin", a.warningsPut)
 	a.route(mux, "PUT /api/metrics/settings", "admin", a.metricsSettingsPut)
+	a.route(mux, "GET /api/certificates", "admin", a.certsGet)
+	a.route(mux, "POST /api/certificates/server", "admin", a.certServerReplace)
+	a.route(mux, "POST /api/certificates/ca", "admin", a.certCAReplace)
+	a.route(mux, "DELETE /api/certificates/ca/previous", "admin", a.certCADrop)
+	a.route(mux, "POST /api/certificates/agents", "admin", a.certAgentReissue)
+	a.route(mux, "POST /api/certificates/agents/{id}", "admin", a.certAgentReissue)
 	a.route(mux, "GET /api/connection", "admin", a.connGet)
 	a.route(mux, "PUT /api/connection", "admin", a.connPut)
 	a.route(mux, "POST /api/connection/close-old", "admin", a.connCloseOld)
@@ -574,7 +580,7 @@ func (a *Admin) connectInfo(w http.ResponseWriter, _ *http.Request, _ *store.Use
 	if hosts == nil {
 		hosts = []string{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"port": port, "fingerprint": pki.Fingerprint(a.Keys.TLSDER), "hosts": hosts})
+	writeJSON(w, http.StatusOK, map[string]any{"port": port, "fingerprint": pki.Fingerprint(a.Keys.DER()), "hosts": hosts})
 }
 
 func (a *Admin) totpSetup(w http.ResponseWriter, r *http.Request, u *store.User) {
@@ -679,7 +685,7 @@ func (a *Admin) listEnrollments(w http.ResponseWriter, r *http.Request, _ *store
 		out = append(out, enrollmentView{
 			ID: e.ID, Hostname: e.Hostname, Address: e.Address, RemoteAddr: e.RemoteAddr, OS: e.OS, AgentVersion: e.AgentVersion,
 			KeyFP:      pki.ShortFingerprint(pki.KeyFingerprint(e.AgentPubkey)),
-			VerifyCode: pki.VerificationCode(a.Keys.TLSDER, e.AgentPubkey, e.Nonce),
+			VerifyCode: pki.VerificationCode(a.Keys.DER(), e.AgentPubkey, e.Nonce),
 			ExpiresAt:  e.ExpiresAt, Via: via, NeedsKey: needsKey,
 		})
 	}
@@ -714,7 +720,7 @@ func (a *Admin) approve(w http.ResponseWriter, r *http.Request, u *store.User) {
 		return
 	}
 	srv, err := a.DB.ApproveEnrollment(r.Context(), e, func(serverID string) (string, error) {
-		pem, err := a.Keys.CA.IssueAgentCert(e.AgentPubkey, serverID, a.Cfg.AgentCertLifetime())
+		pem, err := a.Keys.CA().IssueAgentCert(e.AgentPubkey, serverID, a.Cfg.AgentCertLifetime())
 		return string(pem), err
 	})
 	if err != nil {

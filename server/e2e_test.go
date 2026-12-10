@@ -134,7 +134,7 @@ func TestEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	serverFP := pki.Fingerprint(keys.TLSDER)
+	serverFP := pki.Fingerprint(keys.DER())
 
 	db, err := store.Open(ctx, dsn)
 	if err != nil {

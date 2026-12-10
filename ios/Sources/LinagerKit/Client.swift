@@ -214,10 +214,12 @@ public actor LinagerClient: LinagerAPI {
     private var csrf: String?
     private let device: DeviceIdentity?
 
-    public init(endpoint: Endpoint, fingerprint: String, credentials: Credentials = Credentials(), device: DeviceIdentity? = nil) {
+    /// `moved` is told the new fingerprint when the server replaced its certificate: keep it in place of `fingerprint`.
+    public init(endpoint: Endpoint, fingerprint: String, credentials: Credentials = Credentials(), device: DeviceIdentity? = nil,
+                moved: (@Sendable (String) -> Void)? = nil) {
         self.endpoint = endpoint
         self.device = device
-        self.delegate = PinDelegate(mode: .pinned(fingerprint))
+        self.delegate = PinDelegate(mode: .pinned(fingerprint), moved: moved)
         let cfg = URLSessionConfiguration.ephemeral
         cfg.httpCookieStorage = nil
         cfg.httpShouldSetCookies = false

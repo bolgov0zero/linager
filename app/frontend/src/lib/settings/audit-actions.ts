@@ -22,6 +22,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'group.create', 'group.rename', 'group.delete', 'group.assign', 'group.move',
   'access.update', 'access.retention', 'access.reset',
   'connection.update', 'connection.close_old',
+  'cert.server.replace', 'cert.ca.replace', 'cert.ca.remove', 'cert.agent.reissue',
   'device.request', 'device.approve', 'device.deny', 'device.remove', 'device.label', 'device.gate.on', 'device.gate.off',
   'assistant.type', 'assistant.message', 'assistant.reply', 'disk.scan', 'disk.clean', 'docker.check', 'group.reorder', 'join.create', 'join.revoke', 'network.dns', 'server.note', 'server.tags', 'tag.create', 'tag.rename', 'tag.color', 'tag.delete', 'appaccess.update', 'user.access', 'user.role.restored', 'user.password_reset', 'security.fail2ban.ban', 'security.fail2ban.unban', 'security.fail2ban.settings', 'security.key.remove', 'ssh.check', 'ssh.install', 'enroll.join', 'win.users.add', 'win.users.update', 'win.users.passwd', 'win.users.delete', 'win.users.logoff', 'win.network.apply', 'win.network.rollback',
   'quicksupport.connect', 'quicksupport.disconnect', 'quicksupport.file.create', 'quicksupport.file.update', 'quicksupport.file.download', 'quicksupport.file.revoke', 'quicksupport.file.delete', 'quicksupport.elevate', 'quicksupport.access', 'quicksupport.tag.create', 'quicksupport.tag.update', 'quicksupport.tag.delete',
@@ -62,7 +63,7 @@ export const ACTION_GROUPS: Option[] = [
   { value: 'process.', key: 'st.audit.group.process' },
   { value: 'metrics.', key: 'st.audit.group.metrics' },
   { value: 'dashboard.', key: 'st.audit.group.dashboard' },
-  { value: 'access.', key: 'st.audit.group.access' },
+  { value: 'access.,cert.', key: 'st.audit.group.access' },
   { value: 'connection.', key: 'st.audit.group.connection' },
   { value: 'device.', key: 'st.audit.group.devices' },
 ];

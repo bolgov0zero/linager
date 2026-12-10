@@ -18,7 +18,7 @@ extension KeyboardCatalog {
         switch id {
         case "esc", "tab", "ctrl", "alt", "win", "home", "end", "pgup", "pgdn", "ins", "del", "left", "right", "up", "down",
              "enter", "bksp", "copy", "paste", "shift", "stab", "ab", "af":
-            return LocalizedStringKey("key.\(id)")
+            return LocalizedStringKey("key." + id) // a literal with \(id) would look up "key.%@"
         case "cc", "cd", "cz", "cl", "ca", "ce", "cu", "cr", "cw", "ck", "cb", "cx", "co":
             return LocalizedStringKey("Ctrl+" + id.dropFirst().uppercased())
         default:

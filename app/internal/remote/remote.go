@@ -47,22 +47,56 @@ func Probe(ctx context.Context, addr string) (string, error) {
 	if len(cs.PeerCertificates) == 0 {
 		return "", errors.New("the server presented no certificate")
 	}
-	return Fingerprint(cs.PeerCertificates[0].Raw), nil
+	return Fingerprint(identityOf(cs.PeerCertificates[0].Raw)), nil
 }
 
-// PinnedTLS is a TLS client configuration that accepts one certificate only, the one with this fingerprint. There is
-// no chain to verify: the pin is the trust. The check runs on every connection, resumed ones included.
+// PinnedTLS is a TLS client configuration that accepts one certificate only, the one with this fingerprint, or the one
+// the server replaced it with (signed by it). There is no chain to verify: the pin is the trust. The check runs on every
+// connection, resumed ones included.
 func PinnedTLS(fp string) *tls.Config {
+	return pinnedTLS(&pin{fp: fp})
+}
+
+// pin is the fingerprint a session trusts; it moves when the server replaces its certificate.
+type pin struct {
+	mu    sync.Mutex
+	fp    string
+	moved func(fp string)
+}
+
+func pinnedTLS(p *pin) *tls.Config {
 	return &tls.Config{
 		MinVersion:         tls.VersionTLS13,
 		InsecureSkipVerify: true, //nolint:gosec // replaced by the pin in VerifyConnection
 		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 || Fingerprint(cs.PeerCertificates[0].Raw) != fp {
+			if len(cs.PeerCertificates) == 0 {
 				return ErrPin
+			}
+			p.mu.Lock()
+			now, ok := acceptServer(cs.PeerCertificates[0].Raw, p.fp)
+			changed := ok && now != p.fp
+			if changed {
+				p.fp = now
+			}
+			moved := p.moved
+			p.mu.Unlock()
+			if !ok {
+				return ErrPin
+			}
+			if changed && moved != nil {
+				moved(now)
 			}
 			return nil
 		},
 	}
+}
+
+// OnPin sets what is called with the new fingerprint when the server replaced its certificate, so that the application
+// keeps it.
+func (s *Session) OnPin(f func(fp string)) {
+	s.pin.mu.Lock()
+	defer s.pin.mu.Unlock()
+	s.pin.moved = f
 }
 
 // SessionCookie is the name of the cookie of the panel session.
@@ -81,6 +115,7 @@ type Session struct {
 	// OnSession is called when the server sets (value != "") or clears (value == "") the session cookie, so the
 	// application can keep it for the next start.
 	OnSession func(value string)
+	pin       *pin
 	jar       *cookiejar.Jar
 	tr        *http.Transport
 	rt        http.RoundTripper // tr with the headers of the device
@@ -99,9 +134,9 @@ func NewSession(t Target) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{T: t, jar: jar}
+	s := &Session{T: t, jar: jar, pin: &pin{fp: t.Fingerprint}}
 	s.tr = &http.Transport{
-		TLSClientConfig:       PinnedTLS(t.Fingerprint),
+		TLSClientConfig:       pinnedTLS(s.pin),
 		DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 0, // streams (SSE, terminals) have no header deadline

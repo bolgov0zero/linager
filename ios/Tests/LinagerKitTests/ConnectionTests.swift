@@ -35,10 +35,11 @@ struct ConnectionTests {
     }
 
     @Test func onlyThePinnedCertificateIsAccepted() {
-        #expect(PinPolicy.accepts(.pinned("SHA256:aaa"), seen: "SHA256:aaa"))
-        #expect(!PinPolicy.accepts(.pinned("SHA256:aaa"), seen: "SHA256:aab"))
-        #expect(!PinPolicy.accepts(.pinned("SHA256:aaa"), seen: "sha256:aaa"))
-        #expect(!PinPolicy.accepts(.probe, seen: "SHA256:aaa")) // the probe never lets a request through
+        let der = Data("abc".utf8), fp = Fingerprint.of(der: der)
+        #expect(PinPolicy.accepts(.pinned(fp), leaf: der) == fp)
+        #expect(PinPolicy.accepts(.pinned(fp), leaf: Data("abd".utf8)) == nil)
+        #expect(PinPolicy.accepts(.pinned(fp.lowercased()), leaf: der) == nil)
+        #expect(PinPolicy.accepts(.probe, leaf: der) == nil) // the probe never lets a request through
     }
 
     @Test func statusesBecomeErrors() {

@@ -80,7 +80,9 @@ val serverTls: Provider? by lazy { runCatching { Conscrypt.newProvider() }.getOr
  * One certificate is trusted: the one with the pinned fingerprint. There is no chain to verify, the pin is the trust (as in the other
  * applications and in SSH). Without a pin nothing is accepted: the fingerprint is only read.
  */
-class PinTrust(private val pinned: String?) : X509TrustManager {
+class PinTrust(pinned: String?, private val moved: ((String) -> Unit)? = null) : X509TrustManager {
+    // moves when the server replaces its certificate and the pinned one signed the new one
+    @Volatile private var pinned = pinned
     @Volatile var seen: String? = null
         private set
     @Volatile var mismatched = false
@@ -88,12 +90,16 @@ class PinTrust(private val pinned: String?) : X509TrustManager {
 
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
         val leaf = chain?.firstOrNull() ?: throw CertificateException("no certificate")
-        val fingerprint = fingerprintOf(leaf.encoded)
-        seen = fingerprint
-        if (pinned == null) throw CertificateException("probe")
-        if (fingerprint != pinned) {
+        seen = Successor.identity(leaf)
+        val want = pinned ?: throw CertificateException("probe")
+        val now = Successor.accept(leaf, want)
+        if (now == null) {
             mismatched = true
             throw CertificateException("the certificate is not the pinned one")
+        }
+        if (now != want) {
+            pinned = now
+            moved?.invoke(now)
         }
     }
 

@@ -3826,6 +3826,74 @@
         }
       }
     },
+    "audit.action.cert.server.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificates: server certificate issued"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификаты: выпущен сертификат сервера"
+          }
+        }
+      }
+    },
+    "audit.action.cert.ca.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificates: agent CA issued"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификаты: выпущен CA агентов"
+          }
+        }
+      }
+    },
+    "audit.action.cert.ca.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificates: previous CA removed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификаты: прежний CA удалён"
+          }
+        }
+      }
+    },
+    "audit.action.cert.agent.reissue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificates: agent certificate reissued"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификаты: сертификат агента перевыпущен"
+          }
+        }
+      }
+    },
     "audit.action.connection.close_old": {
       "extractionState": "manual",
       "localizations": {
