@@ -28,6 +28,14 @@ func TestAssistStructSizes(t *testing.T) {
 	}
 }
 
+// The second way to Ctrl+Alt+Del, for a Windows without sas.dll, is a function that is not documented: a Windows that
+// stops exporting it must be noticed.
+func TestSASFallbackExists(t *testing.T) {
+	if err := procWmsgSendMessage.Find(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestEnvBlockRoundTrip(t *testing.T) {
 	env := []string{"A=1", "Path=C:\\x;D:\\y", "LINAGER_ASSIST_TOKEN=abc", "Ключ=значение"}
 	blk := buildEnvBlock(env)

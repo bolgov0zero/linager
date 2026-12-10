@@ -214,7 +214,7 @@ func TestAssistRelay(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- runAssistRelay(ctx, sio, "console", launch, func() error { sas.Add(1); return nil })
+		done <- runAssistRelay(ctx, sio, "console", launch, func() error { sas.Add(1); return errors.New("refused") })
 	}()
 
 	has := func(typ byte) bool {
@@ -240,6 +240,11 @@ func TestAssistRelay(t *testing.T) {
 	if _, _, _, locked := host.state(); locked {
 		t.Fatal("Ctrl+Alt+Del must not reach the helper")
 	}
+	// a Ctrl+Alt+Del that could not be sent does not end the session
+	var after bytes.Buffer
+	_ = assist.WriteJSON(&after, assist.TypeInput, assist.Input{T: assist.InMove, X: 11, Y: 22})
+	inCh <- after.Bytes()
+	waitFor(t, "input after a refused Ctrl+Alt+Del", func() bool { x, y, _, _ := host.state(); return x == 11 && y == 22 })
 
 	close(inCh) // the stream ends
 	select {

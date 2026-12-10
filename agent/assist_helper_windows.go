@@ -24,6 +24,7 @@ var (
 	modUser32   = windows.NewLazySystemDLL("user32.dll")
 	modGdi32    = windows.NewLazySystemDLL("gdi32.dll")
 	modSas      = windows.NewLazySystemDLL("sas.dll")
+	modWmsg     = windows.NewLazySystemDLL("wmsgapi.dll")
 	modKernel32 = windows.NewLazySystemDLL("kernel32.dll")
 
 	procGetDC            = modUser32.NewProc("GetDC")
@@ -42,7 +43,8 @@ var (
 	procDeleteObject       = modGdi32.NewProc("DeleteObject")
 	procDeleteDC           = modGdi32.NewProc("DeleteDC")
 
-	procSendSAS = modSas.NewProc("SendSAS")
+	procSendSAS         = modSas.NewProc("SendSAS")
+	procWmsgSendMessage = modWmsg.NewProc("WmsgSendMessage")
 )
 
 const (
@@ -51,6 +53,7 @@ const (
 	srcCopy    = 0x00CC0020
 	captureBlt = 0x40000000
 	diNormal   = 3
+	wmsgSAS    = 0x208 // the message of winlogon for the secure attention sequence
 )
 
 func metric(i uintptr) int {
@@ -658,12 +661,27 @@ func (h *winHost) TypeText(text, after string) (err error) {
 }
 
 // sendSAS sends the secure attention sequence (Ctrl+Alt+Del) to the console session. Only a service may do it, so it
-// runs in the agent, not in the helper; Windows also has to allow it (see assistSasPolicy).
+// runs in the agent, not in the helper; Windows also has to allow it (see sasState).
+//
+// Hyper-V Server and Server Core come without sas.dll. There winlogon of the console session is asked directly, with
+// the message sas.dll sends itself; the function of wmsgapi.dll is not documented, so it is only the second choice.
 func sendSAS() error {
-	if err := procSendSAS.Find(); err != nil {
+	if procSendSAS.Find() == nil {
+		_, _, _ = procSendSAS.Call(0)
+		return nil
+	}
+	if err := procWmsgSendMessage.Find(); err != nil {
 		return err
 	}
-	_, _, _ = procSendSAS.Call(0)
+	session := windows.WTSGetActiveConsoleSessionId()
+	if session == noSession {
+		return errors.New("no session at the console now")
+	}
+	var asUser int32 // FALSE: the caller is a service
+	r, _, _ := procWmsgSendMessage.Call(uintptr(session), wmsgSAS, 0, uintptr(unsafe.Pointer(&asUser)))
+	if r != 0 {
+		return fmt.Errorf("WmsgSendMessage returned %d", uint32(r)) //nolint:gosec // a DWORD
+	}
 	return nil
 }
 

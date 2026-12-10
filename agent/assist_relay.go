@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"time"
 
@@ -98,7 +99,9 @@ func runAssistRelay(ctx context.Context, sio *StreamIO, session string, launch a
 				if f.Type == assist.TypeInput {
 					if in, err := assist.ParseInput(f.Data); err == nil && in.T == assist.InCAD {
 						if cad != nil {
-							_ = cad()
+							if err := cad(); err != nil {
+								slog.Warn("assistant: Ctrl+Alt+Del was not sent", "err", err)
+							}
 						}
 						continue
 					}
