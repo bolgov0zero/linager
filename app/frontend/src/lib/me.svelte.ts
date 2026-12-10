@@ -2,16 +2,28 @@
 // interface does not offer what would be refused (the buttons of an administrator, the tabs of modules that were not given).
 import type { Role, Session } from './api';
 
-export const me = $state<{ role: Role; modules: string[] }>({ role: 'admin', modules: [] });
+export const me = $state<{ role: Role; modules: string[]; devices: boolean }>({ role: 'admin', modules: [], devices: true });
 
 export function setMe(s: Session | null): void {
   me.role = s?.role ?? 'admin';
   me.modules = s?.modules ?? [];
+  me.devices = s?.devices ?? true; // an older server has no sections to take away
 }
 
 export const isAdmin = (): boolean => me.role === 'admin';
 /** An administrator has every module, an operator the ones given, an auditor none. */
 export const hasModule = (m: string): boolean => me.role === 'admin' || (me.role === 'operator' && me.modules.includes(m));
+
+/** The Devices section: everybody but an operator it was not given to. */
+export const hasDevices = (): boolean => me.role !== 'operator' || me.devices;
+/**
+ * The sections of the top bar, in its order. The section "Resources" (adding and editing them) is the administrator's: an
+ * operator opens the ones given in the Console. An auditor only looks at Devices.
+ */
+export const sections = (): ('console' | 'dash' | 'web')[] =>
+  me.role === 'admin' ? ['console', 'dash', 'web'] : me.role === 'auditor' ? ['dash'] : me.devices ? ['console', 'dash'] : ['console'];
+/** The manager window has at least one tab for this person. */
+export const canManage = (): boolean => ['processes', 'services', 'users', 'security'].some((m) => hasModule(m));
 
 /** The Assistant has two ways to open: to control the computer (the module "assistant") and only to watch it ("assistant_view"). */
 export const canControlAssistant = (): boolean => hasModule('assistant');

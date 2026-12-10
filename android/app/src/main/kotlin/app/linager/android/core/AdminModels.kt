@@ -113,13 +113,10 @@ class UsersModel(server: AdminServer) : AdminModel(server) {
 
     private fun access(access: UserAccess): Map<String, JsonElement> = Full.encodeToJsonElement(UserAccess.serializer(), access).jsonObject
 
-    /** Creates a user with no access yet; the answer is its id, or null when it was refused. */
-    suspend fun create(login: String, name: String, password: String, role: UserRole): Long? {
-        val ok = run {
-            val fields = mapOf("login" to JsonPrimitive(login), "name" to JsonPrimitive(name), "password" to JsonPrimitive(password), "role" to JsonPrimitive(role.wire), "notify" to JsonPrimitive(false))
-            send("POST", "api/users", JsonObject(fields + access(UserAccess())).toString())
-        }
-        return if (ok) users.firstOrNull { it.login == login }?.id else null
+    /** Creates a user with its access; false when it was refused. */
+    suspend fun create(login: String, name: String, password: String, role: UserRole, given: UserAccess = UserAccess(), notify: Boolean = false): Boolean = run {
+        val fields = mapOf("login" to JsonPrimitive(login), "name" to JsonPrimitive(name), "password" to JsonPrimitive(password), "role" to JsonPrimitive(role.wire), "notify" to JsonPrimitive(notify))
+        send("POST", "api/users", JsonObject(fields + access(given)).toString())
     }
 
     suspend fun saveAccess(user: UserRow, name: String, role: UserRole, notify: Boolean, given: UserAccess): Boolean = run {

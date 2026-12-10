@@ -8,6 +8,10 @@ struct SheetFrame<Body: View, Footer: View>: View {
     let title: String
     var subtitle: String?
     var closable = true
+    /// A step back inside the sheet: an arrow before the title.
+    var back: (() -> Void)? = nil
+    /// A line over the buttons.
+    var note: String? = nil
     @ViewBuilder let content: Body
     @ViewBuilder let footer: Footer
     @Environment(\.dismiss) private var dismiss
@@ -15,6 +19,7 @@ struct SheetFrame<Body: View, Footer: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
+                if let back { IconButton(icon: "left", label: "acx.back", action: back) }
                 Text(title).font(.ub(21, .bold, relativeTo: .title2)).foregroundStyle(Theme.fg).lineLimit(2)
                 Spacer(minLength: 8)
                 if closable { IconButton(icon: "x", label: "common.close") { dismiss() } }
@@ -28,6 +33,11 @@ struct SheetFrame<Body: View, Footer: View>: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            if let note {
+                Text(note).font(.ub(12.5)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.top, 8)
+                    .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+            }
             HStack(spacing: 10) { footer }
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 18)
         }

@@ -86,10 +86,9 @@ final class UsersModel {
         await run { try await $0.userSetPassword(id: id, password: password) }
     }
 
-    /// Makes a user; returns its id (found again by the login), or nil when the server refused.
-    func create(login: String, name: String, password: String, role: UserRole) async -> Int64? {
-        let ok = await run { try await $0.userCreate(login: login, name: name, password: password, role: role, access: UserAccess(), notify: false) }
-        return ok ? users.first { $0.login == login }?.id : nil
+    /// Makes a user; returns whether the server took it.
+    func create(login: String, name: String, password: String, role: UserRole, access: UserAccess, notify: Bool) async -> Bool {
+        await run { try await $0.userCreate(login: login, name: name, password: password, role: role, access: access, notify: notify) }
     }
 
     func saveAccess(_ user: UserRow, name: String, role: UserRole, notify: Bool, access: UserAccess) async -> Bool {
@@ -150,9 +149,9 @@ struct UsersPage: View {
             Group {
                 switch sheet {
                 case .user(let id): UserSheet(model: model, id: id, ask: ask)
-                case .access(let id): UserAccessSheet(model: model, id: id)
+                case .access(let id): AccessFlowSheet(model: model, id: id)
                 case .password(let id): UserPasswordSheet(model: model, id: id)
-                case .new: NewUserSheet(model: model)
+                case .new: AccessFlowSheet(model: model, id: nil)
                 }
             }
             .presentationDetents(Self.detents(sheet))
@@ -194,6 +193,7 @@ func accessSummary(_ u: UserRow) -> String {
     switch u.userRole {
     case .admin: L("users.full")
     case .operator: L("users.accessOp", u.access?.reach ?? 0, u.access?.agentModules.count ?? 0) + (u.access?.quickSupport == true ? " · Quick Support" : "")
+            + (u.access?.devices == false ? " · " + L("acx.sum.console") : "")
     case .auditor: L("users.accessAud", u.access?.reach ?? 0)
     }
 }
@@ -243,6 +243,7 @@ struct UserSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     fact("users.f.2fa", L(u.totpEnabled ? "users.on" : "users.off"))
                     fact("users.f.access", accessSummary(u))
+                    if u.userRole == .operator { fact("users.f.sections", L(u.access?.devices == false ? "acx.sum.console" : "acx.sum.both")) }
                     fact("users.f.notify", u.userRole == .auditor ? "—" : L(u.notify ? "users.notify.on" : "users.notify.off"))
                     fact("users.f.created", created(u.createdAt))
                     if u.disabled { note(.warn, L("users.disabledNote")) }
@@ -306,52 +307,7 @@ func parseISO(_ s: String) -> Date? {
     return f.date(from: s)
 }
 
-// MARK: a new user and a new password
-
-struct NewUserSheet: View {
-    let model: UsersModel
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Toaster.self) private var toaster
-    @State private var name = ""
-    @State private var login = ""
-    @State private var password = ""
-    @State private var role: UserRole = .operator
-    @State private var problem: String?
-
-    var body: some View {
-        SheetFrame(title: L("users.new"), subtitle: nil) {
-            VStack(spacing: 0) {
-                AdminField(title: L("users.name"), text: $name)
-                AdminField(title: L("users.login"), text: $login, mono: true)
-                AdminField(title: L("users.password"), text: $password, secure: true)
-                Caption("users.role").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 6)
-                VStack(spacing: 6) {
-                    ForEach(UserRole.allCases, id: \.self) { r in ChoiceCard(title: r.title, hint: r.hint, on: role == r) { role = r } }
-                }
-                .padding(.horizontal, 16).padding(.bottom, 12)
-                InlineError(text: problem)
-                if role != .admin { PageNote(text: L("users.new.access")) }
-            }
-        } footer: {
-            ShortButton(title: L("common.cancel")) { dismiss() }
-            ShortButton(title: L("users.create"), primary: true, busy: model.working) {
-                let n = name.trimmingCharacters(in: .whitespaces), l = login.trimmingCharacters(in: .whitespaces)
-                if n.isEmpty { problem = L("users.err.name"); return }
-                if !UserForm.loginValid(l) { problem = L("users.err.login"); return }
-                if model.users.contains(where: { $0.login == l }) { problem = L("users.err.taken"); return }
-                if !UserForm.passwordValid(password) { problem = L("users.err.password"); return }
-                Task {
-                    if let id = await model.create(login: l, name: n, password: password, role: role) {
-                        toaster.show(L("users.toast.created"))
-                        if role == .admin { dismiss() } else { model.sheet = .access(id) }
-                    } else {
-                        problem = model.error
-                    }
-                }
-            }
-        }
-    }
-}
+// MARK: a new password
 
 struct UserPasswordSheet: View {
     let model: UsersModel
@@ -380,165 +336,6 @@ struct UserPasswordSheet: View {
                         problem = model.error
                     }
                 }
-            }
-        }
-    }
-}
-
-// MARK: role and access
-
-struct UserAccessSheet: View {
-    let model: UsersModel
-    let id: Int64
-    @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Toaster.self) private var toaster
-
-    private enum Step: Hashable { case main, servers, tags, web, modules, quickSupport }
-    @State private var step: Step = .main
-    @State private var name = ""
-    @State private var role: UserRole = .operator
-    @State private var notify = false
-    @State private var access = UserAccess()
-    @State private var problem: String?
-    @State private var ready = false
-
-    var body: some View {
-        Group {
-            switch step {
-            case .main: main
-            case .servers: servers
-            case .tags: tagsStep
-            case .web: webStep
-            case .modules: modulesStep
-            case .quickSupport: quickSupportStep
-            }
-        }
-        .task {
-            if !ready, let u = model.user(id) {
-                ready = true
-                name = u.name
-                role = u.userRole
-                notify = u.notify
-                access = u.access ?? UserAccess()
-            }
-            await model.loadTags()
-        }
-    }
-
-    // the first page
-
-    private var main: some View {
-        SheetFrame(title: L("users.access.title"), subtitle: model.user(id)?.login) {
-            VStack(spacing: 0) {
-                AdminField(title: L("users.name"), text: $name)
-                Caption("users.role").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 6)
-                VStack(spacing: 6) {
-                    ForEach(UserRole.allCases, id: \.self) { r in ChoiceCard(title: r.title, hint: r.hint, on: role == r) { role = r } }
-                }
-                .padding(.horizontal, 16)
-                if role != .admin {
-                    Caption("users.accessCap").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
-                    ActionRow(icon: "computer", title: L("users.servers"), trailing: "\(access.servers.count + access.groups.count)") { step = .servers }
-                    ActionRow(icon: "tag", title: L("users.tags"), trailing: "\(access.tags.count)") { step = .tags }
-                    if role == .operator {
-                        ActionRow(icon: "waypoints", title: L("users.web"), trailing: "\(access.web.count)") { step = .web }
-                        ActionRow(icon: "layers", title: L("users.modules"), trailing: "\(access.agentModules.count)") { step = .modules }
-                        ActionRow(icon: "buoy", title: "Quick Support", trailing: access.quickSupport ? "\(access.qsTags.count)" : L("qs.access.off")) { step = .quickSupport }
-                    }
-                }
-                if role != .auditor {
-                    ToggleRow(title: "users.notify", isOn: $notify).padding(.top, 10)
-                    PageNote(text: L("users.notify.hint"))
-                }
-                InlineError(text: problem).padding(.top, 8)
-            }
-        } footer: {
-            ShortButton(title: L("common.cancel")) { dismiss() }
-            ShortButton(title: L("users.apply"), primary: true, busy: model.working) {
-                guard let u = model.user(id) else { dismiss(); return }
-                let n = name.trimmingCharacters(in: .whitespaces)
-                if n.isEmpty { problem = L("users.err.name"); return }
-                Task {
-                    if await model.saveAccess(u, name: n, role: role, notify: notify, access: access) {
-                        toaster.show(L("users.toast.saved"))
-                        dismiss()
-                    } else {
-                        problem = model.error
-                    }
-                }
-            }
-        }
-    }
-
-    // a page of choices
-
-    private func choices<C: View>(_ title: String, _ sub: String, count: Int, @ViewBuilder _ content: () -> C) -> some View {
-        SheetFrame(title: title, subtitle: sub) {
-            VStack(alignment: .leading, spacing: 0) { content() }
-        } footer: {
-            // a check and how many are picked, no word
-            ShortButton(title: count > 0 ? "\(count)" : "", icon: "check", primary: true) { step = .main }
-                .accessibilityLabel(Text(L("users.done", count)))
-        }
-    }
-
-    private func toggle<T: Equatable>(_ list: inout [T], _ v: T) {
-        if let i = list.firstIndex(of: v) { list.remove(at: i) } else { list.append(v) }
-    }
-
-    private var servers: some View {
-        let folders = app.folders
-        return choices(L("users.servers"), L("users.servers.hint"), count: access.servers.count + access.groups.count) {
-            if !folders.isEmpty {
-                Caption("users.folders").padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 2)
-                ForEach(folders) { f in
-                    PickRow(title: f.name, sub: f.parentId.flatMap { p in folders.first { $0.id == p }?.name }, on: access.groups.contains(f.id)) { toggle(&access.groups, f.id) }
-                }
-            }
-            Caption("users.servers.cap").padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 2)
-            ForEach(app.cards.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { c in
-                PickRow(title: c.name, sub: c.folderId.flatMap { f in folders.first { $0.id == f }?.name }, on: access.servers.contains(c.id)) { toggle(&access.servers, c.id) }
-            }
-        }
-    }
-
-    private var tagsStep: some View {
-        choices(L("users.tags"), L("users.tags.hint"), count: access.tags.count) {
-            if model.tags.isEmpty { Text("users.tags.none").font(.ub(14)).foregroundStyle(Theme.mute).padding(20) }
-            ForEach(model.tags) { t in PickRow(title: t.name, on: access.tags.contains(t.id)) { toggle(&access.tags, t.id) } }
-        }
-    }
-
-    private var quickSupportStep: some View {
-        choices("Quick Support", L("qs.access.hint"), count: access.qsTags.count) {
-            PickRow(title: L("qs.access.allow"), sub: L("qs.access.allowHint"), on: access.quickSupport) { access.quickSupport.toggle() }
-            if access.quickSupport {
-                UpdateNote(tone: .warn, icon: "alert", text: L("qs.access.warn")).padding(.horizontal, 16).padding(.top, 8)
-                Caption("users.tags").padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 2)
-                if model.qsTags.isEmpty { Text("qs.access.noTags").font(.ub(14)).foregroundStyle(Theme.mute).padding(20) }
-                ForEach(model.qsTags) { t in PickRow(title: t.name, on: access.qsTags.contains(t.id)) { toggle(&access.qsTags, t.id) } }
-            }
-        }
-    }
-
-    private var webStep: some View {
-        choices(L("users.web"), L("users.web.hint"), count: access.web.count) {
-            if app.webResources.isEmpty { Text("users.web.none").font(.ub(14)).foregroundStyle(Theme.mute).padding(20) }
-            ForEach(app.webResources) { w in PickRow(title: w.name, sub: w.address, on: access.web.contains(w.id)) { toggle(&access.web, w.id) } }
-        }
-    }
-
-    private var modulesStep: some View {
-        choices(L("users.modules"), L("users.modules.hint"), count: access.agentModules.count) {
-            ForEach(AdminModules.groups, id: \.key) { g in
-                Caption(verbatim: L("admod.group.\(g.key)")).padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 2)
-                ForEach(g.modules, id: \.self) { m in
-                    PickRow(title: L("admod.\(m)"), sub: AdminModules.root.contains(m) ? L("admod.root") : nil, on: access.modules.contains(m)) { toggle(&access.modules, m) }
-                }
-            }
-            if AdminModules.hasRoot(access.modules) {
-                UpdateNote(tone: .warn, icon: "alert", text: L("admod.rootWarn")).padding(.horizontal, 16).padding(.top, 14)
             }
         }
     }

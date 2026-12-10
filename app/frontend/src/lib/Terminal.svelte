@@ -4,6 +4,7 @@
   import CustomSelect from './CustomSelect.svelte';
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
+  import { canManage, hasModule } from './me.svelte';
   import Menu from './Menu.svelte';
   import { native } from './native';
   import { place, tiles, type Shell } from './terminal-layout';
@@ -165,8 +166,8 @@
     {#if multi && onbroadcast}<button class="btn sm icon term-bcast" type="button" aria-pressed={broadcast} title={broadcast ? t('term.broadcastOn') : t('term.broadcast')} aria-label={t('term.broadcast')} onclick={() => { onbroadcast(!broadcast); refs[active]?.focus(); }}><Icon name="radio" size={14} /></button>{/if}
     <CustomSelect iconOnly marked={user !== ''} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (as[active] = v)} />
     <Menu iconOnly icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
-    <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => current && native.openWindow('files', current.serverId, current.name, nativeWindows)}><Icon name="folder" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => current && native.openWindow('manager', current.serverId, current.name, nativeWindows)}><Icon name="activity" size={14} /></button>
+    {#if hasModule('files')}<button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => current && native.openWindow('files', current.serverId, current.name, nativeWindows)}><Icon name="folder" size={14} /></button>{/if}
+    {#if canManage()}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => current && native.openWindow('manager', current.serverId, current.name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
     {#if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => onwindow(user, active)}><Icon name="external-link" size={14} /></button>{/if}
   </div>
   <div class="term-panes" class:bcast={multi && broadcast} bind:this={box}>

@@ -20,16 +20,19 @@ public struct UserAccess: Codable, Hashable, Sendable {
     public var web: [Int64]
     /// The tags of Quick Support of an operator who has the right "quicksupport" (kept among the modules).
     public var qsTags: [Int64]
+    /// An operator has the Devices section (the Console is open to every operator). Nil: an older server does not say, and nothing is sent.
+    public var devices: Bool?
 
     public static let quickSupportModule = "quicksupport"
 
-    public init(servers: [String] = [], groups: [Int64] = [], tags: [Int64] = [], modules: [String] = [], web: [Int64] = [], qsTags: [Int64] = []) {
+    public init(servers: [String] = [], groups: [Int64] = [], tags: [Int64] = [], modules: [String] = [], web: [Int64] = [], qsTags: [Int64] = [], devices: Bool? = nil) {
         self.servers = servers
         self.groups = groups
         self.tags = tags
         self.modules = modules
         self.web = web
         self.qsTags = qsTags
+        self.devices = devices
     }
 
     public init(from decoder: Decoder) throws {
@@ -40,9 +43,10 @@ public struct UserAccess: Codable, Hashable, Sendable {
         modules = try c.decodeIfPresent([String].self, forKey: .modules) ?? []
         web = try c.decodeIfPresent([Int64].self, forKey: .web) ?? []
         qsTags = try c.decodeIfPresent([Int64].self, forKey: .qsTags) ?? []
+        devices = try c.decodeIfPresent(Bool.self, forKey: .devices)
     }
 
-    enum Keys: String, CodingKey { case servers, groups, tags, modules, web, qsTags = "qs_tags" }
+    enum Keys: String, CodingKey { case servers, groups, tags, modules, web, devices, qsTags = "qs_tags" }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -52,6 +56,7 @@ public struct UserAccess: Codable, Hashable, Sendable {
         try c.encode(modules, forKey: .modules)
         try c.encode(web, forKey: .web)
         try c.encode(qsTags, forKey: .qsTags)
+        try c.encodeIfPresent(devices, forKey: .devices)
     }
 
     /// The right "Quick Support".
@@ -135,15 +140,23 @@ public enum UserFilter: String, CaseIterable, Sendable {
     public func count(in users: [UserRow]) -> Int { users.filter(passes).count }
 }
 
-/// The modules of the agent an operator can be given, in the groups of the server page, and the ones that give the access of root.
+/// The modules of the agent an operator can be given, in the groups of the choice, and the ones that give the access of root.
 public enum AdminModules {
     public static let groups: [(key: String, modules: [String])] = [
-        ("general", ["terminal", "desktop", "assistant", "assistant_view"]),
-        ("system", ["services", "processes", "logs", "apt"]),
+        ("connect", ["terminal", "desktop", "assistant", "assistant_view"]),
         ("fs", ["files", "disk"]),
-        ("net", ["network", "firewall", "security", "users"]),
+        ("system", ["services", "processes", "logs", "apt", "users"]),
+        ("net", ["network", "firewall", "security"]),
         ("apps", ["docker", "virt"]),
     ]
+    /// The choice of an operator without the Devices section: only what the Console reaches.
+    public static let consoleGroups: [(key: String, modules: [String])] = [
+        ("connect", ["terminal", "desktop", "assistant", "assistant_view"]),
+        ("windows", ["files", "processes", "services", "users"]),
+    ]
+    /// The ways to connect to a device: an operator is given at least one of them (the server asks the same).
+    public static let connect: Set<String> = ["terminal", "desktop", "assistant", "assistant_view"]
+    public static let console: Set<String> = connect.union(["files", "processes", "services", "users"])
     public static let root: Set<String> = ["terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker", "virt"]
 
     public static func hasRoot(_ modules: [String]) -> Bool { modules.contains { root.contains($0) } }

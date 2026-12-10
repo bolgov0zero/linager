@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, qsApi, type Role, type UserAccess, type UserRow } from '../api';
+  import { api, ApiError, qsApi, type Role, type UserRow } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
   import Icon from '../Icon.svelte';
@@ -9,11 +9,10 @@
   import SearchField from '../SearchField.svelte';
   import Switch from '../Switch.svelte';
   import { showToast } from '../toast';
-  import AccessEditor from './AccessEditor.svelte';
+  import AccessWizard from './AccessWizard.svelte';
 
   let { onauthlost }: { onauthlost: () => void } = $props();
 
-  const empty = (): UserAccess => ({ servers: [], groups: [], tags: [], modules: [], web: [], qs_tags: [] });
   type RoleFilter = 'all' | Role;
   const FILTERS: RoleFilter[] = ['all', 'admin', 'operator', 'auditor'];
 
@@ -24,19 +23,12 @@
   let roleFilter = $state<RoleFilter>('all');
 
   let adding = $state(false);
-  let newLogin = $state('');
-  let newName = $state('');
-  let newNotify = $state(false);
-  let newPassword = $state('');
-  let newRole = $state<Role>('admin');
-  let newAccess = $state<UserAccess>(empty());
-  let addError = $state('');
 
   /** The user whose dialog is open; the record itself is read from the list, so a change shows at once. */
   let openId = $state<number | null>(null);
   const opened = $derived(users.find((u) => u.id === openId) ?? null);
-  /** Changing the name, the role and the access of an existing user. */
-  let editing = $state<{ user: UserRow; name: string; role: Role; access: UserAccess } | null>(null);
+  /** The user whose role and access are being changed. */
+  let editing = $state<UserRow | null>(null);
   let pwFor = $state<UserRow | null>(null);
   let resetPw = $state('');
   let actionError = $state('');
@@ -102,60 +94,19 @@
     if (u.role === 'admin') return t('st.users.allModules');
     if (u.role === 'auditor') return t('st.users.viewOnly');
     const n = u.access?.modules.filter((m) => m !== 'quicksupport').length ?? 0;
-    return n ? t('st.users.nModules', { n }) : t('st.users.noModules');
+    const modules = n ? t('st.users.nModules', { n }) : t('st.users.noModules');
+    return u.access?.devices === false ? `${t('st.ax.sum.console')} · ${modules}` : modules;
   }
 
-  async function create(): Promise<void> {
-    if (busy) return;
-    busy = true;
-    addError = '';
-    try {
-      await api.userCreate(newLogin.trim(), newName.trim(), newPassword, newRole, newAccess, newNotify && newRole !== 'auditor');
-      adding = false;
-      showToast(t('st.users.createdToast'));
-      await load();
-    } catch (e) {
-      if (isUnauthorized(e)) onauthlost();
-      else addError = errText(e);
-    } finally {
-      busy = false;
-    }
-  }
-  function startAdd(): void {
-    newLogin = newName = newPassword = addError = '';
-    newNotify = false;
-    newRole = 'admin';
-    newAccess = empty();
-    adding = true;
-  }
   function open(u: UserRow): void {
     openId = u.id;
     void loadNames();
   }
 
-  function startEdit(user: UserRow): void {
-    editing = { user, name: user.name ?? '', role: (user.role as Role) ?? 'admin', access: user.access ? { servers: [...user.access.servers], groups: [...user.access.groups], tags: [...(user.access.tags ?? [])], modules: [...user.access.modules], web: [...(user.access.web ?? [])], qs_tags: [...(user.access.qs_tags ?? [])] } : empty() };
-    actionError = '';
-  }
-  async function saveEdit(): Promise<void> {
-    const e = editing;
-    if (!e || busy) return;
-    busy = true;
-    actionError = '';
-    try {
-      if (e.name.trim() !== (e.user.name ?? '')) await api.userRename(e.user.id, e.name.trim());
-      // an auditor has no notice on the computer
-      if (e.role === 'auditor' && e.user.notify) await api.userNotify(e.user.id, false);
-      await api.userAccess(e.user.id, e.role, e.access);
-      showToast(t('st.users.accessSaved'));
-      editing = null;
-      await load();
-    } catch (err) {
-      if (isUnauthorized(err)) onauthlost();
-      else actionError = errText(err);
-    } finally {
-      busy = false;
-    }
+  async function saved(): Promise<void> {
+    adding = false;
+    editing = null;
+    await load();
   }
 
   async function run(action: () => Promise<unknown>, done: string): Promise<boolean> {
@@ -214,7 +165,7 @@
     <SearchField placeholder={t('st.users.search')} bind:value={q} />
     <div class="seg sm">{#each FILTERS as f (f)}<button type="button" aria-pressed={roleFilter === f} onclick={() => (roleFilter = f)}>{t(`st.users.filter.${f}`)}</button>{/each}</div>
     <span class="grow"></span>
-    <button class="btn primary" type="button" onclick={startAdd}><Icon name="user-plus" size={14} />{t('st.users.add')}</button>
+    <button class="btn primary" type="button" onclick={() => (adding = true)}><Icon name="user-plus" size={14} />{t('st.users.add')}</button>
   </div>
 
   {#if failed}<div class="err" role="alert">{t('st.users.loadFailed')}</div>
@@ -254,12 +205,13 @@
       {#if u.disabled}<span class="badge b-warn">{t('st.users.disabled')}</span>{/if}
     </div>
     <div class="d-sec">
-      <div class="d-line"><h5>{t('st.users.col.access')}</h5>{#if !u.current}<button class="btn sm" type="button" onclick={() => startEdit(u)}><Icon name="pencil" size={13} />{t('st.users.change')}</button>{/if}</div>
+      <div class="d-line"><h5>{t('st.users.col.access')}</h5>{#if !u.current}<button class="btn sm" type="button" onclick={() => (editing = u)}><Icon name="pencil" size={13} />{t('st.users.change')}</button>{/if}</div>
       {#if !u.access}<p class="dim">{t('st.users.accessAll')}</p>
       {:else if !names}<p class="dim">{t('dash.loading')}</p>
       {:else if u.access.servers.length + u.access.groups.length + (u.access.tags?.length ?? 0) + u.access.modules.length + (u.access.web?.length ?? 0) === 0}<p class="dim">{t('st.users.scopeNone')}</p>
       {:else}
         <dl class="d-kv">
+          {#if u.role === 'operator'}{@render chips(t('st.ax.step.sections'), 'panel-top', [t('nav.console'), ...(u.access.devices === false ? [] : [t('nav.dashboard')])])}{/if}
           {@render chips(t('st.acc.servers.button'), 'server', u.access.servers.map((id) => names!.servers.get(id) ?? id))}
           {@render chips(t('st.users.folders'), 'folder', u.access.groups.map((id) => names!.groups.get(id) ?? `#${id}`))}
           {@render chips(t('st.acc.tags.button'), 'tag', (u.access.tags ?? []).map((id) => names!.tags.get(id) ?? `#${id}`))}
@@ -292,34 +244,11 @@
 {/if}
 
 {#if adding}
-  <Modal title={t('st.users.add')} onclose={() => (adding = false)}>
-    <div class="two">
-      <label class="fl"><span>{t('st.users.name')}</span><span class="field"><input autocomplete="off" maxlength="64" bind:value={newName} /></span></label>
-      <label class="fl"><span>{t('st.users.login')}</span><span class="field"><input autocomplete="off" autocapitalize="none" spellcheck="false" bind:value={newLogin} /></span></label>
-    </div>
-    <label class="fl"><span>{t('st.users.password')}</span><span class="field"><input type="password" autocomplete="new-password" bind:value={newPassword} /></span></label>
-    <AccessEditor bind:role={newRole} bind:access={newAccess} />
-    {#if newRole !== 'auditor'}<label class="ck"><input type="checkbox" bind:checked={newNotify} /><span>{t('st.users.notify')}<br /><span class="dim">{t('st.users.notifyHint')}</span></span></label>{/if}
-    {#if addError}<div class="err" role="alert">{addError}</div>{/if}
-    {#snippet foot()}
-      <span class="spacer"></span>
-      <button class="btn" type="button" onclick={() => (adding = false)}>{t('common.cancel')}</button>
-      <button class="btn primary" type="button" disabled={busy || !newName.trim() || !newLogin.trim() || !newPassword} onclick={() => void create()}>{t('st.users.create')}</button>
-    {/snippet}
-  </Modal>
+  <AccessWizard user={null} logins={users.map((u) => u.login.toLowerCase())} onclose={() => (adding = false)} onsaved={() => void saved()} {onauthlost} />
 {/if}
 
 {#if editing}
-  <Modal title={t('st.users.access')} onclose={() => (editing = null)}>
-    <label class="fl"><span>{t('st.users.name')}</span><span class="field"><input autocomplete="off" maxlength="64" bind:value={editing.name} /></span></label>
-    <AccessEditor bind:role={editing.role} bind:access={editing.access} />
-    {#if actionError}<div class="err" role="alert">{actionError}</div>{/if}
-    {#snippet foot()}
-      <span class="spacer"></span>
-      <button class="btn" type="button" onclick={() => (editing = null)}>{t('common.cancel')}</button>
-      <button class="btn primary" type="button" disabled={busy} onclick={() => void saveEdit()}>{t('st.acc.apply')}</button>
-    {/snippet}
-  </Modal>
+  <AccessWizard user={editing} logins={[]} onclose={() => (editing = null)} onsaved={() => void saved()} {onauthlost} />
 {/if}
 
 {#if pwFor}

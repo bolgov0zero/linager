@@ -4,6 +4,7 @@
   import { errorText } from '../errors';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
+  import { hasModule } from '../me.svelte';
   import SessionsList from './SessionsList.svelte';
 
   // Who is logged in over SSH now (the manager window): the list refreshes every few seconds.
@@ -16,7 +17,7 @@
 
   async function load(): Promise<void> {
     try {
-      sessions = (await serverApi2.security(sid)).sessions;
+      sessions = (await (hasModule('security') ? serverApi2.security(sid) : serverApi2.sessions(sid))).sessions;
       error = '';
     } catch (e) {
       error = errorText(e);

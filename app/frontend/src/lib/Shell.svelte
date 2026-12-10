@@ -11,7 +11,7 @@
   import { onMount } from 'svelte';
   import { api, subscribeLive } from './api';
   import { showToast } from './toast';
-  import { devs, hasModule, isAdmin } from './me.svelte';
+  import { devs, hasModule, isAdmin, sections } from './me.svelte';
   import { currentTheme, setTheme } from './theme';
 
   let { server, onlogout, flush = false, nativeWindows = false, children }: { server: string; onlogout: () => void; flush?: boolean; nativeWindows?: boolean; children: Snippet } = $props();
@@ -71,9 +71,9 @@
   <header class="topbar">
     <div class="brand"><img class="logo" src="icon.svg" alt="" /><b>Linager</b></div>
     <nav class="seg nav-tabs" aria-label="Sections">
-      <button type="button" class:on={nav.section === 'console'} class:qs-pulse={qsMark && unseenQS()} aria-current={nav.section === 'console' ? 'page' : undefined} onclick={() => setSection('console')}><Icon name="terminal" size={15} />{t('nav.console')}{#if qsMark}<span class="qs-badge" role="img" aria-label="Quick Support">QS</span>{/if}</button>
-      <button type="button" class:on={nav.section === 'dash'} aria-current={nav.section === 'dash' ? 'page' : undefined} onclick={() => setSection('dash')}><Icon name="computer" size={15} />{t('nav.dashboard')}</button>
-      <button type="button" class:on={nav.section === 'web'} aria-current={nav.section === 'web' ? 'page' : undefined} onclick={() => setSection('web')}><Icon name="waypoints" size={15} />{t('nav.web')}</button>
+      {#if sections().includes('console')}<button type="button" class:on={nav.section === 'console'} class:qs-pulse={qsMark && unseenQS()} aria-current={nav.section === 'console' ? 'page' : undefined} onclick={() => setSection('console')}><Icon name="terminal" size={15} />{t('nav.console')}{#if qsMark}<span class="qs-badge" role="img" aria-label="Quick Support">QS</span>{/if}</button>{/if}
+      {#if sections().includes('dash')}<button type="button" class:on={nav.section === 'dash'} aria-current={nav.section === 'dash' ? 'page' : undefined} onclick={() => setSection('dash')}><Icon name="computer" size={15} />{t('nav.dashboard')}</button>{/if}
+      {#if sections().includes('web')}<button type="button" class:on={nav.section === 'web'} aria-current={nav.section === 'web' ? 'page' : undefined} onclick={() => setSection('web')}><Icon name="waypoints" size={15} />{t('nav.web')}</button>{/if}
     </nav>
     <span class="grow"></span>
     <div class="top-actions">

@@ -194,7 +194,7 @@ private fun SectionPicker(state: ShellState) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Caption(L("menu.section"), Modifier.padding(horizontal = 2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Section.entries.forEach { s ->
+            state.sections.forEach { s ->
                 val on = state.pageId == null && state.section == s
                 val color = if (on) theme.accentT else theme.fg2
                 Box(Modifier.weight(1f)) {

@@ -176,6 +176,17 @@ class ShellState(
     val folders: List<Folder> get() = model.folders
     val isAdmin: Boolean get() = model.session?.role == "admin"
 
+    /** The Devices section and the pages of the devices. */
+    val hasDevices: Boolean get() = model.session?.hasDevices ?: true
+
+    /** The parts the account has: an auditor only looks at the devices, an operator has them only when the section was given. */
+    val sections: List<Section>
+        get() = when {
+            model.session?.role == "auditor" -> listOf(Section.SERVERS, Section.SETTINGS)
+            hasDevices -> Section.entries
+            else -> listOf(Section.CONSOLE, Section.SETTINGS)
+        }
+
     private fun may(module: String) = model.session?.can(module) ?: true
 
     /** The ways of connecting this account may use, in the order of the picker of the menu. */

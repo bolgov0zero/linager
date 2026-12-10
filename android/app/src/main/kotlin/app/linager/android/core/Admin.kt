@@ -21,6 +21,8 @@ enum class UserRole(val wire: String) { ADMIN("admin"), OPERATOR("operator"), AU
 data class UserAccess(
     val servers: List<String> = emptyList(), val groups: List<Long> = emptyList(), val tags: List<Long> = emptyList(),
     val modules: List<String> = emptyList(), val web: List<Long> = emptyList(), @SerialName("qs_tags") val qsTags: List<Long> = emptyList(),
+    /** An operator has the Devices section (the Console is open to every operator). Null: not said, and nothing is sent. */
+    val devices: Boolean? = null,
 ) {
     val quickSupport get() = QUICK_SUPPORT in modules
 
@@ -54,12 +56,20 @@ data class UserRow(
 
 object AdminModules {
     val groups = listOf(
-        "general" to listOf("terminal", "desktop", "assistant", "assistant_view"),
-        "system" to listOf("services", "processes", "logs", "apt"),
+        "connect" to listOf("terminal", "desktop", "assistant", "assistant_view"),
         "fs" to listOf("files", "disk"),
-        "net" to listOf("network", "firewall", "security", "users"),
+        "system" to listOf("services", "processes", "logs", "apt", "users"),
+        "net" to listOf("network", "firewall", "security"),
         "apps" to listOf("docker", "virt"),
     )
+    /** The choice of an operator without the Devices section: only what the Console reaches. */
+    val consoleGroups = listOf(
+        "connect" to listOf("terminal", "desktop", "assistant", "assistant_view"),
+        "windows" to listOf("files", "processes", "services", "users"),
+    )
+    /** The ways to connect to a device: an operator is given at least one of them (the server asks the same). */
+    val connect = setOf("terminal", "desktop", "assistant", "assistant_view")
+    val console = connect + setOf("files", "processes", "services", "users")
     /** With one of these an operator is as good as root. */
     val root = setOf("terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker", "virt")
     fun hasRoot(modules: List<String>) = modules.any { it in root }

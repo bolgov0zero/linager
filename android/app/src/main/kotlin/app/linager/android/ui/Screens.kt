@@ -276,6 +276,8 @@ private fun BoxScope.ConsolePanel(state: ShellState, mode: ConsoleMode, records:
         open(record)
     }
     val lift = if (state.connections.minimized.isEmpty()) 0 else 68
+    // without the Devices section there is no page of a device to go to
+    val pages = if (state.hasDevices) listOf(page) else emptyList()
     when (mode) {
         ConsoleMode.FAVORITES -> {
             val off = PanelAction("star", L("act.unfavorite")) { ids ->
@@ -287,7 +289,7 @@ private fun BoxScope.ConsolePanel(state: ShellState, mode: ConsoleMode, records:
                     }
                 }
             }
-            ActionPanel(selection, popups, listOf(opening("terminal", L("act.open")), off), listOf(page, copy(L("act.copyAddress"))), lift)
+            ActionPanel(selection, popups, listOf(opening("terminal", L("act.open")), off), pages + copy(L("act.copyAddress")), lift)
         }
         ConsoleMode.WEB -> {
             val favorite = PanelAction("star", L("act.favorite")) { ids ->
@@ -296,7 +298,7 @@ private fun BoxScope.ConsolePanel(state: ShellState, mode: ConsoleMode, records:
                 val on = !list.all { it.favorite }
                 mark(L(if (on) "act.favorited" else "act.unfavorited")) { list.filter { it.favorite != on }.forEach { state.model.setWebFavorite(it.id, on) } }
             }
-            ActionPanel(selection, popups, listOf(opening("globe", L("act.open")), favorite, copy(L("act.copyLink"))), listOf(page), lift)
+            ActionPanel(selection, popups, listOf(opening("globe", L("act.open")), favorite, copy(L("act.copyLink"))), pages, lift)
         }
         else -> {
             val kind = mode.kind ?: ConnectKind.TERMINAL
@@ -304,7 +306,7 @@ private fun BoxScope.ConsolePanel(state: ShellState, mode: ConsoleMode, records:
                 val list = picked(ids).mapNotNull { it.card }
                 mark(L("act.favorited")) { list.forEach { state.model.setFavorite(it.id, kind.mode, true) } }
             }
-            ActionPanel(selection, popups, listOf(opening(kind.icon, L(mode.key)), favorite), listOf(page, copy(L("act.copyAddress"))), lift)
+            ActionPanel(selection, popups, listOf(opening(kind.icon, L(mode.key)), favorite), pages + copy(L("act.copyAddress")), lift)
         }
     }
 }

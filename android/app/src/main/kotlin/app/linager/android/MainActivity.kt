@@ -210,7 +210,14 @@ private fun Shell(state: ShellState) {
 private fun Main(state: ShellState) {
     Box(Modifier.fillMaxSize()) {
         // the screen of the section stays under the page of a server: the way back shows it, as it was left
-        when (state.section) {
+        // a part or a page that the account does not have (a remembered one, a changed access) is left at once
+        val sections = state.sections
+        val section = if (state.section in sections) state.section else sections.first()
+        LaunchedEffect(sections) {
+            if (state.section !in sections) state.section = sections.first()
+            if (state.pageId != null && !state.hasDevices) state.pageId = null
+        }
+        when (section) {
             Section.CONSOLE -> ConsoleScreen(state)
             Section.SERVERS -> ServersScreen(state)
             Section.SETTINGS -> SettingsScreen(state)

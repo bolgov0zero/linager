@@ -124,8 +124,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "DELETE /api/servers/{id}/favorites/{mode}", "srv", a.favoriteSet(false))
 	a.route(mux, "DELETE /api/servers/{id}", "srv:admin", a.deleteServer)
 	a.route(mux, "GET /api/servers/{id}", "srv", a.serverDetail)
-	a.route(mux, "GET /api/servers/{id}/metrics", "srv", a.history)
-	a.route(mux, "GET /api/servers/{id}/metrics.csv", "srv", a.historyCSV)
+	a.route(mux, "GET /api/servers/{id}/metrics", "srv:page", a.history)
+	a.route(mux, "GET /api/servers/{id}/metrics.csv", "srv:page", a.historyCSV)
 	a.route(mux, "GET /api/connect", "admin", a.connectInfo)
 	a.route(mux, "GET /api/join-tokens", "admin", a.joinList)
 	a.route(mux, "POST /api/join-tokens", "admin", a.joinCreate)
@@ -214,7 +214,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/servers/{id}/disk/scan", "srv:disk", a.diskScan)
 	a.route(mux, "POST /api/servers/{id}/disk/clean", "srv:disk", a.diskClean)
 	a.route(mux, "GET /api/servers/{id}/security", "srv:security", a.securityState)
-	a.route(mux, "POST /api/servers/{id}/security/terminate", "srv:security", a.securityTerminate)
+	a.route(mux, "GET /api/servers/{id}/sessions", "srv:security|users", a.securitySessions) // the tab "Users" of the manager
+	a.route(mux, "POST /api/servers/{id}/security/terminate", "srv:security|users", a.securityTerminate)
 	a.route(mux, "POST /api/servers/{id}/security/ban", "srv:security", a.securityBan)
 	a.route(mux, "POST /api/servers/{id}/security/unban", "srv:security", a.securityUnban)
 	a.route(mux, "PUT /api/servers/{id}/security/fail2ban", "srv:security", a.securityF2bSettings)
@@ -533,16 +534,18 @@ func (a *Admin) sessionBody(r *http.Request, u *store.User, csrf string) map[str
 		u.Role, _ = a.DB.RoleOf(r.Context(), u.ID)
 	}
 	modules := []string{}
+	devices := true
 	switch u.Role {
 	case store.RoleAdmin:
 		modules = append(modules, OperatorModules...)
 	case store.RoleOperator:
 		if acc, err := a.DB.UserAccess(r.Context(), u.ID); err == nil {
 			modules = acc.Modules
+			devices = acc.Devices == nil || *acc.Devices
 		}
 	}
 	return map[string]any{"csrf": csrf, "login": u.Login, "id": u.ID, "name": a.DB.UserName(r.Context(), u.ID), "notify": u.NotifyConnect, "totp_enabled": u.TOTPEnabled, "recovery_left": left,
-		"totp_required": a.Cfg.Admin.RequireTOTP && !u.TOTPEnabled, "role": u.Role, "modules": modules}
+		"totp_required": a.Cfg.Admin.RequireTOTP && !u.TOTPEnabled, "role": u.Role, "modules": modules, "devices": devices}
 }
 
 func (a *Admin) logout(w http.ResponseWriter, r *http.Request, u *store.User) {

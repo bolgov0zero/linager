@@ -370,7 +370,7 @@ struct SectionPicker: View {
         VStack(alignment: .leading, spacing: 6) {
             Caption("menu.section").padding(.horizontal, 2)
             HStack(spacing: 4) {
-                ForEach(ShellSection.allCases, id: \.self) { s in
+                ForEach(ShellSection.allowed(model), id: \.self) { s in
                     let on = (shell.pageID == nil || underPage) && shell.section == s
                     // the console is not on the screen: its button says that a computer of Quick Support is connected
                     let marked = s == .console && !on && !model.quickSupport.isEmpty

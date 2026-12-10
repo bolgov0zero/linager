@@ -11,8 +11,9 @@
   import Icon from './lib/Icon.svelte';
   import Console from './lib/console/Console.svelte';
   import { con, openWebTab, setMode } from './lib/console/store.svelte';
-  import { setMe } from './lib/me.svelte';
-  import { nav, route as page, setSection } from './lib/route.svelte';
+  import { hasDevices, sections, setMe } from './lib/me.svelte';
+  import { nav, openDashboard, route as page, setSection } from './lib/route.svelte';
+  import { untrack } from 'svelte';
   import ServerPage from './lib/server/ServerPage.svelte';
   import Shell from './lib/Shell.svelte';
   import WebSection from './lib/web/WebSection.svelte';
@@ -79,6 +80,17 @@
 
   $effect(() => {
     if (nav.section === 'console') con.seen = true;
+  });
+  // a section or a page of a device that the account does not have (a remembered one, the menu of the tray) is left at once
+  $effect(() => {
+    if (stage !== 'main') return;
+    const allowed = sections();
+    const lost = page.page === 'server' && !hasDevices();
+    if (!lost && allowed.includes(nav.section)) return;
+    untrack(() => {
+      if (lost) openDashboard();
+      setSection(allowed.includes(nav.section) && nav.section !== 'dash' ? nav.section : allowed[0]);
+    });
   });
 
   /** A resource of the section "Web" is opened in a tab of the Console. */
@@ -151,8 +163,8 @@
   <EditorWindow id={win.id} path={win.arg} />
 {:else if stage === 'main' && st && session}
   <Shell server={st.profile?.name ?? ''} onlogout={logout} flush={page.page === 'server'} nativeWindows={st.native}>
-    {#if page.page === 'server'}{#key page.id}<ServerPage id={page.id} tab={page.tab} nativeWindows={st.native} />{/key}{:else if nav.section === 'dash'}<Dashboard nativeWindows={st.native} host={st.profile?.address.replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1') ?? ''} />{:else if nav.section === 'web'}<WebSection onopen={openWeb} />{/if}
-    {#if nav.section === 'console' || con.seen}<div class="con-host" hidden={nav.section !== 'console' || page.page === 'server'}><Console nativeWindows={st.native} /></div>{/if}
+    {#if page.page === 'server' && hasDevices()}{#key page.id}<ServerPage id={page.id} tab={page.tab} nativeWindows={st.native} />{/key}{:else if nav.section === 'dash' && hasDevices()}<Dashboard nativeWindows={st.native} host={st.profile?.address.replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1') ?? ''} />{:else if nav.section === 'web' && sections().includes('web')}<WebSection onopen={openWeb} />{/if}
+    {#if (nav.section === 'console' || con.seen) && sections().includes('console')}<div class="con-host" hidden={nav.section !== 'console' || page.page === 'server'}><Console nativeWindows={st.native} /></div>{/if}
   </Shell>
 {/if}
 

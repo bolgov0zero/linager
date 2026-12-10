@@ -231,6 +231,10 @@ func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, u *store.Us
 		detail["terminal_autorun"], detail["terminal_autorun_enabled"], _ = a.DB.TerminalAutorun(r.Context(), s.ID)
 		detail["proxy_allow"] = allow
 	}
+	if !a.devicesOpen(r, u) { // the windows of the Console need the device, not its overview
+		detail["recent"], detail["spark"] = []store.RecentPoint{}, []float64{}
+		detail["note"], detail["note_updated_at"], detail["note_updated_by"] = "", nil, ""
+	}
 	writeJSON(w, http.StatusOK, detail)
 }
 

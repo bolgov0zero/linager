@@ -32,4 +32,4 @@ A record is a device in a mode: one device can be a favorite as a terminal and a
 
 ## Rights
 
-What a person sees in the Console follows the same rights as the device pages: an operator gets the modules the administrator gave (`terminal`, `desktop` for RDP, `assistant`, `files`, `processes`, `services`), an auditor sees nothing to type into. Every opening of an RDP or Assistant session is written to the audit log.
+What a person sees in the Console follows the same rights as the device pages: an operator gets the modules the administrator gave (`terminal`, `desktop` for RDP, `assistant`, `files`, `processes`, `services`), an auditor has no Console. "Open the device page" is there only with the Devices section, and "Files" and "Manager" in the menu of a device only with their modules. Every opening of an RDP or Assistant session is written to the audit log.

@@ -489,7 +489,7 @@ fun WebScreen(state: ShellState, handle: WebHandle) {
                 }
                 val failure = handle.failure
                 when {
-                    failure != null -> WebFailed(failure, { handle.reload() }, toServer)
+                    failure != null -> WebFailed(failure, { handle.reload() }, toServer.takeIf { state.hasDevices })
                     handle.phase == WebPhase.STARTING -> Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                         Txt("…", 28f, Color(0xFF8A8A8A))
                     }
@@ -535,7 +535,7 @@ fun WebScreen(state: ShellState, handle: WebHandle) {
                     copyText(context, resource.address)
                     handle.say(L("common.copied"))
                 }
-                PopRow(MenuItem("computer", L("web.toServer")) {}) {
+                if (state.hasDevices) PopRow(MenuItem("computer", L("web.toServer")) {}) {
                     menu = false
                     toServer()
                 }
@@ -598,7 +598,7 @@ private fun HeadIcon(icon: String, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun WebFailed(text: String, retry: () -> Unit, toServer: () -> Unit) {
+private fun WebFailed(text: String, retry: () -> Unit, toServer: (() -> Unit)?) {
     Column(
         Modifier.fillMaxSize().background(theme.bg).pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(horizontal = 30.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
@@ -608,7 +608,7 @@ private fun WebFailed(text: String, retry: () -> Unit, toServer: () -> Unit) {
         if (text.isNotEmpty()) Txt(text, 14f, theme.mute, align = TextAlign.Center)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ShortButton(L("common.retry"), primary = true, onClick = retry)
-            ShortButton(L("web.toServer"), onClick = toServer)
+            if (toServer != null) ShortButton(L("web.toServer"), onClick = toServer)
         }
     }
 }

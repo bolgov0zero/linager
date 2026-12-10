@@ -94,6 +94,11 @@ struct ShellMain: View {
         // a tap anywhere outside the panel of actions ends the select mode (the menu of the panel is over this view and takes its own taps)
         .contentShape(Rectangle())
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { selection.tapped(at: $0.location) })
+        // a part or a page that the account does not have (a remembered one, a changed access) is left at once
+        .onChange(of: ShellSection.allowed(model), initial: true) { _, allowed in
+            if !allowed.contains(shell.section) { shell.section = allowed[0] }
+            if shell.pageID != nil && !model.hasDevices { shell.closePage() }
+        }
         // the server of the open page went from the dashboard: back to the list
         .onChange(of: model.cards.map(\.id)) { _, ids in
             if let id = shell.pageID, !ids.contains(id) { shell.closePage() }

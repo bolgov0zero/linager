@@ -13,6 +13,7 @@ import (
 //	any         any signed-in user (own profile, own dashboard, lists the handler filters itself)
 //	admin       administrators only
 //	srv         any role, on a server the user may see (the overview and the metrics)
+//	srv:page    like srv, but not for an operator without the Devices section (the history of the metrics)
 //	srv:<mod>   administrators, and operators who were given the module, on a server they may see
 //	            (srv:a|b: operators who were given any of the modules)
 //	srv:admin   administrators only, on a server of the path (delete, reboot, move to a group)
@@ -25,6 +26,13 @@ var OperatorModules = []string{"terminal", "desktop", "assistant", "assistant_vi
 
 // RootModules give the access of root on the host, whatever the panel forbids elsewhere.
 var RootModules = []string{"terminal", "desktop", "assistant", "files", "network", "firewall", "security", "users", "docker", "virt", "quicksupport"}
+
+// ConnectionModules are the ways to connect to a device: an operator is given at least one of them.
+var ConnectionModules = []string{"terminal", "desktop", "assistant", "assistant_view"}
+
+// ConsoleModules are the modules that can be reached from the Console: all that an operator without the Devices section can be
+// given. "quicksupport" is not a module of a device, its computers stand in the Console.
+var ConsoleModules = []string{"terminal", "desktop", "assistant", "assistant_view", "files", "processes", "services", "users", "quicksupport"}
 
 type routeInfo struct {
 	Pattern string
@@ -67,7 +75,12 @@ func (a *Admin) guard(spec string, next func(http.ResponseWriter, *http.Request,
 				jsonErr(w, http.StatusNotFound, "server not found") // a server the user may not see does not exist for them
 				return
 			}
-			if mod != "" && !a.anyModuleOpen(r, u, mod) {
+			if mod == "page" {
+				if !a.devicesOpen(r, u) {
+					jsonErr(w, http.StatusForbidden, "forbidden")
+					return
+				}
+			} else if mod != "" && !a.anyModuleOpen(r, u, mod) {
 				jsonErr(w, http.StatusForbidden, "forbidden")
 				return
 			}
@@ -91,6 +104,15 @@ func (a *Admin) serverVisible(r *http.Request, u *store.User) bool {
 	}
 	ok, err := a.DB.ServerAllowed(r.Context(), u.ID, r.PathValue("id"))
 	return err == nil && ok
+}
+
+// devicesOpen reports whether the user has the Devices section.
+func (a *Admin) devicesOpen(r *http.Request, u *store.User) bool {
+	if u.Role != store.RoleOperator || qsOf(r) != nil {
+		return true
+	}
+	on, err := a.DB.DevicesSection(r.Context(), u.ID)
+	return err == nil && on
 }
 
 // moduleOpen reports whether the user may use an agent module: administrators always, operators when they

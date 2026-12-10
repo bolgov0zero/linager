@@ -41,7 +41,7 @@ private val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 @Composable
 fun SheetFrame(
     title: String, close: () -> Unit, subtitle: String? = null, closable: Boolean = true, large: Boolean = false, scrolls: Boolean = true,
-    footer: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    footer: (@Composable RowScope.() -> Unit)? = null, back: (() -> Unit)? = null, note: String? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     SheetWindow(if (closable) close else ({})) {
         Column(
@@ -49,12 +49,17 @@ fun SheetFrame(
                 .background(theme.bg, sheetShape).pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().imePadding(),
         ) {
             Row(Modifier.padding(start = 20.dp, end = 10.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (back != null) IconButton("left", onClick = back)
                 Txt(title, 21f, theme.fg, Modifier.weight(1f).heightIn(min = 30.dp).padding(top = 4.dp), weight = FontWeight.Bold, lines = 2)
                 if (closable) IconButton("x", onClick = close)
             }
             if (!subtitle.isNullOrEmpty()) Txt(subtitle, 13.5f, theme.mute, Modifier.padding(horizontal = 20.dp), lines = 3)
             val body = Modifier.fillMaxWidth().weight(1f, fill = large)
             Column(if (scrolls) body.verticalScroll(rememberScrollState()).padding(vertical = 8.dp) else body.padding(top = 8.dp), content = content)
+            if (note != null) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(theme.line))
+                Txt(note, 12.5f, theme.mute, Modifier.padding(horizontal = 20.dp).padding(top = 8.dp), lines = 2)
+            }
             if (footer != null) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), content = footer)
             } else Spacer(Modifier.height(14.dp))

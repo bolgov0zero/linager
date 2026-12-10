@@ -13,6 +13,8 @@ export interface Session {
   role?: 'admin' | 'operator' | 'auditor';
   /** For an operator: the modules that were given (an administrator has all, an auditor none). */
   modules?: string[];
+  /** An operator has the Devices section (the Console is open to every operator); an older server does not send it. */
+  devices?: boolean;
   totp_enabled?: boolean;
   recovery_left?: number;
   /** The device of this application on the server: whether devices are confirmed, and what became of this one. */
@@ -153,7 +155,7 @@ export interface WebInput { /** A folder id; null: the folder of the server; lef
 /** The certificate an https resource showed to the agent. */
 export interface WebCert { pin: string; subject: string; issuer: string; not_after: string; valid: boolean }
 export interface WebProbe { state: 'ok' | 'warn' | 'crit'; code: number | null; text: string; ms: number | null; cert: WebCert | null }
-export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[]; /** The tags of Quick Support of an operator (ids). */ qs_tags: number[] }
+export interface UserAccess { servers: string[]; groups: number[]; tags: number[]; modules: string[]; /** The web resources of an operator (ids). */ web: number[]; /** The tags of Quick Support of an operator (ids). */ qs_tags: number[]; /** An operator has the Devices section; an older server does not send it. */ devices?: boolean }
 export interface UserRow {
   id: number; login: string; /** The name of the person; empty for a user made before names existed. */ name?: string; /** The account cannot sign in. */ disabled?: boolean; /** A Windows computer shows a notice while the user is connected through the Assistant. */ notify?: boolean; role: string; totp_enabled: boolean; recovery_left: number;
   created_at: string; current: boolean;
@@ -1067,6 +1069,8 @@ export const serverApi2 = {
   securityTerminate: (id: string, target: { session: string } | { user: string }) =>
     request<{ ok: boolean; terminated: { id: string; user: string; ip: string }[] }>('POST', `api/servers/${enc(id)}/security/terminate`, { ...target, confirm: true }),
   security: (id: string) => request<SecState>('GET', `api/servers/${enc(id)}/security`),
+  /** The remote sessions alone, for one who has the users of the host but not its security. */
+  sessions: (id: string) => request<{ sessions: SecState['sessions'] }>('GET', `api/servers/${enc(id)}/sessions`),
   network: (id: string) => request<NetworkInfo>('GET', `api/servers/${enc(id)}/network`),
   networkValidate: (id: string, draft: NetworkDraft) => request<{ errors: FieldError[] }>('POST', `api/servers/${enc(id)}/network/validate`, draft),
   networkSaveDraft: (id: string, draft: NetworkDraft) => request<{ ok: boolean }>('PUT', `api/servers/${enc(id)}/network/draft`, draft),

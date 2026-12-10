@@ -15,7 +15,7 @@ The address is opened **from the device itself**: `127.0.0.1` in the address is 
 ## Who may do what
 
 - **Administrators** add, change and remove resources, turn the intermediary on and off, and open every resource.
-- **Operators** only open. Access is given **to each resource separately**, in one place: in Settings → Users, the form of an operator has the button "Resources" (next to "Devices", "Tags" and "Modules") with the list of the resources, web and TCP, to tick. The access to a device does not give the access to its resources, and the access to a resource does not need the access to its device. A resource given to nobody is seen by administrators only.
+- **Operators** only open. Access is given **to each resource separately**, in one place: in Settings → Users, "Role and access" of an operator has the step "Resources" with the list of the resources, web and TCP, to tick. An operator has no section "Resources": what is given is opened in the Console, in the mode "Resources". The access to a device does not give the access to its resources, and the access to a resource does not need the access to its device. A resource given to nobody is seen by administrators only.
 - **Auditors** have none.
 - Every opening and every change is in the audit journal (`web.open`, `web.close`, `web.create`, `web.update`, `web.delete`, `server.proxy`).
 

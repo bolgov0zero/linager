@@ -23,6 +23,14 @@ enum ShellSection: String, CaseIterable, Hashable {
     }
 }
 
+extension ShellSection {
+    /// The parts the account has: an auditor only looks at the devices, an operator has them only when the section was given.
+    @MainActor static func allowed(_ model: AppModel) -> [ShellSection] {
+        if model.session?.role == "auditor" { return [.servers, .settings] }
+        return model.hasDevices ? allCases : [.console, .settings]
+    }
+}
+
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
     case about, profile, keys, keyboard, ddns, users, snippets, access, devices, warnings, health, updates, journal

@@ -5,7 +5,7 @@
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
   import { flagValue, parseFlag, parseRdpScale, rdpAutoKey, rdpScaleKey, type RdpScale } from '../display-pref';
-  import { hasModule } from '../me.svelte';
+  import { canManage, hasModule } from '../me.svelte';
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
   import KeyPanel from '../keys/KeyPanel.svelte';
@@ -82,8 +82,8 @@
       <button class="btn sm icon" type="button" title={t('desk.cadHint')} aria-label="Ctrl+Alt+Del" onclick={() => session?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>
       <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('desk.more')}<Icon name="chevron-down" size={13} /></button>
     {/if}
-    <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>
+    {#if hasModule('files')}<button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>{/if}
+    {#if canManage()}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
     {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
     {:else if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={onwindow}><Icon name="external-link" size={14} /></button>{/if}
 {/snippet}

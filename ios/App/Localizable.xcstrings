@@ -2143,6 +2143,839 @@
         }
       }
     },
+    "acx.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
+          }
+        }
+      }
+    },
+    "acx.dev.byFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by folder"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "по папке"
+          }
+        }
+      }
+    },
+    "acx.dev.byTag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by the tag “%@”"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "по тегу «%@»"
+          }
+        }
+      }
+    },
+    "acx.dev.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "empty"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "пусто"
+          }
+        }
+      }
+    },
+    "acx.dev.folderHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A folder gives all that is in it and in its subfolders, also what is added later."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка даёт всё, что в ней и во вложенных папках, в том числе добавленное позже."
+          }
+        }
+      }
+    },
+    "acx.dev.part": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld visible"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "видно %lld из %lld"
+          }
+        }
+      }
+    },
+    "acx.dev.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти устройство"
+          }
+        }
+      }
+    },
+    "acx.dev.tagsHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every device with a chosen tag is visible, also the ones that get it later. Tags add to folders and devices."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видны все устройства с выбранным тегом, и те, что получат его позже. Теги добавляются к папкам и устройствам."
+          }
+        }
+      }
+    },
+    "acx.dev.tree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders and devices"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки и устройства"
+          }
+        }
+      }
+    },
+    "acx.dev.whole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the whole folder and what joins it"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "вся папка, и новые в ней"
+          }
+        }
+      }
+    },
+    "acx.mod.needConnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose at least one way to connect: Terminal, RDP, Assistant or Assistant: view only."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите хотя бы один тип подключения: Терминал, RDP, Помощник или Помощник: просмотр."
+          }
+        }
+      }
+    },
+    "acx.mod.pageOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The other modules (disk, network, firewall, Docker and more) are only on the page of a device: switch the Devices section on."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные модули (диск, сеть, файрвол, Docker и другие) есть только на странице устройства: включите раздел «Устройства»."
+          }
+        }
+      }
+    },
+    "acx.mod.required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "at least one"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "нужен хотя бы один"
+          }
+        }
+      }
+    },
+    "acx.next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далее"
+          }
+        }
+      }
+    },
+    "acx.roleDrop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving takes away the modules, the resources and Quick Support."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При сохранении будут сняты модули, ресурсы и Quick Support."
+          }
+        }
+      }
+    },
+    "acx.roleShort.admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full access, the server is managed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Полный доступ, управление сервером"
+          }
+        }
+      }
+    },
+    "acx.roleShort.auditor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the Devices section: overview and metrics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только раздел «Устройства»: обзор и метрики"
+          }
+        }
+      }
+    },
+    "acx.roleShort.operator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Console and, if wanted, Devices: only what is given"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Консоль и, если нужно, Устройства: только выданное"
+          }
+        }
+      }
+    },
+    "acx.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        }
+      }
+    },
+    "acx.sec.always": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "always"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "всегда"
+          }
+        }
+      }
+    },
+    "acx.sec.console": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal, RDP, Assistant, resources, Quick Support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Терминал, RDP, Помощник, ресурсы, Quick Support"
+          }
+        }
+      }
+    },
+    "acx.sec.devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list, the page of a device, overview and metrics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список, страница устройства, обзор и метрики"
+          }
+        }
+      }
+    },
+    "acx.sec.pageOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No menu will have “Device page”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пункта «Страница устройства» не будет ни в одном меню."
+          }
+        }
+      }
+    },
+    "acx.sec.pageOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The menu of a device has “Device page”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В меню устройства есть «Страница устройства»."
+          }
+        }
+      }
+    },
+    "acx.sec.webNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Resources section is for administrators only. An operator opens the resources given in the Console."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздел «Ресурсы» есть только у администратора. Выданные ресурсы оператор открывает в Консоли."
+          }
+        }
+      }
+    },
+    "acx.step.devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devices"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройства"
+          }
+        }
+      }
+    },
+    "acx.step.modules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модули"
+          }
+        }
+      }
+    },
+    "acx.step.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка"
+          }
+        }
+      }
+    },
+    "acx.step.sections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделы"
+          }
+        }
+      }
+    },
+    "acx.step.user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "User"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользователь"
+          }
+        }
+      }
+    },
+    "acx.step.web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resources"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ресурсы"
+          }
+        }
+      }
+    },
+    "acx.stepOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %lld of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаг %lld из %lld"
+          }
+        }
+      }
+    },
+    "acx.sum.both": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console and Devices"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Консоль и Устройства"
+          }
+        }
+      }
+    },
+    "acx.sum.console": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Console only"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только Консоль"
+          }
+        }
+      }
+    },
+    "acx.sum.folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "folders: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "папок: %lld"
+          }
+        }
+      }
+    },
+    "acx.sum.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ and %lld more"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ и ещё %lld"
+          }
+        }
+      }
+    },
+    "acx.sum.needConnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a way to connect is required"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "нужен тип подключения"
+          }
+        }
+      }
+    },
+    "acx.sum.noWeb": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "none given"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не выданы"
+          }
+        }
+      }
+    },
+    "acx.sum.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nothing chosen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ничего не выбрано"
+          }
+        }
+      }
+    },
+    "acx.sum.qsNoTags": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on, but no tags"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "включён, но тегов нет"
+          }
+        }
+      }
+    },
+    "acx.sum.qsOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on, tags: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "включён, тегов: %lld"
+          }
+        }
+      }
+    },
+    "acx.sum.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "what the user gets"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "что получит пользователь"
+          }
+        }
+      }
+    },
+    "acx.sum.single": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "single: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "отдельно: %lld"
+          }
+        }
+      }
+    },
+    "acx.sum.tags": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tags: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "тегов: %lld"
+          }
+        }
+      }
+    },
+    "acx.sum.web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "resources: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ресурсов: %lld"
+          }
+        }
+      }
+    },
+    "acx.total.devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "devices: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "устройств: %lld"
+          }
+        }
+      }
+    },
+    "acx.total.modules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "modules: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "модулей: %lld"
+          }
+        }
+      }
+    },
+    "acx.warn.noDevices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No device is chosen: the user will see an empty list."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не выбрано ни одного устройства: пользователь увидит пустой список."
+          }
+        }
+      }
+    },
+    "acx.warn.qs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick Support is on without tags: no computer will be visible."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick Support включён без тегов: ни одного компьютера не будет видно."
+          }
+        }
+      }
+    },
     "admin.reorder.handle": {
       "extractionState": "manual",
       "localizations": {
@@ -2313,6 +3146,23 @@
         }
       }
     },
+    "admod.group.connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключения"
+          }
+        }
+      }
+    },
     "admod.group.fs": {
       "extractionState": "manual",
       "localizations": {
@@ -2326,23 +3176,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файлы"
-          }
-        }
-      }
-    },
-    "admod.group.general": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "General"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Общее"
           }
         }
       }
@@ -2377,6 +3210,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Система"
+          }
+        }
+      }
+    },
+    "admod.group.windows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows from the menu of a device in the Console"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окна из меню устройства в Консоли"
           }
         }
       }
@@ -32233,23 +33083,6 @@
         }
       }
     },
-    "users.accessCap": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Access"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доступ"
-          }
-        }
-      }
-    },
     "users.accessOp": {
       "extractionState": "manual",
       "localizations": {
@@ -32403,23 +33236,6 @@
         }
       }
     },
-    "users.apply": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apply"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Применить"
-          }
-        }
-      }
-    },
     "users.create": {
       "extractionState": "manual",
       "localizations": {
@@ -32460,13 +33276,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sessions end, the dashboard is deleted"
+            "value": "Sessions end"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сеансы завершатся, дашборд будет удалён"
+            "value": "Сеансы завершатся"
           }
         }
       }
@@ -32477,13 +33293,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete the user %@? Their sessions end, the dashboard is deleted. It cannot be undone."
+            "value": "Delete the user %@? Their sessions end. It cannot be undone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить пользователя %@? Его сессии завершатся, дашборд будет удалён. Это нельзя отменить."
+            "value": "Удалить пользователя %@? Его сессии завершатся. Это нельзя отменить."
           }
         }
       }
@@ -32494,13 +33310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Their sessions end and their dashboards are deleted. It cannot be undone."
+            "value": "Their sessions end. It cannot be undone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Их сессии завершатся, дашборды будут удалены. Это нельзя отменить."
+            "value": "Их сессии завершатся. Это нельзя отменить."
           }
         }
       }
@@ -32620,23 +33436,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пользователь отключён: войти он не может. Учётная запись, доступы и ключи сохранены."
-          }
-        }
-      }
-    },
-    "users.done": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done · %lld"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово · %lld"
           }
         }
       }
@@ -32794,6 +33593,23 @@
         }
       }
     },
+    "users.f.sections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделы"
+          }
+        }
+      }
+    },
     "users.filter.admin": {
       "extractionState": "manual",
       "localizations": {
@@ -32862,23 +33678,6 @@
         }
       }
     },
-    "users.folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folders"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Папки"
-          }
-        }
-      }
-    },
     "users.foot": {
       "extractionState": "manual",
       "localizations": {
@@ -32919,13 +33718,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An administrator has full access. An operator works on chosen devices with chosen modules, an auditor only looks."
+            "value": "An administrator has full access. An operator connects to chosen devices with chosen modules through the Console; the Devices section is given separately. An auditor only looks at the Devices section."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Администратор имеет полный доступ. Оператор работает на выбранных устройствах и с выбранными модулями, аудитор только смотрит."
+            "value": "Администратор имеет полный доступ. Оператор подключается через Консоль к выбранным устройствам с выбранными модулями, раздел «Устройства» включается отдельно. Аудитор только смотрит раздел «Устройства»."
           }
         }
       }
@@ -32943,40 +33742,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Логин (3–32 символа: a–z 0–9 . _ -)"
-          }
-        }
-      }
-    },
-    "users.modules": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modules"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модули"
-          }
-        }
-      }
-    },
-    "users.modules.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The dashboard, the overview and the metrics are always open. The rest opens only for the chosen modules, on all the devices that are reachable."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дашборд, обзор и метрики доступны всегда. Остальное открывается только для выбранных модулей и сразу на всех доступных устройствах."
           }
         }
       }
@@ -33011,23 +33776,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новый пользователь"
-          }
-        }
-      }
-    },
-    "users.new.access": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The access to devices and modules is set right after the user is made."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доступ к устройствам и модулям задаётся сразу после создания."
           }
         }
       }
@@ -33242,13 +33990,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only looks at the dashboard, the overview and the metrics of chosen devices. Changes nothing."
+            "value": "Only looks at the Devices section: the list, the overview and the metrics of the chosen devices. Changes nothing."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Только смотрит дашборд, обзор и метрики выбранных устройств. Ничего не меняет."
+            "value": "Только смотрит раздел «Устройства»: список, обзор и метрики выбранных устройств. Ничего не меняет."
           }
         }
       }
@@ -33259,13 +34007,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Works on chosen devices and only with chosen modules. Does not change settings, add or remove agents."
+            "value": "Connects to and manages only what is given. Does not change settings, add or remove devices."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Работает на выбранных устройствах и только с выбранными модулями. Не меняет настройки, не добавляет и не удаляет агентов."
+            "value": "Подключается и управляет только тем, что выдано. Не меняет настройки, не добавляет и не удаляет устройства."
           }
         }
       }
@@ -33283,57 +34031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это ваша учётная запись. Пароль и 2FA меняются в приложении на компьютере."
-          }
-        }
-      }
-    },
-    "users.servers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Devices and folders"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Устройства и папки"
-          }
-        }
-      }
-    },
-    "users.servers.cap": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Devices"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Устройства"
-          }
-        }
-      }
-    },
-    "users.servers.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A folder gives access to everything in it."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Папка даёт доступ ко всему, что в ней лежит."
           }
         }
       }
@@ -33368,23 +34065,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Теги"
-          }
-        }
-      }
-    },
-    "users.tags.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Access to every device with the tag, also to those that come later."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доступ ко всем устройствам с тегом, в том числе к тем, что появятся позже."
           }
         }
       }
@@ -33589,23 +34269,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Роль и доступ сохранены"
-          }
-        }
-      }
-    },
-    "users.web": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resources"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ресурсы"
           }
         }
       }

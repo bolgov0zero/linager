@@ -725,8 +725,9 @@ public actor LinagerClient: LinagerAPI {
                 try c.encode(access.modules, forKey: .modules)
                 try c.encode(access.web, forKey: .web)
                 try c.encode(access.qsTags, forKey: .qsTags)
+                try c.encodeIfPresent(access.devices, forKey: .devices)
             }
-            enum Keys: String, CodingKey { case login, name, password, role, notify, servers, groups, tags, modules, web, qsTags = "qs_tags" }
+            enum Keys: String, CodingKey { case login, name, password, role, notify, servers, groups, tags, modules, web, devices, qsTags = "qs_tags" }
         }
         _ = try await send("POST", "api/users", body: Body(login: login, name: name, password: password, role: role.rawValue, notify: notify, access: access)) as Done
     }
@@ -757,8 +758,9 @@ public actor LinagerClient: LinagerAPI {
                 try c.encode(access.modules, forKey: .modules)
                 try c.encode(access.web, forKey: .web)
                 try c.encode(access.qsTags, forKey: .qsTags)
+                try c.encodeIfPresent(access.devices, forKey: .devices)
             }
-            enum Keys: String, CodingKey { case role, servers, groups, tags, modules, web, qsTags = "qs_tags" }
+            enum Keys: String, CodingKey { case role, servers, groups, tags, modules, web, devices, qsTags = "qs_tags" }
         }
         _ = try await send("PUT", "api/users/\(id)/access", body: Body(role: role.rawValue, access: access)) as Done
     }

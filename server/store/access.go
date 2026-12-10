@@ -34,6 +34,15 @@ type Access struct {
 	// QSTags are the tags of Quick Support an operator was given (the computers seen with the module "quicksupport"). Nil keeps
 	// what the user has, like Web.
 	QSTags []int64 `json:"qs_tags"`
+	// Devices says whether an operator has the Devices section; the Console is always open. Nil in SetUserAccess keeps what the
+	// user has; for the other roles it is always true.
+	Devices *bool `json:"devices,omitempty"`
+}
+
+// DevicesSection reports whether a user has the Devices section (everybody but an operator it was taken from).
+func (s *Store) DevicesSection(ctx context.Context, userID int64) (on bool, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT devices_section FROM users WHERE id=$1`, userID).Scan(&on)
+	return on, notFound(err)
 }
 
 // RoleOf returns the role of a user, or "" when none is recorded (a user that was just deleted, a database restored in part):
@@ -105,6 +114,11 @@ func (s *Store) UserAccess(ctx context.Context, userID int64) (Access, error) {
 		a.Modules = append(a.Modules, m)
 	}
 	rows.Close()
+	devices, err := s.DevicesSection(ctx, userID)
+	if err != nil {
+		return a, err
+	}
+	a.Devices = &devices
 	rows, err = s.Pool.Query(ctx, `SELECT tag_id FROM user_qs_tags WHERE user_id=$1 ORDER BY 1`, userID)
 	if err != nil {
 		return a, err
@@ -194,6 +208,13 @@ func setUserAccess(ctx context.Context, tx pgx.Tx, userID int64, role string, a 
 	}
 	for _, m := range a.Modules {
 		if _, err := tx.Exec(ctx, `INSERT INTO user_modules (user_id, module) VALUES ($1,$2) ON CONFLICT DO NOTHING`, userID, m); err != nil {
+			return err
+		}
+	}
+	// the Devices section: only an operator can be without it
+	if role != RoleOperator || a.Devices != nil {
+		on := role != RoleOperator || *a.Devices
+		if _, err := tx.Exec(ctx, `UPDATE users SET devices_section=$2 WHERE id=$1`, userID, on); err != nil {
 			return err
 		}
 	}

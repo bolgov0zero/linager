@@ -211,17 +211,23 @@ public struct SessionInfo: Decodable, Hashable, Sendable {
     public let totpEnabled: Bool
     /// The modules an operator may use (an administrator has all of them, an auditor none).
     public let modules: [String]
+    /// An operator has the Devices section; true for an older server, which has no sections to take away.
+    public let devices: Bool
     /// What the server says of this device (nil: an older server that does not know devices).
     public let device: DeviceState?
 
-    public init(csrf: String, login: String, role: String = "admin", totpEnabled: Bool = false, modules: [String] = [], device: DeviceState? = nil) {
+    public init(csrf: String, login: String, role: String = "admin", totpEnabled: Bool = false, modules: [String] = [], devices: Bool = true, device: DeviceState? = nil) {
         self.csrf = csrf
         self.login = login
         self.role = role
         self.totpEnabled = totpEnabled
         self.modules = modules
+        self.devices = devices
         self.device = device
     }
+
+    /// The Devices section: everybody but an operator it was not given to.
+    public var hasDevices: Bool { role != "operator" || devices }
 
     /// The device waits for an administrator to approve it: nothing but "who am I" and the sign-out is allowed until then.
     public var isWaiting: Bool { device?.confirm == true && device?.status == "pending" }
@@ -239,7 +245,7 @@ public struct SessionInfo: Decodable, Hashable, Sendable {
     public var canUseDesktop: Bool { role == "admin" || (role == "operator" && modules.contains("desktop")) }
 
     enum CodingKeys: String, CodingKey {
-        case csrf, login, role, modules, device
+        case csrf, login, role, modules, devices, device
         case totpEnabled = "totp_enabled"
     }
 
@@ -250,6 +256,7 @@ public struct SessionInfo: Decodable, Hashable, Sendable {
         role = try c.decodeIfPresent(String.self, forKey: .role) ?? "admin"
         totpEnabled = try c.decodeIfPresent(Bool.self, forKey: .totpEnabled) ?? false
         modules = try c.decodeIfPresent([String].self, forKey: .modules) ?? []
+        devices = try c.decodeIfPresent(Bool.self, forKey: .devices) ?? true
         device = try c.decodeIfPresent(DeviceState.self, forKey: .device)
     }
 }

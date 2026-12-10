@@ -214,6 +214,31 @@ func (a *Admin) securityState(w http.ResponseWriter, r *http.Request, _ *store.U
 	_, _ = w.Write(data)
 }
 
+// securitySessions is the list of the remote sessions alone, for the tab "Users" of the manager: who may end a session may see
+// them without the rest of the security of the host.
+func (a *Admin) securitySessions(w http.ResponseWriter, r *http.Request, _ *store.User) {
+	s := a.serverOr404(w, r)
+	if s == nil {
+		return
+	}
+	data, err := a.Hub.Call(r.Context(), s.ID, "security", "state", nil, false, 40*time.Second)
+	if err != nil {
+		callErr(w, err)
+		return
+	}
+	var state struct {
+		Sessions []json.RawMessage `json:"sessions"`
+	}
+	if err := json.Unmarshal(data, &state); err != nil {
+		jsonErr(w, http.StatusBadGateway, "bad answer of the agent")
+		return
+	}
+	if state.Sessions == nil {
+		state.Sessions = []json.RawMessage{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": state.Sessions})
+}
+
 var (
 	termSessionRe = regexp.MustCompile(`^[a-zA-Z0-9]{1,16}$`)
 	termUserRe    = regexp.MustCompile(`^[a-zA-Z0-9._][a-zA-Z0-9._-]{0,63}$`)

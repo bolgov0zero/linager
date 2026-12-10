@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.20.3
+
+- Change (all applications): **role and access of a user are set step by step**: user, sections, devices, modules, resources, Quick Support and a check of everything, with a summary of every step and warnings about what is empty. A new user goes through the steps; an existing one opens at the check.
+- New: **an operator has the Console always and the section "Devices" only when it is given.** Without it there is no list of devices, no page of a device and no "Open the device page" anywhere, no history of metrics, and only the modules reachable from the Console are offered. The operators that exist keep the section.
+- New: **at least one way to connect is required** for an operator (Terminal, RDP, Assistant or view only). An operator saved earlier without one works as before; it is asked for at the next change.
+- Change: **the devices are chosen as a tree of folders and subfolders**, folded at first, also on the phones; a folder shows how much of it is visible, and a device says whether it is there by a folder or a tag.
+- Change: the section "Resources" is the administrator's; an operator opens the resources given in the Console. An auditor sees only the section "Devices".
+- Change (computer): "Files" and "Manager" in the menus of a device are there only with their modules; the tab "Users" of the manager on Linux is open with the module "Users", as on Windows.
+- New (computer): in "Files" **rows are selected with the mouse** (a drag that starts beside a name draws a box), in both panels; with one panel a file or a folder is **moved by dragging** it onto a folder of the list or the tree, a part of the path or "up", after a confirmation.
+- Change (computer): the properties window of a file is one compact column with the dates of creation and change, r w x buttons and one "Apply"; the buttons of the bar of "Files" are icons.
+- Update the server and the applications together: only the new applications hide the sections that are not given.
+
 ## 1.20.2
 
 - New (computer): **a device can have a name of its own**: the gear on the page of the device → "Name" (an administrator). Every user sees that name in every application; the name of the computer stays on the device page under the name of the system, a search finds the device by both, and an empty field brings it back. The change is written to the audit log.

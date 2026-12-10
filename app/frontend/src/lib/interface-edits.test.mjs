@@ -16,7 +16,7 @@ test('the list of the tag field lies over its dialog and says when there is noth
 });
 
 test('tags are chosen with a click, without checkboxes', () => {
-  for (const f of ['./settings/QSFileModal.svelte', './settings/AccessQSModal.svelte', './settings/AccessTagsModal.svelte']) {
+  for (const f of ['./settings/QSFileModal.svelte', './settings/AccessWizard.svelte', './settings/AccessDevicesStep.svelte']) {
     const s = read(f);
     assert.match(s, /<TagToggle /, f);
     assert.doesNotMatch(s, /type="checkbox"[^>]*toggle\(tag\.id\)/, f);

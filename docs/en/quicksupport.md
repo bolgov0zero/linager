@@ -25,7 +25,7 @@ A file does not expire. If the address or the agent port of the server changes, 
 ## Rights
 
 - An administrator sees every computer.
-- An operator gets **Quick Support** and tags in "Settings → Users" (or on the iPhone in "Role and access"). That is enough: the modules "Assistant", "Files", "Terminal" are not needed, and they give no access to Quick Support by themselves.
+- An operator gets **Quick Support** and tags in "Settings → Users" (or on the iPhone in "Role and access"). That is enough for Quick Support, and the modules "Assistant", "Files", "Terminal" give no access to it by themselves. An operator is still given at least one way to connect (for example "Assistant: view only").
 - An auditor sees none of these computers.
 
 The right "Quick Support" reaches only a computer whose person allowed the connection. Taking the right or the tag away closes the open sessions at once.

@@ -11,9 +11,11 @@ test('a user can be turned off and on in the list, with a confirmation, and the 
   assert.match(u, /api\.userDisable\(u\.id, true\)/);
   assert.match(u, /api\.userDisable\(u\.id, false\)/);
   assert.match(u, /\{#if u\.disabled\}<span class="badge b-warn( mini)?">/);
-  assert.match(u, /api\.userCreate\(newLogin\.trim\(\), newName\.trim\(\), newPassword, newRole, newAccess, newNotify && newRole !== 'auditor'\)/, 'an auditor has no notice');
+  const w = read('./AccessWizard.svelte');
+  assert.match(w, /const note = notify && draft\.role !== 'auditor'/, 'an auditor has no notice');
+  assert.match(w, /api\.userCreate\([^\n]*, accessOfDraft\(draft\), note\)/);
   assert.match(u, /api\.userNotify\(u\.id, !u\.notify\)/, 'the switch of the dialog of the user');
-  assert.match(u, /e\.role === 'auditor' && e\.user\.notify\) await api\.userNotify\(e\.user\.id, false\)/);
+  assert.match(w, /if \(note !== first\.notify\) await api\.userNotify\(user\.id, note\)/);
   assert.match(u, /\{#if u\.role !== 'auditor'\}[\s\S]*<Switch checked=\{u\.notify \?\? false\}/, 'an auditor has no notice');
   const api = read('../api.ts');
   assert.match(api, /api\/users\/\$\{id\}\/disabled/);

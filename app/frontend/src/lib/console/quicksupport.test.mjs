@@ -62,9 +62,11 @@ test('a computer of Quick Support has no list of sessions, no Ctrl+Alt+Del and n
   assert.match(read('../server/ServicesTab.svelte'), /canAct = \$derived\(!s\.quick_support && hasModule\('services'\)\)/);
 });
 
-test('editing the modules keeps the right of Quick Support, which has a row of its own', () => {
-  assert.match(read('../settings/AccessModulesModal.svelte'), /selected\.filter\(\(m\) => !\(MODULES as readonly string\[\]\)\.includes\(m\)\)/);
-  assert.match(read('../settings/AccessEditor.svelte'), /<AccessQSModal/);
+test('the right of Quick Support has a step of its own beside the modules', () => {
+  const model = read('../settings/access-model.ts');
+  assert.match(model, /modules: \(a\?\.modules \?\? \[\]\)\.filter\(\(m\) => m !== QS\)/);
+  assert.match(model, /\[\.\.\.effectiveModules\(d\), \.\.\.\(d\.qs \? \[QS\] : \[\]\)\]/);
+  assert.match(read('../settings/AccessWizard.svelte'), /step === 'qs'/);
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(read(`../locales/${l}.json`));
     for (const k of ['st.settings.section.quicksupport', 'qs.waiting', 'qs.files.revokeText', 'qs.access.warn']) assert.ok(j[k], `${l} ${k}`);

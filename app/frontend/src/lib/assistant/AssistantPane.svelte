@@ -7,7 +7,7 @@
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
   import { asstDisplayKey, parseAsstDisplay, type AsstDisplay } from '../display-pref';
-  import { canControlAssistant } from '../me.svelte';
+  import { canControlAssistant, canManage, hasModule } from '../me.svelte';
   import { qsComputer, watchQS } from '../quicksupport/store.svelte';
   import { native } from '../native';
   import { getPref, setPref } from '../prefs';
@@ -257,13 +257,13 @@
       {/if}
     {/if}
     {#if !quickSupport || (live && !watching)}
-      {#if !quickSupport}
+      {#if !quickSupport && hasModule('files')}
         <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
       {:else if pc?.files_terminal}
         <button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} disabled={askingFiles} onclick={() => void openAsked('terminal')}><Icon name="terminal" size={14} /></button>
         <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} disabled={askingFiles} onclick={() => void openAsked('files')}><Icon name="folder" size={14} /></button>
       {/if}
-      {#if !android}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
+      {#if !android && (quickSupport || canManage())}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
     {/if}
     {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
     {:else if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => { screen?.handOver(); onwindow(); }}><Icon name="external-link" size={14} /></button>{/if}

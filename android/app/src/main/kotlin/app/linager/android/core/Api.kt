@@ -21,6 +21,8 @@ data class SessionInfo(
     /** "admin", "operator" or "auditor" */
     val role: String = "admin",
     val modules: List<String> = emptyList(),
+    /** An operator has the Devices section; true for an older server, which has no sections to take away. */
+    val devices: Boolean = true,
     /** Null: an older server that does not know devices. */
     val device: DeviceState? = null,
 ) {
@@ -29,6 +31,9 @@ data class SessionInfo(
 
     /** An administrator has every module, an operator the ones given, an auditor none. */
     fun can(module: String): Boolean = role == "admin" || (role == "operator" && module in modules)
+
+    /** The Devices section: everybody but an operator it was not given to. */
+    val hasDevices: Boolean get() = role != "operator" || devices
 }
 
 @Serializable

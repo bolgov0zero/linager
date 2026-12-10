@@ -196,10 +196,12 @@ private struct WebContent: View {
                     Text("common.retry").font(.ub(15, .medium)).foregroundStyle(Theme.onAccent).padding(.horizontal, 18).frame(height: 44).background(Capsule().fill(Theme.accent))
                 }
                 .buttonStyle(.plain)
-                Button { toServer() } label: {
-                    Text("web.toServer").font(.ub(15, .medium)).foregroundStyle(Theme.fg).padding(.horizontal, 18).frame(height: 44).background(Capsule().fill(Theme.chip))
+                if model.hasDevices {
+                    Button { toServer() } label: {
+                        Text("web.toServer").font(.ub(15, .medium)).foregroundStyle(Theme.fg).padding(.horizontal, 18).frame(height: 44).background(Capsule().fill(Theme.chip))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.top, 10)
         }
@@ -229,7 +231,7 @@ private struct WebContent: View {
                 UIPasteboard.general.string = resource.address
                 toaster.show(L("common.copied"))
             }
-            PopRow(icon: "computer", title: L("web.toServer")) { toServer() }
+            if model.hasDevices { PopRow(icon: "computer", title: L("web.toServer")) { toServer() } }
         }
     }
 

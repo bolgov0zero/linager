@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +68,26 @@ type userReq struct {
 	Web *[]int64 `json:"web"`
 	// QSTags are the tags of Quick Support of an operator; left out they stay as they are.
 	QSTags *[]int64 `json:"qs_tags"`
+	// Devices is the Devices section of an operator. An application that knows the sections always sends it; left out it stays
+	// as it is, and the rules that came with the sections are not asked of an older application.
+	Devices *bool `json:"devices"`
+}
+
+// sectionRules checks what an operator is given against the sections: with the field sent at least one way to connect, and
+// without the Devices section only what the Console can reach. devices is what the user has after the change.
+func sectionRules(acc store.Access, sent, devices bool) string {
+	has := func(list []string, m string) bool { return slices.Contains(list, m) }
+	if sent && !slices.ContainsFunc(acc.Modules, func(m string) bool { return has(ConnectionModules, m) }) {
+		return "an operator needs at least one way to connect: terminal, desktop, assistant or assistant_view"
+	}
+	if !devices {
+		for _, m := range acc.Modules {
+			if !has(ConsoleModules, m) {
+				return "the module " + m + " needs the Devices section"
+			}
+		}
+	}
+	return ""
 }
 
 // accessOf checks a role with its access and returns what is to be stored: an administrator has no list,
@@ -145,6 +166,13 @@ func (a *Admin) userCreate(w http.ResponseWriter, r *http.Request, u *store.User
 	if msg != "" {
 		jsonErr(w, http.StatusUnprocessableEntity, msg)
 		return
+	}
+	if role == store.RoleOperator {
+		acc.Devices = req.Devices
+		if msg := sectionRules(acc, req.Devices != nil, req.Devices == nil || *req.Devices); msg != "" {
+			jsonErr(w, http.StatusUnprocessableEntity, msg)
+			return
+		}
 	}
 	nu, err := a.DB.CreateUser(r.Context(), login, hash, role, acc)
 	if err != nil {
@@ -277,7 +305,7 @@ func (a *Admin) userDisable(w http.ResponseWriter, r *http.Request, u *store.Use
 }
 
 func accessDetails(role string, acc store.Access) map[string]any {
-	return map[string]any{"role": role, "servers": len(acc.Servers), "groups": len(acc.Groups), "tags": len(acc.Tags), "modules": acc.Modules, "web": len(acc.Web), "qs_tags": len(acc.QSTags)}
+	return map[string]any{"role": role, "servers": len(acc.Servers), "groups": len(acc.Groups), "tags": len(acc.Tags), "modules": acc.Modules, "web": len(acc.Web), "qs_tags": len(acc.QSTags), "devices": acc.Devices == nil || *acc.Devices}
 }
 
 // userAccess changes the role and the access of another user. The rights are read from the database at every
@@ -309,6 +337,22 @@ func (a *Admin) userAccess(w http.ResponseWriter, r *http.Request, u *store.User
 	if cur == store.RoleAdmin && req.Role != store.RoleAdmin {
 		if n, err := a.DB.AdminCount(r.Context()); err != nil || n <= 1 {
 			jsonErr(w, http.StatusConflict, "this is the last administrator")
+			return
+		}
+	}
+	if req.Role == store.RoleOperator {
+		acc.Devices = req.Devices
+		devices := true
+		if req.Devices != nil {
+			devices = *req.Devices
+		} else if cur == store.RoleOperator {
+			if devices, err = a.DB.DevicesSection(r.Context(), t.ID); err != nil {
+				jsonErr(w, http.StatusInternalServerError, "internal error")
+				return
+			}
+		}
+		if msg := sectionRules(acc, req.Devices != nil, devices); msg != "" {
+			jsonErr(w, http.StatusUnprocessableEntity, msg)
 			return
 		}
 	}

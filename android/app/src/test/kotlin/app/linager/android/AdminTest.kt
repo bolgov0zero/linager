@@ -88,7 +88,7 @@ class AdminTest {
         assertEquals("""PUT api/users/2/access {"role":"admin","servers":[],"groups":[],"tags":[],"modules":[],"web":[],"qs_tags":[]}""", server.asked[0])
         server.asked.clear()
         server.answer("GET api/users", """{"users":[{"id":7,"login":"new"}]}""")
-        assertEquals(7L, model.create("new", "New", "twelve-chars", UserRole.OPERATOR))
+        assertTrue(model.create("new", "New", "twelve-chars", UserRole.OPERATOR))
         assertTrue(server.asked[0], server.asked[0].startsWith("""POST api/users {"login":"new","name":"New","password":"twelve-chars","role":"operator","notify":false,"servers":[]"""))
 
         // a refusal is kept for the page and the list is read again

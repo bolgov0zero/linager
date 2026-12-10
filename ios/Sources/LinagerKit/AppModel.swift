@@ -488,6 +488,9 @@ public final class AppModel {
     /// Whether the account may open the remote desktop (an administrator, or an operator who was given that module).
     public var canUseDesktop: Bool { session?.canUseDesktop ?? false }
 
+    /// The Devices section and the pages of the devices.
+    public var hasDevices: Bool { session?.hasDevices ?? true }
+
     public func openDesktop(serverID: String, params: RdpParams, engine: RdpEngine) async throws -> RdpConnection {
         guard let client else { throw LinagerError.unauthorized }
         do {

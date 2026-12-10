@@ -10,7 +10,7 @@
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import { native } from '../native';
-  import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from '../me.svelte';
+  import { canAssistant, canControlAssistant, canManage, canWatchAssistant, hasDevices, hasModule, isAdmin } from '../me.svelte';
   import { nav, openServer, route as page } from '../route.svelte';
   import SearchField from '../SearchField.svelte';
   import TagBadges from '../TagBadges.svelte';
@@ -255,9 +255,9 @@
     menu = { x: ev.clientX, y: ev.clientY, items: [
       { key: 'fav', label: t('pult.favorite'), icon: 'star', selected: favs.has(favKey(c.id, mode)), onselect: () => void toggleFav(c.id, mode) },
       ...(mode === 'asst' && canControlAssistant() && canWatchAssistant() ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => openTab(c.id, c.name, 'asst', true) }] : []),
-      { key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) },
-      { key: 'mgr', label: t('term.manager'), icon: 'activity', disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) },
-      { key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) },
+      ...(hasModule('files') ? [{ key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) }] : []),
+      ...(canManage() ? [{ key: 'mgr', label: t('term.manager'), icon: 'activity', separated: !hasModule('files'), disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) }] : []),
+      ...(hasDevices() ? [{ key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) }] : []),
     ] };
   }
   /** The session moves to a window of its own: one session can be open in one place only, so its tab closes. */

@@ -133,6 +133,9 @@ struct ConsoleScreen: View {
             shell.openPage(id)
         }
 
+        // without the Devices section there is no page of a device to go to
+        let pages = model.hasDevices ? [page] : []
+
         switch mode {
         case .favorites:
             let open = PanelAction(icon: "terminal", title: L("act.open"), single: true) { ids in
@@ -150,7 +153,7 @@ struct ConsoleScreen: View {
                     }
                 }
             }
-            return ActionPanel(main: [open], icons: [off], more: [page, PanelAction(icon: "copy", title: L("act.copyAddress"), run: copy.run)])
+            return ActionPanel(main: [open], icons: [off], more: pages + [PanelAction(icon: "copy", title: L("act.copyAddress"), run: copy.run)])
         case .terminal, .rdp, .assistant:
             let kind = mode.kind ?? .terminal
             let connect = PanelAction(icon: kind.icon, title: L(mode == .terminal ? "kind.terminal" : mode == .rdp ? "kind.rdp" : "kind.assistant"), single: true) { ids in
@@ -163,7 +166,7 @@ struct ConsoleScreen: View {
                 finish(L("act.favorited"))
                 Task { for r in list { if let c = r.card { try? await model.setFavorite(serverID: c.id, mode: kind.favoriteMode, on: true) } } }
             }
-            return ActionPanel(main: [connect], icons: [fav], more: [page, copy])
+            return ActionPanel(main: [connect], icons: [fav], more: pages + [copy])
         case .web:
             let open = PanelAction(icon: "globe", title: L("act.open"), single: true) { ids in
                 guard let w = first(ids)?.web else { return }
@@ -177,7 +180,7 @@ struct ConsoleScreen: View {
                 finish(L(on ? "act.favorited" : "act.unfavorited"))
                 Task { for w in list where w.favorite != on { try? await model.setWebFavorite(resourceID: w.id, on: on) } }
             }
-            return ActionPanel(main: [open], icons: [fav, copy], more: [page])
+            return ActionPanel(main: [open], icons: [fav, copy], more: pages)
         }
     }
 }
