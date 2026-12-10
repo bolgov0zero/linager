@@ -109,17 +109,27 @@ private fun Tree(state: ShellState) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Node(state, null, L("menu.all"), "layers", 0, folderOfRecords.size, false)
             val known = state.folders.map { it.id }.toSet()
-            state.folders.filter { it.parentId == null || it.parentId !in known }.forEach { Branch(state, it, 0, folderOfRecords) }
+            state.folders.filter { (it.parentId == null || it.parentId !in known) && shows(state, it, folderOfRecords) }.forEach { Branch(state, it, 0, folderOfRecords) }
         }
     }
 }
 
 @Composable
 private fun Branch(state: ShellState, folder: Folder, depth: Int, records: List<Long?>) {
-    val kids = state.folders.filter { it.parentId == folder.id && it.id != folder.id }
+    val kids = state.folders.filter { it.parentId == folder.id && it.id != folder.id && shows(state, it, records) }
     val inside = subtree(state.folders, folder.id)
     Node(state, folder.id, folder.name, "folder", depth, records.count { it in inside }, kids.isNotEmpty())
     if (folder.id in state.expanded && depth < 8) kids.forEach { Branch(state, it, depth + 1, records) }
+}
+
+/**
+ * Someone who does not manage the folders sees only the ones with something in this list: an operator may know a folder for a web
+ * resource alone, which says nothing among the devices.
+ */
+private fun shows(state: ShellState, folder: Folder, records: List<Long?>): Boolean {
+    if (state.isAdmin) return true
+    val inside = subtree(state.folders, folder.id)
+    return records.any { it in inside }
 }
 
 @Composable

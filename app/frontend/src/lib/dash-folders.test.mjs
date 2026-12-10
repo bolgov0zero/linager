@@ -11,7 +11,7 @@ test('the dashboard has the sidebar of the folders and no select of a folder abo
   assert.match(d, /\{#if groups\.length > 0\}<DashFolders/); // no folders, no sidebar
   assert.doesNotMatch(d, /CustomSelect|folderOptions/);
   const f = src('./DashFolders.svelte');
-  assert.match(f, /buildTree\(groups\)/);
+  assert.match(f, /buildTree\(isAdmin\(\) \? groups : foldersWith\(groups, cards\)\)/); // empty folders are the administrator's alone
   assert.match(f, /subtreeIds\(groups, node\.id\)/); // the number of a folder counts everything under it
   assert.match(f, /onselect\('none'\)/); // the servers outside any folder
   assert.match(f, /linager\.dashboard\.folded/); // the folded folders are remembered

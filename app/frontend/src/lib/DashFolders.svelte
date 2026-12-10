@@ -2,9 +2,10 @@
   import type { Group, ServerCard } from './api';
   import SideGrip from './SideGrip.svelte';
   import { side } from './side-width.svelte';
-  import { buildTree, subtreeIds, type FolderNode } from './folders';
+  import { buildTree, foldersWith, subtreeIds, type FolderNode } from './folders';
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
+  import { isAdmin } from './me.svelte';
   import { getPref, setPref } from './prefs';
 
   // The sidebar of the dashboard: the tree of the folders with the number of servers in each (everything under a folder counts).
@@ -36,7 +37,8 @@
         if (!folded[node.id]) walk(node.children);
       }
     };
-    walk(buildTree(groups));
+    // the administrator manages the folders and sees the empty ones too
+    walk(buildTree(isAdmin() ? groups : foldersWith(groups, cards)));
     return out;
   });
 </script>

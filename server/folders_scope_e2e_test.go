@@ -28,7 +28,9 @@ func TestFolderListIsScopedToTheUser(t *testing.T) {
 	client := mk("Client X", nil)
 	_ = mk("Secret project", &client)
 	lab := mk("Lab", nil)
-	_ = mk("Lab sub", &lab)
+	_ = mk("Lab sub", &lab) // stays empty
+	shelf := mk("Shelf", &lab)
+	deep := mk("Deep", &shelf)
 	addServer := func(name string, group int64) string {
 		var id string
 		if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol,group_id)
@@ -40,6 +42,7 @@ func TestFolderListIsScopedToTheUser(t *testing.T) {
 	inFront := addServer("front-1", front)
 	inClient := addServer("client-1", client)
 	inLab := addServer("lab-1", lab)
+	addServer("deep-1", deep)
 
 	mkUser := func(login, role string, body map[string]any) *apiClient {
 		t.Helper()
@@ -70,9 +73,9 @@ func TestFolderListIsScopedToTheUser(t *testing.T) {
 	if got := names(one); got != "Front,Prod,Web" {
 		t.Fatalf("a single server: %s", got)
 	}
-	// a folder: itself and what is under it, and nothing else
+	// a folder: itself and what is under it that holds something, with the folders on the way; an empty folder is not shown
 	given := mkUser("given", "operator", map[string]any{"groups": []int64{lab}})
-	if got := names(given); got != "Lab,Lab sub" {
+	if got := names(given); got != "Deep,Lab,Shelf" {
 		t.Fatalf("a folder: %s", got)
 	}
 	// an auditor looks at a server
@@ -102,7 +105,7 @@ func TestFolderListIsScopedToTheUser(t *testing.T) {
 	if got := names(webu); got != "Lab" {
 		t.Fatalf("a web resource: %s", got)
 	}
-	if got := names(admin); got != "Back,Client X,Front,Lab,Lab sub,Prod,Secret project,Web" {
+	if got := names(admin); got != "Back,Client X,Deep,Front,Lab,Lab sub,Prod,Secret project,Shelf,Web" {
 		t.Fatalf("the administrator sees every folder: %s", got)
 	}
 }

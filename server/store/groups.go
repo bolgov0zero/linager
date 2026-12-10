@@ -54,18 +54,18 @@ func (s *Store) Groups(ctx context.Context) ([]Group, error) {
 	return groupList(ctx, s.Pool)
 }
 
-// GroupsFor returns the folders a user may know of. An administrator gets all of them. Anybody else gets the folders they were given
-// (and the ones under them), the folders their servers and web resources stand in, and every folder above those, which the tree needs to
-// show where they are; the names of the other folders (a client of another department, a project they have nothing to do with) are not theirs.
+// GroupsFor returns the folders a user may know of. An administrator gets all of them. Anybody else gets only the folders that hold
+// something of theirs (a device they see, a web resource they were given) and the folders above those: an empty folder is not shown,
+// also inside a given one, and the names of the others are not theirs to know.
 func (s *Store) GroupsFor(ctx context.Context, userID int64, role string) ([]Group, error) {
 	all, err := s.Groups(ctx)
 	if err != nil || role == RoleAdmin {
 		return all, err
 	}
 	rows, err := s.Pool.Query(ctx, grantedFolders+`
-		SELECT id FROM gf
-		UNION SELECT s.group_id FROM servers s WHERE s.group_id IS NOT NULL AND (
-			s.id IN (SELECT server_id FROM user_servers WHERE user_id=$1)
+		SELECT s.group_id FROM servers s WHERE s.group_id IS NOT NULL AND (
+			s.group_id IN (SELECT id FROM gf)
+			OR s.id IN (SELECT server_id FROM user_servers WHERE user_id=$1)
 			OR s.id IN (SELECT st.server_id FROM server_tags st JOIN user_tags ut ON ut.tag_id=st.tag_id WHERE ut.user_id=$1))
 		UNION SELECT COALESCE(r.group_id, s.group_id) FROM web_resources r JOIN web_resource_access a ON a.resource_id=r.id JOIN servers s ON s.id=r.server_id
 			WHERE a.user_id=$1 AND COALESCE(r.group_id, s.group_id) IS NOT NULL`, userID)

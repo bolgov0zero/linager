@@ -138,7 +138,7 @@ struct ShellMenu: View {
 
     private var tree: some View {
         let all = records
-        let roots = model.folders.filter { f in f.parentId == nil || !model.folders.contains { $0.id == f.parentId } }
+        let roots = model.folders.filter { f in (f.parentId == nil || !model.folders.contains { $0.id == f.parentId }) && shows(f, all) }
         return VStack(alignment: .leading, spacing: 6) {
             Caption("menu.folders").padding(.horizontal, 2)
             ScrollView {
@@ -154,8 +154,14 @@ struct ShellMenu: View {
 
     private func kids(of f: Folder) -> [Folder] { model.folders.filter { $0.parentId == f.id && $0.id != f.id } }
 
+    /// Someone who does not manage the folders sees only the ones with something in this list: an operator may know a folder for a
+    /// web resource alone, which says nothing among the devices.
+    private func shows(_ f: Folder, _ all: [ListRecord]) -> Bool {
+        (model.session?.role ?? "admin") == "admin" || FolderRows.count(items: all, folderOf: \.folder, folders: model.folders, in: f.id) > 0
+    }
+
     private func branch(_ f: Folder, depth: Int, _ all: [ListRecord]) -> AnyView {
-        let k = kids(of: f)
+        let k = kids(of: f).filter { shows($0, all) }
         let count = FolderRows.count(items: all, folderOf: \.folder, folders: model.folders, in: f.id)
         return AnyView(
             VStack(spacing: 2) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix (server, all applications): **an operator or an auditor no longer sees empty folders**: only the folders that hold a device or a resource of theirs and the ones above them, also inside a folder that was given as a whole. A folder known only for a web resource is shown in the Console (mode "Resources") and not among the devices. Update the server and the applications together.
+
 ## 1.20.4
 
 - Change (all applications): **a new card of a user** (Settings, Users): what they may reach as a line for each step of "Role and access", which opens at that step, the numbers of devices, modules and resources, what needs a look, and the sign-in and the account beside it (on the computer in two columns).

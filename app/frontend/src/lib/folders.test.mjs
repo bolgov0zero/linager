@@ -1,7 +1,7 @@
 // Run with: node --test src/lib/folders.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTree, flatten, subtreeIds, subtreesOf, chainOf, pathOf, heightOf, moveProblem, folderOptions } from './folders.ts';
+import { buildTree, flatten, subtreeIds, subtreesOf, chainOf, pathOf, heightOf, moveProblem, folderOptions, foldersWith } from './folders.ts';
 
 const g = (id, name, parent_id = null) => ({ id, name, parent_id });
 // Prod { Web { Front }, DB }, Test { Web }, Ops
@@ -50,4 +50,9 @@ test('the options of a select carry the depth, the path and the icon (an open fo
   assert.deepEqual(o[0], { v: '0', t: 'No folder', i: 'folders' });
   assert.deepEqual(o[3], { v: '3', t: 'Front', d: 2, b: 'Prod / Web / Front', i: 'folder' });
   assert.equal(o[1].i, 'folder-open'); // "Prod" has folders under it
+});
+
+test('the folders of a list of devices are the ones with a device under them, and the ones above', () => {
+  assert.deepEqual(foldersWith(L, [{ group_id: 3 }, { group_id: null }]).map((x) => x.id), [1, 2, 3]);
+  assert.deepEqual(foldersWith(L, []), []);
 });

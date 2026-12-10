@@ -73,6 +73,15 @@ export function chainOf(list: readonly Group[], id: number | null): number[] {
   return out;
 }
 
+/**
+ * The folders that have one of the devices somewhere under them: what a list of devices shows to somebody who does not manage the
+ * folders. Such a person may know a folder for a web resource alone, and there it says nothing.
+ */
+export function foldersWith(list: readonly Group[], cards: readonly { group_id: number | null }[]): Group[] {
+  const used = new Set(cards.flatMap((c) => chainOf(list, c.group_id)));
+  return list.filter((g) => used.has(g.id));
+}
+
 export function pathOf(list: readonly Group[], id: number | null): string {
   if (id == null) return '';
   return flatten(list).find((n) => n.id === id)?.path ?? '';

@@ -14,7 +14,7 @@
   import DeleteServerModal from './DeleteServerModal.svelte';
   import FolderPickModal from './FolderPickModal.svelte';
   import { impactLines } from './folder-impact';
-  import { sectionsOf, subtreeIds } from './folders';
+  import { foldersWith, sectionsOf, subtreeIds } from './folders';
   import { isUnauthorized } from './errors';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
@@ -92,6 +92,8 @@
       cards = d.items;
       groups = g;
       if (group !== 'all' && group !== 'none' && !g.some((x) => String(x.id) === group)) setGroup('all'); // the folder was deleted
+      // a folder the sidebar does not show any more (nothing of theirs is left in it) is not kept chosen
+      if (!isAdmin() && group !== 'all' && group !== 'none' && !foldersWith(g, d.items).some((x) => String(x.id) === group)) setGroup('all');
       failed = false;
     } catch {
       failed = true;
