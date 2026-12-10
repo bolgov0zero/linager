@@ -44,7 +44,7 @@ test('the languages have the same web keys', () => {
 test('the settings of a server have the sections Tags, Autorun, Tray and Intermediary, for Linux and Windows servers', () => {
   const m = read('../server/ServerSettingsModal.svelte');
   const ids = [...m.match(/const SECTIONS[\s\S]*?\];/)[0].matchAll(/id: '(\w+)'/g)].map((x) => x[1]);
-  assert.deepEqual(ids, ['tags', 'autorun', 'tray', 'proxy']);
+  assert.deepEqual(ids, ['name', 'tags', 'autorun', 'tray', 'proxy']); // the name is the administrator's
   assert.doesNotMatch(m, /server\.linux/); // Windows agents have the module too
   assert.doesNotMatch(read('./WebForm.svelte') + read('./WebSection.svelte'), /isWindows/);
   assert.match(m, /api\.setProxy\(server\.id, proxyOn, limit \? allow : ''\)/); // without the switch "limit" the list is cleared

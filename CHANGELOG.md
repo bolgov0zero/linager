@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.2
+
+- New (computer): **a device can have a name of its own**: the gear on the page of the device → "Name" (an administrator). Every user sees that name in every application; the name of the computer stays on the device page under the name of the system, a search finds the device by both, and an empty field brings it back. The change is written to the audit log.
+- Change (all applications): **devices stand by name**, numbers in names compared as numbers. The "Edit" button of the Devices section, arranging by hand, taking a device off the list and sorting by a column are gone. Moving to a folder and deleting stay in the menu of a right click.
+- New (computer): **the Devices section is split by folders**, the table and the cards, and a folder folds. Everywhere, on the phones too, the subfolders now stand before the devices of their folder.
+- New (iPhone, Android): **Settings → Profile** (name, notice on the computers, password, two-factor authentication, recovery codes) and **Settings → Warnings**, as in the desktop application.
+- **On the update of the server** the former order of the cards and the list of devices taken off are removed: a device that was taken off shows again. **Update the server, the desktop application and the phone applications together.**
+
 ## 1.20.1
 
 - New (computer): **Settings → Warnings**: an administrator chooses with check boxes which problems put a device among the "Problem" ones (processor, memory, disk, services, reboot, updates, Docker images, the agent, no connection). One setting of the server, the same in the application, the tray, on the iPhone and on Android. The server sends every card the list `problems`; by default the same six problems count as always, "no connection" is off. The change is written to the audit log. **Update the server, the desktop application and the phone applications.**

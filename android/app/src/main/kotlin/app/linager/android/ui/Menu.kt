@@ -311,13 +311,15 @@ private fun SettingsMenu(state: ShellState) {
             RailRow("sliders", L("menu.settings.main"), page == null || page == SettingsPage.ABOUT || page == SettingsPage.KEYS) {
                 state.change { state.settingsPage = null }
             }
+            RailRow(SettingsPage.PROFILE.icon, L(SettingsPage.PROFILE.key), page == SettingsPage.PROFILE) { state.change { state.settingsPage = SettingsPage.PROFILE } }
             RailRow(SettingsPage.KEYBOARD.icon, L(SettingsPage.KEYBOARD.key), page == SettingsPage.KEYBOARD) { state.change { state.settingsPage = SettingsPage.KEYBOARD } }
             RailRow(SettingsPage.DDNS.icon, L(SettingsPage.DDNS.key), page == SettingsPage.DDNS) { state.change { state.settingsPage = SettingsPage.DDNS } }
             if (state.isAdmin) {
                 RailGroup(L("menu.settings.server"))
-                listOf(SettingsPage.USERS, SettingsPage.SNIPPETS, SettingsPage.ACCESS, SettingsPage.DEVICES, SettingsPage.HEALTH, SettingsPage.UPDATES, SettingsPage.JOURNAL).forEach { p ->
+                listOf(SettingsPage.USERS, SettingsPage.SNIPPETS, SettingsPage.ACCESS, SettingsPage.DEVICES, SettingsPage.WARNINGS, SettingsPage.HEALTH, SettingsPage.UPDATES, SettingsPage.JOURNAL).forEach { p ->
                     val waits = when (p) {
                         SettingsPage.ACCESS -> state.admin.access.dirty
+                        SettingsPage.WARNINGS -> state.admin.warnings.dirty
                         SettingsPage.DEVICES -> state.admin.devices.waiting > 0
                         SettingsPage.UPDATES -> state.admin.updates.needsLook
                         SettingsPage.HEALTH -> state.admin.health.needsLook

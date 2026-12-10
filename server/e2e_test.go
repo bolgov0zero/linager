@@ -397,21 +397,26 @@ func TestEndToEnd(t *testing.T) {
 	}
 	scancel()
 	_ = sresp.Body.Close()
-	// dashboard membership
-	var avail []map[string]any
-	if code := api.do("DELETE", "/api/dashboard/items/"+id, nil, nil); code != 200 {
-		t.Fatalf("remove from dashboard: %d", code)
+	// a device may be given a name of its own, which every list shows; an empty one brings back the name of the host
+	var renamed struct {
+		Name string `json:"name"`
 	}
-	api.do("GET", "/api/dashboard/available", nil, &avail)
-	api.do("GET", "/api/dashboard", nil, &dash)
-	if len(avail) != 1 || len(dash.Items) != 0 {
-		t.Fatalf("after remove: available=%d items=%d", len(avail), len(dash.Items))
+	if code := api.do("PUT", "/api/servers/"+id+"/name", map[string]string{"name": "  Office box  "}, &renamed); code != 200 || renamed.Name != "Office box" {
+		t.Fatalf("rename: %d %q", code, renamed.Name)
 	}
-	if code := api.do("POST", "/api/dashboard/items", map[string]string{"server_id": id}, nil); code != 200 {
-		t.Fatalf("add to dashboard: %d", code)
+	var named struct {
+		Items []struct {
+			Name     string `json:"name"`
+			Hostname string `json:"hostname"`
+		} `json:"items"`
 	}
-	if code := api.do("PUT", "/api/dashboard/order", map[string]any{"server_ids": []string{id}}, nil); code != 200 {
-		t.Fatalf("order: %d", code)
+	api.do("GET", "/api/dashboard", nil, &named)
+	if len(named.Items) != 1 || named.Items[0].Name != "Office box" || named.Items[0].Hostname == "Office box" {
+		t.Fatalf("the card keeps the name of the host beside the given one: %+v", named.Items)
+	}
+	real := named.Items[0].Hostname
+	if code := api.do("PUT", "/api/servers/"+id+"/name", map[string]string{"name": ""}, &renamed); code != 200 || renamed.Name != real {
+		t.Fatalf("an empty name brings back the host name: %d %q want %q", code, renamed.Name, real)
 	}
 
 	// --- management: confirmation rules, processes, streams ---

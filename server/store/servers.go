@@ -209,10 +209,6 @@ func (s *Store) ApproveEnrollment(ctx context.Context, e *Enrollment, issue func
 	if ct.RowsAffected() != 1 {
 		return nil, ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO dashboard_items (dashboard_id, server_id, position)
-		SELECT d.id, $1, coalesce((SELECT max(position)+1 FROM dashboard_items WHERE dashboard_id=d.id),0) FROM dashboards d`, srv.ID); err != nil {
-		return nil, err
-	}
 	return srv, tx.Commit(ctx)
 }
 
@@ -299,8 +295,42 @@ func autoName(name, hostname string) bool {
 	return true
 }
 
+// ErrNameTaken says that another device is already shown under that name.
+var ErrNameTaken = errors.New("name taken")
+
+// RenameServer sets the name a device is shown under. An empty name (or the name of the host) gives the device back the
+// name of its host, which it then follows again. It returns the old and the new name.
+func (s *Store) RenameServer(ctx context.Context, id, name string) (oldName, newName string, err error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var hostname string
+	if err := tx.QueryRow(ctx, `SELECT name, hostname FROM servers WHERE id::text=$1 FOR UPDATE`, id).Scan(&oldName, &hostname); err != nil {
+		return "", "", notFound(err)
+	}
+	custom := name != "" && name != hostname
+	if custom {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM servers WHERE lower(name)=lower($1) AND id::text<>$2`, name, id).Scan(&n); err != nil {
+			return "", "", err
+		}
+		if n > 0 {
+			return "", "", ErrNameTaken
+		}
+		newName = name
+	} else {
+		newName = uniqueName(ctx, tx, hostname, id)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE servers SET name=$2, name_custom=$3 WHERE id::text=$1`, id, newName, custom); err != nil {
+		return "", "", err
+	}
+	return oldName, newName, tx.Commit(ctx)
+}
+
 // SyncHostname stores the hostname the agent reports. A server name that was derived from the old
-// hostname follows the new one (kept unique); a name that differs from it is left alone.
+// hostname follows the new one (kept unique); a name that differs from it, or that was given by hand, is left alone.
 // It returns the old and new name when the name changed.
 func (s *Store) SyncHostname(ctx context.Context, id, hostname string) (oldName, newName string, err error) {
 	if hostname == "" || hostname == "unknown" || len(hostname) > 253 {
@@ -312,14 +342,15 @@ func (s *Store) SyncHostname(ctx context.Context, id, hostname string) (oldName,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var name, current string
-	if err := tx.QueryRow(ctx, `SELECT name, hostname FROM servers WHERE id=$1 FOR UPDATE`, id).Scan(&name, &current); err != nil {
+	var custom bool
+	if err := tx.QueryRow(ctx, `SELECT name, hostname, name_custom FROM servers WHERE id=$1 FOR UPDATE`, id).Scan(&name, &current, &custom); err != nil {
 		return "", "", err
 	}
 	if current == hostname {
 		return "", "", nil
 	}
 	next := name
-	if autoName(name, current) {
+	if !custom && autoName(name, current) {
 		next = uniqueName(ctx, tx, hostname, id)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE servers SET hostname=$2, name=$3 WHERE id=$1`, id, hostname, next); err != nil {

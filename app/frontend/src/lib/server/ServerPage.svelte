@@ -225,7 +225,7 @@
 {/if}
 
 {#if settingsOpen && s}
-  <ServerSettingsModal server={{ id: s.id, name: s.name, tags: s.tag_items ?? [], autorun: s.terminal_autorun ?? '', autorunOn: s.terminal_autorun_enabled ?? false, proxy: { enabled: s.proxy_enabled ?? false, allow: s.proxy_allow ?? '', supported: s.modules.length === 0 || s.modules.includes('proxy') } }} {offered} nativeApp={nativeWindows} onclose={() => (settingsOpen = false)} onsaved={(items) => { if (s) { s.tag_items = items; s.tags = items.map((x) => x.name); } }} onautorun={(c, on) => { if (s) { s.terminal_autorun = c; s.terminal_autorun_enabled = on; } }} onproxy={(on, list) => { if (s) { s.proxy_enabled = on; s.proxy_allow = list; } }} />
+  <ServerSettingsModal server={{ id: s.id, name: s.name, hostname: s.hostname, tags: s.tag_items ?? [], autorun: s.terminal_autorun ?? '', autorunOn: s.terminal_autorun_enabled ?? false, proxy: { enabled: s.proxy_enabled ?? false, allow: s.proxy_allow ?? '', supported: s.modules.length === 0 || s.modules.includes('proxy') } }} {offered} nativeApp={nativeWindows} onclose={() => (settingsOpen = false)} onrenamed={(n) => { if (s) s.name = n; }} onsaved={(items) => { if (s) { s.tag_items = items; s.tags = items.map((x) => x.name); } }} onautorun={(c, on) => { if (s) { s.terminal_autorun = c; s.terminal_autorun_enabled = on; } }} onproxy={(on, list) => { if (s) { s.proxy_enabled = on; s.proxy_allow = list; } }} />
 {/if}
 {#if rebooting && s}
   <RebootServerModal server={s} onclose={() => (rebooting = false)} />

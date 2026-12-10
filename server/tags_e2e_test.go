@@ -47,9 +47,6 @@ func TestServerTags(t *testing.T) {
 			} `json:"tag_items"`
 		} `json:"items"`
 	}
-	if code := admin.do("POST", "/api/dashboard/items", map[string]any{"server_id": id}, nil); code != 200 && code != 409 {
-		t.Fatalf("add to the dashboard: %d", code)
-	}
 	if code := admin.do("GET", "/api/dashboard", nil, &dash); code != 200 || len(dash.Items) != 1 || len(dash.Items[0].Tags) != 3 ||
 		dash.Items[0].Tags[0].Name != "prod" || dash.Items[0].Tags[0].Color == "" {
 		t.Fatalf("the dashboard card must carry the tags: %d %+v", code, dash)

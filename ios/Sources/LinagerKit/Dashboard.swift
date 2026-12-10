@@ -69,7 +69,7 @@ public enum Dashboard {
     public static func matches(_ c: ServerCard, query: String) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty { return true }
-        return c.name.localizedCaseInsensitiveContains(q) || c.address.localizedCaseInsensitiveContains(q)
+        return c.name.localizedCaseInsensitiveContains(q) || c.hostname.localizedCaseInsensitiveContains(q) || c.address.localizedCaseInsensitiveContains(q)
     }
 
     /// The cards that pass the filter, the search and the folder filter, in the chosen order.

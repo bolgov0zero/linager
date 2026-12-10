@@ -116,7 +116,7 @@ data class Record(val card: ServerCard? = null, val web: WebResource? = null, va
 fun consoleRecords(state: ShellState, mode: ConsoleMode, query: String): List<Record> {
     val folders = state.folders.associate { it.id to it.name }
     val resources = state.model.webResources
-    fun hit(c: ServerCard) = matches(query, c.name, c.address, c.os, folders[c.folderId].orEmpty())
+    fun hit(c: ServerCard) = matches(query, c.name, c.hostname, c.address, c.os, folders[c.folderId].orEmpty())
     fun hit(w: WebResource) = matches(query, w.name, w.address, w.serverName, folders[w.folderId].orEmpty())
     return when (mode) {
         ConsoleMode.FAVORITES ->
@@ -133,7 +133,7 @@ fun consoleRecords(state: ShellState, mode: ConsoleMode, query: String): List<Re
 }
 
 fun serverRecords(state: ShellState, query: String): List<ServerCard> =
-    state.cards.filter { passes(it, state.filter) && matches(query, it.name, it.address) }
+    state.cards.filter { passes(it, state.filter) && matches(query, it.name, it.hostname, it.address) }
 
 /** A list with its pull to refresh, what it says when it has nothing, and the note of a server out of reach. */
 @Composable

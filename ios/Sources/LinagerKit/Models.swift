@@ -110,6 +110,8 @@ public struct Sample: Codable, Hashable, Sendable {
 public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public var name: String
+    /// The name of the machine itself, which `name` may differ from. Empty: an older server does not send it.
+    public var hostname = ""
     public var address: String
     public var os: String
     public var agentVersion: String
@@ -140,7 +142,7 @@ public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, address, os, online, sample, spark, problems
+        case id, name, hostname, address, os, online, sample, spark, problems
         case agentVersion = "agent_version"
         case lastSeenAt = "last_seen_at"
         case folderId = "group_id"
@@ -151,6 +153,7 @@ public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? id
+        hostname = try c.decodeIfPresent(String.self, forKey: .hostname) ?? ""
         address = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
         os = try c.decodeIfPresent(String.self, forKey: .os) ?? ""
         agentVersion = try c.decodeIfPresent(String.self, forKey: .agentVersion) ?? ""
@@ -168,6 +171,7 @@ public struct ServerCard: Codable, Hashable, Sendable, Identifiable {
         try c.encodeIfPresent(problems, forKey: .problems)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
+        try c.encode(hostname, forKey: .hostname)
         try c.encode(address, forKey: .address)
         try c.encode(os, forKey: .os)
         try c.encode(agentVersion, forKey: .agentVersion)

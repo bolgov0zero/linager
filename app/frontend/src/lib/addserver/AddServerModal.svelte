@@ -44,7 +44,7 @@
         <button type="button" aria-current={tab === id} onclick={() => (tab = id)}><Icon name={TAB_ICON[id]} size={15} /><span>{t(`asv.tab.${id}`)}</span>{#if id === 'confirm' && pending > 0}<em class="cnt">{pending}</em>{/if}</button>
       {/each}
     </nav>
-    <div class="asv-tab" hidden={tab !== 'confirm'}><ConfirmTab active={tab === 'confirm'} {host} bind:count={pending} {onadded} {onauthlost} /></div>
+    <div class="asv-tab" hidden={tab !== 'confirm'}><ConfirmTab {host} bind:count={pending} {onadded} {onauthlost} /></div>
     <div class="asv-tab" hidden={tab !== 'link'}><LinkTab active={tab === 'link'} {groups} {onauthlost} /></div>
     <div class="asv-tab" hidden={tab !== 'ssh'}><SshTab {groups} {onadded} {onauthlost} onopen={(name) => { onclose(); onopen(name); }} /></div>
   </div>

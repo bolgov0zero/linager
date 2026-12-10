@@ -585,6 +585,8 @@ class JournalModel(server: AdminServer) : AdminModel(server) {
 
 /** The pages of the administrator of one signed-in session. */
 class AdminModels(server: AdminServer, scope: CoroutineScope) {
+    val account = AccountModel(server)
+    val warnings = WarningsModel(server)
     val users = UsersModel(server)
     val snippets = SnippetsModel(server)
     val access = AccessModel(server, scope)

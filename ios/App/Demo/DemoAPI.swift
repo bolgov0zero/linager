@@ -207,6 +207,8 @@ actor DemoAPI: LinagerAPI {
             return (try? JSONSerialization.data(withJSONObject: o)) ?? json(answer)
         }
         switch (method, tail) {
+        case ("GET", "me"): return json(#"{"id":1,"login":"admin","name":"Андрей","role":"admin","notify":true,"totp_enabled":true,"recovery_left":8}"#)
+        case ("GET", "warnings"), ("PUT", "warnings"): return method == "PUT" ? (body ?? Data()) : json(#"{"kinds":["cpu","mem","disk","svc","reboot","upd"]}"#)
         case ("PUT", "firewall/draft"): fwDraft = body
         case ("DELETE", "firewall/draft"), ("POST", "firewall/confirm"): fwDraft = nil
         case ("PUT", "network/draft"): netDraft = body

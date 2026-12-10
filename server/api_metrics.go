@@ -112,8 +112,10 @@ func binFor(span, step time.Duration) time.Duration {
 }
 
 type serverCard struct {
-	ID           string           `json:"id"`
-	Name         string           `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Hostname is the real name of the machine, which the name may differ from: a search finds the device by both.
+	Hostname     string           `json:"hostname"`
 	Address      string           `json:"address"`
 	OS           string           `json:"os"`
 	AgentVersion string           `json:"agent_version"`
@@ -134,36 +136,26 @@ func (a *Admin) card(ctx context.Context, s *store.Server) serverCard {
 	if v.Spark == nil {
 		v.Spark = []float64{}
 	}
-	return serverCard{ID: s.ID, Name: s.Name, Address: s.Address, OS: s.OS, AgentVersion: s.AgentVersion,
+	return serverCard{ID: s.ID, Name: s.Name, Hostname: s.Hostname, Address: s.Address, OS: s.OS, AgentVersion: s.AgentVersion,
 		Online: a.Hub.Online(s.ID), LastSeenAt: s.LastSeenAt, Sample: v.Sample, Spark: v.Spark, Tags: []store.TagRef{}, Problems: []string{}}
 }
 
-func (a *Admin) dashID(r *http.Request, u *store.User) (int64, bool) {
-	id, err := a.DB.DashboardID(r.Context(), u.ID)
-	return id, err == nil
-}
-
 func (a *Admin) dashboard(w http.ResponseWriter, r *http.Request, u *store.User) {
-	did, ok := a.dashID(r, u)
-	if !ok {
-		jsonErr(w, http.StatusInternalServerError, "no dashboard")
-		return
-	}
-	// the dashboard of an operator or an auditor always shows exactly the servers they may see
-	if visible, err := a.visibleServers(r, u); err != nil {
-		jsonErr(w, http.StatusInternalServerError, "internal error")
-		return
-	} else if visible != nil {
-		if err := a.DB.DashboardSync(r.Context(), did, visible); err != nil {
-			jsonErr(w, http.StatusInternalServerError, "internal error")
-			return
-		}
-	}
-	list, err := a.DB.DashboardServers(r.Context(), did)
+	// every device the user may see, by name: there is no own order and nothing is left out
+	visible, err := a.visibleServers(r, u)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	list, err := a.DB.Servers(r.Context())
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if visible != nil {
+		list = slices.DeleteFunc(list, func(s *store.Server) bool { return !visible[s.ID] })
+	}
+	slices.SortFunc(list, func(x, y *store.Server) int { return compareNames(x.Name, y.Name) })
 	groups, _ := a.DB.ServerGroups(r.Context())
 	tags, _ := a.DB.AllServerTags(r.Context()) // the tags are optional: a failure shows the cards without them
 	on := a.warnOn(r.Context())
@@ -196,90 +188,6 @@ func (a *Admin) dashboard(w http.ResponseWriter, r *http.Request, u *store.User)
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-func (a *Admin) dashboardAvailable(w http.ResponseWriter, r *http.Request, u *store.User) {
-	did, ok := a.dashID(r, u)
-	if !ok {
-		jsonErr(w, http.StatusInternalServerError, "no dashboard")
-		return
-	}
-	list, err := a.DB.AvailableServers(r.Context(), did)
-	if err != nil {
-		jsonErr(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	out := make([]map[string]string, 0, len(list))
-	for _, s := range list {
-		out = append(out, map[string]string{"id": s.ID, "name": s.Name, "address": s.Address, "os": s.OS})
-	}
-	writeJSON(w, http.StatusOK, out)
-}
-
-func (a *Admin) dashboardAdd(w http.ResponseWriter, r *http.Request, u *store.User) {
-	var req struct {
-		ServerID string `json:"server_id"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	did, ok := a.dashID(r, u)
-	if !ok {
-		jsonErr(w, http.StatusInternalServerError, "no dashboard")
-		return
-	}
-	srv, err := a.DB.ServerByID(r.Context(), req.ServerID)
-	if err != nil {
-		jsonErr(w, http.StatusNotFound, "server not found")
-		return
-	}
-	if err := a.DB.DashboardAdd(r.Context(), did, srv.ID); err != nil {
-		jsonErr(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	a.audit(r, u, "dashboard.add", "server", srv.ID, srv.Name, "ok", nil)
-	a.Live.Publish("dashboard", map[string]any{})
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
-func (a *Admin) dashboardRemove(w http.ResponseWriter, r *http.Request, u *store.User) {
-	did, ok := a.dashID(r, u)
-	if !ok {
-		jsonErr(w, http.StatusInternalServerError, "no dashboard")
-		return
-	}
-	id := r.PathValue("id")
-	name := id
-	if srv, err := a.DB.ServerByID(r.Context(), id); err == nil {
-		name = srv.Name
-	}
-	if err := a.DB.DashboardRemove(r.Context(), did, id); err != nil {
-		jsonErr(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	a.audit(r, u, "dashboard.remove", "server", id, name, "ok", nil)
-	a.Live.Publish("dashboard", map[string]any{})
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
-func (a *Admin) dashboardOrder(w http.ResponseWriter, r *http.Request, u *store.User) {
-	var req struct {
-		ServerIDs []string `json:"server_ids"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	did, ok := a.dashID(r, u)
-	if !ok {
-		jsonErr(w, http.StatusInternalServerError, "no dashboard")
-		return
-	}
-	if err := a.DB.DashboardSetOrder(r.Context(), did, req.ServerIDs); err != nil {
-		jsonErr(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	a.audit(r, u, "dashboard.reorder", "dashboard", strconv.FormatInt(did, 10), "", "ok", nil)
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *Admin) serverDetail(w http.ResponseWriter, r *http.Request, u *store.User) {

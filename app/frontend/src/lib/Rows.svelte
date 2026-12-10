@@ -2,98 +2,47 @@
   import Icon from './Icon.svelte';
   import { canAssistant, hasModule } from './me.svelte';
   import { t } from './i18n.svelte';
-  import { getPref, setPref } from './prefs';
   import TagBadges from './TagBadges.svelte';
-  import EditBar from './EditBar.svelte';
   import { openServer } from './route.svelte';
   import type { ServerCard } from './api';
-  import type { RowEdit } from './dash-edit';
-  import { assistantOffered, CHIP_ICON, chipsOf, fmtAgo, fmtUptime, levelOf, meter, rdpOffered, shortOs, tagsOf, type AgentFlag, type Chip } from './status';
+  import type { DashSection } from './folders';
+  import { assistantOffered, CHIP_ICON, chipsOf, fmtAgo, fmtUptime, levelOf, meter, rdpOffered, shortOs, type AgentFlag, type Chip } from './status';
   import OsIcon from './OsIcon.svelte';
 
-  let { cards, now, edit = null, agents = {}, onmenu, onopen }: { cards: ServerCard[]; now: number; edit?: RowEdit | null; agents?: Record<string, AgentFlag>; onmenu?: (e: MouseEvent, c: ServerCard) => void; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
+  let { sections, now, agents = {}, onmenu, onopen, onfold }: { sections: DashSection[]; now: number; agents?: Record<string, AgentFlag>; onmenu?: (e: MouseEvent, c: ServerCard) => void; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void; onfold: (key: string) => void } = $props();
   // the column "Status" shows the same chips as the footer of the compact card (an icon and a number); the list has the room for all of them
   const chipTitle = (x: Chip): string => t(`tag.${x.id}`, { n: x.n ?? 0 });
   const units = $derived({ d: t('unit.d'), h: t('unit.h'), min: t('unit.min') });
 
-  // a click on a header sorts by the column, a second one reverses, a third one returns to the order of the server
-  type Key = 'name' | 'ip' | 'os' | 'cpu' | 'mem' | 'disk' | 'state' | 'uptime';
-  const SKEY = 'linager.rows.sort';
-  let sort = $state<{ key: Key | ''; dir: 1 | -1 }>(((): { key: Key | ''; dir: 1 | -1 } => {
-    try {
-      const v = JSON.parse(getPref(SKEY) ?? 'null') as { key: Key; dir: 1 | -1 } | null;
-      if (v && typeof v.key === 'string') return v;
-    } catch {
-      // no storage
-    }
-    return { key: '', dir: 1 };
-  })());
-
-  function setSort(k: Key): void {
-    sort = sort.key !== k ? { key: k, dir: 1 } : sort.dir === 1 ? { key: k, dir: -1 } : { key: '', dir: 1 };
-    setPref(SKEY, JSON.stringify(sort));
-  }
-
-  /** What the column "Status" shows decides the order: the more and the worse tags, the nearer to the top (ascending); a server that is offline goes last. */
-  function stateRank(c: ServerCard): number {
-    if (!c.online) return 1;
-    let r = 0;
-    for (const tag of tagsOf(c, agents[c.id] ?? null)) {
-      r -= (tag.tone === 'crit' ? 1_000_000 : tag.tone === 'warn' ? 10_000 : tag.tone === 'mute' ? 100 : 0) + Math.min(tag.n ?? 0, 99);
-    }
-    return r;
-  }
-  const ipNum = (a: string): number => a.split('.').reduce((n, p) => n * 256 + (Number(p) || 0), 0);
-  /** The value of a column; an absent number (offline) sorts as the lowest. */
-  function val(c: ServerCard, k: Key): number | string {
-    const s = c.sample;
-    switch (k) {
-      case 'name': return c.name.toLowerCase();
-      case 'ip': return /^\d+\.\d+\.\d+\.\d+$/.test(c.address) ? ipNum(c.address) : c.address;
-      case 'os': return c.os.toLowerCase();
-      case 'cpu': return c.online && s ? s.cpu : -1;
-      case 'mem': return c.online && s ? s.mem_pct : -1;
-      case 'disk': return c.online && s ? s.disk_pct : -1;
-      case 'state': return stateRank(c);
-      case 'uptime': return c.online && s ? s.uptime : -1;
-    }
-  }
-  const sorted = $derived.by(() => {
-    const k = sort.key;
-    if (!k || edit) return cards;
-    return cards.slice().sort((a, b) => {
-      const x = val(a, k), y = val(b, k);
-      const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
-      return r * sort.dir || a.name.localeCompare(b.name);
-    });
-  });
-  const COLS: { k: Key; cls: string; label: () => string }[] = [
-    { k: 'name', cls: 'c-name', label: () => t('rows.server') }, { k: 'ip', cls: 'c-ip', label: () => 'IP' }, { k: 'os', cls: 'c-os', label: () => t('rows.system') },
-    { k: 'cpu', cls: 'c-m', label: () => t('card.cpu') }, { k: 'mem', cls: 'c-m', label: () => t('card.ram') }, { k: 'disk', cls: 'c-m', label: () => t('card.disk') },
-    { k: 'state', cls: 'c-state', label: () => t('rows.state') }, { k: 'uptime', cls: 'c-up', label: () => 'Uptime' },
+  // no sorting: the devices stand by name inside their folder, and the folders in their own order
+  const COLS: { cls: string; label: () => string }[] = [
+    { cls: 'c-name', label: () => t('rows.server') }, { cls: 'c-ip', label: () => 'IP' }, { cls: 'c-os', label: () => t('rows.system') },
+    { cls: 'c-m', label: () => t('card.cpu') }, { cls: 'c-m', label: () => t('card.ram') }, { cls: 'c-m', label: () => t('card.disk') },
+    { cls: 'c-state', label: () => t('rows.state') }, { cls: 'c-up', label: () => 'Uptime' },
   ];
 </script>
 
-<table class="tbl dlist" class:editing={!!edit}>
+<table class="tbl dlist">
   <thead><tr>
-    {#each COLS as c (c.k)}
-      <th class="sortable {c.cls}" aria-sort={sort.key === c.k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-        <button type="button" onclick={() => setSort(c.k)}>{c.label()}{#if sort.key === c.k}<Icon name={sort.dir === 1 ? 'arrow-up' : 'arrow-down'} size={12} />{/if}</button>
-      </th>
-    {/each}
-    <th class="c-acts"></th>{#if edit}<th></th>{/if}
+    {#each COLS as c, i (i)}<th class={c.cls}>{c.label()}</th>{/each}
+    <th class="c-acts"></th>
   </tr></thead>
   <tbody>
-    {#each sorted as c, i (c.id)}
-      {@const lv = levelOf(c)}
-      {@const s = c.sample}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <tr class="st-{lv}" class:over={edit && edit.overId() === c.id && edit.dragId() !== c.id} class:dragging={edit && edit.dragId() === c.id} draggable={!!edit}
-        ondragstart={(e) => edit?.dragStart(e, c.id)} ondragover={(e) => edit?.dragOver(e, c.id)} ondrop={(e) => edit?.drop(e, c.id)} ondragend={() => edit?.dragEnd()}
-        oncontextmenu={(e) => onmenu?.(e, c)}
-        onclick={(e) => !edit && !(e.target as Element).closest('button') && openServer(c.id)}>
+    {#each sections as sec (sec.key)}
+      {#if sec.folder}
+        <tr class="dl-fold">
+          <td colspan={COLS.length + 1} style="--d:{sec.folder.depth}">
+            <button type="button" aria-expanded={!sec.folder.closed} onclick={() => onfold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>
+          </td>
+        </tr>
+      {/if}
+      {#each sec.cards as c (c.id)}
+        {@const lv = levelOf(c)}
+        {@const s = c.sample}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <tr class="st-{lv}" oncontextmenu={(e) => onmenu?.(e, c)} onclick={(e) => !(e.target as Element).closest('button') && openServer(c.id)}>
         <td class="c-name">
-          <span class="dl-who">
+          <span class="dl-who" style="--d:{sec.indent}">
             <span class="dot {lv}"></span><b>{c.name}</b>
             <span class="dl-bdg">
               <OsIcon os={c.os} />
@@ -122,8 +71,8 @@
             {#if assistantOffered(c.os, c.sample)}<button class="btn icon sm" type="button" title={t('card.asst')} disabled={!c.online} onclick={() => onopen(c, 'asst')}><Icon name="life-buoy" size={14} /></button>{:else}<span></span>{/if}
           {/if}
         </span></td>
-        {#if edit}<td class="editcell"><EditBar card={c} index={i} count={sorted.length} groups={edit.groups} onmove={(d) => edit.move(c.id, d)} ongroup={(v) => edit.group(c.id, v)} onremove={() => edit.remove(c.id)} ondelete={() => edit.del(c.id)} /></td>{/if}
-      </tr>
+        </tr>
+      {/each}
     {/each}
   </tbody>
 </table>

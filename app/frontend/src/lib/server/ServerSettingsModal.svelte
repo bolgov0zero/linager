@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, serverApi, type TagItem } from '../api';
+  import { api, ApiError, serverApi, type TagItem } from '../api';
   import { setSection } from '../route.svelte';
   import { loadWeb, web } from '../web/store.svelte';
   import { errorText } from '../errors';
@@ -13,28 +13,30 @@
   import TagPicker from './TagPicker.svelte';
   import { showToast } from '../toast';
 
-  // Settings of one server, in sections (a sidebar): its tags (kept by the Linager server), the command that runs in a new terminal,
+  // Settings of one server, in sections (a sidebar): the name it is shown under (an administrator), its tags (kept by the Linager server), the command that runs in a new terminal,
   // its connections in the tray menu (kept by the application) and the intermediary (web resources that only this server can reach).
   // offered lists what this server can open: the terminal always, remote desktop and Assistant by the agent.
-  let { server, offered, nativeApp, onclose, onsaved, onautorun, onproxy }: {
-    server: { id: string; name: string; tags: TagItem[]; autorun: string; autorunOn: boolean; proxy: { enabled: boolean; allow: string; supported: boolean } };
+  let { server, offered, nativeApp, onclose, onrenamed, onsaved, onautorun, onproxy }: {
+    server: { id: string; name: string; hostname: string; tags: TagItem[]; autorun: string; autorunOn: boolean; proxy: { enabled: boolean; allow: string; supported: boolean } };
     offered: TrayMode[];
     nativeApp: boolean;
     onclose: () => void;
+    onrenamed: (name: string) => void;
     onsaved: (tags: TagItem[]) => void;
     onautorun: (command: string, enabled: boolean) => void;
     onproxy: (enabled: boolean, allow: string) => void;
   } = $props();
 
-  type Section = 'tags' | 'autorun' | 'tray' | 'proxy';
+  type Section = 'name' | 'tags' | 'autorun' | 'tray' | 'proxy';
   // svelte-ignore state_referenced_locally
   const SECTIONS: { id: Section; icon: string }[] = [
+    ...(isAdmin() ? [{ id: 'name' as const, icon: 'pencil' }] : []),
     { id: 'tags', icon: 'tag' },
     { id: 'autorun', icon: 'terminal' },
     { id: 'tray', icon: 'panel-top' },
     { id: 'proxy', icon: 'route' },
   ];
-  let section = $state<Section>('tags');
+  let section = $state<Section>(isAdmin() ? 'name' : 'tags');
 
   const MAX_TAGS = 20;
   const MAX_CHARS = 32;
@@ -43,6 +45,9 @@
   const label: Record<TrayMode, string> = { terminal: 'tray.mode.terminal', rdp: 'tray.mode.rdp', asst: 'tray.mode.asst' };
   const icon: Record<TrayMode, string> = { terminal: 'terminal', rdp: 'monitor', asst: 'life-buoy' };
 
+  const MAX_NAME = 64;
+  // svelte-ignore state_referenced_locally
+  let name = $state(server.name);
   // svelte-ignore state_referenced_locally
   let tags = $state<string[]>(server.tags.map((x) => x.name)); // a copy to edit: the dialog saves it as a whole
   // svelte-ignore state_referenced_locally
@@ -117,6 +122,12 @@
     busy = true;
     error = '';
     try {
+      let shown = server.name;
+      // first: a name that is taken stops the save before anything else is written
+      if (canTags && name.trim() !== server.name) {
+        shown = (await api.serverRename(server.id, name.trim())).name;
+        onrenamed(shown);
+      }
       if (canTags && JSON.stringify(tags) !== JSON.stringify(saved)) {
         const r = await serverApi.setTags(server.id, tags);
         onsaved(r.tag_items);
@@ -129,11 +140,11 @@
         const r = await api.setProxy(server.id, proxyOn, limit ? allow : '');
         onproxy(r.enabled, r.allow);
       }
-      if (nativeApp) await native.traySet(server.id, server.name, modes);
+      if (nativeApp) await native.traySet(server.id, shown, modes);
       showToast(t('ssm.saved'));
       onclose();
     } catch (e) {
-      error = errorText(e);
+      error = e instanceof ApiError && e.status === 409 ? t('ssm.name.taken') : errorText(e);
     } finally {
       busy = false;
     }
@@ -153,7 +164,12 @@
       {/each}
     </nav>
     <div class="ssm-pane mdl-stack">
-      {#if section === 'tags'}
+      {#if section === 'name'}
+        <h4>{t('ssm.name')}</h4>
+        <p class="dim">{t('ssm.name.hint')}</p>
+        <span class="field"><input autocomplete="off" spellcheck="false" maxlength={MAX_NAME} placeholder={server.hostname} aria-label={t('ssm.name')} bind:value={name} /></span>
+        <p class="dim">{t('ssm.name.host')} <b class="mono">{server.hostname}</b></p>
+      {:else if section === 'tags'}
         <h4>{t('ssm.tags')}</h4>
         <p class="dim">{t('ssm.tags.hint')}</p>
         {#if tags.length}

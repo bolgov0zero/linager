@@ -47,10 +47,13 @@ private fun SettingsScreenOf(state: ShellState, page: SettingsPage?) {
         ScreenHeader(state, if (page == null) "sliders" else null, { ScreenTitle(L(page?.key ?: "sec.settings"), if (page == null) "Linager" else "") })
         // the page of DDNS lays itself out too (a bar stands over it), and it is for everyone
         if (page == SettingsPage.DDNS) return@Column DdnsPage(state)
+        // the own account is for everyone too
+        if (page == SettingsPage.PROFILE) return@Column ProfilePage(state)
         // the pages of the administrator lay themselves out: they have actions and a bar that stand over what scrolls
         if (page != null && state.isAdmin) {
             when (page) {
                 SettingsPage.USERS -> return@Column AdminUsersPage(state)
+                SettingsPage.WARNINGS -> return@Column AdminWarningsPage(state)
                 SettingsPage.SNIPPETS -> return@Column AdminSnippetsPage(state)
                 SettingsPage.ACCESS -> return@Column AdminAccessPage(state)
                 SettingsPage.DEVICES -> return@Column AdminDevicesPage(state)

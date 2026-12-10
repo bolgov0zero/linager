@@ -48,6 +48,8 @@ struct SettingsScreen: View {
                 }
             } else if page == .access && shell.access.dirty {
                 AccessDirtyBar(model: shell.access)
+            } else if page == .warnings && shell.warnings.dirty {
+                WarningsDirtyBar(model: shell.warnings)
             } else if page == .ddns && DdnsModel.shared.state.enabled {
                 DdnsBar()
             }
@@ -79,6 +81,8 @@ struct SettingsScreen: View {
                     case nil: list
                     case .about: AboutPage()
                     case .keys: KeysPage()
+                    case .profile: ProfilePage()
+                    case .warnings: WarningsPage(model: shell.warnings)
                     case .keyboard: KeyboardPage()
                     case .ddns: DdnsPage()
                     case .users: UsersPage(model: shell.users)
@@ -100,6 +104,8 @@ struct SettingsScreen: View {
         switch page {
         case .about: "about.title"
         case .keys: "keys.title"
+        case .profile: "prof.title"
+        case .warnings: "warn.title"
         case .keyboard: "kbd.title"
         case .ddns: "ddns.title"
         case .users: "users.title"

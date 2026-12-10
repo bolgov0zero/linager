@@ -134,6 +134,7 @@ For administrators only: the group "Server" in the side menu of the Settings, as
 
 - **Users**: a filter by role, creating, "Role and access" (devices and folders, tags, web resources, modules, Quick Support, the notice), resetting the password and 2FA, disabling, deleting.
 - **Snippets**: adding, editing, deleting, ordering by dragging the handle at the right.
+- **Profile** (every user) and **Warnings** (administrators): the same sections as in the desktop application and on the iPhone.
 - **Access to the server**: the mode of the application port, lists of addresses, networks and names (DDNS) as a draft, "Name lookup" (how often the server asks DNS about the names: 5, 10, 30 seconds, 1 or 5 minutes; a part of the same draft, a minute by default), checking an address, applying with a confirmation, the log of connections. The server does not let a draft be applied that would lock you out.
 - **Clients**: "Approve clients", requests, names, removing. The page asks the server every ten seconds.
 - **Updates**: the server (step by step; while it restarts the phone waits and goes on by itself), the agents (all or picked ones, the order and stopping on an error), the cache of releases, the history, the channel.

@@ -293,12 +293,13 @@ struct SettingsMenu: View {
     var body: some View {
         // under the sections of a server it is whole, whatever stands over it
         let whole: CGFloat = underPage ? 1 : reveal.whole
-        let app = [Entry(page: nil, icon: "sliders", title: "menu.settings.main"), Entry(page: .keyboard, icon: "kbd", title: "kbd.title"), Entry(page: .ddns, icon: "globe", title: "ddns.title")]
+        let app = [Entry(page: nil, icon: "sliders", title: "menu.settings.main"), Entry(page: .profile, icon: "user", title: "prof.title"), Entry(page: .keyboard, icon: "kbd", title: "kbd.title"), Entry(page: .ddns, icon: "globe", title: "ddns.title")]
         let server = model.session?.role == "admin" ? [
             Entry(page: .users, icon: "users", title: "users.title"),
             Entry(page: .snippets, icon: "code", title: "snip.title"),
             Entry(page: .access, icon: "shieldok", title: "acc.title", dot: shell.access.dirty),
             Entry(page: .devices, icon: "phone", title: "dev.title", dot: shell.devices.waiting > 0),
+            Entry(page: .warnings, icon: "alert", title: "warn.title", dot: shell.warnings.dirty),
             Entry(page: .health, icon: "servercog", title: "health.title", dot: shell.health.needsLook),
             Entry(page: .updates, icon: "update", title: "upd.title", dot: shell.updates.needsLook),
             Entry(page: .journal, icon: "log", title: "audit.title"),
@@ -353,7 +354,7 @@ struct SettingsMenu: View {
 
     /// The pages the list leads to (the keys, the page about the application) belong to "Main".
     private func isOn(_ page: SettingsPage?) -> Bool {
-        guard let page else { return shell.settingsPage.map { !(SettingsPage.server + [.keyboard, .ddns]).contains($0) } ?? true }
+        guard let page else { return shell.settingsPage.map { !(SettingsPage.server + [.profile, .keyboard, .ddns]).contains($0) } ?? true }
         return shell.settingsPage == page
     }
 }

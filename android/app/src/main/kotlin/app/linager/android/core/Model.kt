@@ -31,6 +31,8 @@ data class ServerCard(
     @SerialName("group_id") val folderId: Long? = null, @SerialName("tag_items") val tags: List<Tag> = emptyList(),
     /** The kinds of trouble the device has among those the administrator counts (Settings, Warnings). Null: an older server does not send it. */
     val problems: List<String>? = null,
+    /** The name of the machine itself, which `name` may differ from. */
+    val hostname: String = "",
 )
 
 @Serializable
@@ -164,7 +166,7 @@ sealed interface FolderRow<out T> {
 const val LOOSE_FOLDER = -1L
 
 /**
- * The records laid out by the tree: a folder, then its own records, then its folders; a folder with nothing inside (at any depth) is left out,
+ * The records laid out by the tree: a folder, then its folders, then its own records; a folder with nothing inside (at any depth) is left out,
  * and the records of a folded folder are not listed. `root` starts the tree from one folder; null is the whole tree.
  */
 fun <T> folderRows(
@@ -184,8 +186,8 @@ fun <T> folderRows(
         val open = f.id !in collapsed
         out += FolderRow.Head(f.id, f.name, depth, n, open)
         if (!open) return
-        byFolder[f.id].orEmpty().forEach { out += FolderRow.Record(it, depth) }
         children[f.id].orEmpty().filter { it.id !in seen }.forEach { walk(it, depth + 1, seen + it.id) }
+        byFolder[f.id].orEmpty().forEach { out += FolderRow.Record(it, depth) }
     }
 
     if (root != null) {

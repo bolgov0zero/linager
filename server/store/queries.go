@@ -52,13 +52,10 @@ func (s *Store) CreateAdmin(ctx context.Context, login, hash string) (*User, err
 	return u, tx.Commit(ctx)
 }
 
-// insertUser adds the user and the default dashboard; the role is the caller's to give, in the same transaction.
+// insertUser adds the user; the role is the caller's to give, in the same transaction.
 func insertUser(ctx context.Context, tx pgx.Tx, login, hash string) (*User, error) {
 	u, err := scanUser(tx.QueryRow(ctx, `INSERT INTO users (login, password_hash) VALUES ($1,$2) RETURNING `+userCols, login, hash))
 	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO dashboards (user_id) VALUES ($1)`, u.ID); err != nil {
 		return nil, err
 	}
 	return u, nil

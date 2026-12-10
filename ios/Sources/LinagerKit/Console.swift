@@ -102,7 +102,7 @@ public enum Console {
             let q = filter.query.trimmingCharacters(in: .whitespaces)
             return passing.filter { c in
                 let path = c.folderId.flatMap { pathOf[$0] } ?? []
-                return c.name.localizedCaseInsensitiveContains(q) || path.contains { $0.localizedCaseInsensitiveContains(q) }
+                return c.name.localizedCaseInsensitiveContains(q) || c.hostname.localizedCaseInsensitiveContains(q) || path.contains { $0.localizedCaseInsensitiveContains(q) }
                     || systemWord(c).localizedCaseInsensitiveContains(q) || c.os.localizedCaseInsensitiveContains(q)
             }.map { ConsoleRow(id: "s:" + $0.id, depth: 0, content: .server($0, path: $0.folderId.flatMap { pathOf[$0] } ?? [])) }
         }

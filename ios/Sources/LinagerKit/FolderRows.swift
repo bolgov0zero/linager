@@ -19,7 +19,7 @@ public enum FolderRows {
     /// The id of the head of the records that have no (known) folder.
     public static let looseId: Int64 = -1
 
-    /// The records laid out by the tree: a folder, then its own records, then its folders; a folder with nothing inside (at any depth) is
+    /// The records laid out by the tree: a folder, then its folders, then its own records; a folder with nothing inside (at any depth) is
     /// left out, and the records of a folder that is folded are not listed. `root` starts the tree from one folder (its head included); nil is the
     /// whole tree. The records that lie in no known folder come last, under a head of their own (shown only when the tree has folders).
     public static func build<Item>(items: [Item], folderOf: (Item) -> Int64?, idOf: (Item) -> String, folders: [Folder], root: Int64? = nil,
@@ -52,8 +52,8 @@ public enum FolderRows {
             let open = !collapsed.contains(f.id)
             out.append(.head(id: f.id, name: f.name, depth: depth, count: n, open: open))
             guard open else { return }
-            for it in byFolder[f.id] ?? [] { out.append(.record(it, id: idOf(it), depth: depth)) }
             for k in children[f.id] ?? [] where !seen.contains(k.id) { walk(k, depth + 1, seen.union([f.id, k.id])) }
+            for it in byFolder[f.id] ?? [] { out.append(.record(it, id: idOf(it), depth: depth)) }
         }
 
         if let root {

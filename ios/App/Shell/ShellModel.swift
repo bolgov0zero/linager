@@ -25,10 +25,10 @@ enum ShellSection: String, CaseIterable, Hashable {
 
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
-    case about, keys, keyboard, ddns, users, snippets, access, devices, health, updates, journal
+    case about, profile, keys, keyboard, ddns, users, snippets, access, devices, warnings, health, updates, journal
 
     /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
-    static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .health, .updates, .journal]
+    static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .warnings, .health, .updates, .journal]
 }
 
 /// What the console lists: the records that were marked, a way to connect, or the web resources.
@@ -153,6 +153,7 @@ final class ShellModel {
     let snippets = SnippetsModel()
     let access = AccessModel()
     let devices = DevicesModel()
+    let warnings = WarningsModel()
     let health = HealthModel()
     let journal = JournalModel()
 
@@ -202,7 +203,7 @@ final class ShellModel {
         #if DEBUG
         // to look at a page of the Settings without a finger: LINAGER_PAGE=updates in the environment of the launch (the demo build)
         if let name = ProcessInfo.processInfo.environment["LINAGER_PAGE"] {
-            settingsPage = ["about": .about, "keys": .keys, "keyboard": .keyboard, "users": .users, "snippets": .snippets, "access": .access, "devices": .devices, "updates": .updates, "journal": .journal][name]
+            settingsPage = ["about": .about, "profile": .profile, "warnings": .warnings, "keys": .keys, "keyboard": .keyboard, "users": .users, "snippets": .snippets, "access": .access, "devices": .devices, "updates": .updates, "journal": .journal][name]
             if settingsPage != nil { section = .settings }
         }
         // the page of a server: LINAGER_SERVER=web-01:docker

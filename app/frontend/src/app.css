@@ -956,12 +956,8 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
   .asv-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border)}
   .asv-col{overflow:visible}.asv-col.right{border-left:0;border-top:1px solid var(--border)}
 }
-/* the edit mode of the dashboard */
-.slot{display:flex;flex-direction:column;gap:6px;min-width:0}.slot.editing{cursor:grab}.slot.over{outline:2px dashed var(--accent);outline-offset:3px;border-radius:var(--radius)}.slot.dragging{opacity:.45}
+.slot{display:flex;flex-direction:column;gap:6px;min-width:0}
 .slot .card{flex:1}
-.edit-bar{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--panel-bg)}.tbl .edit-bar{border:0;background:none;padding:0;justify-content:flex-end}
-.tbl tr.over td{box-shadow:inset 0 2px 0 var(--accent)}.tbl tr.dragging{opacity:.45}.tbl td.editcell{min-width:230px}
-.undo-bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--border-hh);border-radius:var(--radius);background:var(--pop-bg);box-shadow:var(--shadow-pop);z-index:60;font-size:12.5px}
 /* the agents of the updates: a row is always the same height, long texts are cut (the full text is in the tooltip) */
 .agent-banner{flex-wrap:wrap}.agent-banner .msg{flex:1 1 260px}.agent-banner .ab-steps{flex:1 1 100%;font-weight:400;color:var(--text)}
 /* metrics: stats, event marks, the lists below */
@@ -1633,14 +1629,12 @@ body.side-dragging iframe{pointer-events:none}
 .tbl.dlist th,.tbl.dlist td{padding-left:7px;padding-right:7px;white-space:nowrap}
 .tbl.dlist th:first-child,.tbl.dlist td:first-child{padding-left:14px}
 .tbl.dlist th:last-child,.tbl.dlist td:last-child{padding-right:14px}
-.tbl.dlist th.sortable{padding-left:0;padding-right:0}
-.tbl.dlist th.sortable button{padding-left:7px;padding-right:7px}
-.tbl.dlist th.c-name button{padding-left:33px}
+.tbl.dlist th.c-name{padding-left:33px}
 .tbl.dlist td{height:40px;padding-top:5px;padding-bottom:5px}
 /* the shares of the free width; "1%" is a column as wide as its widest value */
 .dlist .c-name{width:20%}.dlist .c-os{width:14%}.dlist .c-m{width:13%}
 .dlist .c-ip,.dlist .c-state,.dlist .c-up,.dlist .c-acts{width:1%}
-.dl-who{display:flex;align-items:center;gap:6px}
+.dl-who{display:flex;align-items:center;gap:6px;padding-left:calc(var(--d,0) * 18px)}
 .dl-who .dot{margin:0 5px 0 0}
 .tbl.dlist td.c-name b{margin:0;font-weight:700}
 .dl-bdg{display:flex;align-items:center;gap:3px;flex:none}
@@ -1649,6 +1643,13 @@ body.side-dragging iframe{pointer-events:none}
 .dlist .m{min-width:104px;gap:8px}
 .dlist .m b{width:34px}
 .dlist .m.lv-warn b{color:var(--warn-t)}.dlist .m.lv-crit b{color:var(--crit-t)}
+/* a folder of the list: a row of its own that opens and closes what is under it, the depth shown by the indent */
+.tbl.dlist tr.dl-fold td{height:34px;padding:0;background:color-mix(in srgb,var(--text) 4%,transparent);cursor:default}
+.dl-fold button,.dash-fold{display:flex;align-items:center;gap:7px;width:100%;height:34px;padding:0 14px 0 calc(14px + var(--d,0) * 18px);border:0;background:none;color:var(--text2);font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;cursor:pointer}
+.dl-fold button:hover,.dash-fold:hover{color:var(--text)}
+.dl-fold em,.dash-fold em{font-style:normal;font-weight:400;color:var(--text3);letter-spacing:0}
+.dash-fold{padding-left:calc(2px + var(--d,0) * 18px)}
+.dash-scroll>.mini-grid{margin-bottom:8px;padding-left:calc(var(--d,0) * 18px)}
 /* three places of 26 px (fewer when a module is not given to the user) */
 .dl-btns{display:grid;grid-auto-flow:column;grid-auto-columns:26px;gap:4px;justify-content:end}
 .dlist tr.st-off td.c-name>*,.dlist tr.st-off td.c-ip,.dlist tr.st-off td.c-os,.dlist tr.st-off td.c-m>*{opacity:.55}
@@ -1658,14 +1659,11 @@ body.side-dragging iframe{pointer-events:none}
   .tbl.dlist th,.tbl.dlist td{padding-left:5px;padding-right:5px}
   .tbl.dlist th:first-child,.tbl.dlist td:first-child{padding-left:12px}
   .tbl.dlist th:last-child,.tbl.dlist td:last-child{padding-right:12px}
-  .tbl.dlist th.sortable button{padding-left:5px;padding-right:5px}
-  .tbl.dlist th.c-name button{padding-left:31px}
+  .tbl.dlist th.c-name{padding-left:31px}
   .dlist .c-m{width:1%}
   .dlist .m{flex-direction:column-reverse;align-items:stretch;gap:4px;min-width:46px}
   .dlist .m .bar{flex:none}
   .tbl.dlist .m b{width:auto;text-align:left;line-height:15px}
-  /* arranging the servers needs the room for the buttons of a row: the loads, the uptime and the connections step aside */
-  .tbl.dlist.editing .c-m,.tbl.dlist.editing .c-up,.tbl.dlist.editing .c-acts{display:none}
 }
 /* Quick Support: the shield of a computer where the program has the rights of an administrator (the size of a tag badge, the colour of a warning) */
 .con-gh.qs-gh span{flex:1}

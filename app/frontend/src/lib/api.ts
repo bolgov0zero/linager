@@ -62,6 +62,8 @@ export interface Sample {
 export interface ServerCard {
   id: string;
   name: string;
+  /** The name of the machine itself; `name` is what it is shown under. */
+  hostname?: string;
   address: string;
   os: string;
   agent_version: string;
@@ -331,7 +333,6 @@ export interface SSHStart {
 }
 export interface SSHAnswer { gate: string; accept: boolean; password?: string; address?: string }
 
-export interface AvailableServer { id: string; name: string; address: string; os: string }
 /** What a client needs to connect: agent port, agent-port certificate fingerprint, names/IPs of that certificate. */
 export interface ConnectInfo { port: string; fingerprint: string; hosts: string[] }
 
@@ -521,12 +522,12 @@ export const api = {
   /** Turns the intermediary of a server on or off and sets the list of the allowed addresses (one entry per line; empty allows all). */
   setProxy: (serverId: string, enabled: boolean, allow: string) => request<{ enabled: boolean; allow: string }>('PUT', `api/servers/${encodeURIComponent(serverId)}/proxy`, { enabled, allow }),
   groups: () => request<Group[]>('GET', 'api/groups'),
-  /** Every server the user may see (the dashboard shows only what was left on it): id, name, address, os, folder. */
+  /** Every server the user may see: id, name, address, os, folder. */
   serversAll: () => request<{ id: string; name: string; address: string; os: string; group_id: number | null; online: boolean; proxy_enabled: boolean }[]>('GET', 'api/servers'),
   /** With dryRun nothing is written: the answer only lists whose access the change would touch. */
   serverSetGroup: (serverId: string, groupId: number | null, dryRun = false) => request<{ ok: boolean; impact: AccessChange[] }>('PUT', `api/servers/${encodeURIComponent(serverId)}/group`, { group_id: groupId, dry_run: dryRun }),
-  dashboardRemove: (serverId: string) => request<void>('DELETE', `api/dashboard/items/${encodeURIComponent(serverId)}`),
-  dashboardOrder: (serverIds: string[]) => request<void>('PUT', 'api/dashboard/order', { server_ids: serverIds }),
+  /** The name the server is shown under; an empty one gives back the name of the host. */
+  serverRename: (serverId: string, name: string) => request<{ name: string }>('PUT', `api/servers/${encodeURIComponent(serverId)}/name`, { name }),
   groupCreate: (name: string, parentId: number | null = null) => request<Group>('POST', 'api/groups', { name, parent_id: parentId }),
   groupRename: (id: number, name: string) => request<void>('PUT', `api/groups/${id}`, { name }),
   /** Puts a folder under parentId (null = the top level), before beforeId (null = last). With dryRun it only says whose access it touches. */
@@ -605,8 +606,6 @@ export const api = {
   sshInstall: (id: string) => request<SSHState>('POST', `api/ssh-install/${encodeURIComponent(id)}/install`, {}),
   sshClose: (id: string) => request<void>('DELETE', `api/ssh-install/${encodeURIComponent(id)}`),
   connectInfo: () => request<ConnectInfo>('GET', 'api/connect'),
-  availableServers: () => request<AvailableServer[]>('GET', 'api/dashboard/available'),
-  dashboardAdd: (serverId: string) => request<void>('POST', 'api/dashboard/items', { server_id: serverId }),
 
   snippetsList: () => request<{ snippets: Snippet[] }>('GET', 'api/snippets'),
   snippetCreate: (name: string, command: string) => request<Snippet>('POST', 'api/snippets', { name, command }),

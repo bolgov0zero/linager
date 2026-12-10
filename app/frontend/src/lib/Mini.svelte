@@ -8,7 +8,7 @@
   import { assistantOffered, CHIP_ICON, chipsOf, levelOf, meter, rdpOffered, visibleChips, worstTone, type AgentFlag, type Chip } from './status';
   import OsIcon from './OsIcon.svelte';
 
-  let { card, editing = false, agent = null, onopen }: { card: ServerCard; editing?: boolean; agent?: AgentFlag; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
+  let { card, agent = null, onopen }: { card: ServerCard; agent?: AgentFlag; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
 
   const level = $derived(levelOf(card));
   const s = $derived(card.sample);
@@ -37,7 +37,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article class="card mini st-{level}" onclick={(e) => !editing && !(e.target as Element).closest('button') && openServer(card.id)}>
+<article class="card mini st-{level}" onclick={(e) => !(e.target as Element).closest('button') && openServer(card.id)}>
   <div class="mini-id">
     <header class="mini-t">
       <span class="dot {level}"></span>

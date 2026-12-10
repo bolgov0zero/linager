@@ -8,7 +8,7 @@ const css = src('../app.css');
 
 test('the rows of the dashboard have a class of their own, not the one of the fixed tables of a server', () => {
   const rows = src('./Rows.svelte');
-  assert.match(rows, /<table class="tbl dlist" /);
+  assert.match(rows, /<table class="tbl dlist">/);
   assert.doesNotMatch(rows, /class="tbl rows/);
   assert.doesNotMatch(css, /\.dlist[^{]*\{[^}]*table-layout:fixed/);
   assert.match(css, /\.tbl\.dlist th,\.tbl\.dlist td\{[^}]*white-space:nowrap\}/); // nothing is cut or wrapped
@@ -17,11 +17,12 @@ test('the rows of the dashboard have a class of their own, not the one of the fi
   assert.match(css, /\.dlist \.m\{flex-direction:column-reverse/); // narrow: the value over the bar
 });
 
-test('in a narrow list the edit mode hides the loads, the uptime and the connections: its own buttons stay in sight', () => {
+test('the devices are not arranged by hand or by a column: by name, split by folders', () => {
   const rows = src('./Rows.svelte');
-  assert.match(rows, /<table class="tbl dlist" class:editing=\{!!edit\}>/);
-  assert.match(rows, /k: 'cpu', cls: 'c-m'/); // the header goes away with its column
-  assert.match(css, /\.tbl\.dlist\.editing \.c-m,\.tbl\.dlist\.editing \.c-up,\.tbl\.dlist\.editing \.c-acts\{display:none\}/);
+  assert.doesNotMatch(rows, /setSort|draggable|editing/);
+  assert.match(rows, /<tr class="dl-fold">/);
+  assert.match(src('./Dashboard.svelte'), /sectionsOf\(groups, shown, group,/);
+  assert.doesNotMatch(src('./Dashboard.svelte'), /dashboardOrder|dashboardRemove|toggleEdit/);
 });
 
 test('the buttons of a row keep their places: a server without the desktop or the Assistant leaves it empty', () => {

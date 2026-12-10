@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type AvailableServer, type ConnectInfo, type Enrollment } from '../api';
+  import { api, ApiError, type ConnectInfo, type Enrollment } from '../api';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
@@ -9,14 +9,12 @@
   import KeyBoxes from './KeyBoxes.svelte';
   import OsMark from './OsMark.svelte';
 
-  let { active, host, count = $bindable(0), onadded, onauthlost }: {
-    /** The tab is on screen; the list of the connected servers is only refreshed then. */
-    active: boolean;
+  let { host, count = $bindable(0), onadded, onauthlost }: {
     /** The address of the Linager server the application is connected to (without the port). */
     host: string;
     /** How many requests wait (the badge of the tab). */
     count?: number;
-    /** A server was approved or put on the dashboard. */
+    /** A server was approved. */
     onadded: () => void;
     onauthlost: () => void;
   } = $props();
@@ -25,7 +23,6 @@
   const KEY_LENGTH = 9; // XXXX-XXXX
 
   let items = $state<Enrollment[]>([]);
-  let available = $state<AvailableServer[]>([]);
   let connect = $state<ConnectInfo | null>(null);
   let loaded = $state(false);
   let keys = $state<Record<string, string>>({});
@@ -65,14 +62,6 @@
       loaded = true;
     }
   }
-  async function loadAvailable(): Promise<void> {
-    try {
-      available = await api.availableServers();
-    } catch (e) {
-      if (isUnauthorized(e)) onauthlost();
-    }
-  }
-  const refresh = (): Promise<unknown> => Promise.all([loadEnrollments(), active ? loadAvailable() : Promise.resolve()]);
   async function loadConnect(): Promise<void> {
     try {
       connect = await api.connectInfo();
@@ -98,7 +87,7 @@
       await api.approveEnrollment(item.id, key);
       showToast(t('asv.confirm.approved', { name: item.hostname }));
       onadded();
-      await Promise.all([loadEnrollments(), loadAvailable()]);
+      await loadEnrollments();
     } catch (e) {
       if (isUnauthorized(e)) return onauthlost();
       if (e instanceof ApiError && e.status === 422) errors[item.id] = t('asv.confirm.invalidKey');
@@ -125,31 +114,10 @@
       busy[item.id] = false;
     }
   }
-  async function add(server: AvailableServer): Promise<void> {
-    if (busy[server.id]) return;
-    busy[server.id] = true;
-    try {
-      await api.dashboardAdd(server.id);
-      showToast(t('asv.avail.added', { name: server.name }));
-      onadded();
-      await loadAvailable();
-    } catch (e) {
-      if (isUnauthorized(e)) return onauthlost();
-      if (e instanceof ApiError && e.status === 409) await loadAvailable();
-      else showToast(t('common.genericError'));
-    } finally {
-      busy[server.id] = false;
-    }
-  }
-
-  // Coming back to the tab shows fresh data at once.
-  $effect(() => {
-    if (active) void loadAvailable();
-  });
   onMount(() => {
     void loadEnrollments();
     void loadConnect();
-    const timer = setInterval(() => void refresh(), POLL_MS);
+    const timer = setInterval(() => void loadEnrollments(), POLL_MS);
     return () => clearInterval(timer);
   });
 </script>
@@ -171,21 +139,6 @@
       </div>
     {/if}
   </div>
-
-  {#if available.length > 0}
-    <div class="asv-block">
-      <div class="asv-head"><span class="asv-lbl">{t('asv.avail.title')}</span></div>
-      <div class="asv-group">
-        {#each available as server (server.id)}
-          <div>
-            <OsMark os={server.os} />
-            <span class="asv-txt"><b>{server.name}</b><small>{server.address} · {server.os}</small></span>
-            <button class="btn sm" type="button" disabled={busy[server.id]} onclick={() => void add(server)}><Icon name="plus" size={13} />{t('asv.avail.add')}</button>
-          </div>
-        {/each}
-      </div>
-    </div>
-  {/if}
 
   {#if connect}
     <div class="asv-block asv-foot">

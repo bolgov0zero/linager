@@ -18,9 +18,9 @@ struct FolderRowsTests {
         }
     }
 
-    @Test func aFolderIsFollowedByItsRecordsAndThenItsFolders() {
+    @Test func aFolderIsFollowedByItsFoldersAndThenItsRecords() {
         let items = [Rec(id: "w1", folder: 2), Rec(id: "d1", folder: 3), Rec(id: "s1", folder: 4), Rec(id: "p1", folder: 1)]
-        #expect(rows(items) == ["Production#1(3)", "-p1", "-Web#2(1)", "--w1", "-DB#3(1)", "--d1", "Staging#4(1)", "-s1"])
+        #expect(rows(items) == ["Production#1(3)", "-Web#2(1)", "--w1", "-DB#3(1)", "--d1", "-p1", "Staging#4(1)", "-s1"])
     }
 
     @Test func aFolderWithNothingInsideIsLeftOut() {

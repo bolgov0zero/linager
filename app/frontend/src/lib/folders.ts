@@ -1,6 +1,6 @@
 // The folders of the servers: a flat list from the server (with parent_id) is turned into a tree here. Every place that shows
 // folders (the filter of the dashboard, the Console, the access of a user, the keys) goes through these helpers.
-import type { Group } from './api';
+import type { Group, ServerCard } from './api';
 
 export const MAX_FOLDER_DEPTH = 8;
 export const MAX_FOLDER_NAME = 40;
@@ -101,4 +101,74 @@ export function folderOptions(list: readonly Group[], none: string, noneValue = 
   // a folder has the icon of a folder (an open one when something lies in it), the entry "none" the icon of all the folders
   const hasKids = new Set(list.map((g) => g.parent_id).filter((x): x is number => x != null));
   return [{ v: noneValue, t: none, i: 'folders' }, ...flatten(list).map((n) => ({ v: String(n.id), t: n.name, d: n.depth, b: n.path, i: hasKids.has(n.id) ? 'folder-open' : 'folder' }))];
+}
+
+// ---- the list of the Devices section, split by folders: the same tree and the same order of the folders as in the Console.
+// The devices come sorted by name from the server and keep that order inside their folder.
+
+/** One piece of the list: the header of a folder (null: no header) and the devices that stand directly under it. */
+export interface DashSection {
+  key: string;
+  folder: { name: string; depth: number; count: number; closed: boolean } | null;
+  /** How deep the devices stand: 0 in a plain list, one level inside their folder otherwise. */
+  indent: number;
+  cards: ServerCard[];
+}
+
+/** The key of the section of the devices outside any folder. */
+export const LOOSE_KEY = 'none';
+
+const plain = (cards: ServerCard[]): DashSection[] => [{ key: 'all', folder: null, indent: 0, cards }];
+
+/**
+ * The sections for the chosen place of the sidebar: 'all', 'none' (outside any folder) or the id of a folder. `cards` are the
+ * ones that passed the filters. A folder with nothing under it is left out; a folder without subfolders is a plain list.
+ * `noFolder` names the section of the devices outside any folder, which stands last.
+ */
+export function sectionsOf(groups: readonly Group[], cards: ServerCard[], selected: string, closed: ReadonlySet<string>, noFolder: string): DashSection[] {
+  if (selected === LOOSE_KEY || groups.length === 0 || cards.length === 0) return cards.length > 0 ? plain(cards) : [];
+  const known = new Set(groups.map((g) => g.id));
+  const direct = new Map<number, ServerCard[]>();
+  const loose: ServerCard[] = [];
+  for (const c of cards) {
+    if (c.group_id === null || !known.has(c.group_id)) loose.push(c);
+    else direct.set(c.group_id, [...(direct.get(c.group_id) ?? []), c]);
+  }
+  let roots = buildTree(groups);
+  if (selected !== 'all') {
+    const find = (nodes: FolderNode[]): FolderNode | undefined => {
+      for (const n of nodes) {
+        const hit = String(n.id) === selected ? n : find(n.children);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const node = find(roots);
+    if (!node || node.children.length === 0) return plain(cards);
+    roots = [node];
+  }
+  const total = (n: FolderNode): number => (direct.get(n.id)?.length ?? 0) + n.children.reduce((a, c) => a + total(c), 0);
+  const base = roots[0]?.depth ?? 0;
+  const out: DashSection[] = [];
+  const walk = (nodes: FolderNode[]): void => {
+    for (const n of nodes) {
+      const count = total(n);
+      if (count === 0) continue;
+      const key = String(n.id);
+      const shut = closed.has(key);
+      const depth = n.depth - base;
+      out.push({ key, folder: { name: n.name, depth, count, closed: shut }, indent: depth + 1, cards: [] });
+      if (shut) continue;
+      // the subfolders first, then the devices of the folder itself
+      walk(n.children);
+      const own = direct.get(n.id);
+      if (own) out.push({ key: `${key}/own`, folder: null, indent: depth + 1, cards: own });
+    }
+  };
+  walk(roots);
+  if (selected === 'all' && loose.length > 0) {
+    const shut = closed.has(LOOSE_KEY);
+    out.push({ key: LOOSE_KEY, folder: { name: noFolder, depth: 0, count: loose.length, closed: shut }, indent: 1, cards: shut ? [] : loose });
+  }
+  return out;
 }

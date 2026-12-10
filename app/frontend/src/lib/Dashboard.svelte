@@ -12,11 +12,9 @@
   import AddServerModal from './addserver/AddServerModal.svelte';
   import { confirmAsk } from './dialogs.svelte';
   import DeleteServerModal from './DeleteServerModal.svelte';
-  import EditBar from './EditBar.svelte';
   import FolderPickModal from './FolderPickModal.svelte';
   import { impactLines } from './folder-impact';
-  import { subtreeIds } from './folders';
-  import type { RowEdit } from './dash-edit';
+  import { sectionsOf, subtreeIds } from './folders';
   import { isUnauthorized } from './errors';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
@@ -32,6 +30,7 @@
   type Layout = 'mini' | 'rows';
   const LKEY = 'linager.layout';
   const GKEY = 'linager.dashboard.group';
+  const CKEY = 'linager.dashboard.closed';
 
   let cards = $state<ServerCard[]>([]);
   let groups = $state<Group[]>([]);
@@ -41,15 +40,6 @@
   // the agents that are older than the Linager server (an administrator): a tag on the card
   let agentFlags = $state<Record<string, AgentFlag>>({});
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
-  // the edit mode: order, group, take off the dashboard (with a few seconds to undo), delete
-  let editing = $state(false);
-  let pending = $state<{ card: ServerCard; index: number } | null>(null);
-  let dragId = $state<string | null>(null);
-  let overId = $state<string | null>(null);
-  let orderTimer: ReturnType<typeof setTimeout> | undefined;
-  let undoTimer: ReturnType<typeof setTimeout> | undefined;
-  const ORDER_SAVE_MS = 400;
-  const UNDO_MS = 5_000;
   /** Agents that ask to be approved: the badge of the button. */
   let waiting = $state(0);
   let failed = $state(false);
@@ -62,6 +52,21 @@
     setPref(GKEY, v);
   }
   let q = $state('');
+  // the folders that are closed in the list (the key of a section of dash-groups)
+  let closed = $state(new Set<string>(((): string[] => {
+    try {
+      const v: unknown = JSON.parse(getPref(CKEY) || '[]');
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  })()));
+  function fold(key: string): void {
+    const next = new Set(closed);
+    if (!next.delete(key)) next.add(key);
+    closed = next;
+    setPref(CKEY, JSON.stringify([...next]));
+  }
   // what is wrong with the Linager server itself (only an administrator is told)
   let serverHealth = $state<{ level: 'warn' | 'crit'; issues: HealthIssue[] } | null>(null);
   const openHealth = (): void => void native.openWindow('settings', 'server', 'Linager', nativeWindows);
@@ -84,8 +89,7 @@
     try {
       const [d, g] = await Promise.all([api.dashboard(), api.groups()]);
       serverHealth = d.server_health ?? null;
-      const hidden = pending?.card.id; // taken off, waiting for the end of the undo time
-      cards = hidden ? d.items.filter((c) => c.id !== hidden) : d.items;
+      cards = d.items;
       groups = g;
       if (group !== 'all' && group !== 'none' && !g.some((x) => String(x.id) === group)) setGroup('all'); // the folder was deleted
       failed = false;
@@ -108,7 +112,7 @@
     }
   }
 
-  /** The right click on a server: the sessions, the page, the group (in the edit mode) and the deletion. */
+  /** The right click on a server: the sessions, the page, the folder and the deletion. */
   function showMenu(e: MouseEvent, card: ServerCard): void {
     e.preventDefault();
     const items: CtxItem[] = [];
@@ -120,7 +124,7 @@
       if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => { openTab(card.id, card.name, 'asst', true); setSection('console'); } });
     }
     items.push({ key: 'open', label: t('dash.menu.open'), icon: 'computer', separated: items.length > 0, onselect: () => openServer(card.id) });
-    if (isAdmin() && editing && groups.length > 0) {
+    if (isAdmin() && groups.length > 0) {
       items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', separated: true, onselect: () => (pickFolderFor = card) });
     }
     if (isAdmin()) items.push({ key: 'del', label: t('dash.deleteServer'), icon: 'trash-2', danger: true, separated: true, onselect: () => deleteCard(card) });
@@ -178,46 +182,6 @@
     };
   });
 
-  // ---- edit mode ----
-  const indexOf = (id: string): number => cards.findIndex((c) => c.id === id);
-  const visibleIndex = (id: string): number => shown.findIndex((c) => c.id === id);
-
-  function scheduleOrderSave(): void {
-    clearTimeout(orderTimer);
-    orderTimer = setTimeout(() => void persistOrder(), ORDER_SAVE_MS);
-  }
-  async function persistOrder(): Promise<void> {
-    orderTimer = undefined;
-    await commitRemoval();
-    try {
-      await api.dashboardOrder(cards.map((c) => c.id));
-    } catch (e) {
-      if (!isUnauthorized(e)) showToast(t('dash.orderFailed'));
-      void load();
-    }
-  }
-  function moveTo(fromId: string, toId: string): void {
-    const from = indexOf(fromId);
-    const to = indexOf(toId);
-    if (from < 0 || to < 0 || from === to) return;
-    const next = cards.slice();
-    const [moved] = next.splice(from, 1);
-    if (!moved) return;
-    next.splice(to, 0, moved);
-    cards = next;
-    scheduleOrderSave();
-  }
-  /** Moves a card one step among the cards that are shown (the chosen filter and group), swapping with its visible neighbour. */
-  function move(id: string, dir: -1 | 1): void {
-    const index = indexOf(id);
-    const neighbour = shown[visibleIndex(id) + dir];
-    const target = neighbour ? indexOf(neighbour.id) : -1;
-    if (index < 0 || target < 0) return;
-    const next = cards.slice();
-    [next[index], next[target]] = [next[target], next[index]];
-    cards = next;
-    scheduleOrderSave();
-  }
   /** Puts the server into a folder. A folder carries access, so the server first says whose access it would change and asks. */
   async function setCardGroup(card: ServerCard, value: string): Promise<void> {
     const groupId = value === '0' ? null : Number(value);
@@ -230,80 +194,10 @@
       if (!isUnauthorized(e)) showToast(t('dash.group.setFailed'));
     }
   }
-  async function removeCard(card: ServerCard): Promise<void> {
-    if (indexOf(card.id) < 0) return;
-    await commitRemoval();
-    const at = indexOf(card.id);
-    if (at < 0) return;
-    cards = cards.filter((c) => c.id !== card.id);
-    pending = { card, index: at };
-    clearTimeout(undoTimer);
-    undoTimer = setTimeout(() => void commitRemoval(), UNDO_MS);
-  }
-  /** Sends the delayed removal to the server once the undo time has passed. */
-  async function commitRemoval(): Promise<void> {
-    const current = pending;
-    if (!current) return;
-    clearTimeout(undoTimer);
-    undoTimer = undefined;
-    pending = null;
-    try {
-      await api.dashboardRemove(current.card.id);
-    } catch (e) {
-      if (!isUnauthorized(e)) showToast(t('dash.removeFailed'));
-      void load();
-    }
-  }
-  function undoRemoval(): void {
-    const current = pending;
-    if (!current) return;
-    clearTimeout(undoTimer);
-    undoTimer = undefined;
-    pending = null;
-    const next = cards.slice();
-    next.splice(Math.min(current.index, next.length), 0, current.card);
-    cards = next;
-    scheduleOrderSave();
-  }
   let deleting = $state<ServerCard | null>(null);
   const deleteCard = (card: ServerCard): void => {
     deleting = card;
   };
-  function toggleEdit(): void {
-    if (editing) {
-      // leaving the mode saves what is waiting
-      if (orderTimer) {
-        clearTimeout(orderTimer);
-        void persistOrder();
-      } else void commitRemoval();
-    } else showToast(t('dash.editHint'));
-    editing = !editing;
-  }
-  function dragStart(event: DragEvent, id: string): void {
-    dragId = id;
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', id);
-    }
-  }
-  function dragOver(event: DragEvent, id: string): void {
-    if (!dragId) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    overId = id;
-  }
-  function drop(event: DragEvent, id: string): void {
-    event.preventDefault();
-    if (dragId && dragId !== id) moveTo(dragId, id);
-    dragId = null;
-    overId = null;
-  }
-  function dragEnd(): void {
-    dragId = null;
-    overId = null;
-  }
-  const rowEdit = $derived<RowEdit | null>(editing ? { groups, move, group: (id, v) => { const c = cards.find((x) => x.id === id); if (c) void setCardGroup(c, v); }, remove: (id) => { const c = cards.find((x) => x.id === id); if (c) void removeCard(c); }, del: (id) => { const c = cards.find((x) => x.id === id); if (c) deleteCard(c); }, dragStart, dragOver, drop, dragEnd, overId: () => overId, dragId: () => dragId } : null);
-
   function openIn(c: ServerCard, kind: 'terminal' | 'rdp' | 'asst', arg = ''): void {
     void native.openWindow(kind, c.id, c.name, nativeWindows, arg);
   }
@@ -316,12 +210,14 @@
       if (filter === 'off' && c.online) return false;
       if (group === 'none' ? c.group_id !== null && knownGroups.has(c.group_id) : inGroup && !(c.group_id !== null && inGroup.has(c.group_id))) return false;
       const needle = q.trim().toLowerCase();
-      return !needle || `${c.name} ${c.address}`.toLowerCase().includes(needle);
+      return !needle || `${c.name} ${c.hostname ?? ''} ${c.address}`.toLowerCase().includes(needle);
     }),
   );
   // the filter by a folder includes everything under it
   const inGroup = $derived(group === 'all' || group === 'none' ? null : subtreeIds(groups, Number(group)));
   const knownGroups = $derived(new Set(groups.map((g) => g.id)));
+  // while something is searched for or filtered, every folder is open: nothing that was found stays hidden
+  const sections = $derived(sectionsOf(groups, shown, group, filter === 'all' && !q.trim() ? closed : new Set<string>(), t('dash.group.none')));
   const cpuSpark = $derived.by(() => {
     const online = cards.filter((c) => c.online && c.spark.length > 0);
     if (online.length === 0) return null;
@@ -370,8 +266,7 @@
   </div>
   <span class="grow"></span>
   <SearchField id="q" placeholder={t('dash.search')} bind:value={q} />
-  {#if isAdmin()}<button class="btn sm" class:primary={editing} type="button" aria-pressed={editing} title={editing ? t('dash.done') : undefined} aria-label={editing ? t('dash.done') : undefined} class:done-btn={editing} onclick={toggleEdit}><Icon name={editing ? 'check' : 'pencil'} size={14} />{#if !editing}{t('dash.edit')}{/if}</button>
-  <button class="btn sm" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
+  {#if isAdmin()}<button class="btn sm" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
   <div class="seg">
     <button type="button" aria-pressed={layout === 'mini'} title={t('dash.layout.mini')} onclick={() => setLayout('mini')}><Icon name="layers" size={14} /></button>
     <button type="button" aria-pressed={layout === 'rows'} title={t('dash.layout.rows')} onclick={() => setLayout('rows')}><Icon name="rows-3" size={14} /></button>
@@ -387,14 +282,16 @@
 {:else if shown.length === 0}
   <div class="empty"><Icon name="search" size={26} /><p>{t('dash.nothing')}</p></div>
 {:else if layout === 'rows'}
-  <div class="tbl-wrap fill dash-list"><Rows cards={shown} {now} edit={rowEdit} agents={agentFlags} onmenu={showMenu} onopen={openIn} /></div>
+  <div class="tbl-wrap fill dash-list"><Rows {sections} {now} agents={agentFlags} onmenu={showMenu} onopen={openIn} onfold={fold} /></div>
 {:else}
-  <div class="dash-scroll"><div class="grid mini-grid">{#each shown as c (c.id)}
-    <div class="slot" class:editing class:over={editing && overId === c.id && dragId !== c.id} class:dragging={dragId === c.id} draggable={editing} role="presentation" oncontextmenu={(e) => showMenu(e, c)} ondragstart={(e) => dragStart(e, c.id)} ondragover={(e) => dragOver(e, c.id)} ondrop={(e) => drop(e, c.id)} ondragend={dragEnd}>
-      <Mini card={c} {editing} agent={agentFlags[c.id] ?? null} onopen={openIn} />
-      {#if editing}<EditBar card={c} index={visibleIndex(c.id)} count={shown.length} {groups} onmove={(d) => move(c.id, d)} ongroup={(v) => void setCardGroup(c, v)} onremove={() => void removeCard(c)} ondelete={() => deleteCard(c)} />{/if}
-    </div>
-  {/each}</div></div>
+  <div class="dash-scroll">
+    {#each sections as sec (sec.key)}
+      {#if sec.folder}<button class="dash-fold" style="--d:{sec.folder.depth}" type="button" aria-expanded={!sec.folder.closed} onclick={() => fold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>{/if}
+      {#if sec.cards.length > 0}<div class="grid mini-grid" style="--d:{Math.max(0, sec.indent - 1)}">{#each sec.cards as c (c.id)}
+        <div class="slot" role="presentation" oncontextmenu={(e) => showMenu(e, c)}><Mini card={c} agent={agentFlags[c.id] ?? null} onopen={openIn} /></div>
+      {/each}</div>{/if}
+    {/each}
+  </div>
 {/if}
 </div>
 </div>
@@ -406,13 +303,6 @@
 
 {#if addOpen}
   <AddServerModal {host} onclose={() => { addOpen = false; void loadWaiting(); }} onadded={() => { void load(); void loadWaiting(); }} onopen={openByName} onauthlost={() => (addOpen = false)} />
-{/if}
-
-{#if pending}
-  <div class="undo-bar" role="status" aria-live="polite">
-    <span>{t('dash.undo.text', { name: pending.card.name })}</span>
-    <button class="btn sm" type="button" onclick={undoRemoval}>{t('dash.undo.button')}</button>
-  </div>
 {/if}
 
 {#if deleting}

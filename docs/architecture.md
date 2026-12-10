@@ -97,7 +97,7 @@ PostgreSQL только локальный: доступ через unix-сок�
 - `sessions` — id (хэш токена), `user_id`, IP, User-Agent, `expires_at`, CSRF-секрет.
 - `servers` — идентификатор, имя, `agent_pubkey`, отпечаток сертификата, статус (`pending/approved/revoked`), версии ОС, агента, протокола, включённые модули, `last_seen`.
 - `enrollments` — запросы привязки: pubkey, ключ привязки, код сверки, срок, число попыток.
-- `dashboards`, `dashboard_items` — дашборд и порядок карточек (`position`), добавление и удаление только с дашборда.
+- `servers.name`, `servers.name_custom` — имя, под которым устройство показывается, и признак «задано вручную» (такое не следует за именем компьютера). Своего порядка устройств нет: таблицы `dashboards` и `dashboard_items` убраны миграцией 00043.
 - `commands` — очередь команд агентам: тип, параметры, статус, результат, срок, автор.
 - `audit_log` — кто, что, где, когда, результат, IP. Пишется на каждое действие администратора.
 - `releases`, `update_runs`, `update_steps` — кэш релизов и история обновлений.
@@ -198,7 +198,7 @@ TLS на порту агентов, mTLS и подписанные сообще�
 ## 12a. Этап 3: метрики и дашборд (реализовано)
 - Агент: сборщик по `/proc` каждые 5 с (CPU, RAM, диски, интерфейсы, нагрузка, uptime; в LXC CPU берётся из cgroup контейнера, а хостовый load average помечается, см. docs/ru/modules.md), раз в 30 с число упавших служб, раз в час число обновлений apt; нужна ли перезагрузка (`/var/run/reboot-required`). При обрыве связи до часа (720 образцов) буферизуются и досылаются пачкой (`metrics`, подписанное сообщение).
 - Сервер: сырые данные в `metrics_raw` (часовые секции), свёртки `1m/5m/15m/1h` (суточные, недельные, месячные секции) считает планировщик раз в минуту (повторяемые вставки `ON CONFLICT`); устаревшие секции удаляются (`DROP`), сроки по умолчанию как в таблице политики. Свёртки старших уровней строятся из младших; p95 старших уровней приближённый (персентиль по p95 младшего уровня).
-- API: `GET /api/dashboard`, `/api/dashboard/available`, `POST/DELETE /api/dashboard/items`, `PUT /api/dashboard/order`, `GET /api/servers/{id}` (with `recent`: the last 60 raw samples that fill the overview bars at once), `/metrics?period=`, `/metrics.csv`, `GET /api/live` (SSE: `metrics`, `status`, `dashboard`).
+- API: `GET /api/dashboard` (все видимые пользователю устройства по имени), `PUT /api/servers/{id}/name`, `GET /api/servers/{id}` (with `recent`: the last 60 raw samples that fill the overview bars at once), `/metrics?period=`, `/metrics.csv`, `GET /api/live` (SSE: `metrics`, `status`, `dashboard`).
 - События (перезагрузка, падение службы, подключение/отключение агента) пишутся в таблицу `events` и показываются на графиках.
 - Последний полный образец и сведения о системе сохраняются в `servers`, поэтому после перезапуска сервера и для offline-серверов показываются последние значения.
 
