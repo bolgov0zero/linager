@@ -5,6 +5,8 @@ import SwiftUI
 enum UsersSheet: Identifiable, Equatable {
     case user(Int64)
     case access(Int64)
+    /// "Role and access" at one of its steps, as the card of the user asks.
+    case step(Int64, AccessStep)
     case password(Int64)
     case new
 
@@ -12,6 +14,7 @@ enum UsersSheet: Identifiable, Equatable {
         switch self {
         case .user(let i): "user:\(i)"
         case .access(let i): "access:\(i)"
+        case .step(let i, let s): "step:\(i):\(s.rawValue)"
         case .password(let i): "password:\(i)"
         case .new: "new"
         }
@@ -72,6 +75,10 @@ final class UsersModel {
 
     func setDisabled(_ ids: [Int64], _ disabled: Bool) async -> Bool {
         await run { app in for id in ids { try await app.userDisable(id: id, disabled: disabled) } }
+    }
+
+    func setNotify(_ id: Int64, _ on: Bool) async -> Bool {
+        await run { try await $0.userNotify(id: id, enabled: on) }
     }
 
     func delete(_ ids: [Int64]) async -> Bool {
@@ -150,6 +157,7 @@ struct UsersPage: View {
                 switch sheet {
                 case .user(let id): UserSheet(model: model, id: id, ask: ask)
                 case .access(let id): AccessFlowSheet(model: model, id: id)
+                case .step(let id, let step): AccessFlowSheet(model: model, id: id, start: step)
                 case .password(let id): UserPasswordSheet(model: model, id: id)
                 case .new: AccessFlowSheet(model: model, id: nil)
                 }
@@ -162,7 +170,7 @@ struct UsersPage: View {
 
     private static func detents(_ sheet: UsersSheet) -> Set<PresentationDetent> {
         switch sheet {
-        case .new, .access, .user: [.large]
+        case .new, .access, .step, .user: [.large]
         default: [.medium, .large]
         }
     }
@@ -225,77 +233,6 @@ struct UserListRow: View {
         .padding(.horizontal, 12).padding(.vertical, 7)
         .frame(minHeight: 62)
         .contentShape(Rectangle())
-    }
-}
-
-// MARK: the sheet of a user
-
-struct UserSheet: View {
-    let model: UsersModel
-    let id: Int64
-    let ask: (AdminAsk) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Toaster.self) private var toaster
-
-    var body: some View {
-        if let u = model.user(id) {
-            SheetFrame(title: u.displayName, subtitle: "\(u.login) · \(u.userRole.title)") {
-                VStack(alignment: .leading, spacing: 0) {
-                    fact("users.f.2fa", L(u.totpEnabled ? "users.on" : "users.off"))
-                    fact("users.f.access", accessSummary(u))
-                    if u.userRole == .operator { fact("users.f.sections", L(u.access?.devices == false ? "acx.sum.console" : "acx.sum.both")) }
-                    fact("users.f.notify", u.userRole == .auditor ? "—" : L(u.notify ? "users.notify.on" : "users.notify.off"))
-                    fact("users.f.created", created(u.createdAt))
-                    if u.disabled { note(.warn, L("users.disabledNote")) }
-                    if u.current {
-                        note(.info, L("users.selfNote"))
-                    } else {
-                        VStack(spacing: 0) {
-                            ActionRow(icon: "shield", title: L("users.act.access"), sub: u.userRole.title) { model.sheet = .access(id) }
-                            ActionRow(icon: "key", title: L("users.act.pw"), sub: L("users.sessionsEnd")) { model.sheet = .password(id) }
-                            ActionRow(icon: "lock", title: L("users.act.2fa"), sub: L("users.sessionsEnd"), enabled: u.totpEnabled) {
-                                ask(AdminAsk(title: L("users.2fa.title"), message: L("users.2fa.text", u.login), button: L("users.act.2fa")) {
-                                    Task { if await model.reset2fa([id]) { toaster.show(L("users.toast.2fa")) } else { toaster.show(model.error ?? "") } }
-                                })
-                            }
-                            ActionRow(icon: "power", title: L(u.disabled ? "users.act.enable" : "users.act.disable"), sub: L(u.disabled ? "users.act.enable.sub" : "users.act.disable.sub")) {
-                                if u.disabled {
-                                    Task {
-                                        if await model.setDisabled([id], false) { toaster.show(L("users.toast.enabled", u.login)) } else { toaster.show(model.error ?? "") }
-                                        dismiss()
-                                    }
-                                } else {
-                                    ask(AdminAsk(title: L("users.disable.title"), message: L("users.disable.text", u.login), button: L("users.act.disable")) {
-                                        Task { if await model.setDisabled([id], true) { toaster.show(L("users.toast.disabled", u.login)) } else { toaster.show(model.error ?? "") } }
-                                    })
-                                }
-                            }
-                            ActionRow(icon: "trash", title: L("common.delete"), sub: L("users.delete.sub"), danger: true) {
-                                ask(AdminAsk(title: L("users.delete.title"), message: L("users.delete.text", u.login), button: L("common.delete")) {
-                                    Task { if await model.delete([id]) { toaster.show(L("users.toast.deleted", u.login)) } else { toaster.show(model.error ?? "") } }
-                                })
-                            }
-                        }
-                        .padding(.top, 8)
-                    }
-                }
-            } footer: {
-                ShortButton(title: L("common.close")) { dismiss() }
-            }
-        } else {
-            SheetFrame(title: "—") { Color.clear.frame(height: 1) } footer: { ShortButton(title: L("common.close")) { dismiss() } }
-        }
-    }
-
-    private func fact(_ title: LocalizedStringKey, _ value: String) -> some View { FactRow(title, value) }
-
-    private func note(_ tone: TextBadge.Tone, _ text: String) -> some View {
-        UpdateNote(tone: tone, icon: tone == .warn ? "alert" : "info", text: text).padding(.horizontal, 16).padding(.top, 8)
-    }
-
-    private func created(_ iso: String) -> String {
-        guard let d = parseISO(iso) else { return iso.isEmpty ? "—" : iso }
-        return d.formatted(date: .abbreviated, time: .omitted)
     }
 }
 

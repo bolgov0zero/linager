@@ -12,6 +12,7 @@ struct SettingsScreen: View {
     @Environment(Selection.self) private var selection
     @AppStorage("app.theme") private var theme: AppTheme = .system
     @AppStorage(SystemMark.key) private var osIcons = true
+    @AppStorage(TagMark.key) private var tagMarks = true
     @AppStorage("app.language") private var language: AppLanguage = .system
 
     private var page: SettingsPage? { shell.settingsPage }
@@ -163,6 +164,7 @@ struct SettingsScreen: View {
             ChoiceRow(title: "acc.theme", value: $theme, options: [(.system, L("acc.theme.system")), (.light, L("theme.light")), (.dark, L("theme.dark"))])
             ChoiceRow(title: "settings.language", value: $language, options: [(.system, L("acc.theme.system")), (.ru, "Русский"), (.en, "English")])
             ToggleRow(title: "settings.osIcons", isOn: $osIcons)
+            ToggleRow(title: "settings.tagMarks", isOn: $tagMarks)
         }
         block("settings.app") {
             LinkRow(title: "about.title", value: AppInfo.version) { withAnimation(Theme.snap) { shell.settingsPage = .about } }

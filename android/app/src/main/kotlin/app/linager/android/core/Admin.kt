@@ -45,6 +45,8 @@ data class UserRow(
     val id: Long, val login: String = "", val name: String = "", val disabled: Boolean = false, val notify: Boolean = false, val role: String = "admin",
     @SerialName("totp_enabled") val totpEnabled: Boolean = false, @SerialName("created_at") val createdAt: String = "", val current: Boolean = false,
     val access: UserAccess? = null,
+    /** The recovery codes of the two-factor sign-in that are not used yet. */
+    @SerialName("recovery_left") val recoveryLeft: Int = 0,
 ) {
     val userRole get() = UserRole.entries.firstOrNull { it.wire == role } ?: UserRole.ADMIN
     val displayName get() = name.trim().ifEmpty { login }

@@ -83,6 +83,8 @@ public struct UserRow: Decodable, Hashable, Sendable, Identifiable {
     public var notify: Bool
     public var role: String
     public var totpEnabled: Bool
+    /// The recovery codes of the two-factor sign-in that are not used yet.
+    public var recoveryLeft: Int
     public var createdAt: String
     /// The account of the person who looks.
     public var current: Bool
@@ -91,10 +93,11 @@ public struct UserRow: Decodable, Hashable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, login, name, disabled, notify, role, current, access
         case totpEnabled = "totp_enabled"
+        case recoveryLeft = "recovery_left"
         case createdAt = "created_at"
     }
 
-    public init(id: Int64, login: String, name: String = "", disabled: Bool = false, notify: Bool = false, role: String = "admin", totpEnabled: Bool = false, createdAt: String = "", current: Bool = false, access: UserAccess? = nil) {
+    public init(id: Int64, login: String, name: String = "", disabled: Bool = false, notify: Bool = false, role: String = "admin", totpEnabled: Bool = false, createdAt: String = "", current: Bool = false, access: UserAccess? = nil, recoveryLeft: Int = 0) {
         self.id = id
         self.login = login
         self.name = name
@@ -102,6 +105,7 @@ public struct UserRow: Decodable, Hashable, Sendable, Identifiable {
         self.notify = notify
         self.role = role
         self.totpEnabled = totpEnabled
+        self.recoveryLeft = recoveryLeft
         self.createdAt = createdAt
         self.current = current
         self.access = access
@@ -116,6 +120,7 @@ public struct UserRow: Decodable, Hashable, Sendable, Identifiable {
         notify = try c.decodeIfPresent(Bool.self, forKey: .notify) ?? false
         role = try c.decodeIfPresent(String.self, forKey: .role) ?? "admin"
         totpEnabled = try c.decodeIfPresent(Bool.self, forKey: .totpEnabled) ?? false
+        recoveryLeft = try c.decodeIfPresent(Int.self, forKey: .recoveryLeft) ?? 0
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         current = try c.decodeIfPresent(Bool.self, forKey: .current) ?? false
         access = try c.decodeIfPresent(UserAccess.self, forKey: .access)

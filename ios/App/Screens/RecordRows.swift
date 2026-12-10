@@ -45,6 +45,7 @@ struct QuickSupportRow: View {
     /// In the favorites the way to connect (the Assistant) is at the right edge.
     var wayIcon = false
     let open: () -> Void
+    @AppStorage(TagMark.key) private var tagsShown = true
 
     var body: some View {
         Button(action: open) {
@@ -53,8 +54,8 @@ struct QuickSupportRow: View {
                 Text(computer.name).font(.ub(16, .medium)).foregroundStyle(Theme.fg).lineLimit(1)
                 if isAndroid(computer.os) { SystemMark(windows: false, android: true) }
                 HStack(spacing: 4) {
-                    ForEach(computer.tags.prefix(3)) { TagMark(tag: $0) }
-                    if computer.tags.count > 3 {
+                    ForEach(computer.tags.prefix(tagsShown ? 3 : 0)) { TagMark(tag: $0) }
+                    if tagsShown && computer.tags.count > 3 {
                         Text("+\(computer.tags.count - 3)").font(.ub(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.mute)
                     }
                 }

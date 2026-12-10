@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.4
+
+- Change (all applications): **a new card of a user** (Settings, Users): what they may reach as a line for each step of "Role and access", which opens at that step, the numbers of devices, modules and resources, what needs a look, and the sign-in and the account beside it (on the computer in two columns).
+- Update the server and the applications together: the rights reach an open application only with both.
+- New (all applications): **the marks of tags can be hidden**: a switch in the settings of the application, next to the one of the operating systems; on by default. The filters and the page of a device keep the tags.
+- Fix (computer): **a switch that was turned on at once still looked off** ("Devices" and "Quick Support" in "Role and access").
+- Fix (all applications): **a change of the role or the access works at once**: menu items, buttons, sections and connection modes follow without a restart of the application. The server tells the user that the access changed, and the applications also ask again when the connection comes back and when they are returned to.
+- Change (all applications): **a connection mode of the Console with nothing to list is hidden**: no device that opens that way (there are none, or the right to it is not given), no web resource. The favourites stay.
+
 ## 1.20.3
 
 - Change (all applications): **role and access of a user are set step by step**: user, sections, devices, modules, resources, Quick Support and a check of everything, with a summary of every step and warnings about what is empty. A new user goes through the steps; an existing one opens at the check.

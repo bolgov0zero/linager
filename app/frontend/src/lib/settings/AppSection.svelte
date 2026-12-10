@@ -5,7 +5,7 @@
   import { autoCheck, checkUpdate, githubToken, installUpdate, setAutoCheck, setChannel, startAutoCheck, upd, updateBusy } from '../update.svelte';
   import { onMount } from 'svelte';
   import { native } from '../native';
-  import { look, setOsIcons } from '../look.svelte';
+  import { look, setOsIcons, setTagMarks } from '../look.svelte';
 
   let auto = $state(autoCheck());
   /** The release notes and the token field are folded until asked for: the page keeps to what is needed every time. */
@@ -148,6 +148,11 @@
       <span class="gr-l"><b>{t('set.look.osIcons')}</b><small>{t('set.look.sub')}</small></span>
       <span class="grow"></span>
       <input type="checkbox" checked={look.osIcons} onchange={(e) => setOsIcons(e.currentTarget.checked)} />
+    </label>
+    <label class="pfr gr">
+      <span class="gr-l"><b>{t('set.look.tags')}</b><small>{t('set.look.tagsSub')}</small></span>
+      <span class="grow"></span>
+      <input type="checkbox" checked={look.tags} onchange={(e) => setTagMarks(e.currentTarget.checked)} />
     </label>
   </div>
 </section>

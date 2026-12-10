@@ -141,6 +141,7 @@ private fun SettingsList(state: ShellState) {
                 listOf(LanguageChoice.SYSTEM to L("acc.theme.system"), LanguageChoice.RU to "Русский", LanguageChoice.EN to "English"),
             ) { state.language = it }
             SwitchLine(L("settings.osIcons"), state.osIcons) { state.osIcons = !state.osIcons }
+            SwitchLine(L("settings.tagMarks"), state.tagMarks) { state.tagMarks = !state.tagMarks }
         }
         Block(L("settings.app")) {
             val ddns = (LocalContext.current.applicationContext as app.linager.android.LinagerApp).ddns

@@ -7,6 +7,8 @@ struct AccessFlowSheet: View {
     let model: UsersModel
     /// Nil: a new user.
     let id: Int64?
+    /// The step to open an existing user at; the check of everything when it is not one of the role.
+    var start: AccessStep? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(Toaster.self) private var toaster
@@ -67,7 +69,7 @@ struct AccessFlowSheet: View {
                     login = u.login
                     notify = u.notify
                     draft = AccessDraft(role: u.userRole, access: u.access)
-                    step = u.userRole == .admin ? .user : .review
+                    step = u.userRole == .admin ? .user : (start.flatMap { AccessStep.flow(u.userRole).contains($0) ? $0 : nil } ?? .review)
                 }
                 before = draft
                 beforeName = name.trimmingCharacters(in: .whitespaces)

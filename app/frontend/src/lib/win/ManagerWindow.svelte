@@ -21,6 +21,9 @@
   onMount(async () => {
     document.title = `${t('term.manager')} · ${title}`;
     s = await serverApi.detail(id).catch(() => null);
+  });
+  // the tab on the screen is one the person has, also after the rights were changed
+  $effect(() => {
     if (s && !shows(tab)) tab = (['processes', 'services', 'users'] as const).find(shows) ?? 'processes';
   });
 </script>

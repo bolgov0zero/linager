@@ -23,6 +23,8 @@ type liveMsg struct {
 	b      []byte
 	// admin: only administrators get it (the devices waiting for approval and the like).
 	admin bool
+	// user: only the clients of this user get it (0: everybody).
+	user int64
 	// device: only the client of this device gets it (0: everybody); end: the stream of that client is closed after the event.
 	device int64
 	end    bool
@@ -58,6 +60,12 @@ func (l *Live) PublishAdmin(event string, data any) {
 		return
 	}
 	l.send(liveMsg{b: []byte(fmt.Sprintf("event: %s\ndata: %s\n\n", event, b)), admin: true})
+}
+
+// PublishAccess tells the clients of one user that their role or access changed: they ask again who they are, so that what is
+// offered follows at once. The stream itself forgets which devices the user saw.
+func (l *Live) PublishAccess(userID int64) {
+	l.send(liveMsg{b: []byte("event: access\ndata: {}\n\n"), user: userID})
 }
 
 // PublishDevice sends an event to the clients of one device only and closes their streams after it: the device was removed or refused
@@ -147,6 +155,12 @@ func (a *Admin) liveHandler(w http.ResponseWriter, r *http.Request, u *store.Use
 		case m := <-ch:
 			if m.device != 0 && m.device != myDevice {
 				continue
+			}
+			if m.user != 0 {
+				if m.user != u.ID {
+					continue
+				}
+				visible = nil // the devices the user may see are read again at the next event of one
 			}
 			if m.admin && u.Role != store.RoleAdmin {
 				continue

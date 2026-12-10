@@ -3,6 +3,7 @@ package app.linager.android
 import app.linager.android.core.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -35,7 +36,10 @@ private class FakeApi : LinagerApi {
     var loggedOut = false
     private var signedIn = false
 
-    private fun session() = SessionInfo("c", "admin", "admin", device = DeviceState(confirm = waiting, status = if (waiting) "pending" else "approved"))
+    var role = "admin"
+    var modules = emptyList<String>()
+    val events = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private fun session() = SessionInfo("c", "admin", role, modules, device = DeviceState(confirm = waiting, status = if (waiting) "pending" else "approved"))
     private fun check() { failure?.let { throw it } }
 
     override suspend fun login(login: String, password: String, totp: String?): SessionInfo {
@@ -67,7 +71,7 @@ private class FakeApi : LinagerApi {
     override suspend fun keyboard(): KeyboardDoc { check(); return kept }
     override suspend fun setKeyboard(doc: KeyboardDoc): KeyboardDoc { check(); kept = doc; return doc }
     override suspend fun snippetRan(id: Long, serverId: String) { ran += id to serverId }
-    override fun live(): Flow<String> = flow { awaitCancellation() }
+    override fun live(): Flow<String> = events
     override fun credentials() = if (signedIn) Credentials("token", "c") else Credentials()
 }
 
@@ -90,6 +94,24 @@ class AppModelTest {
     )
 
     private fun saved(token: String? = "token") = Profile("ops.example", 8443, "SHA256:abc", "admin", token, "c")
+
+    @Test
+    fun theEventOfAccessAsksWhoIsSignedInAgain() = runTest {
+        store.profile = saved()
+        api.role = "operator"
+        api.modules = listOf("terminal")
+        val model = model()
+        model.launch()
+        model.appear()
+        runCurrent()
+        assertFalse(model.session!!.can("files"))
+        assertTrue(model.listsRead)
+        api.modules = listOf("terminal", "files")
+        api.events.emit("access")
+        runCurrent()
+        assertTrue(model.session!!.can("files"))
+        model.disappear()
+    }
 
     @Test
     fun fromTheAddressToTheDashboard() = runTest {

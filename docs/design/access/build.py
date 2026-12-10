@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the self-contained mockup index.html out of template.html, style.css and app.js.
+"""Makes the self-contained mockups: index.html (the window "Role and access") and card.html (the card of a user).
 
 It takes the styles of the application (app/frontend/src/app.css), the font and the icons from the repository,
 so the preview works anywhere. Run it after a change of the sources: python3 docs/design/access/build.py
@@ -22,11 +22,19 @@ app_css = re.sub(r'@font-face\{[^}]*\}\n?', '', (root / 'app/frontend/src/app.cs
 fonts = (font('Ubuntu', '300 450', 'Ubuntu-Regular.ttf') + font('Ubuntu', '451 599', 'Ubuntu-Medium.ttf')
          + font('Ubuntu', '600 900', 'Ubuntu-Bold.ttf') + font('Ubuntu Mono', '100 900', 'UbuntuMono-Regular.ttf'))
 icons = json.loads((here.parent / 'icons/icons.json').read_text())['icons']
-script = (here / 'app.js').read_text()
-used = {k: v for k, v in icons.items() if f"'{k}'" in script}
-page = ((here / 'template.html').read_text()
-        .replace('/*CSS*/', fonts + app_css + (here / 'style.css').read_text())
-        .replace('/*ICONS*/', 'const ICONS = ' + json.dumps(used) + ';')
-        .replace('/*SCRIPT*/', script))
-(here / 'index.html').write_text(page)
-print(f'index.html: {len(page) // 1024} KB, {len(used)} icons')
+
+# page -> (template, script, styles)
+PAGES = {
+    'index': ('template.html', 'app.js', ['style.css']),
+    'card': ('card.template.html', 'card.js', ['style.css', 'card.css']),
+}
+
+for name, (template, source, styles) in PAGES.items():
+    script = (here / source).read_text()
+    used = {k: v for k, v in icons.items() if f"'{k}'" in script}
+    page = ((here / template).read_text()
+            .replace('/*CSS*/', fonts + app_css + ''.join((here / x).read_text() for x in styles))
+            .replace('/*ICONS*/', 'const ICONS = ' + json.dumps(used) + ';')
+            .replace('/*SCRIPT*/', script))
+    (here / f'{name}.html').write_text(page)
+    print(f'{name}.html: {len(page) // 1024} KB, {len(used)} icons')

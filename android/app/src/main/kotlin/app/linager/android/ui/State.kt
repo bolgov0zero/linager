@@ -131,8 +131,17 @@ class ShellState(
             put("osIcons", value.toString())
         }
 
+    /** The marks of the tags beside the names of the devices in the lists. */
+    var tagMarks: Boolean
+        get() = TagMarks.shown
+        set(value) {
+            TagMarks.shown = value
+            put("tagMarks", value.toString())
+        }
+
     init {
         OsGlyphs.shown = store.getString("osIcons", null) != "false"
+        TagMarks.shown = store.getString("tagMarks", null) != "false"
     }
 
     private var languageState by mutableStateOf(stored("language", LanguageChoice.SYSTEM))
@@ -189,14 +198,20 @@ class ShellState(
 
     private fun may(module: String) = model.session?.can(module) ?: true
 
-    /** The ways of connecting this account may use, in the order of the picker of the menu. */
+    /**
+     * The modes of the picker of the menu, in its order: the ones this account may use and that have something to list (a device that
+     * opens that way, a resource). The favorites stay. Until the lists are read, an empty one hides nothing.
+     */
     val modes: List<ConsoleMode>
         get() = ConsoleMode.entries.filter {
+            val unread = !model.listsRead
             when (it) {
-                ConsoleMode.TERMINAL -> may("terminal")
-                ConsoleMode.RDP -> may("desktop")
-                ConsoleMode.ASSISTANT -> may("assistant") || may("quicksupport")
-                else -> true
+                ConsoleMode.FAVORITES -> true
+                ConsoleMode.TERMINAL -> may("terminal") && (unread || cards.any(ConnectKind.TERMINAL::offers))
+                ConsoleMode.RDP -> may("desktop") && (unread || cards.any(ConnectKind.RDP::offers))
+                ConsoleMode.ASSISTANT -> (may("assistant") || may("quicksupport")) &&
+                    (unread || (may("assistant") && cards.any(ConnectKind.ASSISTANT::offers)) || (may("quicksupport") && model.quickSupport.isNotEmpty()))
+                ConsoleMode.WEB -> unread || model.webResources.isNotEmpty()
             }
         }
 

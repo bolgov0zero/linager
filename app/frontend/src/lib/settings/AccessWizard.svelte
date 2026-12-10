@@ -15,7 +15,7 @@
 
   // A new user, or the role and the access of one: the steps of the role on the left, with what each one holds. A new user goes
   // through them in order; an existing one opens at the check of everything and goes to any step.
-  let { user, logins, onclose, onsaved, onauthlost }: { user: UserRow | null; logins: string[]; onclose: () => void; onsaved: () => void; onauthlost: () => void } = $props();
+  let { user, logins, start, onclose, onsaved, onauthlost }: { user: UserRow | null; logins: string[]; /** The step to open an existing user at; the check of everything when it is not one of the role. */ start?: StepId; onclose: () => void; onsaved: () => void; onauthlost: () => void } = $props();
 
   const ROLES: Role[] = ['admin', 'operator', 'auditor'];
   const isNew = untrack(() => user === null);
@@ -31,7 +31,7 @@
   let password = $state('');
   let notify = $state(first.notify);
   let draft = $state<Draft>(untrack(() => ({ ...first.draft })));
-  let step = $state<StepId>(isNew || first.draft.role === 'admin' ? 'user' : 'review');
+  let step = $state<StepId>(untrack(() => (isNew || first.draft.role === 'admin' ? 'user' : start && FLOW[first.draft.role].includes(start) ? start : 'review')));
   let seen = $state(new Set<StepId>(['user']));
   let busy = $state(false);
   let error = $state('');

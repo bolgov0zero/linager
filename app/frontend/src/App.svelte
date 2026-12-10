@@ -11,7 +11,7 @@
   import Icon from './lib/Icon.svelte';
   import Console from './lib/console/Console.svelte';
   import { con, openWebTab, setMode } from './lib/console/store.svelte';
-  import { hasDevices, sections, setMe } from './lib/me.svelte';
+  import { hasDevices, sections, setMe, watchMe } from './lib/me.svelte';
   import { nav, openDashboard, route as page, setSection } from './lib/route.svelte';
   import { untrack } from 'svelte';
   import ServerPage from './lib/server/ServerPage.svelte';
@@ -80,6 +80,11 @@
 
   $effect(() => {
     if (nav.section === 'console') con.seen = true;
+  });
+  // the rights follow the server while a window is open: no restart after an administrator changed them
+  $effect(() => {
+    if (stage !== 'main' && stage !== 'window') return;
+    return watchMe(api.me, (s) => (session = s));
   });
   // a section or a page of a device that the account does not have (a remembered one, the menu of the tray) is left at once
   $effect(() => {

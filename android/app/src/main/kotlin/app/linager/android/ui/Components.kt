@@ -87,7 +87,7 @@ private fun Letter(text: String, color: Color, fill: Color, edge: Color, mono: B
 @Composable
 fun OsMark(card: ServerCard) = SystemMark(isWindows(card.os), isMac(card.os), isAndroid(card.os))
 
-private val tagColors = mapOf(
+internal val tagColors = mapOf(
     "gray" to 0xFF8A919D, "slate" to 0xFF64748B, "stone" to 0xFF8D7B68, "red" to 0xFFE5484D, "rose" to 0xFFE5486F, "pink" to 0xFFE0568F,
     "orange" to 0xFFF0803C, "amber" to 0xFFE5A00D, "yellow" to 0xFFD4B106, "lime" to 0xFF84B82A, "green" to 0xFF3FA356, "emerald" to 0xFF14A77A,
     "teal" to 0xFF0E9AA7, "cyan" to 0xFF1FA3D1, "sky" to 0xFF4A9CF0, "blue" to 0xFF3B6FE6,
@@ -99,11 +99,16 @@ fun TagMark(tag: Tag) {
     Letter(tag.name.trim().take(1).uppercase().ifEmpty { "?" }, c, c.copy(alpha = 0.18f), c.copy(alpha = 0.38f), mono = false)
 }
 
+/** The switch of the settings: the marks of the tags beside the names in the lists; the state of the shell keeps it between starts. */
+object TagMarks {
+    var shown by mutableStateOf(true)
+}
+
 @Composable
 fun CardMarks(card: ServerCard) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         OsMark(card)
-        card.tags.take(3).forEach { TagMark(it) }
+        if (TagMarks.shown) card.tags.take(3).forEach { TagMark(it) }
     }
 }
 

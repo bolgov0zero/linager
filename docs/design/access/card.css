@@ -1,0 +1,79 @@
+/* Mockup of the card of a user. Base: app.css, then style.css (the shell of the mockup), then this. */
+.uc-win{position:relative;width:900px;max-width:100%;max-height:660px;display:flex;flex-direction:column;border:1px solid var(--border-h);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow-pop)}
+.uc-win.uc-narrow{width:560px}
+.uc-head{display:flex;align-items:center;gap:13px;padding:16px 14px 14px 18px;border-bottom:1px solid var(--border);flex:none}
+.uc-av{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-t);font-size:17px;font-weight:600}
+.uc-av.off{background:var(--track);color:var(--text3)}
+.uc-who{flex:1;min-width:0}
+.uc-who h2{margin:0;font-size:18px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.uc-who small{display:block;color:var(--text3);font-size:12px;margin-top:2px}
+.uc-body{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);min-height:0;overflow:auto}
+.uc-narrow .uc-body{grid-template-columns:minmax(0,1fr)}
+.uc-col{display:flex;flex-direction:column;gap:12px;padding:14px 18px 18px;min-width:0}
+.uc-side{border-left:1px solid var(--border);background:var(--panel-bg)}
+.uc-narrow .uc-side{border-left:0;border-top:1px solid var(--border);background:none}
+.uc-h{display:flex;align-items:center;gap:8px;min-height:26px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
+.uc-h .grow{flex:1}.uc-h .btn{text-transform:none;letter-spacing:0}
+
+.uc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.uc-stat{display:grid;gap:1px;padding:9px 11px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);text-align:left;color:var(--text)}
+button.uc-stat:hover{border-color:var(--border-hh)}
+.uc-stat b{font-size:20px;font-weight:600;line-height:1.2}
+.uc-stat b.dim{color:var(--text3)}
+.uc-stat span{font-size:11.5px;color:var(--text3)}
+
+.uc-rows{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+.uc-row{display:grid;grid-template-columns:32px minmax(0,1fr) 16px;gap:11px;align-items:start;width:100%;padding:11px 10px 11px 12px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);text-align:left;cursor:pointer}
+.uc-row:last-child{border-bottom:0}.uc-row:hover{background:var(--hover)}
+.uc-ico{width:32px;height:32px;border-radius:var(--radius);display:grid;place-items:center;background:var(--bg2);border:1px solid var(--border);color:var(--text2)}
+.uc-ico.warn{background:var(--warn-s);border-color:color-mix(in srgb,var(--warn) 40%,transparent);color:var(--warn-t)}
+.uc-ico.crit{color:var(--crit-t)}
+.uc-tx{display:grid;gap:5px;min-width:0;padding-top:1px}
+.uc-tx>b{font-weight:500;font-size:13px;line-height:1.2;display:flex;gap:8px;align-items:baseline}
+.uc-tx>b em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--text3)}
+.uc-tx>small{color:var(--text3);font-size:12px}
+.uc-tx>small.warn{color:var(--warn-t)}
+.uc-row>.ic.go{color:var(--text3);align-self:center}
+.uc-chips{display:flex;flex-wrap:wrap;gap:5px}
+.uc-chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border:1px solid var(--border);border-radius:5px;background:var(--bg2);font-size:12px;color:var(--text2);white-space:nowrap}
+.uc-chip .ic{color:var(--text3)}
+.uc-chip.main{background:var(--accent-soft);border-color:transparent;color:var(--accent-t)}
+.uc-chip.main .ic{color:var(--accent-t)}
+.uc-chip s{width:8px;height:8px;border-radius:2px;text-decoration:none;background:var(--tg)}
+
+.uc-set{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--border)}
+.uc-set:last-child{border-bottom:0}
+.uc-set .l{display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:26px}
+.uc-set .l span{font-size:13px}
+.uc-set small{color:var(--text3);font-size:11.5px;line-height:1.4}
+.uc-block{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+.uc-block .btn{justify-content:flex-start;width:100%}
+.uc-foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--border);flex:none}
+.uc-foot .grow{flex:1}
+.uc-note{display:flex;gap:9px;align-items:flex-start;padding:9px 11px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:12.5px}
+.uc-note .ic{margin-top:2px}.uc-note span{flex:1}
+.uc-note.warn{background:var(--warn-s);border-color:color-mix(in srgb,var(--warn) 40%,transparent);color:var(--warn-t)}
+.uc-full{display:grid;justify-items:center;gap:8px;padding:26px 20px;border:1px dashed var(--border-h);border-radius:var(--radius);text-align:center;color:var(--text2)}
+.uc-full .ic{color:var(--accent-t)}
+.uc-full b{font-size:14px}.uc-full small{color:var(--text3);font-size:12px;max-width:360px}
+.uc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;padding:9px 16px;border-radius:var(--radius);background:var(--text);color:var(--bg);font-size:12.5px;box-shadow:var(--shadow-pop);max-width:90vw}
+.uc-toast:empty{display:none}
+
+/* phone */
+.ucp-head{display:flex;align-items:center;gap:12px;padding:14px 16px 6px 20px;flex:none}
+.ucp-head h2{margin:0;font-size:20px;font-weight:700}
+.ucp-head small{display:block;color:var(--text3);font-size:12.5px}
+.ucp-badges{display:flex;gap:6px;padding:4px 20px 2px;flex-wrap:wrap}
+.ucp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 16px 2px}
+.ucp-stats div{display:grid;justify-items:center;gap:0;padding:9px 4px;border-radius:14px;background:var(--chip)}
+.ucp-stats b{font-size:19px;font-weight:700}.ucp-stats span{font-size:11px;color:var(--text3)}
+.phone .uc-chips{padding-top:3px}
+.phone .uc-chip{height:24px;border-radius:8px;border-color:transparent;background:var(--chip)}
+.phone .uc-chip.main{background:var(--accent-soft)}
+.ucp-row{display:flex;align-items:flex-start;gap:12px;padding:9px 18px 9px 20px;cursor:pointer}
+.ucp-row .tx{flex:1;min-width:0}
+.ucp-row .tx b{display:block;font-weight:400;font-size:15px}
+.ucp-row .tx small{display:block;color:var(--text3);font-size:12.5px}
+.ucp-row>.ic{color:var(--text3);align-self:center}
+.ucp-row.danger .tx b,.ucp-row.danger .tx small{color:var(--crit-t)}
+@media (max-width:860px){.uc-body{grid-template-columns:minmax(0,1fr)}.uc-side{border-left:0;border-top:1px solid var(--border)}.uc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -14,9 +14,10 @@ test('a user can be turned off and on in the list, with a confirmation, and the 
   const w = read('./AccessWizard.svelte');
   assert.match(w, /const note = notify && draft\.role !== 'auditor'/, 'an auditor has no notice');
   assert.match(w, /api\.userCreate\([^\n]*, accessOfDraft\(draft\), note\)/);
-  assert.match(u, /api\.userNotify\(u\.id, !u\.notify\)/, 'the switch of the dialog of the user');
+  assert.match(u, /api\.userNotify\(u\.id, !u\.notify\)/, 'the switch of the card of the user');
+  const card = read('./UserCard.svelte');
   assert.match(w, /if \(note !== first\.notify\) await api\.userNotify\(user\.id, note\)/);
-  assert.match(u, /\{#if u\.role !== 'auditor'\}[\s\S]*<Switch checked=\{u\.notify \?\? false\}/, 'an auditor has no notice');
+  assert.match(card, /\{#if role !== 'auditor'\}[\s\S]*<Switch checked=\{user\.notify \?\? false\}/, 'an auditor has no notice');
   const api = read('../api.ts');
   assert.match(api, /api\/users\/\$\{id\}\/disabled/);
   assert.match(api, /api\/users\/\$\{id\}\/notify/);

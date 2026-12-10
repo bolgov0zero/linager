@@ -459,6 +459,24 @@ struct AppModelTests {
     }
 }
 
+@MainActor
+@Suite("AppModel, rights that change")
+struct AppModelRightsTests {
+    @Test func theEventOfAccessAsksWhoIsSignedInAgain() async throws {
+        let r = Rig(profile: Profile(endpoint: ep, fingerprint: pin, login: "ops", token: "tok", csrf: "c"))
+        await r.api.set(me: .success(SessionInfo(csrf: "c", login: "ops", role: "operator", modules: ["terminal"])), dashboard: .success([cardA]))
+        await r.model.launch()
+        r.model.startLive()
+        for _ in 0..<250 where !(await r.api.liveUp) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(r.model.session?.can("files") == false && r.model.listsRead)
+        await r.api.set(me: .success(SessionInfo(csrf: "c", login: "ops", role: "operator", modules: ["terminal", "files"], devices: false)))
+        await r.api.emit("access")
+        for _ in 0..<250 where r.model.session?.can("files") != true { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(r.model.session?.can("files") == true && !r.model.hasDevices)
+        r.model.stopLive()
+    }
+}
+
 // MARK: a device that waits for the approval
 
 private let waitingInfo = SessionInfo(csrf: "c2", login: "admin", device: DeviceState(confirm: true, id: 7, status: "pending"))

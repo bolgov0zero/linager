@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, qsApi, type Role, type UserRow } from '../api';
+  import { api, ApiError, type Role, type UserRow } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { isUnauthorized } from '../errors';
   import Icon from '../Icon.svelte';
   import { i18n, t } from '../i18n.svelte';
   import Modal from '../Modal.svelte';
   import SearchField from '../SearchField.svelte';
-  import Switch from '../Switch.svelte';
   import { showToast } from '../toast';
   import AccessWizard from './AccessWizard.svelte';
+  import UserCard from './UserCard.svelte';
+  import type { StepId } from './access-model';
 
   let { onauthlost }: { onauthlost: () => void } = $props();
 
@@ -33,25 +34,6 @@
   let resetPw = $state('');
   let actionError = $state('');
   let busy = $state(false);
-
-  /** The names behind the ids of the access lists, read when the first user is opened. */
-  let names = $state<{ servers: Map<string, string>; groups: Map<number, string>; tags: Map<number, string>; web: Map<number, string>; qs: Map<number, string> } | null>(null);
-  async function loadNames(): Promise<void> {
-    const [d, g, tags, web, qsTags] = await Promise.all([
-      api.dashboard().then((x) => x.items).catch(() => []),
-      api.groups().catch(() => []),
-      api.tags().then((x) => x.tags).catch(() => []),
-      api.webList().catch(() => []),
-      qsApi.tags().then((x) => x.tags).catch(() => []),
-    ]);
-    names = {
-      servers: new Map(d.map((x) => [x.id, x.name])),
-      groups: new Map(g.map((x) => [x.id, x.name])),
-      tags: new Map(tags.map((x) => [x.id, x.name])),
-      web: new Map(web.map((x) => [x.id, x.name])),
-      qs: new Map(qsTags.map((x) => [x.id, x.name])),
-    };
-  }
 
   async function load(): Promise<void> {
     try {
@@ -98,11 +80,12 @@
     return u.access?.devices === false ? `${t('st.ax.sum.console')} · ${modules}` : modules;
   }
 
-  function open(u: UserRow): void {
-    openId = u.id;
-    void loadNames();
+  /** The step of the window "Role and access" the card asked for. */
+  let editStep = $state<StepId>('review');
+  function edit(user: UserRow, step: StepId): void {
+    editStep = step;
+    editing = user;
   }
-
   async function saved(): Promise<void> {
     adding = false;
     editing = null;
@@ -176,7 +159,7 @@
       <tbody>
         {#each shown as u (u.id)}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-          <tr data-row class:off={u.disabled} tabindex="0" onclick={() => open(u)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(u))}>
+          <tr data-row class:off={u.disabled} tabindex="0" onclick={() => (openId = u.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (openId = u.id))}>
             <td><span class="who"><span class="who-av" class:mute={u.disabled}>{initials(u)}</span><span class="two-l"><span><b>{u.name || u.login}</b>{#if u.current}<span class="badge b-info mini">{t('st.users.you')}</span>{/if}{#if u.disabled}<span class="badge b-warn mini">{t('st.users.disabled')}</span>{/if}</span><small class="mono">{u.login}</small></span></span></td>
             <td><span class="badge {u.role === 'admin' ? 'b-info' : 'b-mute'}">{t(`st.users.role.${u.role}`)}</span></td>
             <td><span class="two-l"><span>{scope(u)}</span><small>{rights(u)}</small></span></td>
@@ -190,57 +173,10 @@
   {/if}
 </div>
 
-{#snippet chips(label: string, icon: string, list: string[])}
-  {#if list.length}<dt>{label}</dt><dd class="chips-s">{#each list as name, i (i)}<span class="tag-s"><Icon name={icon} size={12} />{name}</span>{/each}</dd>{/if}
-{/snippet}
-
 {#if opened}
   {@const u = opened}
-  <Modal title={u.name || u.login} onclose={() => (openId = null)}>
-    <div class="chips-s"><span class="mono dim">{u.login}</span><span class="dim">· {t('st.users.created', { date: day(u.created_at) })}</span></div>
-    <div class="chips-s">
-      <span class="badge {u.role === 'admin' ? 'b-info' : 'b-mute'}">{t(`st.users.role.${u.role}`)}</span>
-      <span class="badge {u.totp_enabled ? 'b-ok' : 'b-mute'}">{u.totp_enabled ? t('st.users.2fa.on') : t('st.users.2fa.off')}</span>
-      {#if u.current}<span class="badge b-info">{t('st.users.you')}</span>{/if}
-      {#if u.disabled}<span class="badge b-warn">{t('st.users.disabled')}</span>{/if}
-    </div>
-    <div class="d-sec">
-      <div class="d-line"><h5>{t('st.users.col.access')}</h5>{#if !u.current}<button class="btn sm" type="button" onclick={() => (editing = u)}><Icon name="pencil" size={13} />{t('st.users.change')}</button>{/if}</div>
-      {#if !u.access}<p class="dim">{t('st.users.accessAll')}</p>
-      {:else if !names}<p class="dim">{t('dash.loading')}</p>
-      {:else if u.access.servers.length + u.access.groups.length + (u.access.tags?.length ?? 0) + u.access.modules.length + (u.access.web?.length ?? 0) === 0}<p class="dim">{t('st.users.scopeNone')}</p>
-      {:else}
-        <dl class="d-kv">
-          {#if u.role === 'operator'}{@render chips(t('st.ax.step.sections'), 'panel-top', [t('nav.console'), ...(u.access.devices === false ? [] : [t('nav.dashboard')])])}{/if}
-          {@render chips(t('st.acc.servers.button'), 'server', u.access.servers.map((id) => names!.servers.get(id) ?? id))}
-          {@render chips(t('st.users.folders'), 'folder', u.access.groups.map((id) => names!.groups.get(id) ?? `#${id}`))}
-          {@render chips(t('st.acc.tags.button'), 'tag', (u.access.tags ?? []).map((id) => names!.tags.get(id) ?? `#${id}`))}
-          {@render chips(t('st.acc.web.button'), 'waypoints', (u.access.web ?? []).map((id) => names!.web.get(id) ?? `#${id}`))}
-          {@render chips(t('st.acc.modules.button'), 'blocks', u.access.modules.filter((m) => m !== 'quicksupport').map((m) => t(`st.users.mod.${m}`)))}
-          {#if u.access.modules.includes('quicksupport')}{@render chips('Quick Support', 'life-buoy', (u.access.qs_tags ?? []).length ? (u.access.qs_tags ?? []).map((id) => names!.qs.get(id) ?? `#${id}`) : [t('qs.access.onNone')])}{/if}
-        </dl>
-      {/if}
-    </div>
-    {#if u.current}
-      <p class="dim">{t('st.users.selfHint')}</p>
-    {:else}
-      <div class="d-sec">
-        <h5>{t('st.users.security')}</h5>
-        <div class="d-line"><span class="two-l"><span>{t('st.users.passwordName')}</span><small>{t('st.users.passwordHint')}</small></span><button class="btn sm" type="button" onclick={() => { pwFor = u; resetPw = ''; actionError = ''; }}><Icon name="key-round" size={13} />{t('st.users.reset')}</button></div>
-        <div class="d-line"><span class="two-l"><span>{t('st.users.totpName')}</span><small>{u.totp_enabled ? t('st.users.totpOn') : t('st.users.totpOff')}</small></span><button class="btn sm" type="button" disabled={busy || !u.totp_enabled} onclick={() => void reset2fa(u)}>{t('st.users.reset2fa')}</button></div>
-        {#if u.role !== 'auditor'}
-          <div class="d-line"><span class="two-l"><span>{t('st.users.notify')}</span><small>{t('st.users.notifyHint')}</small></span><Switch checked={u.notify ?? false} label={t('st.users.notify')} disabled={busy} onflip={() => void toggleNotify(u)} /></div>
-        {/if}
-      </div>
-    {/if}
-    {#snippet foot()}
-      {#if !u.current}
-        <button class="btn" type="button" disabled={busy} onclick={() => void toggleDisabled(u)}><Icon name={u.disabled ? 'lock-open' : 'lock'} size={14} />{u.disabled ? t('st.users.enable') : t('st.users.disable')}</button>
-        <span class="spacer"></span>
-        <button class="btn danger" type="button" disabled={busy} onclick={() => void remove(u)}><Icon name="trash-2" size={14} />{t('st.users.delete')}</button>
-      {:else}<span class="spacer"></span><button class="btn" type="button" onclick={() => (openId = null)}>{t('common.close')}</button>{/if}
-    {/snippet}
-  </Modal>
+  <UserCard user={u} {busy} onclose={() => (openId = null)} onedit={(step) => !u.current && edit(u, step)}
+    onpassword={() => { pwFor = u; resetPw = ''; actionError = ''; }} onreset2fa={() => void reset2fa(u)} ontoggle={() => void toggleDisabled(u)} ondelete={() => void remove(u)} onnotify={() => void toggleNotify(u)} />
 {/if}
 
 {#if adding}
@@ -248,7 +184,7 @@
 {/if}
 
 {#if editing}
-  <AccessWizard user={editing} logins={[]} onclose={() => (editing = null)} onsaved={() => void saved()} {onauthlost} />
+  <AccessWizard user={editing} logins={[]} start={editStep} onclose={() => (editing = null)} onsaved={() => void saved()} {onauthlost} />
 {/if}
 
 {#if pwFor}

@@ -178,6 +178,11 @@
     void load();
     void loadWeb();
     const stopQS = watchQS();
+    // a resource given or taken away shows at once, not at the next poll
+    const stopAccess = subscribeLive(() => {
+      void load();
+      void loadWeb();
+    }, ['access', 'reconnect']);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = subscribeLive(() => {
       timer ??= setTimeout(() => {
@@ -191,6 +196,7 @@
     }, 60_000);
     return () => {
       stopQS();
+      stopAccess();
       stop();
       clearInterval(poll);
     };
@@ -228,6 +234,16 @@
     // the active tab stays in view
     const id = con.active;
     void tick().then(() => strip?.querySelector<HTMLElement>(`[data-tab="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  });
+
+  // A mode with nothing to list is not offered: no device that opens that way (none at all, or no right to it), no resource. The
+  // favourites stay. Until the lists are read, or when they could not be, every mode stays, so that nothing jumps.
+  const known = $derived(loaded && !failed && web.loaded && qs.loaded);
+  const filled = (m: RailMode): boolean => m === 'fav' || (m === 'web' ? web.failed || web.list.length > 0 : cards.some((c) => has(c, m)) || (m === 'asst' && qs.computers.length > 0));
+  const rail = $derived(known ? RAIL.filter((m) => filled(m.id)) : RAIL);
+  $effect(() => {
+    if (rail.some((m) => m.id === con.mode)) return;
+    untrack(() => setMode(rail.find((m) => m.id !== 'fav')?.id ?? 'fav'));
   });
 
   const modeLabel = (m: RailMode): string => t(`pult.mode.${m}`);
@@ -357,7 +373,7 @@
 
 <div class="con">
   <nav class="con-rail" aria-label={t('pult.modes')}>
-    {#each RAIL as m, i (m.id)}
+    {#each rail as m, i (m.id)}
       {#if i === 1}<hr />{/if}
       {@const marked = m.id === 'asst' && qs.computers.length > 0}
       <button type="button" data-mode={m.id} aria-pressed={con.mode === m.id} aria-disabled={!m.ready} class:soon={!m.ready} class:qs-pulse={marked && con.mode !== 'asst' && unseenQS()} aria-label={marked ? `${modeLabel(m.id)}, Quick Support` : modeLabel(m.id)} onclick={() => m.ready && setMode(m.id)} onmouseenter={(ev) => showTip(m.id, ev.currentTarget)} onmouseleave={() => (tip = null)} onfocus={(ev) => showTip(m.id, ev.currentTarget)} onblur={() => (tip = null)}>

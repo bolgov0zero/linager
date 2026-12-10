@@ -8,7 +8,7 @@
   import { qs, unseenQS, watchQS } from './quicksupport/store.svelte';
   import { native } from './native';
   import { startAutoCheck, upd } from './update.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { api, subscribeLive } from './api';
   import { showToast } from './toast';
   import { devs, hasModule, isAdmin, sections } from './me.svelte';
@@ -52,13 +52,16 @@
     const timer = setInterval(() => void checkServer(), 10 * 60_000);
     void checkDevices();
     const stopDevices = subscribeLive(() => void checkDevices(), ['devices']);
-    const stopQS = hasModule('quicksupport') ? watchQS() : undefined;
     return () => {
-      stopQS?.();
       stop();
       stopDevices();
       clearInterval(timer);
     };
+  });
+
+  // the right "Quick Support" may be given or taken while the application is open
+  $effect(() => {
+    if (hasModule('quicksupport')) return untrack(() => watchQS());
   });
 
   function flipTheme(): void {

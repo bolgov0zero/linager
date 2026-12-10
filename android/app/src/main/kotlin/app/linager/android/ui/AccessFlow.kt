@@ -34,7 +34,7 @@ private data class Summary(val text: String, val bad: Boolean = false)
 private data class Warning(val step: AccessStep, val text: String, val stop: Boolean = false)
 
 @Composable
-fun AccessFlowSheet(state: ShellState, user: UserRow?, close: () -> Unit) {
+fun AccessFlowSheet(state: ShellState, user: UserRow?, close: () -> Unit, start: AccessStep? = null) {
     val model = state.admin.users
     val scope = LocalAppScope.current
     val isNew = user == null
@@ -47,7 +47,11 @@ fun AccessFlowSheet(state: ShellState, user: UserRow?, close: () -> Unit) {
     var login by remember { mutableStateOf(user?.login.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var notify by remember { mutableStateOf(beforeNotify) }
-    var step by remember { mutableStateOf(if (user == null || user.userRole == UserRole.ADMIN) AccessStep.USER else AccessStep.REVIEW) }
+    var step by remember {
+        mutableStateOf(
+            if (user == null || user.userRole == UserRole.ADMIN) AccessStep.USER else start?.takeIf { it in AccessStep.flow(user.userRole) } ?: AccessStep.REVIEW,
+        )
+    }
     var problem by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf(emptySet<Long>()) }
     var query by remember { mutableStateOf("") }

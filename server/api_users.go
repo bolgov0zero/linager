@@ -362,6 +362,7 @@ func (a *Admin) userAccess(w http.ResponseWriter, r *http.Request, u *store.User
 		return
 	}
 	a.recheckQS() // a right or a tag taken away ends the open sessions at once
+	a.Live.PublishAccess(t.ID)
 	d := accessDetails(req.Role, acc)
 	d["was"] = cur
 	a.audit(r, u, "user.access", "user", strconv.FormatInt(t.ID, 10), t.Login, "ok", d)

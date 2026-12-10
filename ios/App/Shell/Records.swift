@@ -22,15 +22,20 @@ struct ListRecord: Identifiable, Hashable {
 /// What the lists show, before the folder is chosen: the same for the screen and for the menu, whose tree counts these records.
 @MainActor
 enum Records {
-    /// The modes this account may use, in the order of the picker of the menu.
+    /// The modes of the picker of the menu, in its order: the ones this account may use and that have something to list (a device that
+    /// opens that way, a resource). The favorites stay. Until the lists are read, an empty one hides nothing.
     static func modes(_ model: AppModel) -> [ConsoleMode] {
         ConsoleMode.allCases.filter { m in
+            guard m != .favorites, model.session != nil else { return true }
             switch m {
-            case .favorites: true
-            case .terminal: model.session == nil || model.canUseTerminal
-            case .rdp: model.session == nil || model.canUseDesktop
-            case .assistant: model.session == nil || model.canUseAssistant || model.canUseQuickSupport
-            case .web: true
+            case .favorites: return true
+            case .terminal: return model.canUseTerminal && (!model.listsRead || model.cards.contains(where: ConnectKind.terminal.offers))
+            case .rdp: return model.canUseDesktop && (!model.listsRead || model.cards.contains(where: ConnectKind.rdp.offers))
+            case .assistant:
+                guard model.canUseAssistant || model.canUseQuickSupport else { return false }
+                return !model.listsRead || (model.canUseAssistant && model.cards.contains(where: ConnectKind.assistant.offers))
+                    || (model.canUseQuickSupport && !model.quickSupport.isEmpty)
+            case .web: return !model.listsRead || !model.webResources.isEmpty
             }
         }
     }

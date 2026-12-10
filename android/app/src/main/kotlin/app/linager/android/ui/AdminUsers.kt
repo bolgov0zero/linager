@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 private sealed interface UsersSheet {
     data class User(val id: Long) : UsersSheet
     data class Access(val id: Long) : UsersSheet
+    /** "Role and access" at one of its steps, as the card of the user asks. */
+    data class Step(val id: Long, val step: AccessStep) : UsersSheet
     data class Password(val id: Long) : UsersSheet
     data object New : UsersSheet
 }
@@ -118,49 +120,16 @@ fun AdminUsersPage(state: ShellState) {
 
     val close = { sheet = null }
     when (val s = sheet) {
-        is UsersSheet.User -> model.user(s.id)?.let { u -> UserSheet(model, u, popups, close, { sheet = it }) { done, block -> run(done, block) } }
+        is UsersSheet.User -> model.user(s.id)?.let { u ->
+            UserCardSheet(state, u, popups, close, { sheet = UsersSheet.Password(u.id) }, { sheet = UsersSheet.Step(u.id, it) }) { done, block -> run(done, block) }
+        }
+        is UsersSheet.Step -> model.user(s.id)?.let { AccessFlowSheet(state, it, close, s.step) }
         is UsersSheet.Access -> model.user(s.id)?.let { AccessFlowSheet(state, it, close) }
         is UsersSheet.Password -> model.user(s.id)?.let { PasswordSheet(state, it, close) }
         UsersSheet.New -> AccessFlowSheet(state, null, close)
         null -> {}
     }
     popups.Layer()
-}
-
-@Composable
-private fun UserSheet(model: UsersModel, u: UserRow, popups: Popups, close: () -> Unit, open: (UsersSheet) -> Unit, run: (String, suspend () -> Boolean) -> Unit) {
-    SheetFrame(u.displayName, close, "${u.login} · ${roleTitle(u.userRole)}", large = true, footer = { ShortButton(L("common.close"), onClick = close) }) {
-        FactRow(L("users.f.2fa"), L(if (u.totpEnabled) "users.on" else "users.off"))
-        FactRow(L("users.f.access"), accessSummary(u))
-        if (u.userRole == UserRole.OPERATOR) FactRow(L("users.f.sections"), L(if (u.access?.devices == false) "acx.sum.console" else "acx.sum.both"))
-        FactRow(L("users.f.notify"), if (u.userRole == UserRole.AUDITOR) "—" else L(if (u.notify) "users.notify.on" else "users.notify.off"))
-        FactRow(L("users.f.created"), dayText(u.createdAt))
-        if (u.disabled) NoteBlock(L("users.disabledNote"), NoteTone.WARN, "alert")
-        if (u.current) {
-            NoteBlock(L("users.selfNote"))
-            return@SheetFrame
-        }
-        fun ask(title: String, message: String, button: String, block: () -> Unit) {
-            close()
-            popups.ask(title, message, button) { block() }
-        }
-        ActionRow("shield", L("users.act.access"), roleTitle(u.userRole)) { open(UsersSheet.Access(u.id)) }
-        ActionRow("key", L("users.act.pw"), L("users.sessionsEnd")) { open(UsersSheet.Password(u.id)) }
-        ActionRow("lock", L("users.act.2fa"), L("users.sessionsEnd"), enabled = u.totpEnabled) {
-            ask(L("users.2fa.title"), L("users.2fa.text", u.login), L("users.act.2fa")) { run(L("users.toast.2fa")) { model.reset2fa(listOf(u.id)) } }
-        }
-        ActionRow("power", L(if (u.disabled) "users.act.enable" else "users.act.disable"), L(if (u.disabled) "users.act.enable.sub" else "users.act.disable.sub")) {
-            if (u.disabled) {
-                run(L("users.toast.enabled", u.login)) { model.setDisabled(listOf(u.id), false) }
-                close()
-            } else ask(L("users.disable.title"), L("users.disable.text", u.login), L("users.act.disable")) {
-                run(L("users.toast.disabled", u.login)) { model.setDisabled(listOf(u.id), true) }
-            }
-        }
-        ActionRow("trash", L("common.delete"), L("users.delete.sub"), danger = true) {
-            ask(L("users.delete.title"), L("users.delete.text", u.login), L("common.delete")) { run(L("users.toast.deleted", u.login)) { model.delete(listOf(u.id)) } }
-        }
-    }
 }
 
 @Composable

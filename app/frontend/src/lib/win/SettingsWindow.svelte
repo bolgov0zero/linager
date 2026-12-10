@@ -24,8 +24,8 @@
   // Settings in a window of their own: the sections of the list on the left, the chosen one on the right.
   let { session: first, start = '' }: { session: Session; start?: string } = $props();
 
-  // svelte-ignore state_referenced_locally
-  let session = $state<Session>(first);
+  // follows the application (a change of the role or the access), and `refresh` below puts a newer one in its place
+  let session = $derived<Session>(first);
   // svelte-ignore state_referenced_locally
   let section = $state<SettingsSection>(isSection(start) ? start : 'app');
   let lost = $state(false);

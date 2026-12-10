@@ -234,6 +234,8 @@ struct TextBadge: View {
 /// A tag of a server as a small letter on the colour of the tag.
 struct TagMark: View {
     let tag: TagItem
+    /// The switch of the settings: the marks of the tags beside the names in the lists.
+    static let key = "app.tagMarks"
 
     var body: some View {
         let c = Color(rgb: TagPalette.rgb(tag.color))
@@ -294,12 +296,13 @@ private struct QSBreath: View {
 struct CardMarks: View {
     let card: ServerCard
     private let most = 3
+    @AppStorage(TagMark.key) private var tagsShown = true
 
     var body: some View {
         HStack(spacing: 4) {
             OSMark(card: card)
-            ForEach(card.tags.prefix(most)) { TagMark(tag: $0) }
-            if card.tags.count > most {
+            ForEach(card.tags.prefix(tagsShown ? most : 0)) { TagMark(tag: $0) }
+            if tagsShown && card.tags.count > most {
                 Text("+\(card.tags.count - most)").font(.ub(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.mute)
             }
         }

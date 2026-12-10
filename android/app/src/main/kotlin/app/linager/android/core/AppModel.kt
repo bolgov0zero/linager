@@ -100,6 +100,9 @@ class AppModel(
         private set
     var loading by mutableStateOf(false)
         private set
+    /** The lists have been read from the server since the sign-in: an empty one is really empty. */
+    var listsRead by mutableStateOf(false)
+        private set
     /** The server cannot be reached: what is shown comes from the last answer. */
     var offline by mutableStateOf(false)
         private set
@@ -296,6 +299,7 @@ class AppModel(
             offline = false
             pinProblem = null
             loading = false
+            listsRead = true
             updatedAt = now()
             persist(api)
         } catch (e: LinagerError) {
@@ -335,6 +339,7 @@ class AppModel(
             adopt(signedOut)
         }
         session = null
+        listsRead = false
         needsCode = false
         screen = Screen.LOGIN
         loginError = notice
@@ -403,9 +408,14 @@ class AppModel(
         liveJob = scope.launch {
             while (true) {
                 val api = client ?: return@launch
+                readSession(api) // the rights may have changed while the stream was not open
                 refresh() // catches up after a pause or a broken stream
                 try {
-                    api.live().collect { liveEvent() }
+                    api.live().collect {
+                        // an administrator changed the role or the access of this account
+                        if (it == "access") readSession(api)
+                        liveEvent()
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: LinagerError) {
@@ -413,6 +423,17 @@ class AppModel(
                 }
                 delay(retryDelay)
             }
+        }
+    }
+
+    /** Asks who is signed in again, so that what is offered follows the rights without a restart. A failure is left to the next call. */
+    private suspend fun readSession(api: LinagerApi) {
+        if (session == null) return
+        try {
+            val info = api.me()
+            if (!info.isWaiting && info != session) session = info
+        } catch (e: LinagerError) {
+            // the stream or the next refresh tells what is wrong
         }
     }
 
@@ -605,6 +626,7 @@ class AppModel(
     private fun reset() {
         clearData()
         session = null
+        listsRead = false
         pinProblem = null
         dismissedPin = null
         loginError = null

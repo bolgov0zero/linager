@@ -105,6 +105,8 @@ class UsersModel(server: AdminServer) : AdminModel(server) {
     suspend fun setDisabled(ids: List<Long>, disabled: Boolean) =
         run { ids.forEach { send("PUT", "api/users/$it/disabled", body("disabled" to disabled, "confirm" to true)) } }
 
+    suspend fun setNotify(id: Long, enabled: Boolean) = run { send("PUT", "api/users/$id/notify", body("enabled" to enabled)) }
+
     suspend fun delete(ids: List<Long>) = run { ids.forEach { send("DELETE", "api/users/$it", body("confirm" to true)) } }
 
     suspend fun reset2fa(ids: List<Long>) = run { ids.forEach { send("POST", "api/users/$it/2fa/reset", body("confirm" to true)) } }

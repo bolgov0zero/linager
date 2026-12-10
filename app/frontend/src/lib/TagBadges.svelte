@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { look } from './look.svelte';
   import { tagColor } from './tag-colors';
   import { letterOf, splitTags, type BadgeTag } from './tag-badges';
 
@@ -9,7 +10,7 @@
   const view = $derived(splitTags(tags, max));
 </script>
 
-{#if tags.length > 0}
+{#if look.tags && tags.length > 0}
   <span class="tbs">
     {#each view.shown as tg (tg.name)}
       <span class="tb tc-{tagColor(tg.color)}" role="img" aria-label={tg.name}><span class="tb-i"><span class="tb-l"><i>{letterOf(tg.name)}</i></span><span class="tb-n">{tg.name}</span></span></span>

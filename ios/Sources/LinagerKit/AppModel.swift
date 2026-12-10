@@ -71,6 +71,8 @@ public final class AppModel {
     private let keyboardCache: UserDefaults
     /// True until the first answer (or the first failure) of the dashboard.
     public private(set) var loading = false
+    /// The lists have been read from the server since the sign-in: an empty one is really empty.
+    public private(set) var listsRead = false
     /// The server cannot be reached: what is shown comes from the last answer.
     public private(set) var offline = false
     /// When the data on the screen was received.
@@ -299,6 +301,7 @@ public final class AppModel {
             offline = false
             pinProblem = nil
             loading = false
+            listsRead = true
             let stamp = now()
             updatedAt = stamp
             snapshots.save(DashboardSnapshot(endpoint: endpoint, savedAt: stamp, cards: newCards, folders: newFolders))
@@ -350,6 +353,7 @@ public final class AppModel {
             adopt(p)
         }
         session = nil
+        listsRead = false
         keyboardLoaded = false
         screen = .login
         loginError = notice
@@ -414,9 +418,14 @@ public final class AppModel {
         liveTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, let client = self.client else { return }
+                await self.readSession() // the rights may have changed while the stream was not open
                 await self.refresh() // catches up after a pause or a broken stream
                 do {
-                    for try await _ in await client.live() { self.liveEvent() }
+                    for try await event in await client.live() {
+                        // an administrator changed the role or the access of this account
+                        if event.name == "access" { await self.readSession() }
+                        self.liveEvent()
+                    }
                 } catch let e as LinagerError {
                     if !Task.isCancelled { self.handle(e) }
                 } catch {
@@ -426,6 +435,12 @@ public final class AppModel {
                 try? await Task.sleep(for: self.retryDelay)
             }
         }
+    }
+
+    /// Asks who is signed in again, so that what is offered follows the rights without a restart. A failure is left to the next call.
+    private func readSession() async {
+        guard let client, session != nil, let info = try? await client.me(), !info.isWaiting, info != session else { return }
+        session = info
     }
 
     private var liveScheduled = false
@@ -754,6 +769,7 @@ public final class AppModel {
         agentFlags = [:]
         flagsAt = nil
         session = nil
+        listsRead = false
         keyboard = .empty
         keyboardLoaded = false
         offline = false

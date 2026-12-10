@@ -12,6 +12,8 @@ let source: EventSource | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 /** The types the open connection listens to. */
 let listening = new Set<string>();
+/** The connection broke and has not come back yet: what was told meanwhile is lost. */
+let dropped = false;
 
 function dispatch(type: string): void {
   for (const s of [...subscribers]) if (s.types.includes(type)) s.handler();
@@ -31,7 +33,13 @@ function open(): void {
   source = mine;
   listening = new Set();
   for (const s of subscribers) listen(s.types);
+  // not an event of the server: whoever must not miss a change asks again when the connection is back
+  mine.onopen = () => {
+    if (dropped) dispatch('reconnect');
+    dropped = false;
+  };
   mine.onerror = () => {
+    dropped = true;
     mine.close();
     if (source !== mine) return;
     source = null;
