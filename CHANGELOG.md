@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.1
+
+- Fix (computer): **the application did not load its Ubuntu font** and drew everything in the font of the system.
+
 ## 1.21.0
 
 **Update the server, the agents and all applications.** Replacing the server certificate (below) works only for agents and applications of this version or newer.

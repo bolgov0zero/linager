@@ -1,9 +1,11 @@
+/* The fonts are named from the root of public/: the build then writes the address relative to the stylesheet (assets/), as the
+   token path of the application needs; an address relative to this file would stay as written and miss them. */
 /* Linager desktop application: "Milk" (light) and "Graphite" (dark), the palette and the font (Ubuntu) of the iPhone application; blue accent, hairline borders, compact density. */
-@font-face{font-family:"Ubuntu";src:url(./fonts/Ubuntu-Regular.ttf) format("truetype");font-weight:300 450;font-style:normal;font-display:swap}
-@font-face{font-family:"Ubuntu";src:url(./fonts/Ubuntu-Medium.ttf) format("truetype");font-weight:451 599;font-style:normal;font-display:swap}
-@font-face{font-family:"Ubuntu";src:url(./fonts/Ubuntu-Bold.ttf) format("truetype");font-weight:600 900;font-style:normal;font-display:swap}
-@font-face{font-family:"Ubuntu Mono";src:url(./fonts/UbuntuMono-Regular.ttf) format("truetype");font-weight:100 599;font-style:normal;font-display:swap}
-@font-face{font-family:"Ubuntu Mono";src:url(./fonts/UbuntuMono-Bold.ttf) format("truetype");font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Ubuntu";src:url(/fonts/Ubuntu-Regular.ttf) format("truetype");font-weight:300 450;font-style:normal;font-display:swap}
+@font-face{font-family:"Ubuntu";src:url(/fonts/Ubuntu-Medium.ttf) format("truetype");font-weight:451 599;font-style:normal;font-display:swap}
+@font-face{font-family:"Ubuntu";src:url(/fonts/Ubuntu-Bold.ttf) format("truetype");font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Ubuntu Mono";src:url(/fonts/UbuntuMono-Regular.ttf) format("truetype");font-weight:100 599;font-style:normal;font-display:swap}
+@font-face{font-family:"Ubuntu Mono";src:url(/fonts/UbuntuMono-Bold.ttf) format("truetype");font-weight:600 900;font-style:normal;font-display:swap}
 :root{--sans:"Ubuntu",system-ui,sans-serif;--mono:"Ubuntu Mono",ui-monospace,Menlo,monospace;
   --radius:8px;--radius-sm:6px;--pad:16px;--gap:12px;--top-h:46px;--btn-h:30px;--btn-sm:26px;--btn-xs:22px;--icw:1.8;--bar-h:4px;--card-min:292px}
 :root,:root[data-theme=dark]{color-scheme:dark; /* "Graphite": the palette of the iPhone application (ios/App/UI/Theme.swift) */
