@@ -5,14 +5,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bolgov0zero/linager/installer"
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
 // tr returns the text for key in lang (English when the key is missing), formatted with args.
-func tr(l installer.Lang, key string, args ...any) string {
+func tr(l uilang.Lang, key string, args ...any) string {
+	if _, ok := dict[uilang.EN][key+".win"]; ok && goos == "windows" {
+		key += ".win" // Windows has its own words for the same thing
+	}
 	s, ok := dict[l][key]
 	if !ok {
-		s = dict[installer.EN][key]
+		s = dict[uilang.EN][key]
 	}
 	if s == "" {
 		s = key
@@ -24,7 +27,7 @@ func tr(l installer.Lang, key string, args ...any) string {
 }
 
 // span writes a duration roughly: "3 d 4 h", "5 h 12 min", "7 min".
-func span(l installer.Lang, d time.Duration) string {
+func span(l uilang.Lang, d time.Duration) string {
 	if d < time.Minute {
 		return tr(l, "u.lessmin")
 	}
@@ -48,7 +51,7 @@ func span(l installer.Lang, d time.Duration) string {
 	return strings.Join(parts, " ")
 }
 
-func ago(l installer.Lang, d time.Duration) string {
+func ago(l uilang.Lang, d time.Duration) string {
 	if d < time.Minute {
 		return tr(l, "u.justnow")
 	}
@@ -57,8 +60,8 @@ func ago(l installer.Lang, d time.Duration) string {
 
 func join(parts ...string) string { return strings.Join(parts, " · ") }
 
-var dict = map[installer.Lang]map[string]string{
-	installer.RU: { //nolint:gosec // UI strings, not credentials
+var dict = map[uilang.Lang]map[string]string{
+	uilang.RU: { //nolint:gosec // UI strings, not credentials
 		"ver":         "версия %s",
 		"mode":        "режим: %s",
 		"role.server": "сервер",
@@ -124,8 +127,18 @@ var dict = map[installer.Lang]map[string]string{
 		"err.sudo": "Нужны права root, а sudo не найден. Запустите linager от root.",
 		"err.root": "Недостаточно прав. Запустите «sudo linager».",
 		"err.exec": "Не удалось запустить команду: %s",
+
+		"sudo.win":      "админ",
+		"needroot.win":  "Часть данных скрыта. Запустите PowerShell от имени администратора.",
+		"v.hidden.win":  "нужен администратор",
+		"err.root.win":  "Нужны права администратора. Запустите PowerShell от имени администратора и снова введите «linager».",
+		"c.restart.win": "Перезапустить службу %s? Соединения будут разорваны, терминал Linager закроется.",
+		"c.remove":      "Удалить агент с этого компьютера? Меню закроется.",
+		"c.purge":       "Удалить агент вместе с ключами и настройкой? Это нельзя отменить. Меню закроется.",
+		"removing":      "Удаление агента запущено, оно займёт около минуты.",
+		"err.log":       "Не удалось прочитать журнал: %s",
 	},
-	installer.EN: {
+	uilang.EN: {
 		"ver":         "version %s",
 		"mode":        "mode: %s",
 		"role.server": "server",
@@ -191,5 +204,15 @@ var dict = map[installer.Lang]map[string]string{
 		"err.sudo": "Root is needed and sudo was not found. Run linager as root.",
 		"err.root": "Not enough rights. Run «sudo linager».",
 		"err.exec": "Could not start the command: %s",
+
+		"sudo.win":      "admin",
+		"needroot.win":  "Some data is hidden. Run PowerShell as administrator.",
+		"v.hidden.win":  "administrator needed",
+		"err.root.win":  "Administrator rights are needed. Run PowerShell as administrator and type «linager» again.",
+		"c.restart.win": "Restart the service %s? Connections are dropped, the Linager terminal closes.",
+		"c.remove":      "Remove the agent from this computer? The menu closes.",
+		"c.purge":       "Remove the agent with its keys and configuration? This cannot be undone. The menu closes.",
+		"removing":      "The removal of the agent has started, it takes about a minute.",
+		"err.log":       "Could not read the log: %s",
 	},
 }

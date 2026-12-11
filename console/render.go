@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/bolgov0zero/linager/installer"
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
 // The palette of the installer: adaptive colors read on light and dark terminals.
@@ -47,13 +47,28 @@ func style(c lipgloss.TerminalColor) lipgloss.Style { return lipgloss.NewStyle()
 func dot(t tone) string {
 	switch t {
 	case toneOK:
-		return style(cGreen).Render("●")
+		return style(cGreen).Render(dotGlyph())
 	case toneWarn:
-		return style(cYellow).Render("●")
+		return style(cYellow).Render(dotGlyph())
 	case toneBad:
-		return style(cRed).Render("●")
+		return style(cRed).Render(dotGlyph())
 	}
 	return " "
+}
+
+// The classic console of older Windows has no "●" and "▸" in its fonts.
+func dotGlyph() string {
+	if goos == "windows" {
+		return "•"
+	}
+	return "●"
+}
+
+func cursorGlyph() string {
+	if goos == "windows" {
+		return "> "
+	}
+	return "▸ "
 }
 
 // table aligns the labels of rows in one column.
@@ -72,8 +87,8 @@ func table(rows []kv) string {
 	return b.String()
 }
 
-// header draws the logo with the version, the mode and, when there is one, the available update.
-func header(l installer.Lang, version, mode, latest string) string {
+// header draws the logo (not on Windows) with the version, the mode and, when there is one, the available update.
+func header(l uilang.Lang, version, mode, latest string) string {
 	var lg []string
 	for _, s := range logo {
 		lg = append(lg, style(cAccent).Bold(true).Render(s))
@@ -85,6 +100,9 @@ func header(l installer.Lang, version, mode, latest string) string {
 	}
 	if latest != "" {
 		info[2] = style(cYellow).Render(tr(l, "update.new", latest))
+	}
+	if goos == "windows" { // no logo there
+		return strings.TrimRight(strings.Join(info, "\n"), "\n")
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(lg, "\n"), "   ", strings.Join(info, "\n"))
 }
@@ -99,7 +117,7 @@ func card(title string, rows []kv, w int, selected bool) string {
 	return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(bc).Padding(0, 1).Width(w - 2).Render(body)
 }
 
-func serviceRow(l installer.Lang, s Service) kv {
+func serviceRow(l uilang.Lang, s Service) kv {
 	k := tr(l, "s.service")
 	switch s.State {
 	case "active":
@@ -119,7 +137,7 @@ func serviceRow(l installer.Lang, s Service) kv {
 	return kv{k, tr(l, "v.unknown"), toneWarn}
 }
 
-func loadingRows(l installer.Lang, keys ...string) []kv {
+func loadingRows(l uilang.Lang, keys ...string) []kv {
 	var out []kv
 	for _, k := range keys {
 		out = append(out, kv{tr(l, k), tr(l, "v.loading"), toneNone})
@@ -127,7 +145,7 @@ func loadingRows(l installer.Lang, keys ...string) []kv {
 	return out
 }
 
-func backupRow(l installer.Lang, t time.Time, short bool) kv {
+func backupRow(l uilang.Lang, t time.Time, short bool) kv {
 	k := tr(l, "s.backup")
 	switch {
 	case t.IsZero():
@@ -138,7 +156,7 @@ func backupRow(l installer.Lang, t time.Time, short bool) kv {
 	return kv{k, join(ago(l, time.Since(t)), t.Format("2006-01-02 15:04")), toneNone}
 }
 
-func clientsRow(l installer.Lang, st *ServerStatus, short bool) kv {
+func clientsRow(l uilang.Lang, st *ServerStatus, short bool) kv {
 	k := tr(l, "s.clients")
 	if st.Clients < 0 {
 		return kv{k, tr(l, "v.hidden"), toneWarn}
@@ -154,7 +172,7 @@ func clientsRow(l installer.Lang, st *ServerStatus, short bool) kv {
 }
 
 // serverRows are the lines of the server table; short keeps only what fits a card.
-func serverRows(l installer.Lang, st *ServerStatus, version, latest string, short bool) []kv {
+func serverRows(l uilang.Lang, st *ServerStatus, version, latest string, short bool) []kv {
 	if st == nil {
 		return loadingRows(l, "s.service", "s.clients", "s.backup")
 	}
@@ -195,7 +213,7 @@ func serverRows(l installer.Lang, st *ServerStatus, version, latest string, shor
 	return rows
 }
 
-func agentRows(l installer.Lang, st *AgentStatus, version string, short bool) []kv {
+func agentRows(l uilang.Lang, st *AgentStatus, version string, short bool) []kv {
 	if st == nil {
 		return loadingRows(l, "s.service", "s.server", "s.modules")
 	}
@@ -220,7 +238,7 @@ func agentRows(l installer.Lang, st *AgentStatus, version string, short bool) []
 func entryLine(num, label, tag string, selected bool) string {
 	cur := "  "
 	if selected {
-		cur = style(cAccent).Render("▸ ")
+		cur = style(cAccent).Render(cursorGlyph())
 	}
 	lbl := style(cText).Render(label)
 	if selected {

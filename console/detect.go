@@ -37,8 +37,11 @@ type Layout struct {
 	AgentUnit    string
 }
 
-// DefaultLayout is what `linager install` creates.
-func DefaultLayout() Layout {
+// DefaultLayout is what `linager install` creates (on Windows, what the package does).
+func DefaultLayout() Layout { return defaultLayout() }
+
+// unixLayout is the layout of Linux and macOS.
+func unixLayout() Layout {
 	if goos == "darwin" {
 		return Layout{
 			AgentDir:    "/Library/Application Support/Linager/agent",
@@ -64,6 +67,9 @@ func exists(path string) bool {
 // Detect lists the roles found on this host: the server in front, then the agent. An empty list means that
 // Linager is not installed. A leftover unit or config is enough, so a half-removed installation stays reachable.
 func (l Layout) Detect() []Role {
+	if goos == "windows" { // the program is the agent: there is no server and nothing to install from here
+		return []Role{RoleAgent}
+	}
 	var out []Role
 	if exists(l.ServerConfig) || exists(l.ServerUnit) {
 		out = append(out, RoleServer)

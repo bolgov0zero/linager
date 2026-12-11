@@ -31,6 +31,9 @@
     <ComponentGroup Id="AgentFiles" Directory="INSTALLFOLDER">
       <Component Id="AgentExe" Bitness="always64">
         <File Id="LinagerExe" Source="$(ExePath)" Name="linager.exe" KeyPath="yes" />
+        <!-- `linager` works in PowerShell and cmd opened after the install; removed with the package. The agent keeps
+             the same entry for computers installed by an earlier package (agent/path_windows.go). -->
+        <Environment Id="LinagerPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
         <ServiceInstall Id="LinagerService" Name="LinagerAgent" DisplayName="Linager Agent"
                         Description="Connects this computer to a Linager server."
                         Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes" Arguments="agent run" />

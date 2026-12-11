@@ -9,7 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/bolgov0zero/linager/installer"
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
 // the tests below are for Linux unless one says otherwise (the machine they run on may be a Mac)
@@ -75,7 +75,7 @@ func TestDetect(t *testing.T) {
 func newTestModel(t *testing.T, server, agent bool) *model {
 	t.Helper()
 	p := NewProbe(layoutIn(t, server, agent), "0.1.0")
-	m := newModel(Options{Lang: installer.EN, Version: "0.1.0"}, p)
+	m := newModel(Options{Lang: uilang.EN, Version: "0.1.0"}, p)
 	m.root = true
 	return m
 }
@@ -177,13 +177,13 @@ func TestPasswordFormChecksRepeat(t *testing.T) {
 }
 
 func TestDictionariesMatch(t *testing.T) {
-	for k := range dict[installer.RU] {
-		if _, ok := dict[installer.EN][k]; !ok {
+	for k := range dict[uilang.RU] {
+		if _, ok := dict[uilang.EN][k]; !ok {
 			t.Errorf("key %q has no English text", k)
 		}
 	}
-	for k := range dict[installer.EN] {
-		if _, ok := dict[installer.RU][k]; !ok {
+	for k := range dict[uilang.EN] {
+		if _, ok := dict[uilang.RU][k]; !ok {
 			t.Errorf("key %q has no Russian text", k)
 		}
 	}
@@ -197,7 +197,7 @@ func TestSpan(t *testing.T) {
 		3*24*time.Hour + 4*time.Hour: "3 d 4 h",
 	}
 	for d, want := range cases {
-		if got := span(installer.EN, d); got != want {
+		if got := span(uilang.EN, d); got != want {
 			t.Errorf("span(%v) = %q, want %q", d, got, want)
 		}
 	}

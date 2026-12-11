@@ -13,15 +13,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/bolgov0zero/linager/backup"
-	"github.com/bolgov0zero/linager/installer"
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
 const (
-	refreshEvery  = 5 * time.Second
-	updateEvery   = 30 * time.Minute
-	pauseScript   = `"$@"; c=$?; printf '\n%s ' "$LINAGER_PAUSE"; read -r _; exit $c`
-	maxBackupList = 9
+	refreshEvery = 5 * time.Second
+	updateEvery  = 30 * time.Minute
+	pauseScript  = `"$@"; c=$?; printf '\n%s ' "$LINAGER_PAUSE"; read -r _; exit $c`
 )
 
 type screen int
@@ -46,6 +44,9 @@ type run struct {
 	pause   bool   // wait for Enter after it, so its output can be read
 	audit   string // audit action to write afterwards (server only)
 	cleanup func()
+	// Windows only: a step done by the menu itself (argv is empty), and one that follows a successful command.
+	fn    func() error
+	after func() error
 }
 
 type entry struct {
@@ -104,7 +105,7 @@ type (
 )
 
 type model struct {
-	lang    installer.Lang
+	lang    uilang.Lang
 	version string
 	self    string
 	probe   *Probe
@@ -115,7 +116,9 @@ type model struct {
 	home   screen // the base screen under any dialog
 	scr    screen
 	cursor int
-	w      int
+	w, h   int
+	// farewell is printed after the menu has closed.
+	farewell string
 
 	srv        *ServerStatus
 	agt        *AgentStatus
@@ -133,7 +136,7 @@ func newModel(o Options, probe *Probe) *model {
 	if err != nil {
 		self = "linager"
 	}
-	m := &model{lang: o.Lang, version: o.Version, self: self, probe: probe, root: os.Geteuid() == 0, w: 80}
+	m := &model{lang: o.Lang, version: o.Version, self: self, probe: probe, root: elevated(), w: 80, h: 24}
 	m.roles = probe.Layout.Detect()
 	m.reconcile()
 	m.scr = m.home
@@ -224,6 +227,9 @@ func (m *model) command(r run) *exec.Cmd {
 }
 
 func (m *model) start(r run) tea.Cmd {
+	if goos == "windows" {
+		return m.startWindows(r)
+	}
 	if r.sudo && !m.root {
 		if _, err := exec.LookPath("sudo"); err != nil {
 			m.showInfo(m.t("err.sudo"), true)
@@ -331,6 +337,9 @@ func (m *model) serverEntries(runIt func(run) func() tea.Cmd) []entry {
 }
 
 func (m *model) agentEntries(runIt func(run) func() tea.Cmd) []entry {
+	if goos == "windows" {
+		return m.windowsEntries(runIt)
+	}
 	t := m.t
 	return []entry{
 		{label: t("m.a.enroll"), sudo: true, do: func() tea.Cmd {
@@ -355,53 +364,13 @@ func (m *model) agentEntries(runIt func(run) func() tea.Cmd) []entry {
 	}
 }
 
-func (m *model) openRestore() tea.Cmd {
-	list := backup.List(backup.DefaultDir, "linager-backup")
-	if len(list) == 0 {
-		m.showInfo(m.t("t.nobackup", backup.DefaultDir), true)
-		return nil
-	}
-	var items []entry
-	for i, fi := range list {
-		if i == maxBackupList {
-			break
-		}
-		path := backup.DefaultDir + "/" + fi.Name()
-		items = append(items, entry{
-			label: fmt.Sprintf("%s  %s  %s", fi.Name(), fi.ModTime().Format("2006-01-02 15:04"), fmtBytes(fi.Size())),
-			do: func() tea.Cmd {
-				r := run{argv: []string{"restore", path, "--yes"}, sudo: true, pause: true, audit: "console.restore"}
-				m.scr = m.home
-				return m.askConfirm(m.t("c.restore", path), func() tea.Cmd { return m.start(r) })
-			},
-		})
-	}
-	m.ch = &chooseState{title: m.t("t.restore"), items: items}
-	m.scr, m.cursor = scrChoose, 0
-	return nil
-}
-
-func (m *model) openFingerprint() tea.Cmd {
-	fp, listen, err := m.probe.Fingerprint()
-	if err != nil {
-		m.showInfo(m.t("err.root"), true)
-		return nil
-	}
-	m.info = &infoState{title: m.t("i.fp.title"), lines: []string{
-		m.t("i.fp.fp") + ": " + fp,
-		m.t("i.fp.port") + ": " + listen,
-		"",
-		m.t("i.fp.cmd"),
-		"  linager install agent --server " + listen + " --fingerprint " + fp,
-	}}
-	m.scr = scrInfo
-	return nil
-}
-
 func (m *model) openForm(f *formState) tea.Cmd {
 	for _, fd := range f.fields {
 		ti := textinput.New()
 		ti.Prompt = "› "
+		if goos == "windows" {
+			ti.Prompt = "> "
+		}
 		ti.Width = 40
 		ti.SetValue(fd.def)
 		if fd.secret {
@@ -464,7 +433,11 @@ func (m *model) openEnroll() tea.Cmd {
 			if v[1] != "" {
 				argv = append(argv, "--fingerprint", v[1])
 			}
-			return run{argv: argv, sudo: true, pause: true}, nil
+			r := run{argv: argv, sudo: true, pause: true}
+			if goos == "windows" && m.agt != nil && m.agt.Enrolled {
+				r.after = win.restart // the running service still holds the previous pairing
+			}
+			return r, nil
 		},
 	})
 }
@@ -478,7 +451,7 @@ func (m *model) Init() tea.Cmd { return m.collect(false) }
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.w = msg.Width
+		m.w, m.h = msg.Width, msg.Height
 	case tickMsg:
 		return m, m.collect(false)
 	case statusMsg:

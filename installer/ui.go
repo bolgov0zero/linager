@@ -4,15 +4,17 @@ package installer
 import (
 	"context"
 	"errors"
+
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
 // Lang selects the interface language.
-type Lang string
+type Lang = uilang.Lang
 
 // Supported languages.
 const (
-	RU Lang = "ru"
-	EN Lang = "en"
+	RU = uilang.RU
+	EN = uilang.EN
 )
 
 // ErrAborted is returned when the user cancels (Esc on the first screen, Ctrl+C).

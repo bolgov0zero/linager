@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.2
+
+**Update the agents.**
+
+- New (Windows agent): **`linager` without arguments opens a menu**, as on Linux and macOS, in Russian or English: the state of the agent, connect to a server, update, restart, log, removal. The actions need PowerShell run as administrator.
+- Fix (Windows agent): **the command `linager` was not found in PowerShell.** The package now adds its folder to `PATH`; on computers installed earlier the agent adds it itself after the update, and new windows have it after the next sign-in or restart.
+- Fix (Windows agent): **an update or a restart started from the Linager terminal could leave the service stopped** until the automatic rollback, because the terminal closes with the service.
+
 ## 1.21.1
 
 - Fix (computer): **the application did not load its Ubuntu font** and drew everything in the font of the system.

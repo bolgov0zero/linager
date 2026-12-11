@@ -49,6 +49,11 @@ func RunHost(ctx context.Context, o HostOptions) error {
 		}
 	}
 	CleanupOldBinary() // the file an earlier update moved aside
+	if IsService() {
+		// the shells of the Linager terminal inherit this: a restart they ask for must outlive them
+		_ = os.Setenv(serviceChildEnv, "1")
+		ensureOnPath(o.Log)
+	}
 	notified := false
 	for ctx.Err() == nil {
 		if !enrolled(o.DataDir) {

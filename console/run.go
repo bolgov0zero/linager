@@ -2,17 +2,18 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/bolgov0zero/linager/installer"
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
 // Options configure Run.
 type Options struct {
-	Lang    installer.Lang
+	Lang    uilang.Lang
 	Version string
 	Layout  Layout // zero value: DefaultLayout
 }
@@ -29,6 +30,10 @@ func Run(ctx context.Context, o Options) error {
 	}
 	probe := NewProbe(o.Layout, o.Version)
 	defer probe.Close()
-	_, err := tea.NewProgram(newModel(o, probe), tea.WithAltScreen(), tea.WithContext(ctx)).Run()
+	m := newModel(o, probe)
+	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithContext(ctx)).Run()
+	if err == nil && m.farewell != "" {
+		fmt.Println(m.farewell)
+	}
 	return err
 }

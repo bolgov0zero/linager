@@ -179,10 +179,16 @@ func RestartService() error {
 	return startService()
 }
 
-// restartService restarts the service. Inside the service a helper process does it (it survives the stop); from the
-// command line or the rollback task it is done directly.
+// serviceChildEnv marks the processes the service started, the shells of the Linager terminal among them.
+const serviceChildEnv = "LINAGER_SERVICE_CHILD"
+
+// RestartFromShell restarts the service on a person's request, also from the terminal of Linager itself.
+func RestartFromShell() error { return restartService() }
+
+// restartService restarts the service. Inside the service, and in a shell it started, a helper process does it (it
+// survives the stop that ends the shell); from any other command line or the rollback task it is done directly.
 func restartService() error {
-	if !IsService() {
+	if !IsService() && os.Getenv(serviceChildEnv) == "" {
 		return RestartService()
 	}
 	exe, err := os.Executable()

@@ -66,6 +66,11 @@ Set-Content C:\ProgramData\Linager\agent\join.token 'lk_...' -NoNewline -Encodin
 
 The same works from a console: `& "C:\Program Files\Linager\linager.exe" agent enroll --server panel.example.com:9443`. The service notices the new identity within 10 seconds.
 
+## The `linager` command and its menu
+The folder of the agent is in the system `PATH`, so `linager` works in PowerShell and cmd without the full path. The MSI adds it (and takes it away on removal); windows opened before the install do not see it, open a new one. On computers installed by an earlier package an update replaces the program only, so the service adds the folder itself when it starts: new windows have the command after the next sign-in or restart.
+
+`linager` without arguments in a console opens the menu of the agent (in Russian or English by the language of Windows, or `linager --lang ru` / `en`): the state of the service, the server address, the number of modules, and "Connect to a server", "Update the agent", "Restart the service", "Logs" (the last lines of `agent.log`), "Remove the agent". The actions need **PowerShell run as administrator**: without those rights the menu shows the state of the service and says what to do. Pairing again restarts the service once the computer is confirmed on the server. "Remove the agent" asks for confirmation, closes the menu and removes the package with Windows Installer; the choice "with its keys" also deletes `C:\ProgramData\Linager` and the key `HKLM\SOFTWARE\Linager`. Restart and removal work from the terminal of Linager itself too: it closes. In a script or a pipe `linager` still prints the help.
+
 ## Users, updates and network
 These tabs work on Windows too, with their own views (no shells or sudo): **Users** (local accounts and groups), **Updates** (Windows Update), **Programs** (installed programs) and **Network** (adapters).
 

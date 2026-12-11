@@ -2,33 +2,14 @@ package installer
 
 import (
 	"fmt"
-	"os"
-	"strings"
+	"github.com/bolgov0zero/linager/internal/uilang"
 )
 
-// DetectLang picks the interface language from the environment (LC_ALL, LANG), English by default.
-func DetectLang() Lang {
-	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		if v := os.Getenv(k); v != "" {
-			if strings.HasPrefix(strings.ToLower(v), "ru") {
-				return RU
-			}
-			return EN
-		}
-	}
-	return EN
-}
+// DetectLang picks the language of the system, see uilang.Detect.
+func DetectLang() Lang { return uilang.Detect() }
 
 // ParseLang converts a flag value to a Lang; unknown values fall back to detection.
-func ParseLang(s string) Lang {
-	switch strings.ToLower(s) {
-	case "ru":
-		return RU
-	case "en":
-		return EN
-	}
-	return DetectLang()
-}
+func ParseLang(s string) Lang { return uilang.Parse(s) }
 
 // tr returns the localized string for key, formatted with args.
 func tr(l Lang, key string, args ...any) string {
