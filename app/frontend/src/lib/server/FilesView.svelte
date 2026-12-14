@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { ApiError, serverApi2, type ExtractMode, type FileConflictMode, type FileEntry } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk, promptAsk } from '../dialogs.svelte';
@@ -12,20 +11,27 @@
   import { fmtBytes } from '../status';
   import { DRAG_TYPE, type DragPayload } from '../files-drag';
   import { archiveErrorKey, archiveName, folderOf, isZip, type ArchiveLine } from './archive';
+  import FilesAddress from './FilesAddress.svelte';
+  import { Walk } from './files-nav';
+  import type { ListView, PaneState } from './files-pane';
+  import { clickSort, sortEntries, type SortCols, type SortDir, type SortKey } from './files-sort';
+  import { typeLabel } from './files-type';
+  import { serverCrumbs } from './path-crumbs';
   import { band } from '../files-band';
   import { plainFiles, readDrop, topFolders, type Dropped } from './upload-tree';
 
-  let { id, title, nativeWindows, start = '/root', win = false, dual = null, side = 'main', lead, sub = '', onpath, ontransfer, ondropped, onchange }: {
+  let { id, title, nativeWindows, start = '/root', win = false, dual = null, side = 'main', source, view = 'details', onstate, onpath, ontransfer, ondropped, onchange }: {
     id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean;
-    /** The two panels: whether both are there, the button that opens and closes the second one (the first panel has it), and whether the
-     *  other one has a folder to send files to. */
-    dual?: { on: boolean; toggle?: () => void; peerReady: boolean } | null;
+    /** The two panels: whether both are there (then no tree, fewer columns), and whether the other one has a folder to send files to. */
+    dual?: { on: boolean; peerReady: boolean } | null;
     /** Which of the two this is: "peer" is the left one. */
     side?: DragPayload['side'];
-    /** What stands at the start of the bar of the left panel: the choice of what it shows. */
-    lead?: Snippet;
-    /** A few words after the path of that line. */
-    sub?: string;
+    /** The left panel: the places it may show (the arrow beside the root of the address offers them). */
+    source?: { items: { id: string; label: string; icon: string; checked: boolean }[]; onpick: (id: string) => void };
+    /** All the columns, or the names alone. */
+    view?: ListView;
+    /** How the panel stands (the common bar enables its buttons by it). */
+    onstate?: (s: PaneState) => void;
     /** The folder shown changed (the transfers start from it). */
     onpath?: (p: string) => void;
     /** "Transfer": send these names to the other panel. */
@@ -58,10 +64,25 @@
 
   const join = (p: string, n: string): string => (p === '/' ? '/' + n : p + '/' + n);
   const parent = (p: string): string => p.replace(/\/[^/]+\/?$/, '') || '/';
-  const crumbs = $derived(path.split('/').filter(Boolean));
-  // with two panels both are headed alike: what the panel shows (and the buttons), then the path on a line of its own
-  const split = $derived(!!lead || !!dual?.on);
+  const crumbs = $derived(serverCrumbs(path));
   const chosen = $derived(entries.filter((e) => sel[e.name]));
+  // the order and the search of the panel; what is chosen is kept while the list is filtered
+  let sortKey = $state<SortKey>('name');
+  let sortDir = $state<SortDir>(1);
+  let query = $state('');
+  const walk = new Walk();
+  let canBack = $state(false);
+  let canForward = $state(false);
+  const syncWalk = (): void => {
+    canBack = walk.canBack;
+    canForward = walk.canForward;
+  };
+  const cols: SortCols<FileEntry> = { name: (e) => e.name, dir: (e) => e.type === 'dir', mtime: (e) => e.mtime, size: (e) => e.size, type: (e) => typeLabel(e.name, e.type, t) };
+  const shownEntries = $derived(sortEntries(query.trim() ? entries.filter((e) => e.name.toLowerCase().includes(query.trim().toLowerCase())) : entries, sortKey, sortDir, cols));
+  // one panel: the tree, and all the columns; two panels: no tree, and the columns that fit
+  const wide = $derived(!dual?.on && view === 'details');
+  const chosenBytes = $derived(chosen.reduce((a, e) => a + (e.type === 'file' ? e.size : 0), 0));
+  const ncols = $derived(view === 'list' ? 1 : wide ? 6 : 3);
 
   // selecting with the mouse: with Ctrl, Cmd or Shift the box adds to what was selected
   let banded: Record<string, boolean> = {};
@@ -84,16 +105,21 @@
     return (await serverApi2.files(id, p)).entries;
   }
 
-  async function go(p: string, keepSel = false): Promise<boolean> {
+  async function go(p: string, keepSel = false, how: 'new' | 'walk' = 'new'): Promise<boolean> {
     loading = true;
     error = '';
     try {
       const e = await list(p);
-      if (p !== path) keepSel = false;
+      if (p !== path) {
+        keepSel = false;
+        query = '';
+        if (shown && how === 'new') walk.go(path, p);
+      }
       path = p;
+      syncWalk();
       shown = true;
       onpath?.(p);
-      entries = e.slice().sort((a, b) => (a.type === 'dir' ? 0 : 1) - (b.type === 'dir' ? 0 : 1) || a.name.localeCompare(b.name));
+      entries = e;
       if (!keepSel) sel = {};
       kids[p] = e.filter((x) => x.type === 'dir').map((x) => x.name).sort();
       // the way to this folder is open in the tree
@@ -156,9 +182,9 @@
   // ---- selection ----
   function pick(e: FileEntry, ev: MouseEvent): void {
     if (ev.shiftKey && anchor) {
-      const a = entries.findIndex((x) => x.name === anchor), b = entries.findIndex((x) => x.name === e.name);
+      const a = shownEntries.findIndex((x) => x.name === anchor), b = shownEntries.findIndex((x) => x.name === e.name);
       const [lo, hi] = a < b ? [a, b] : [b, a];
-      sel = Object.fromEntries(entries.slice(lo, hi + 1).map((x) => [x.name, true]));
+      sel = Object.fromEntries(shownEntries.slice(lo, hi + 1).map((x) => [x.name, true]));
     } else if (ev.metaKey || ev.ctrlKey) {
       sel = { ...sel, [e.name]: !sel[e.name] };
       anchor = e.name;
@@ -186,7 +212,7 @@
     }
   }
 
-  async function rename(e: FileEntry): Promise<void> {
+  async function renameEntry(e: FileEntry): Promise<void> {
     const name = await promptAsk({ title: t('files.promptRename'), label: t('files.nameLabel'), value: e.name, ok: t('files.rename.submit'), check: (v) => checkName(v) || (v === e.name ? t('files.err.nameEmpty') : '') });
     if (name === null) return;
     try {
@@ -199,7 +225,7 @@
     }
   }
 
-  async function remove(list: FileEntry[]): Promise<void> {
+  async function removeEntries(list: FileEntry[]): Promise<void> {
     if (list.length === 0) return;
     const one = list[0];
     const ok = await confirmAsk(list.length === 1
@@ -226,7 +252,7 @@
     say(t(mode === 'cut' ? 'files.cut' : 'files.copied', { n: chosen.length }));
   }
 
-  async function paste(target: string): Promise<void> {
+  async function pasteInto(target: string): Promise<void> {
     const c = clip;
     if (!c) return;
     await place(c.mode, c.names, c.dir, target);
@@ -312,7 +338,7 @@
       say(why(e), true);
     }
   }
-  const download = (e: FileEntry): Promise<void> => save(serverApi2.fileDownloadUrl(id, join(path, e.name)), e.name);
+  const downloadOne = (e: FileEntry): Promise<void> => save(serverApi2.fileDownloadUrl(id, join(path, e.name)), e.name);
   function downloadZip(list: FileEntry[]): Promise<void> {
     const names = list.map((e) => e.name);
     return save(serverApi2.fileZipUrl(id, path, names), names.length === 1 ? `${names[0]}.zip` : 'files.zip');
@@ -490,29 +516,82 @@
     return out;
   }
 
+  // ---- the commands of the common bar ----
+  export function cutChosen(): void {
+    if (chosen.length > 0) setClip('cut');
+  }
+  export function copyChosen(): void {
+    if (chosen.length > 0) setClip('copy');
+  }
+  export const pasteHere = (): void => void pasteInto(path);
+  export function renameChosen(): void {
+    if (chosen.length === 1) void renameEntry(chosen[0]);
+  }
+  export function removeChosen(): void {
+    if (chosen.length > 0) void removeEntries(chosen);
+  }
+  export const createNew = (kind: 'dir' | 'file'): void => void create(kind);
+  export function chooseFiles(): void {
+    picker?.click();
+  }
+  export function downloadChosen(): void {
+    const one = chosen.length === 1 ? chosen[0] : null;
+    if (one && one.type === 'file') void downloadOne(one);
+    else if (chosen.length > 0) void downloadZip(chosen);
+  }
+  export const showProps = (): void => {
+    propsPath = chosen.length === 1 ? join(path, chosen[0].name) : path;
+  };
+  export function setSort(key: SortKey, dir?: SortDir): void {
+    if (dir) {
+      sortKey = key;
+      sortDir = dir;
+    } else ({ key: sortKey, dir: sortDir } = clickSort({ key: sortKey, dir: sortDir }, key));
+  }
+  export const setQuery = (q: string): void => {
+    query = q;
+  };
+  const goBack = (): void => {
+    const to = walk.prev(path);
+    if (to !== null) void go(to, false, 'walk');
+    syncWalk();
+  };
+  const goForward = (): void => {
+    const to = walk.next(path);
+    if (to !== null) void go(to, false, 'walk');
+    syncWalk();
+  };
+  $effect(() => {
+    onstate?.({
+      kind: 'server', count: shownEntries.length, selected: chosen.length, canPaste: !!clip, canCreate: !error && shown, sortKey, sortDir, query, path,
+      names: chosen.filter((e) => e.type === 'dir' || e.type === 'file').map((e) => e.name),
+    });
+  });
+  const dnd = $derived({ over, enter: overFolder, leave: leaveFolder, drop: (to: string, ev: DragEvent) => void dropFolder(to, ev) });
+
   // ---- the context menu ----
   function itemsFor(list: FileEntry[]): CtxItem[] {
     const one = list.length === 1 ? list[0] : null;
     const items: CtxItem[] = [];
     if (list.length > 0) {
       if (one) items.push({ key: 'open', label: t('files.menu.open'), icon: one.type === 'dir' ? 'folder' : 'file-text', disabled: one.type !== 'dir' && one.type !== 'file', onselect: () => openEntry(one) });
-      if (one && one.type !== 'dir') items.push({ key: 'dl', label: t('files.menu.download'), icon: 'download', disabled: one.type !== 'file', onselect: () => void download(one) });
+      if (one && one.type !== 'dir') items.push({ key: 'dl', label: t('files.menu.download'), icon: 'download', disabled: one.type !== 'file', onselect: () => void downloadOne(one) });
       else items.push({ key: 'zip', label: t('files.menu.downloadZip'), icon: 'download', onselect: () => void downloadZip(list) });
       items.push(...zipItems(list));
       if (dual?.peerReady) items.push({ key: 'transfer', label: t(side === 'main' ? 'files.menu.transfer' : 'files.menu.transferBack'), icon: 'arrow-left-right', separated: true, onselect: () => ontransfer?.(list.filter((e) => e.type === 'dir' || e.type === 'file').map((e) => e.name)) });
       items.push({ key: 'cut', label: t('files.menu.cut'), icon: 'scissors', separated: !dual?.peerReady, onselect: () => setClip('cut') });
       items.push({ key: 'copy', label: t('files.menu.copy'), icon: 'copy', onselect: () => setClip('copy') });
       if (clip) {
-        if (one?.type === 'dir') items.push({ key: 'pasteInto', label: t('files.menu.pasteInto'), icon: 'clipboard-paste', onselect: () => void paste(join(path, one.name)) });
-        else items.push({ key: 'paste', label: t('files.menu.paste'), icon: 'clipboard-paste', onselect: () => void paste(path) });
+        if (one?.type === 'dir') items.push({ key: 'pasteInto', label: t('files.menu.pasteInto'), icon: 'clipboard-paste', onselect: () => void pasteInto(join(path, one.name)) });
+        else items.push({ key: 'paste', label: t('files.menu.paste'), icon: 'clipboard-paste', onselect: () => void pasteInto(path) });
       }
       if (one) {
-        items.push({ key: 'rename', label: t('files.menu.rename'), icon: 'pencil', separated: true, onselect: () => void rename(one) });
+        items.push({ key: 'rename', label: t('files.menu.rename'), icon: 'pencil', separated: true, onselect: () => void renameEntry(one) });
         items.push({ key: 'props', label: t('files.menu.props'), icon: 'info', onselect: () => (propsPath = join(path, one.name)) });
       }
-      items.push({ key: 'delete', label: list.length > 1 ? t('files.menu.deleteN', { n: list.length }) : t('files.menu.delete'), icon: 'trash-2', danger: true, separated: true, onselect: () => void remove(list) });
+      items.push({ key: 'delete', label: list.length > 1 ? t('files.menu.deleteN', { n: list.length }) : t('files.menu.delete'), icon: 'trash-2', danger: true, separated: true, onselect: () => void removeEntries(list) });
     } else {
-      if (clip) items.push({ key: 'paste', label: t('files.menu.paste'), icon: 'clipboard-paste', onselect: () => void paste(path) });
+      if (clip) items.push({ key: 'paste', label: t('files.menu.paste'), icon: 'clipboard-paste', onselect: () => void pasteInto(path) });
       items.push({ key: 'mkdir', label: t('files.newFolder'), icon: 'folder-plus', separated: !!clip, onselect: () => void create('dir') });
       items.push({ key: 'mkfile', label: t('files.newFile'), icon: 'file-plus', onselect: () => void create('file') });
       items.push({ key: 'upload', label: t('files.upload'), icon: 'upload', onselect: () => picker?.click() });
@@ -539,12 +618,12 @@
 
   function onKey(ev: KeyboardEvent): void {
     if ((ev.target as HTMLElement).closest('input,textarea')) return;
-    if (ev.key === 'Delete' && chosen.length > 0) void remove(chosen);
+    if (ev.key === 'Delete' && chosen.length > 0) void removeEntries(chosen);
     else if (ev.key === 'Enter' && chosen.length === 1) openEntry(chosen[0]);
-    else if (ev.key === 'F2' && chosen.length === 1) void rename(chosen[0]);
+    else if (ev.key === 'F2' && chosen.length === 1) void renameEntry(chosen[0]);
     else if ((ev.metaKey || ev.ctrlKey) && ev.key === 'a') {
       ev.preventDefault();
-      sel = Object.fromEntries(entries.map((e) => [e.name, true]));
+      sel = Object.fromEntries(shownEntries.map((e) => [e.name, true]));
     }
   }
 </script>
@@ -554,57 +633,59 @@
   <div class="tr" class:on={path === p} class:over={over === p} style="padding-left:{4 + depth * 14}px"
     ondragover={(e) => overFolder(p, e)} ondragleave={() => leaveFolder(p)} ondrop={(e) => void dropFolder(p, e)}>
     <button class="tg" class:nil={kids[p] !== undefined && kids[p].length === 0} type="button" aria-label="toggle" onclick={() => toggle(p)}><Icon name={open[p] ? 'chevron-down' : 'chevron-right'} size={13} /></button>
-    <button class="tl" type="button" onclick={() => go(p)}><Icon name="folder" size={14} /><span>{name}</span></button>
+    <button class="tl" type="button" onclick={() => go(p)}>{#if p === '/'}<span class="fm-srv"><Icon name="server" size={14} /></span><span>{title}</span>{:else}<Icon name="folder" size={14} /><span>{name}</span>{/if}</button>
   </div>
   {#if open[p]}{#each kids[p] ?? [] as k (k)}{@render node(join(p, k), k, depth + 1)}{/each}{/if}
 {/snippet}
 
-{#snippet crumb(to: string, name: string)}
-  <button type="button" class:over={over === to} onclick={() => go(to)} ondragover={(e) => overFolder(to, e)} ondragleave={() => leaveFolder(to)} ondrop={(e) => void dropFolder(to, e)}>{name}</button>
-{/snippet}
-
-{#snippet way()}
-  <div class="crumbs">{@render crumb('/', '/')}{#each crumbs as c, i (i)}<i>/</i>{@render crumb('/' + crumbs.slice(0, i + 1).join('/'), c)}{/each}</div>
+{#snippet head(key: SortKey, label: string, right = false)}
+  <th class:r={right} aria-sort={sortKey === key ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'}>
+    <button type="button" class="fm-th" onclick={() => setSort(key)}>{label}{#if sortKey === key}<Icon name={sortDir === 1 ? 'chevron-up' : 'chevron-down'} size={12} />{/if}</button>
+  </th>
 {/snippet}
 
 <div class="fmv" class:fm-win={win} class:working={!!job || !!upload}>
-  <div class="fm-bar">
-    {#if lead}{@render lead()}{:else if split}<span class="pe-name" {title}>{title}</span>{:else}{@render way()}{/if}
-    <span class="grow"></span>
-    <button class="btn sm icon" class:over={path !== '/' && over === parent(path)} type="button" title={t('files.up')} aria-label={t('files.up')} disabled={path === '/'} onclick={() => go(parent(path))}
-      ondragover={(e) => overFolder(parent(path), e)} ondragleave={() => leaveFolder(parent(path))} ondrop={(e) => void dropFolder(parent(path), e)}><Icon name="folder-up" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('files.newFolder')} aria-label={t('files.newFolder')} onclick={() => create('dir')}><Icon name="folder-plus" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('files.newFile')} aria-label={t('files.newFile')} onclick={() => create('file')}><Icon name="file-plus" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('files.upload')} aria-label={t('files.upload')} disabled={!!upload} onclick={() => picker?.click()}><Icon name="upload" size={14} /></button>
-    <button class="btn sm icon" type="button" title={t('files.refresh')} aria-label={t('files.refresh')} onclick={() => go(path, true)}><Icon name="refresh-cw" size={14} /></button>
-    {#if dual?.toggle}<button class="btn sm icon" type="button" aria-pressed={dual.on} title={dual.on ? t('files.dual.off') : t('files.dual.on')} aria-label={dual.on ? t('files.dual.off') : t('files.dual.on')} onclick={dual.toggle}><Icon name="columns-2" size={14} /></button>{/if}
-    <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
-  </div>
-  {#if split}<div class="fm-note pe-path">{@render way()}{#if sub}<span class="dim">{sub}</span>{/if}</div>{/if}
+  <FilesAddress root={{ icon: 'server', label: title, path: '/' }} {crumbs} keep={dual?.on ? 2 : 8} {canBack} {canForward} canUp={path !== '/'} onback={goBack} onforward={goForward}
+    onup={() => void go(parent(path))} onopen={(p) => void go(p)} onrefresh={() => void go(path, true)} sources={source} {query} onquery={dual?.on ? undefined : (q) => (query = q)} searchName={title} {dnd} />
+  <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
   <div class="fm-split">
-    <div class="fm-tree"><div class="tree">{@render node('/', '/', 0)}</div></div>
+    {#if !dual?.on}<div class="fm-tree"><div class="tree">{@render node('/', '/', 0)}</div></div>{/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
     <div class="fm-list" use:band={{ start: bandStart, pick: bandPick }} class:drop={dragging} tabindex="0" onkeydown={onKey} oncontextmenu={areaMenu} onclick={(e) => e.target === e.currentTarget && (sel = {})}
       ondragover={(e) => { if (held || (e.dataTransfer?.types.includes(DRAG_TYPE) && !dual?.peerReady)) return; e.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
       {#if error}<div class="err" style="margin:10px">{error}</div>{/if}
       <table class="tbl compact">
-        <thead><tr><th>{t('files.name')}</th><th>{t('files.rights')}</th><th>{t('files.owner')}</th><th class="r">{t('files.size')}</th><th>{t('files.modified')}</th></tr></thead>
+        <thead><tr>
+          {@render head('name', t('files.name'))}
+          {#if view === 'details'}
+            {@render head('date', t('files.modified'))}
+            {#if wide}{@render head('type', t('files.col.type'))}{/if}
+            {@render head('size', t('files.size'), true)}
+            {#if wide}<th>{t('files.rights')}</th><th>{t('files.owner')}</th>{/if}
+          {/if}
+        </tr></thead>
         <tbody>
-          {#each entries as e (e.name)}
+          {#each shownEntries as e (e.name)}
             {@const full = join(path, e.name)}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <tr class="fr" class:sel={sel[e.name]} class:over={over === full} data-name={e.name} draggable={sel[e.name] ? 'true' : 'false'} ondragstart={(ev) => dragStart(e, ev)} ondragend={dragEnd}
               ondragover={(ev) => e.type === 'dir' && overFolder(full, ev)} ondragleave={() => leaveFolder(full)} ondrop={(ev) => e.type === 'dir' && void dropFolder(full, ev)} onclick={(ev) => { ev.stopPropagation(); pick(e, ev); }} ondblclick={() => openEntry(e)} oncontextmenu={(ev) => rowMenu(e, ev)}>
-              <td><span class="fm-nm" draggable="true"><Icon name={e.type === 'dir' ? 'folder' : 'file-text'} size={14} />{e.name}{e.type === 'dir' ? '/' : ''}</span></td>
-              <td class="mono dim">{e.mode_str}</td><td class="dim">{e.owner}</td><td class="mono r">{e.type === 'dir' ? '—' : fmtBytes(e.size)}</td><td class="mono dim">{fmtDate(e.mtime)}</td>
+              <td><span class="fm-nm" class:dirn={e.type === 'dir'} draggable="true"><Icon name={e.type === 'dir' ? 'folder' : 'file-text'} size={14} />{e.name}</span></td>
+              {#if view === 'details'}
+                <td class="mono dim">{fmtDate(e.mtime)}</td>
+                {#if wide}<td class="dim">{typeLabel(e.name, e.type, t)}</td>{/if}
+                <td class="mono r">{e.type === 'dir' ? '—' : fmtBytes(e.size)}</td>
+                {#if wide}<td class="mono dim">{e.mode_str}</td><td class="dim">{e.owner}</td>{/if}
+              {/if}
             </tr>
           {:else}
-            <tr><td colspan="5" class="dim">{loading ? t('dash.loading') : t('files.empty')}</td></tr>
+            <tr><td colspan={ncols} class="dim">{loading ? t('dash.loading') : query.trim() ? t('files.noMatch') : t('files.empty')}</td></tr>
           {/each}
         </tbody>
       </table>
     </div>
   </div>
+  <div class="fm-status"><span>{t('files.status.items', { n: shownEntries.length })}{#if chosen.length > 0}{' · '}{t('files.status.chosen', { n: chosen.length, size: fmtBytes(chosenBytes) })}{/if}</span></div>
   <div class="fm-float">
     {#if note}<div class="fm-toast" class:bad={note.bad} role={note.bad ? 'alert' : 'status'}>{note.text}</div>{/if}
     {#if job}

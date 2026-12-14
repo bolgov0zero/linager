@@ -11,7 +11,7 @@
 :root,:root[data-theme=dark]{color-scheme:dark; /* "Graphite": the palette of the iPhone application (ios/App/UI/Theme.swift) */
   --os-win:#4cc2ff;--os-apple:#e8e8ed;--os-tux:#2c2f36;--os-tuxedge:#9aa0aa;--os-droid:#3ddc84;
   --bg:#1e2024;--bg2:#1a1c20;--surface:#24262b;--hover:rgba(255,255,255,.06);--border:#2b2d32;--border-h:#363940;--border-hh:#454951;
-  --text:#eceae8;--text2:#b2b2af;--text3:#7c7f86;--accent:#6f9cff;--accent-fg:#0e1730;--accent-t:#6fa8ff;--accent-soft:rgba(111,156,255,.16);--seg-on:#2a2c31;
+  --text:#eceae8;--text2:#b2b2af;--text3:#7c7f86;--frame:#767b85;--accent:#6f9cff;--accent-fg:#0e1730;--accent-t:#6fa8ff;--accent-soft:rgba(111,156,255,.16);--seg-on:#2a2c31;
   --ok:#34c98b;--warn:#f0a93b;--crit:#f2615f;--ok-s:rgba(52,201,139,.12);--warn-s:rgba(240,169,59,.13);--crit-s:rgba(242,97,95,.13);--ok-t:#5bd9a3;--warn-t:#f4bc63;--crit-t:#f78785;
   --track:#2a2c31;--off:#4d535e;--scroll:#3a3d44;--input-bg:#191b1f;--th-bg:rgba(255,255,255,.02);
   --shadow:0 0 0 1px rgba(255,255,255,.012);--shadow-s:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.05);
@@ -19,7 +19,7 @@
 :root[data-theme=light]{color-scheme:light; /* "Milk" */
   --os-win:#0078d4;--os-apple:#1d1d1f;--os-tux:#22242a;--os-tuxedge:#22242a;--os-droid:#2a9d5c;
   --bg:#f9f8f5;--bg2:#f2f1ec;--surface:#fff;--hover:rgba(36,35,31,.06);--border:#e6e3da;--border-h:#d8d4c8;--border-hh:#bab6aa;
-  --text:#24231f;--text2:#5b5951;--text3:#97948a;--accent:#2f6fed;--accent-fg:#fff;--accent-t:#1d4fd8;--accent-soft:rgba(47,111,237,.11);--seg-on:#fff;
+  --text:#24231f;--text2:#5b5951;--text3:#97948a;--frame:#9d998d;--accent:#2f6fed;--accent-fg:#fff;--accent-t:#1d4fd8;--accent-soft:rgba(47,111,237,.11);--seg-on:#fff;
   --ok:#139a64;--warn:#c9800a;--crit:#d93f3d;--ok-s:rgba(19,154,100,.1);--warn-s:rgba(201,128,10,.12);--crit-s:rgba(217,63,61,.1);
   --ok-t:#0e7a4f;--warn-t:#8f5600;--crit-t:#b42b29; /* the text colours of the badges: deep enough to read on white (they were left to the dark theme's pale ones) */
   --track:#eae7de;--off:#b3b9c4;--scroll:#d6d2c6;--input-bg:#fff;--th-bg:#f4f2ec;
@@ -401,7 +401,6 @@ input{cursor:text}
 .fm-page .fmv{height:100%}
 .edw.win-full{background:var(--surface)}
 /* file manager: folder tree + table */
-.fm-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--border);flex:none;flex-wrap:wrap}
 .crumbs{display:flex;align-items:center;gap:1px;font:12px var(--mono);color:var(--text3);min-width:0}
 .crumbs button{border:0;background:none;padding:2px 5px;border-radius:4px;color:var(--accent-t);font:inherit}.crumbs button:last-child{color:var(--text)}.crumbs button:hover{background:var(--hover)}.crumbs i{font-style:normal;opacity:.5}
 .fmv{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}
@@ -490,7 +489,6 @@ input{cursor:text}
 .tbl.fixed{table-layout:fixed}
 .tbl.fixed td,.tbl.fixed th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl.fixed td.r{line-height:normal}
-.fm-bar{height:38px;padding:0 10px;flex-wrap:nowrap;background:var(--bg2)}
 
 /* ---- the checkbox: one custom look everywhere (never the system one) ---- */
 input[type=checkbox]{-webkit-appearance:none;appearance:none;width:15px;height:15px;margin:0;flex:none;border:1px solid var(--border-hh);border-radius:4px;background:var(--input-bg);display:inline-grid;place-content:center;vertical-align:middle;cursor:default;transition:background .12s,border-color .12s}
@@ -542,7 +540,6 @@ input[type=checkbox]:disabled{opacity:.4}
 .dlg .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ok-t{color:var(--ok-t);font-size:12.5px}
 .crumbs{overflow:hidden;white-space:nowrap;flex:0 1 auto}
-.fm-bar .grow{flex:1 1 0;min-width:8px}
 .fm-note{display:flex;align-items:center;gap:10px;padding:4px 12px;font-size:12px;color:var(--text2);border-bottom:1px solid var(--border);flex:none;background:var(--bg2)}
 .fm-list{outline:0}.fm-list.drop{box-shadow:inset 0 0 0 2px var(--accent)}
 /* selecting with the mouse: the box lies in the scrolled content of the list */
@@ -550,17 +547,11 @@ input[type=checkbox]:disabled{opacity:.4}
 .fm-band{position:absolute;z-index:2;pointer-events:none;border:1px solid var(--accent);background:var(--accent-soft);border-radius:2px}
 .fm-nm{display:inline-flex;align-items:center;gap:6px;max-width:100%}
 /* the folder that takes what is dragged: a row, a folder of the tree, a part of the path, "up" */
-.fm-list tr.fr.over td{background:var(--accent-soft)}.tr.over,.fmv .crumbs button.over{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}.fm-bar .btn.over{border-color:var(--accent);background:var(--accent-soft)}
+.fm-list tr.fr.over td{background:var(--accent-soft)}.tr.over,.fmv .crumbs button.over{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 /* the two panels of the file manager */
 .fm-dual{display:flex;flex:1;min-height:0;min-width:0}.fm-dual .fm-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-.fm-dual.two .fm-main{flex:1 1 50%}.fm-dual .fm-side{flex:1 1 50%;min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--border)}
-/* two panels: a gutter of its own between them (a darker strip with a hairline on each side), so that the panels read as two */
-.fm-dual.two{gap:8px;background:var(--bg2)}.fm-dual.two .fm-side,.fm-dual.two .fm-main{background:var(--bg);border:0}.fm-dual.two .fm-side{border-right:1px solid var(--border-h)}.fm-dual.two .fm-main{border-left:1px solid var(--border-h)}
+.fm-dual.two .fm-main{flex:1 1 50%}.fm-dual .fm-side{flex:1 1 50%;min-width:0;min-height:0;display:flex;flex-direction:column}
 .fm-wrap{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
-/* with two panels the folder tree and the columns of rights and owner make room (a folder is entered by a double click) */
-.fm-dual.two .fm-tree{display:none}.fm-dual.two .fm-split .fm-list .tbl th:nth-child(2),.fm-dual.two .fm-split .fm-list .tbl td:nth-child(2),.fm-dual.two .fm-split .fm-list .tbl th:nth-child(3),.fm-dual.two .fm-split .fm-list .tbl td:nth-child(3){display:none}
-.fm-bar .pe-sel{min-width:130px;max-width:260px;flex:0 1 160px}.fm-bar .pe-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
-.fm-note.pe-path{gap:8px;overflow:hidden;padding-left:7px;min-height:27px}.pe-path>span{white-space:nowrap;font-size:11.5px}
 /* the transfers: a line for every job under the panels */
 .xf-bar{flex:none;border-top:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;max-height:140px;overflow:auto}
 .xf-row{display:flex;align-items:center;gap:10px;padding:5px 12px;font-size:12px}.xf-row+.xf-row{border-top:1px solid var(--border)}
@@ -2126,3 +2117,24 @@ label.ax-tr{cursor:pointer}
 .crt-dlg ul{margin:0;padding-left:18px;color:var(--text2);font-size:12.5px;line-height:1.55}
 .crt-warn{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border-radius:var(--radius-sm);background:var(--warn-s);color:var(--warn-t);font-size:12.5px;line-height:1.45}
 .crt-warn .ic{margin-top:2px}
+
+/* ---- the window of the files in the manner of the Explorer of Windows: the bar of commands, the address row, the panels ---- */
+.fcb{display:flex;align-items:center;gap:2px;flex:none;min-height:44px;padding:6px 8px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}.fcb::-webkit-scrollbar{display:none}
+.fcb-b{flex:none;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text);font-size:12.5px;white-space:nowrap}
+.fcb-b:hover:not(:disabled){background:var(--hover)}.fcb-b:disabled{color:var(--text3);opacity:.55;cursor:default}.fcb-b.fcb-i{width:34px;padding:0;justify-content:center}.fcb-b.on{background:var(--accent-soft);color:var(--accent-t)}.fcb-danger:not(:disabled){color:var(--crit-t)}
+.fcb-sep{flex:none;width:1px;height:20px;margin:0 6px;background:var(--border)}.fcb-grow{flex:1;min-width:8px}.fcb-turn{display:inline-flex;transform:rotate(90deg)}
+.fa{display:flex;align-items:center;gap:4px;flex:none;padding:7px 10px;background:var(--bg);border-bottom:1px solid var(--border)}
+.fa-nb{flex:none;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:var(--radius-sm);background:none;color:var(--text2)}.fa-nb:hover:not(:disabled){background:var(--hover)}.fa-nb:disabled{opacity:.4;cursor:default}
+.fa-addr{flex:1;min-width:0;height:30px;display:flex;align-items:center;gap:2px;padding:0 6px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);white-space:nowrap;overflow:hidden}
+.fa-c{display:flex;align-items:center;gap:6px;flex:none;height:24px;padding:0 7px;border:0;border-radius:4px;background:none;color:var(--text);font-size:12.5px}.fa-c:hover{background:var(--hover)}.fa-c.fa-dd{padding:0 4px;color:var(--text2)}.fa-c.over{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.fa-c:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.fa-sep{display:flex;flex:none;color:var(--text3)}
+.fa-srch{display:flex;align-items:center;gap:6px;flex:none;width:230px;height:30px;padding:0 8px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text3)}.fa-srch:focus-within{border-color:var(--accent)}
+.fa-srch input{flex:1;min-width:0;border:0;background:none;outline:0;color:var(--text);font:inherit;font-size:12.5px}.fa-srch input::placeholder{color:var(--text3)}.fcb .fcb-srch{width:130px}
+.fm-th{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:inherit;font:inherit}.fm-th:hover{color:var(--text)}.fm-th .ic{color:var(--accent-t)}
+.fm-status{flex:none;display:flex;align-items:center;gap:12px;height:26px;padding:0 12px;border-top:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:12px}
+.fm-mid{flex:none;width:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--bg2);border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.fm-midb{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--surface);color:var(--text)}.fm-midb:hover:not(:disabled){background:var(--hover)}.fm-midb:disabled{opacity:.45;cursor:default}
+/* the active panel of two has a thin grey frame, drawn over it so that the bars inside do not cover it */
+.fm-dual.two{display:flex}.fm-dual .fm-side,.fm-dual .fm-main{position:relative}.fm-dual.two .fm-side.act::after,.fm-dual.two .fm-main.act::after{content:"";position:absolute;inset:0;border:1px solid var(--frame);pointer-events:none;z-index:3}
+/* the folders are amber, as in the Explorer */
+.fm-nm.dirn .ic,.fm-tree .tl .ic{color:var(--warn)}.fm-tree .tl .fm-srv .ic{color:var(--text2)}.fm-srv{display:inline-flex}

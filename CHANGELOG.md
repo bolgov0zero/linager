@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Update the computer application.**
+
+- Change (computer): **the window "Files" is laid out as the Explorer of Windows 11.** One bar of commands on top (new folder or text document, cut, copy, paste, rename, delete, upload, download, sort, view, two panels), an address row of its own under it for each panel (back, forward, up, the way as buttons, refresh, search), a status line, a column "Type", sorting by a click on a column, and a list of names alone ("View"). The folders are amber. The context menu is the same.
+- Change (computer): **the two panels.** There is no folder tree with two panels; the right panel is always the device of the window, the left one chooses its place (this computer or another device) from the arrow of its address; the earlier parts of a long path fold under "…"; the active panel has a thin grey frame; the buttons of the bar work on it. Between the panels are arrows that copy, and the bar has "Copy" and "Move" (the originals are removed only after a transfer that ended well and skipped nothing, after a question). On the disk of this computer the buttons that it cannot do (cut, paste, rename, delete, upload, download, properties) are disabled.
+
 ## 1.21.4
 
 **Update the computer application.**
