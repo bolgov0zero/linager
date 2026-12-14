@@ -91,6 +91,10 @@
     refs[active]?.focus();
   }
   const MANAGE = '__manage';
+  /** The tab came to the screen: the keys go to the shell that was active in it. */
+  export function focus(): void {
+    refs[active]?.focus();
+  }
   const userOptions = $derived([{ v: '', t: t('term.user.default') }, ...(people[current?.serverId ?? ''] ?? []).map((u) => ({ v: u, t: u }))]);
 
   function relay(from: number, input: { text: string; pasted: boolean }): void {

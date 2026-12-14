@@ -11,6 +11,7 @@
   import { showToast } from './toast';
   import { forcesSelection, osc52Text } from './terminal-clip';
   import { forShell, typed } from './terminal-input';
+  import { pickFont } from './terminal-fit';
 
   type Phase = 'connecting' | 'open' | 'closed';
 
@@ -19,6 +20,7 @@
   // The terminal is always dark: the graphite of the iPhone application.
   const THEME = { background: '#141619', foreground: '#eceae8', cursor: '#6f9cff', selectionBackground: '#363940' };
   const LIMIT_CODE = 4029;
+  const FONT = 13;
 
   let host = $state<HTMLDivElement | null>(null);
   let phase = $state<Phase>('connecting');
@@ -54,11 +56,32 @@
     const as = user;
     if (!host) return;
     if (!embedded) document.title = `${t('term.title')} · ${title}`;
-    const term = new Terminal({ fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: THEME, scrollback: 5000, macOptionClickForcesSelection: true });
+    const term = new Terminal({ fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace', fontSize: FONT, cursorBlink: true, theme: THEME, scrollback: 5000, macOptionClickForcesSelection: true });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host);
-    fit.fit();
+    // The rows fill the height as well as the size of the text allows (a few percent either way, the line spacing stays): what is
+    // left below the last row shows when a program has a background of its own. The height of a row at a size is read once.
+    const cells = new Map<number, number>();
+    let ratio = window.devicePixelRatio;
+    const rowHeight = (size: number): number => {
+      const known = cells.get(size);
+      if (known !== undefined) return known;
+      term.options.fontSize = size;
+      const h = host?.querySelector<HTMLElement>('.xterm-rows > div')?.getBoundingClientRect().height ?? 0;
+      if (h > 0) cells.set(size, h);
+      return h;
+    };
+    const refit = (): void => {
+      if (window.devicePixelRatio !== ratio) {
+        ratio = window.devicePixelRatio;
+        cells.clear();
+      }
+      const size = pickFont(FONT, host?.clientHeight ?? 0, rowHeight);
+      if (term.options.fontSize !== size) term.options.fontSize = size;
+      fit.fit();
+    };
+    refit();
     // The host shows around the rows and columns: it takes the colour that xterm paints under the text, also when a program
     // changes that colour (OSC 11) or gives it back (OSC 111).
     const surface = host.querySelector<HTMLElement>('.xterm-scrollable-element');
@@ -178,7 +201,7 @@
       if (input) oninput?.(input);
     });
     const size = term.onResize(({ cols, rows }) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ resize: { cols, rows } })));
-    const ro = new ResizeObserver(() => el.clientWidth > 0 && el.clientHeight > 0 && fit.fit());
+    const ro = new ResizeObserver(() => el.clientWidth > 0 && el.clientHeight > 0 && refit());
     ro.observe(host);
     term.focus();
     return () => {

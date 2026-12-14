@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, subscribeLive, type Group, type ServerCard } from './api';
+  import { applyMetrics } from './live-cards';
+  import { visibleInterval } from './live';
   import DashFolders from './DashFolders.svelte';
   import Icon from './Icon.svelte';
   import { getPref, setPref } from './prefs';
@@ -163,19 +165,21 @@
     if (isAdmin()) void loadWaiting();
     void loadAgentFlags();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // the live stream says that something changed: the list is read again (at most once a second)
-    const stop = subscribeLive(() => {
+    // the live stream says that something changed: the list is read again (at most once a second). A measurement of a server is
+    // put into its card by itself: reading the whole list for every measurement of every server was most of the traffic.
+    const stop = subscribeLive((data) => {
+      if (data?.sample !== undefined && applyMetrics(cards, data)) return;
       timer ??= setTimeout(() => {
         timer = undefined;
         void load();
       }, 1000);
-    });
-    const tick = setInterval(() => (now = Date.now()), 30_000);
-    const poll = setInterval(() => {
+    }, ['metrics', 'status', 'dashboard', 'reconnect']);
+    const tick = visibleInterval(() => (now = Date.now()), 30_000);
+    const poll = visibleInterval(() => {
       void load();
       void loadAgentFlags();
     }, 30_000);
-    const waitTimer = setInterval(() => isAdmin() && void loadWaiting(), 10_000);
+    const waitTimer = visibleInterval(() => isAdmin() && void loadWaiting(), 10_000);
     return () => {
       stop();
       clearInterval(tick);

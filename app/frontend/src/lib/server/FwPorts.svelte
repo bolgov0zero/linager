@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { ApiError, serverApi2, type FwListener, type FwPorts, type FwSet } from '../api';
   import { buildRule, type ListRef } from '../fw-rule';
@@ -40,7 +41,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 15000);
+    const i = visibleInterval(() => void load(), 15000);
     return () => clearInterval(i);
   });
 

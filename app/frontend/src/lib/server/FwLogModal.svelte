@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { serverApi2, type FwLogEvent, type FwSet } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
@@ -55,7 +56,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => {
+    const i = visibleInterval(() => {
       if (live && loggedRules.length > 0) void load();
     }, 5000);
     return () => clearInterval(i);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { virtApi, type ServerDetail, type VirtList, type VirtMachine, type VirtNode } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
@@ -77,7 +78,7 @@
     void refresh();
     // the data comes while the tab is open; while something is being done it comes more often
     let waited = 0;
-    const timer = setInterval(() => {
+    const timer = visibleInterval(() => {
       waited += 1500;
       if (!loading && waited >= (working.length ? 1500 : every)) {
         waited = 0;

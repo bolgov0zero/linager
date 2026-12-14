@@ -38,6 +38,10 @@
   }
   // the script that the proxy puts into the page says whether a login form is there; a key is then picked for it
   let frame = $state<HTMLIFrameElement | null>(null);
+  /** The tab came to the screen: the keys go to the page. */
+  export function focus(): void {
+    frame?.focus();
+  }
   let form = $state({ found: false, user: false, submit: false });
   // the width the page needs (sw) and the width it has (cw), in the pixels of the page
   let size = $state({ sw: 0, cw: 0 });

@@ -135,7 +135,7 @@
           <td class="r"><span class="pk-marks">
             {#if u.security}<span class="badge b-warn" role="img" title={securityTitle(u)} aria-label={securityTitle(u)}><Icon name="shield" size={13} /></span>{:else if has.security}<span class="pk-gap"></span>{/if}
             {#if u.need_reboot}<span class="badge b-mute" role="img" title={t('sp.upd.mark.reboot')} aria-label={t('sp.upd.mark.reboot')}><Icon name="power" size={13} /></span>{:else if has.reboot}<span class="pk-gap"></span>{/if}
-            {#if state}<span class="badge {stateTone(state)}" role="img" title={t(`sp.upd.st.${state}`)} aria-label={t(`sp.upd.st.${state}`)}><span class:spin={state === 'running'}><Icon name={stateIcon(state)} size={13} /></span></span>{:else if has.state}<span class="pk-gap"></span>{/if}
+            {#if state}<span class="badge {stateTone(state)}" role="img" title={t(`sp.upd.st.${state}`)} aria-label={t(`sp.upd.st.${state}`)}><span class:spin={state === 'running'}><Icon name={stateIcon(state)} size={14} /></span></span>{:else if has.state}<span class="pk-gap"></span>{/if}
           </span></td>
         </tr>
       {:else}

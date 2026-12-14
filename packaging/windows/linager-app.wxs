@@ -4,7 +4,7 @@
   Build: wix build packaging/windows/linager-app.wxs -arch x64 -d Version=0.10.0.11 -d ExePath=app/bin/linager-app.exe -d IconPath=app/build/windows/appicon.ico
   Install: double click, or msiexec /i linager-desktop_windows_x64.msi /qn
   The program goes to %LocalAppData%\Programs\Linager (a folder the person can write, so that the update from the application
-  works), a shortcut to the Start menu, an entry to "Apps". The settings (profiles, the tray) are in %AppData%\Linager and
+  works), a shortcut to the Start menu and one on the desktop, an entry to "Apps". The settings (profiles, the tray) are in %AppData%\Linager and
   stay after the removal.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
@@ -25,6 +25,7 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
       <!-- the key of a component of one user is a value of the registry of the user, so the GUID is given (not generated from a file) -->
@@ -44,9 +45,19 @@
       </Component>
     </ComponentGroup>
 
+    <!-- the shortcut on the desktop of the user (a component of its own: the key is a value of the registry of the user) -->
+    <ComponentGroup Id="DesktopShortcuts" Directory="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="7B1D4E0C-3F6A-4C58-9D2E-6A0B8E5F1C93">
+        <Shortcut Id="LinagerDesktopShortcut" Name="Linager" Description="Linager server management" Target="[INSTALLFOLDER]linager-app.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Linager\App" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <Feature Id="Main" Title="Linager" Level="1">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentGroupRef Id="AppShortcuts" />
+      <ComponentGroupRef Id="DesktopShortcuts" />
     </Feature>
   </Package>
 </Wix>

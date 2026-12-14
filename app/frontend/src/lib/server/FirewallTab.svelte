@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount, untrack } from 'svelte';
   import { ApiError, serverApi2, type ApplyWarning, type FirewallDraft, type FirewallInfo, type FwChain, type FwSet, type ServerDetail } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
@@ -142,7 +143,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 3000);
+    const i = visibleInterval(() => void load(), 3000);
     return () => {
       clearInterval(i);
       clearTimeout(saveTimer);
@@ -179,7 +180,7 @@
       return;
     }
     void loadBadge();
-    const i = setInterval(() => void loadBadge(), 60_000);
+    const i = visibleInterval(() => void loadBadge(), 60_000);
     return () => clearInterval(i);
   });
 

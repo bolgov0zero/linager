@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { serverApi2, type DockerContainer, type DockerEditConfig, type DockerImage, type DockerInfo, type ServerDetail } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
@@ -73,7 +74,7 @@
   }
   onMount(() => {
     void refresh();
-    const i = setInterval(() => void refresh(), 5000);
+    const i = visibleInterval(() => void refresh(), 5000);
     return () => clearInterval(i);
   });
 

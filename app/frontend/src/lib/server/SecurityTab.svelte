@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { ApiError, serverApi2, type SecState, type ServerDetail } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -35,7 +36,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 60_000); // the agent answers from a one minute cache
+    const i = visibleInterval(() => void load(), 60_000); // the agent answers from a one minute cache
     return () => clearInterval(i);
   });
 

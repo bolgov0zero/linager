@@ -1,6 +1,7 @@
 // The computers of Quick Support the person may reach: they are there only while their program runs, so the list is read again
 // at every event of the server about them (and now and then, in case an event was lost).
 import { qsApi, subscribeLive, type QSComputer } from '../api';
+import { visibleInterval } from '../live';
 
 export const qs = $state<{ computers: QSComputer[]; loaded: boolean; /** The computers the person has looked at in the Console. */ seen: string[] }>({ computers: [], loaded: false, seen: [] });
 
@@ -38,7 +39,7 @@ let unwatch: (() => void) | undefined;
 export function watchQS(): () => void {
   if (watchers++ === 0) {
     const stop = subscribeLive(() => void loadQS(), ['quicksupport']);
-    const poll = setInterval(() => void loadQS(), 15_000);
+    const poll = visibleInterval(() => void loadQS(), 15_000);
     unwatch = () => {
       stop();
       clearInterval(poll);

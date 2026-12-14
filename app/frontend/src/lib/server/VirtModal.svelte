@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { untrack } from 'svelte';
   import { virtApi, type VirtInfo, type VirtList, type VirtMachine, type VirtSnapshot } from '../api';
   import { confirmAsk, dialog } from '../dialogs.svelte';
@@ -76,7 +77,7 @@
     void untrack(load);
   });
   $effect(() => {
-    const timer = setInterval(() => void load(), 15_000);
+    const timer = visibleInterval(() => void load(), 15_000);
     return () => clearInterval(timer);
   });
 

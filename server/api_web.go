@@ -364,6 +364,7 @@ func (a *Admin) webCreate(w http.ResponseWriter, r *http.Request, u *store.User)
 	}
 	res.ID = id
 	a.audit(r, u, "web.create", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"server": res.ServerName, "address": res.Address, "kind": res.Kind, "operators": len(res.Access), "tls": res.TLSMode, "pin": res.TLSPin})
+	a.Live.Publish("web", map[string]any{}) // the lists of the clients follow: what was given or taken away shows at once
 	a.checkLater(id)
 	a.webReply(w, r, u, id, http.StatusOK)
 }
@@ -397,6 +398,7 @@ func (a *Admin) webUpdate(w http.ResponseWriter, r *http.Request, u *store.User)
 	}
 	a.audit(r, u, "web.update", "web", strconv.FormatInt(id, 10), res.Name, "ok", map[string]any{"was": old.Name, "server": res.ServerName, "address": res.Address, "operators": len(res.Access),
 		"tls": res.TLSMode, "pin": res.TLSPin, "was_tls": old.TLSMode, "was_pin": old.TLSPin})
+	a.Live.Publish("web", map[string]any{}) // the lists of the clients follow: what was given or taken away shows at once
 	if old.Address != res.Address || old.ServerID != res.ServerID || old.TLSMode != res.TLSMode || old.TLSPin != res.TLSPin {
 		a.checkLater(id)
 	}
@@ -418,6 +420,7 @@ func (a *Admin) webDelete(w http.ResponseWriter, r *http.Request, u *store.User)
 		return
 	}
 	a.audit(r, u, "web.delete", "web", strconv.FormatInt(id, 10), old.Name, "ok", map[string]any{"server": old.ServerName, "address": old.Address})
+	a.Live.Publish("web", map[string]any{}) // the lists of the clients follow: what was given or taken away shows at once
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

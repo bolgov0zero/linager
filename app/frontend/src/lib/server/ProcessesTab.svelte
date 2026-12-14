@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { serverApi, type ProcessInfo, type ServerDetail } from '../api';
   import CopyButton from '../CopyButton.svelte';
@@ -45,7 +46,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 3000);
+    const i = visibleInterval(() => void load(), 3000);
     return () => clearInterval(i);
   });
 

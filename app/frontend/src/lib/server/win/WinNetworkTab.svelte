@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../../live';
   import { onMount } from 'svelte';
   import { ApiError, winCall, type ServerDetail, type WinAdapter, type WinNetApply, type WinNetState } from '../../api';
   import CustomSelect from '../../CustomSelect.svelte';
@@ -58,7 +59,7 @@
       }
     };
     tick();
-    const i = setInterval(tick, 1000);
+    const i = visibleInterval(tick, 1000);
     return () => clearInterval(i);
   });
 

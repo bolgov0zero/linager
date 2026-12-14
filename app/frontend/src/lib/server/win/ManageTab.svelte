@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../../live';
   import { assistantApi, ApiError, desktopApi, type AssistSas, type AssistSession, type DesktopState, type ServerDetail } from '../../api';
   import Icon from '../../Icon.svelte';
   import { t } from '../../i18n.svelte';
@@ -87,7 +88,7 @@
     void serverId;
     if (!online) return;
     void loadSessions();
-    const timer = setInterval(() => void loadSessions(), 15000);
+    const timer = visibleInterval(() => void loadSessions(), 15000);
     return () => clearInterval(timer);
   });
   async function setSas(enable: boolean): Promise<void> {

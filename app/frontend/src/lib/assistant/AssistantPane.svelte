@@ -35,6 +35,10 @@
   let info = $state<AssistInfo | null>(null);
   let peers = $state<string[]>([]);
   let screen = $state<AssistantSessionView | null>(null);
+  /** The tab came to the screen: the keys go to the remote screen. */
+  export function focus(): void {
+    screen?.focus();
+  }
   let session = $state('console');
   // the mode of the picture is remembered for each server (by the application)
   // svelte-ignore state_referenced_locally

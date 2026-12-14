@@ -38,6 +38,10 @@
     setPref(rdpAutoKey(serverId), flagValue(autoResize));
   }
   let session = $state<DesktopSessionView | null>(null);
+  /** The tab came to the screen: the keys go to the remote screen. */
+  export function focus(): void {
+    session?.focus();
+  }
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   let root = $state<HTMLDivElement | null>(null);
   const full = createFullscreen({ native: () => nativeWindows, root: () => root });

@@ -3,6 +3,8 @@
   import SideGrip from '../SideGrip.svelte';
   import { side } from '../side-width.svelte';
   import { api, subscribeLive, type Group, type ServerCard, type TagItem, type WebResource } from '../api';
+  import { applyMetrics } from '../live-cards';
+  import { visibleInterval } from '../live';
   import { confirmAsk } from '../dialogs.svelte';
   import { errorText } from '../errors';
   import { buildTree, chainOf, type FolderNode } from '../folders';
@@ -50,6 +52,9 @@
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   // a session is built when its tab is first on the screen, and then kept alive (a restored tab does not connect by itself)
   let visited = $state<Record<number, boolean>>({});
+  // the panes that can take the keys: the shell of a terminal, the remote screen, the page of a web resource
+  let termRef = $state<{ focus: () => void } | undefined>();
+  const panes: Record<number, { focus: () => void } | null | undefined> = {};
   let strip = $state<HTMLDivElement | null>(null);
   let overflow = $state(false);
 
@@ -183,20 +188,25 @@
       void load();
       void loadWeb();
     }, ['access', 'reconnect']);
+    // a resource was added, changed (its operators too) or deleted by somebody
+    const stopWeb = subscribeLive(() => void loadWeb(), ['web']);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = subscribeLive(() => {
+    // a measurement goes into the card of its server by itself; the list is read again only when a server came, went or changed
+    const stop = subscribeLive((data) => {
+      if (data?.sample !== undefined && applyMetrics(cards, data)) return;
       timer ??= setTimeout(() => {
         timer = undefined;
         void load();
       }, 800);
-    });
-    const poll = setInterval(() => {
+    }, ['metrics', 'status', 'dashboard']);
+    const poll = visibleInterval(() => {
       void load();
       void loadWeb();
     }, 60_000);
     return () => {
       stopQS();
       stopAccess();
+      stopWeb();
       stop();
       clearInterval(poll);
     };
@@ -221,6 +231,18 @@
   // the tab on the screen is built
   $effect(() => {
     if (con.active) visited[con.active] = true;
+  });
+  // a tab that comes to the screen has the keyboard at once, whatever its kind of connection
+  $effect(() => {
+    const id = con.active;
+    if (!id || nav.section !== 'console' || page.page === 'server') return;
+    void tick().then(() =>
+      setTimeout(() => {
+        const tab = untrack(() => con.tabs.find((x) => x.id === id));
+        if (!tab || untrack(() => con.active) !== id) return;
+        (tab.mode === 'term' ? termRef : panes[id])?.focus();
+      }, 0),
+    );
   });
 
   function measure(): void {
@@ -474,7 +496,7 @@
     <div class="con-panes">
       {#if alive.length > 0}
         <div class="con-pane" hidden={!termTab}>
-          <Terminal embedded {nativeWindows} shells={alive} shown={termTab?.shells?.map((x) => x.sid) ?? []} x={termTab?.x} y={termTab?.y} broadcast={!!termTab && !!broadcasting[termTab.id]}
+          <Terminal bind:this={termRef} embedded {nativeWindows} shells={alive} shown={termTab?.shells?.map((x) => x.sid) ?? []} x={termTab?.x} y={termTab?.y} broadcast={!!termTab && !!broadcasting[termTab.id]}
             onwindow={(user, sid) => termTab && shellInWindow(termTab, sid, user)} onclosepane={(sid) => termTab && closeShell(termTab.id, sid)} onratio={(r) => termTab && setRatio(termTab.id, r)}
             onbroadcast={(on) => termTab && setBroadcast(termTab.id, on)} onswap={(a, b) => termTab && swapShells(termTab.id, a, b)} onactive={(sid) => termTab && (activeShell[termTab.id] = sid)} />
         </div>
@@ -483,11 +505,11 @@
         {#if tab.mode !== 'term'}
         <div class="con-pane" hidden={tab.id !== con.active}>
           {#if visited[tab.id]}
-            {#if tab.mode === 'rdp'}<DesktopPane serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
-            {:else if tab.qs}<AssistantPane serverId={tab.serverId} name={tab.name} online={qs.computers.some((c) => c.id === tab.serverId)} paused={tab.id !== con.active} {nativeWindows} quickSupport onwindow={() => inWindow(tab, 'asst')} />
-            {:else if tab.mode === 'asst'}<AssistantPane serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
+            {#if tab.mode === 'rdp'}<DesktopPane bind:this={panes[tab.id]} serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
+            {:else if tab.qs}<AssistantPane bind:this={panes[tab.id]} serverId={tab.serverId} name={tab.name} online={qs.computers.some((c) => c.id === tab.serverId)} paused={tab.id !== con.active} {nativeWindows} quickSupport onwindow={() => inWindow(tab, 'asst')} />
+            {:else if tab.mode === 'asst'}<AssistantPane bind:this={panes[tab.id]} serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'web' && tab.tcp}<TcpPane resId={tab.resId ?? 0} tabId={tab.id} onclose={() => void askClose(tab)} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
-            {:else if tab.mode === 'web'}<WebPane resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
+            {:else if tab.mode === 'web'}<WebPane bind:this={panes[tab.id]} resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}
         </div>

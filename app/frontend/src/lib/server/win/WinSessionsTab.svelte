@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../../live';
   import { onMount } from 'svelte';
   import { winCall, type ServerDetail, type WinSession, type WinUsersState } from '../../api';
   import { confirmAsk } from '../../dialogs.svelte';
@@ -40,7 +41,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 10000);
+    const i = visibleInterval(() => void load(), 10000);
     return () => clearInterval(i);
   });
 </script>

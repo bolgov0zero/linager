@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.21.3
+
+**Update the server and the computer application.**
+
+- Fix (computer, server): **a resource that was taken away stayed in the favourites** until the next reading of the list (up to a minute). The server now tells the clients when a resource is added, changed (its operators too) or deleted, and the lists follow at once.
+- Fix (computer): **much less network traffic with many devices.** The Console and the page of a device no longer read the whole list of devices at every measurement of every server: a measurement goes into its card from the event itself, and the page of a device ignores the events of other devices. A hidden or minimised window stops its polls and reads everything again when it is back; the tray reads the state by itself, so the warnings in the tray go on as before.
+- Fix (computer): **a tab that comes to the screen has the keyboard at once**: the terminal, the remote desktop, the Assistant and a web resource.
+- Fix (computer): **the terminal fills the height with whole rows.** The size of the text moves by a few percent to the one with which no strip is left below the last row (it showed on programs with a background of their own); the line spacing stays.
+- Fix (computer, macOS): **closing the window on the full screen left a dark window** that could not be closed; the window now leaves the full screen first and then hides in the tray.
+- Fix (computer): **the turning icon of a package update is centred** (14 px in the square).
+- Change (computer): **the charts of a device have a vertical scale** (0, 25, 50, 75, 100% and a round scale for the network), and the gridlines stand where the marks are; before, they did not fit the data.
+- Fix (Windows): **the installer also puts a shortcut on the desktop**, not only in the Start menu (on a computer installed earlier it appears with a new run of the MSI).
+
 ## 1.21.2
 
 **Update the agents.**

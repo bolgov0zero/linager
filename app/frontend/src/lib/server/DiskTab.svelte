@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount, untrack } from 'svelte';
   import { ApiError, serverApi, type DiskCleanItem, type DiskFS, type DiskNode, type DiskScan, type DiskState, type ServerDetail } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -49,7 +50,7 @@
       phase = 'loading';
       void load(id);
     });
-    const timer = setInterval(() => void load(id), POLL_MS);
+    const timer = visibleInterval(() => void load(id), POLL_MS);
     return () => clearInterval(timer);
   });
   onMount(() => () => (seq += 1));

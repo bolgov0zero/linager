@@ -129,8 +129,31 @@ func (c *trayCtl) hideOnClose(win *application.WebviewWindow) {
 			return
 		}
 		e.Cancel()
-		win.Hide()
+		hideWindowed(win.IsFullscreen, func() { win.UnFullscreen() }, func() { win.Hide() }, fullscreenPoll, fullscreenLimit)
 	})
+}
+
+// How long the window is given to leave the full screen (the animation of macOS) before it is hidden, and how often that is looked at.
+const (
+	fullscreenPoll  = 50 * time.Millisecond
+	fullscreenLimit = 3 * time.Second
+)
+
+// hideWindowed hides a window, after it has left the full screen. On macOS a window that is hidden while it is on the full screen
+// leaves its Space empty and dark, with no window to close; so it comes back to a window first and is hidden once that is done
+// (or when the time is up). Without the full screen it is hidden at once.
+func hideWindowed(isFullscreen func() bool, leave, hide func(), poll, limit time.Duration) {
+	if !isFullscreen() {
+		hide()
+		return
+	}
+	leave()
+	go func() {
+		for waited := time.Duration(0); isFullscreen() && waited < limit; waited += poll {
+			time.Sleep(poll)
+		}
+		hide()
+	}()
 }
 
 // start puts the icon in the tray and starts reading the state.

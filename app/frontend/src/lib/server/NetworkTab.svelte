@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { ApiError, serverApi2, type ApplyWarning, type NetChange, type NetInterface, type NetworkInfo, type ServerDetail } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
@@ -72,7 +73,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 3000);
+    const i = visibleInterval(() => void load(), 3000);
     return () => clearInterval(i);
   });
 

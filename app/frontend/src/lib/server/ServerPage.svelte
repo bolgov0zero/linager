@@ -3,6 +3,7 @@
   import { getPref, setPref } from '../prefs';
   import { onMount } from 'svelte';
   import { ApiError, serverApi, subscribeLive, type ServerDetail } from '../api';
+  import { visibleInterval } from '../live';
   import DeleteServerModal from '../DeleteServerModal.svelte';
   import RebootServerModal from '../RebootServerModal.svelte';
   import ServerSettingsModal from './ServerSettingsModal.svelte';
@@ -116,13 +117,15 @@
   onMount(() => {
     void load();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = subscribeLive(() => {
+    // the measurements and the states of the other servers do not concern this page
+    const stop = subscribeLive((data) => {
+      if (typeof data?.server_id === 'string' && data.server_id !== id) return;
       timer ??= setTimeout(() => {
         timer = undefined;
         void load();
       }, 1500);
-    });
-    const poll = setInterval(() => void load(), 15_000);
+    }, ['metrics', 'status', 'dashboard', 'reconnect']);
+    const poll = visibleInterval(() => void load(), 15_000);
     return () => {
       stop();
       clearInterval(poll);

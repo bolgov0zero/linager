@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../../live';
   import { onMount } from 'svelte';
   import { winCall, type ServerDetail, type WinUser, type WinUsersState } from '../../api';
   import type { CtxItem } from '../../ContextMenu.svelte';
@@ -40,7 +41,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 30_000);
+    const i = visibleInterval(() => void load(), 30_000);
     return () => clearInterval(i);
   });
 

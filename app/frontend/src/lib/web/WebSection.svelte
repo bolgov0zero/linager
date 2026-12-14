@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import SideGrip from '../SideGrip.svelte';
   import { side } from '../side-width.svelte';
@@ -46,7 +47,7 @@
         // the lists of the sidebar are an addition: the resources themselves are loaded
       }
     })();
-    const poll = setInterval(() => void loadWeb(), 30_000);
+    const poll = visibleInterval(() => void loadWeb(), 30_000);
     return () => clearInterval(poll);
   });
 

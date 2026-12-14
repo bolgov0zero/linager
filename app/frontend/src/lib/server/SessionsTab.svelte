@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { serverApi2, type SecState, type ServerDetail } from '../api';
   import { errorText } from '../errors';
@@ -27,7 +28,7 @@
   }
   onMount(() => {
     void load();
-    const i = setInterval(() => void load(), 5000);
+    const i = visibleInterval(() => void load(), 5000);
     return () => clearInterval(i);
   });
 </script>
