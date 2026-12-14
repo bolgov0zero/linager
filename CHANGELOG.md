@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.4
+
+**Update the computer application.**
+
+- Fix (computer, macOS): **after a window was closed on the full screen it left the full screen but stayed, and its close button did nothing.** The window now waits until the system says it has left the full screen, then hides in the tray; if it stayed on the screen after that, it is shown again, so that the close button answers (this was the cause: a window marked as hidden ignores the button). Update the application.
+
 ## 1.21.3
 
 **Update the server and the computer application.**

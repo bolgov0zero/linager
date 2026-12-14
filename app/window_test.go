@@ -31,14 +31,16 @@ func TestHideWindowedLeavesTheFullScreenFirst(t *testing.T) {
 		log = append(log, s)
 	}
 	done := make(chan struct{})
-	hideWindowed(
-		func() bool { mu.Lock(); defer mu.Unlock(); return full },
-		func() {
+	hideWindowed(windowOps{
+		isFullscreen: func() bool { mu.Lock(); defer mu.Unlock(); return full },
+		leave: func() {
 			note("leave")
 			go func() { time.Sleep(30 * time.Millisecond); mu.Lock(); full = false; mu.Unlock() }()
 		},
-		func() { note("hide"); close(done) },
-		5*time.Millisecond, time.Second)
+		hide:    func() { note("hide"); close(done) },
+		show:    func() { note("show") },
+		visible: func() bool { return false },
+	}, 5*time.Millisecond, time.Second, time.Millisecond)
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
@@ -52,9 +54,77 @@ func TestHideWindowedLeavesTheFullScreenFirst(t *testing.T) {
 	}
 }
 
+// macOS: the window is hidden when the system says it has left the full screen, not when the flag of the style changes.
+func TestHideWindowedWaitsForTheExitEvent(t *testing.T) {
+	exited := make(chan struct{}, 1)
+	hidden := make(chan struct{})
+	hideWindowed(windowOps{
+		isFullscreen: func() bool { return true },
+		leave:        func() {},
+		hide:         func() { close(hidden) },
+		show:         func() {},
+		visible:      func() bool { return false },
+		exited:       exited,
+	}, time.Millisecond, 2*time.Second, time.Millisecond)
+	select {
+	case <-hidden:
+		t.Fatal("hidden before the window left the full screen")
+	case <-time.After(100 * time.Millisecond):
+	}
+	exited <- struct{}{}
+	select {
+	case <-hidden:
+	case <-time.After(2 * time.Second):
+		t.Fatal("not hidden after the exit")
+	}
+}
+
+// A window that is still visible after "hide" is marked as hidden for nothing, and its close button would be dead: it is shown again.
+func TestHideWindowedShowsAWindowThatDidNotGo(t *testing.T) {
+	shown := make(chan struct{})
+	hideWindowed(windowOps{
+		isFullscreen: func() bool { return true },
+		leave:        func() {},
+		hide:         func() {},
+		show:         func() { close(shown) },
+		visible:      func() bool { return true },
+	}, time.Millisecond, 10*time.Millisecond, time.Millisecond)
+	select {
+	case <-shown:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a window that stayed on the screen was left marked as hidden")
+	}
+}
+
+func TestHideWindowedLeavesAHiddenWindowAlone(t *testing.T) {
+	shown := false
+	var mu sync.Mutex
+	done := make(chan struct{})
+	hideWindowed(windowOps{
+		isFullscreen: func() bool { return true },
+		leave:        func() {},
+		hide:         func() {},
+		show:         func() { mu.Lock(); shown = true; mu.Unlock() },
+		visible:      func() bool { close(done); return false },
+	}, time.Millisecond, 10*time.Millisecond, time.Millisecond)
+	<-done
+	time.Sleep(20 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if shown {
+		t.Fatal("a hidden window was shown")
+	}
+}
+
 func TestHideWindowedAtOnceWhenNotFullscreen(t *testing.T) {
 	hidden, left := false, false
-	hideWindowed(func() bool { return false }, func() { left = true }, func() { hidden = true }, time.Millisecond, time.Second)
+	hideWindowed(windowOps{
+		isFullscreen: func() bool { return false },
+		leave:        func() { left = true },
+		hide:         func() { hidden = true },
+		show:         func() {},
+		visible:      func() bool { return false },
+	}, time.Millisecond, time.Second, time.Millisecond)
 	if !hidden || left {
 		t.Fatalf("hidden=%v left=%v", hidden, left)
 	}
@@ -62,7 +132,13 @@ func TestHideWindowedAtOnceWhenNotFullscreen(t *testing.T) {
 
 func TestHideWindowedGivesUpWaiting(t *testing.T) {
 	done := make(chan struct{})
-	hideWindowed(func() bool { return true }, func() {}, func() { close(done) }, 5*time.Millisecond, 40*time.Millisecond)
+	hideWindowed(windowOps{
+		isFullscreen: func() bool { return true },
+		leave:        func() {},
+		hide:         func() { close(done) },
+		show:         func() {},
+		visible:      func() bool { return false },
+	}, 5*time.Millisecond, 40*time.Millisecond, time.Millisecond)
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):

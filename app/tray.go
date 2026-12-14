@@ -124,35 +124,89 @@ func (c *trayCtl) showMain() {
 // hideOnClose makes the close button of the window hide it.
 func (c *trayCtl) hideOnClose(win *application.WebviewWindow) {
 	c.main = win
+	// macOS: the window has left the full screen when the system says so (the style flag changes before the animation is over)
+	exited := make(chan struct{}, 1)
+	if runtime.GOOS == "darwin" {
+		win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(*application.WindowEvent) {
+			select {
+			case exited <- struct{}{}:
+			default:
+			}
+		})
+	}
+	ops := windowOps{
+		isFullscreen: win.IsFullscreen,
+		leave:        func() { win.UnFullscreen() },
+		hide:         func() { win.Hide() },
+		show:         func() { win.Show() },
+		visible:      win.IsVisible,
+	}
+	if runtime.GOOS == "darwin" {
+		ops.exited = exited
+	}
 	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if c.quitting.Load() {
 			return
 		}
 		e.Cancel()
-		hideWindowed(win.IsFullscreen, func() { win.UnFullscreen() }, func() { win.Hide() }, fullscreenPoll, fullscreenLimit)
+		hideWindowed(ops, fullscreenPoll, fullscreenLimit, hideSettle)
 	})
 }
 
-// How long the window is given to leave the full screen (the animation of macOS) before it is hidden, and how often that is looked at.
+// How long the window is given to leave the full screen (the animation of macOS) before it is hidden, how often that is looked at
+// where there is no event for it, and how long to wait before looking whether the window has really gone.
 const (
 	fullscreenPoll  = 50 * time.Millisecond
 	fullscreenLimit = 3 * time.Second
+	hideSettle      = 300 * time.Millisecond
 )
 
-// hideWindowed hides a window, after it has left the full screen. On macOS a window that is hidden while it is on the full screen
-// leaves its Space empty and dark, with no window to close; so it comes back to a window first and is hidden once that is done
+// windowOps is what hiding a window needs of it. exited, when set, says that the window left the full screen (macOS); without it
+// the state of the window is looked at every so often.
+type windowOps struct {
+	isFullscreen func() bool
+	leave        func()
+	hide         func()
+	show         func()
+	visible      func() bool
+	exited       <-chan struct{}
+}
+
+// hideWindowed hides a window, after it has left the full screen. On macOS a window that is hidden while it is on the full screen (or
+// while it is still on its way out) leaves its Space empty and dark, or stays on the screen: the window is then marked as hidden, and
+// its close button is ignored, so that nothing answers any more. So it comes back to a window first and is hidden once that is done
 // (or when the time is up). Without the full screen it is hidden at once.
-func hideWindowed(isFullscreen func() bool, leave, hide func(), poll, limit time.Duration) {
-	if !isFullscreen() {
-		hide()
+func hideWindowed(w windowOps, poll, limit, settle time.Duration) {
+	if !w.isFullscreen() {
+		w.hide()
 		return
 	}
-	leave()
-	go func() {
-		for waited := time.Duration(0); isFullscreen() && waited < limit; waited += poll {
-			time.Sleep(poll)
+	if w.exited != nil {
+		select { // an old note of an exit is not the one that is awaited
+		case <-w.exited:
+		default:
 		}
-		hide()
+	}
+	w.leave()
+	go func() {
+		if w.exited != nil {
+			select {
+			case <-w.exited:
+				time.Sleep(settle) // the system finishes its animation
+			case <-time.After(limit):
+			}
+		} else {
+			for waited := time.Duration(0); w.isFullscreen() && waited < limit; waited += poll {
+				time.Sleep(poll)
+			}
+		}
+		w.hide()
+		// A window that is still on the screen after that was marked as hidden without being so: the mark makes the close button
+		// dead. It is shown again, so that it answers; the next click on the button hides it (it is not on the full screen now).
+		time.Sleep(settle)
+		if w.visible != nil && w.visible() {
+			w.show()
+		}
 	}()
 }
 
