@@ -130,7 +130,16 @@ fun ConnectScreen(model: AppModel, localDenied: Boolean, connect: (String, Strin
         focus.clearFocus()
         connect(address, port)
     }
+    // a phone that has servers adds one more: the way back leads to the server that was open
+    val canGoBack = model.servers.isNotEmpty()
+    androidx.activity.compose.BackHandler(canGoBack) { model.cancelAddingServer() }
     AuthPage {
+        if (canGoBack) {
+            Row(Modifier.press(Capsule) { model.cancelAddingServer() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon("left", 18, theme.accentT)
+                Txt(L("srv.addBack"), 16f, theme.accentT)
+            }
+        }
         Logo(L("connect.subtitle"))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             InputField(L("connect.addressPlaceholder"), address, { address = it }, type = KeyboardType.Uri)
@@ -184,6 +193,8 @@ fun LoginScreen(model: AppModel) {
                 code = ""
                 backup = false
             }
+            // the phone has other servers: this one is left (a server just added is not kept), nothing is forgotten here
+            model.servers.size > 1 -> model.leaveLogin()
             // the server was used before: forgetting it erases the pin
             model.rememberedLogin != null -> forgetting = true
             else -> model.forgetServer()
@@ -191,7 +202,7 @@ fun LoginScreen(model: AppModel) {
     }
     // a refused code is typed again from the start
     LaunchedEffect(model.loginError) { if (model.loginError != null && model.needsCode) code = "" }
-    androidx.activity.compose.BackHandler(model.needsCode) { back() }
+    androidx.activity.compose.BackHandler(model.needsCode || model.servers.size > 1) { back() }
 
     AuthPage {
         Row(Modifier.press(Capsule, onClick = ::back).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

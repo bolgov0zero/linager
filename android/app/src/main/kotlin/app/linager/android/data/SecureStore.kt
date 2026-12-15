@@ -8,6 +8,7 @@ import app.linager.android.core.DeviceIdentity
 import app.linager.android.core.Endpoint
 import app.linager.android.core.KeyboardDoc
 import app.linager.android.core.Profile
+import app.linager.android.core.ProfileBook
 import app.linager.android.core.ProfileStore
 import app.linager.android.core.Wire
 import java.security.KeyStore
@@ -17,7 +18,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 private const val KEY_ALIAS = "linager.store"
-private const val PROFILE = "profile"
+/** The first versions kept one server under this name: it is read once and moved into the book. */
+private const val LEGACY_PROFILE = "profile"
+private const val PROFILES = "profiles"
 private const val DDNS_TOKEN = "ddns:token"
 
 /**
@@ -55,11 +58,36 @@ class SecureStore(context: Context) : ProfileStore {
         String(cipher.doFinal(sealed, 12, sealed.size - 12))
     }.getOrNull()
 
-    override fun load(): Profile? = get(PROFILE)?.let { runCatching { Wire.decodeFromString<Profile>(it) }.getOrNull() }
+    private fun book(): ProfileBook {
+        get(PROFILES)?.let { text -> runCatching { Wire.decodeFromString<ProfileBook>(text) }.getOrNull()?.let { return it } }
+        val legacy = get(LEGACY_PROFILE)?.let { runCatching { Wire.decodeFromString<Profile>(it) }.getOrNull() } ?: return ProfileBook()
+        return ProfileBook().save(legacy).also {
+            store(it)
+            prefs.edit().remove(LEGACY_PROFILE).apply()
+        }
+    }
 
-    override fun save(profile: Profile) = put(PROFILE, Wire.encodeToString(profile))
+    private fun store(book: ProfileBook) = put(PROFILES, Wire.encodeToString(book))
 
-    override fun clear() = prefs.edit().remove(PROFILE).apply()
+    /** A change reads the book and writes it back: two at once must not lose each other. */
+    @Synchronized
+    private fun change(edit: (ProfileBook) -> ProfileBook) = store(edit(book()))
+
+    @Synchronized
+    override fun load(): Profile? = book().open
+
+    @Synchronized
+    override fun all(): List<Profile> = book().list
+
+    override fun save(profile: Profile) = change { it.save(profile) }
+
+    override fun update(profile: Profile) = change { it.update(profile) }
+
+    override fun select(id: String) = change { it.select(id) }
+
+    override fun remove(id: String) = change { it.remove(id) }
+
+    override fun clear() = change { b -> b.current?.let { b.remove(it) } ?: b }
 
     override fun deviceToken(endpoint: Endpoint): String {
         val name = "device:" + endpoint.display

@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager для телефона: несколько серверов</title>
+<meta name="claude:search" content="Interactive mockup of a phone app for managing servers that keeps several servers: a tappable iPhone that repeats the current interface (device list with cards, side menu, settings, sign-in) with a server switcher written into it, plus a storyboard of 16 screens for switching, adding and forgetting a server in light and dark themes.">
+<!-- Mockup. Ubuntu Font Licence 1.0: app/frontend/public/fonts/UFL.txt. index.html is made by build.py. The numbers are those of ios/App/UI/Theme.swift and of the screens in ios/App. -->
+<style>/*FONTS*/
+:root{--bg:#1e2024;--menu:#141517;--fg:#eceae8;--fg2:#b2b2af;--mute:#7c7f86;--line:#2b2d32;--chip:#2a2c31;--chipFg:#a3a5ab;--accent:#6f9cff;--accentT:#6fa8ff;--accentSoft:rgba(111,156,255,.16);--onAccent:#0e1730;--ok:#34c98b;--okT:#5bd9a3;--okS:rgba(52,201,139,.12);--warn:#f0a93b;--warnT:#f4bc63;--warnS:rgba(240,169,59,.13);--crit:#f2615f;--critT:#f78785;--critS:rgba(242,97,95,.13);--bar:#5c5f66;--track:#2a2c31;--off:#4d535e;--pop:#30343c;--tile:#282a2e;--sel:#2d3c58;--shadow:rgba(0,0,0,.65);--page:#0d0e10}
+:root[data-theme=light]{--bg:#f9f8f5;--menu:#e8e6df;--fg:#24231f;--fg2:#5b5951;--mute:#97948a;--line:#e6e3da;--chip:#eeece5;--chipFg:#6a675e;--accent:#2f6fed;--accentT:#1d4fd8;--accentSoft:rgba(47,111,237,.11);--onAccent:#fff;--ok:#139a64;--okT:#0e7a4f;--okS:rgba(19,154,100,.10);--warn:#c9800a;--warnT:#8f5600;--warnS:rgba(201,128,10,.12);--crit:#d93f3d;--critT:#b42b29;--critS:rgba(217,63,61,.10);--bar:#bab6aa;--track:#eae7de;--off:#b3b9c4;--pop:#fff;--tile:#efeeeb;--sel:#e2e9f9;--shadow:rgba(30,28,20,.26);--page:#d9d6cc}
+/*OSCOLORS*/
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font:400 14px/1.45 Ubuntu,system-ui,sans-serif;padding:16px}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer;text-align:left}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:30px 0 4px}
+p{margin:0}.dim{color:var(--mute)}
+.wrap{max-width:1180px;margin:0 auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;align-items:center}
+.tabs .lbl{color:var(--mute);font-size:12.5px;margin-right:4px}
+.tabs button{padding:7px 12px;border-radius:13px;background:var(--chip);color:var(--chipFg);font-size:13px}
+.tabs button.on{background:var(--accentSoft);color:var(--accentT)}
+.stage{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.side{flex:1;min-width:300px;display:grid;gap:14px;align-content:start}
+.card1{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card1 b.t{display:block;margin-bottom:6px}
+.card1 ul{margin:0;padding-left:18px;color:var(--fg2)}.card1 li{margin:4px 0}
+.slot{width:var(--w);height:var(--h);flex:none}
+.phone{position:relative;width:390px;height:844px;border-radius:50px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 8px #000,0 0 0 9px #333,0 24px 60px var(--shadow);transform:scale(var(--s,1));transform-origin:0 0;isolation:isolate;font-size:17px;line-height:1.25}
+.frames{display:flex;flex-wrap:wrap;gap:30px 26px;padding:12px 6px}
+.frames figure{margin:0;width:var(--w)}
+.frames figcaption{margin-top:16px;font-size:13px;color:var(--fg2);text-align:center;line-height:1.35}
+.frames figcaption b{display:block;color:var(--fg);font-weight:500}
+.frames .phone,.frames .phone *{cursor:default;pointer-events:none}
+.ic{display:block;flex:none}
+
+/* ======== the application: the numbers of ios/App ======== */
+.scr{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.sc{flex:1;overflow-y:auto;scrollbar-width:none}.sc::-webkit-scrollbar{display:none}
+.mute{color:var(--mute)}
+/* the head of a screen (ScreenHeader) */
+.hdr{display:flex;align-items:center;gap:6px;padding:60px 8px 4px 18px}
+.hdr.low{padding-top:6px}
+.hdr .lead{color:var(--accent);display:grid}
+.ttl{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1 1 auto}
+.ttl b{font-size:30px;font-weight:700;letter-spacing:-.6px;white-space:nowrap}
+.ttl.tight.nt{gap:6px}
+.ttl.tight.nt b{font-size:25px}
+.ttl.tight b{font-size:27px;letter-spacing:-.5px}
+.ttl .note{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttlcol{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;margin-left:0}
+.ib{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--fg2);flex:none}
+.ib.on{color:var(--accentT);background:var(--accentSoft)}
+.ib .pd{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--crit);box-shadow:0 0 0 2px var(--bg)}
+.hgap{flex:1}
+/* the server of the switcher: a capsule over the title, a line under it, a card in the menu */
+.caprow{padding:60px 18px 4px}
+.cap{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 11px 0 12px;border-radius:17px;background:var(--chip);font-size:14px;font-weight:500;max-width:240px}
+.cap span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap .ic{color:var(--mute)}
+.cap .sdot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.cap .sdot.warn{background:var(--warn)}.cap .sdot.off{background:var(--off)}
+.cap .more{width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:-2px}
+.eyerow{padding:60px 20px 0}
+.eye{display:inline-flex;align-items:center;gap:6px;height:22px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--fg2);font-weight:500}
+.eye .sdot{width:7px;height:7px;border-radius:50%;background:var(--ok)}.eye .sdot.warn{background:var(--warn)}.eye .ic{color:var(--mute)}
+.notebtn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 7px 0 9px;border-radius:13px;background:var(--chip);font-size:13px;font-weight:500;color:var(--fg2);max-width:104px;align-self:center;flex:none}
+.notebtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.notebtn .ic{color:var(--mute)}
+.notebtn .sdot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}.notebtn .sdot.warn{background:var(--warn)}.notebtn .more{width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:-2px}
+.inl{padding:6px 18px 0}
+/* the search of a list (SearchBar) */
+.sbar{display:flex;align-items:center;gap:10px;height:44px;margin:0 14px 6px;padding:0 14px;border-radius:22px;background:var(--chip)}
+.sbar .ic{color:var(--mute)}.sbar input{flex:1;min-width:0;font-size:16px;outline:0}
+.sbar .cn{font-size:15px;color:var(--accentT)}
+/* a folder (GroupHead) and a record on its tile (ServerCardRow) */
+.gh{display:flex;align-items:center;gap:8px;padding:20px 20px 6px}
+.gh b{font-size:17px;font-weight:700}.gh .n{font-size:13px;color:var(--mute)}.gh .sp{flex:1}.gh .ic{color:var(--mute)}
+.tile{margin:3px 12px;border-radius:14px;background:var(--tile)}
+.crd{padding:14px}
+.l1{display:flex;align-items:center;gap:7px}
+.l1 b{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.l1 b.off{color:var(--mute)}
+.l1 .sp{flex:1;min-width:6px}
+.ld{width:14px;height:14px;display:grid;place-items:center;flex:none;--c:var(--ok)}
+.ld::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 20%,transparent)}
+.ld.warn{--c:var(--warn)}.ld.crit{--c:var(--crit)}.ld.off{--c:var(--off)}.ld.off::before{box-shadow:none}
+.marks{display:flex;align-items:center;gap:4px}
+.tg{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font-size:11px;font-weight:700;border:1px solid}
+.chips{display:flex;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 5px;border-radius:5px;font:500 12px "Ubuntu Mono",monospace;background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--chipFg)}
+.chip.info{background:var(--accentSoft);color:var(--accentT)}.chip.warn{background:var(--warnS);color:var(--warnT)}.chip.crit{background:var(--critS);color:var(--critT)}
+.mets{display:flex;gap:14px;padding-left:15px;margin-top:9px}
+.met{flex:1;min-width:0}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:2px}
+.mh span{font-size:11.5px;color:var(--mute)}.mh em{font-style:normal;font-size:12.5px;font-weight:500;color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mb{height:3px;border-radius:2px;background:color-mix(in srgb,var(--fg) 8%,transparent);margin-top:6px;overflow:hidden}
+.mb i{display:block;height:100%;border-radius:2px;background:var(--bar)}.mb i.w{background:var(--warn)}.mb i.c{background:var(--crit)}
+.net small{display:block;margin-top:4px;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.offl{padding-left:15px;margin-top:9px;font-size:12.5px;color:var(--mute)}
+.empty{display:grid;justify-items:center;gap:10px;padding:70px 30px 0;text-align:center}
+.empty b{font-size:18px;font-weight:700}.empty .ic{color:var(--mute)}.empty span{font-size:14px;color:var(--mute)}
+.prog{height:3px;margin:0 18px}.prog i{display:block;width:30%;height:100%;border-radius:3px;background:var(--accent);animation:run 1s ease-in-out infinite alternate}
+@keyframes run{to{margin-left:70%}}
+.fade{animation:fade .3s ease-out}@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+
+/* the menu under the main block (ShellMenu) */
+.main{position:absolute;inset:0;background:var(--bg);transform:translateX(-273px);border-radius:0 34px 34px 0;overflow:hidden;box-shadow:12px 0 40px rgba(0,0,0,.35);transition:transform .3s}
+.main .ov{position:absolute;inset:0;z-index:5}
+.panel{position:absolute;right:0;top:0;bottom:0;width:273px;background:var(--menu);padding:64px 16px 44px;display:flex;flex-direction:column;gap:12px}
+.menubg{background:var(--menu)}
+.capt{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);padding:0 2px}
+.scard{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:14px;background:var(--accentSoft)}
+.scard .t1{display:grid;gap:1px;min-width:0;flex:1}.scard b{font-weight:500;font-size:16px;color:var(--accentT)}.scard small{font:400 12px "Ubuntu Mono",monospace;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard .sdot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.scard .sdot.warn{background:var(--warn)}
+.scard .ic{color:var(--mute)}
+.cells{display:flex;gap:4px}
+.fc{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border-radius:14px;font-size:11px;color:var(--fg2)}
+.fc strong{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.fc.on{background:var(--accentSoft);color:var(--accentT)}.fc.bad strong{color:var(--critT)}
+.tree{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.node{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px 0 4px;border-radius:13px;font-size:15px}
+.node .sp{width:22px}.node .ic{color:var(--fg2)}.node .n{margin-left:auto;font-size:12.5px;color:var(--mute)}
+.node.on{background:var(--accentSoft);color:var(--accentT)}.node.on .ic{color:var(--accentT)}
+.sec{display:flex;gap:4px}
+.sec span{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 0;border-radius:14px;font-size:11px;color:var(--fg2)}
+.sec span.on{background:var(--accentSoft);color:var(--accentT)}
+.tools{display:flex;gap:6px;padding-top:12px}
+.tools span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:16px;background:var(--chip);color:var(--fg2);font-size:13px}
+
+/* the menu of the Settings (SettingsMenu): the rail with the groups of pages */
+.rhead{display:flex;align-items:center;gap:10px;padding:4px 0 0 8px}
+.rhead .dd{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;margin-right:6px}
+.rhead b{font-size:19px;font-weight:700}
+.rsc{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:1px}
+.rg{padding:6px 10px 4px}
+.rr{display:flex;align-items:center;gap:14px;height:46px;padding:0 13px;border-radius:14px;font-size:16.5px;width:100%}
+.rr .ic{color:var(--accentT)}.rr.on{background:var(--accentSoft);color:var(--accentT);font-weight:500}
+.rr .dt{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.foot{padding:10px 20px 0;font-size:12.5px;color:var(--mute);line-height:1.45}
+/* the popover: every menu of the application (PopCenter) */
+.dim2{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:20}
+.pop{position:absolute;z-index:21;left:50%;transform:translateX(-50%);top:60px;border-radius:30px;background:var(--pop);border:1px solid var(--line);box-shadow:0 14px 26px var(--shadow);padding:10px 8px}
+.pop.c{top:50%;transform:translate(-50%,-50%)}
+.pop.in{animation:grow .26s cubic-bezier(.22,1,.36,1)}@keyframes grow{from{opacity:0;scale:.94}}
+.pr{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;width:100%;border-radius:16px}
+.pr .ic{color:var(--accentT)}.pr.dg .ic,.pr.dg .t b{color:var(--critT)}
+.pr .t{display:grid;min-width:0;flex:1}.pr .t b{font-size:17px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .t small{font:400 12.5px "Ubuntu Mono",monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .ck{color:var(--accentT)}
+.pgap{height:8px}
+.pt{padding:8px 14px 10px}.pt b{display:block;font-size:18px;font-weight:700;margin-bottom:6px}.pt p{font-size:14px;color:var(--mute);line-height:1.35}
+.bdg{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.bdg.warn{background:var(--warnS);color:var(--warnT)}.bdg.mute{background:var(--chip);color:var(--chipFg);box-shadow:inset 0 0 0 1px var(--line)}.bdg.ok{background:var(--okS);color:var(--okT)}.bdg.bad{background:var(--critS);color:var(--critT)}
+.toast{position:absolute;z-index:30;left:50%;bottom:96px;transform:translateX(-50%);max-width:340px;padding:10px 16px;border-radius:99px;background:var(--fg);color:var(--bg);font-size:13.5px;text-align:center;animation:fade .3s ease-out;white-space:nowrap}
+
+/* the settings (SettingsScreen): captions, rows with the line of a fact */
+.blk .capt{padding:24px 20px 6px}
+.fact{display:flex;align-items:center;gap:16px;padding:9px 20px;font-size:14.5px}
+.fact span{color:var(--mute);white-space:nowrap}.fact em{margin-left:auto;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fact em.mono{font-family:"Ubuntu Mono",monospace}
+.lnk{display:flex;align-items:center;gap:10px;padding:13px 20px;font-size:15.5px;width:100%}
+.lnk .v{margin-left:auto;font-size:14px;color:var(--mute)}.lnk .ic{color:var(--mute)}
+.lnk.acc{color:var(--accentT)}
+.sr{display:flex;align-items:center;gap:12px;padding:10px 20px;width:100%}
+.sr .t1{display:grid;gap:1px;min-width:0;flex:1}.sr b{font-size:15.5px;font-weight:400;display:flex;gap:8px;align-items:center}
+.sr small{font:400 12.5px "Ubuntu Mono",monospace;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr .ld{margin-left:-3px}.sr .ck{color:var(--accentT)}.sr .ic{color:var(--mute)}
+.tg2{display:flex;align-items:center;padding:9px 20px;font-size:15.5px}
+.sw{margin-left:auto;width:46px;height:28px;border-radius:14px;background:var(--track);position:relative}.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 1.5px rgba(0,0,0,.28)}
+.sw.on{background:var(--accent)}.sw.on::after{left:21px}
+.ch{display:flex;align-items:center;padding:9px 20px;font-size:15.5px}.ch .o{margin-left:auto;display:flex;gap:6px}
+.ch .o span{font-size:13.5px;padding:7px 12px;border-radius:13px;background:var(--chip);color:var(--chipFg)}.ch .o span.on{background:var(--accentSoft);color:var(--accentT)}
+.dr{display:block;padding:13px 20px;font-size:15.5px;color:var(--critT);width:100%}
+.love{text-align:center;font-size:11.5px;color:var(--mute);padding:30px 0 40px}
+
+/* the screens before the shell (AuthPage) and the sheet (TrustSheet) */
+.auth{position:absolute;inset:0;background:var(--bg);padding:94px 24px 30px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.alogo{display:grid;justify-items:center;gap:6px;margin-bottom:14px}
+.alogo img{width:84px;height:84px;border-radius:22px;image-rendering:pixelated}
+.alogo b{font-size:32px;font-weight:700;margin-top:8px}.alogo span{font-size:15px;color:var(--mute);text-align:center}
+.inp{height:52px;border-radius:16px;background:var(--chip);padding:0 16px;display:flex;align-items:center}
+.inp input{width:100%;font-size:17px;outline:0}
+.inp input::placeholder{color:var(--mute)}
+.ahint{font-size:12.5px;color:var(--mute);line-height:1.4}
+.pbtn{height:52px;border-radius:99px;background:var(--accent);color:var(--onAccent);font-size:17px;font-weight:500;width:100%;display:flex;align-items:center;justify-content:center}
+.pbtn.off{background:var(--chip);color:var(--mute)}
+.sbtn{height:50px;border-radius:99px;background:var(--chip);color:var(--fg);font-size:16px;font-weight:500;width:100%;display:flex;align-items:center;justify-content:center;gap:10px}
+.backl{display:flex;align-items:center;gap:6px;color:var(--accentT);font-size:16px;padding:8px 0;align-self:flex-start;margin-top:-52px}
+.atitle b{font-size:32px;font-weight:700;display:block}.atitle span{font-size:14.5px;color:var(--mute)}
+.pin{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}.pin .ic{color:var(--okT)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:120px;z-index:21;border-radius:30px 30px 0 0;background:var(--bg);padding:12px 24px 26px;display:flex;flex-direction:column;gap:14px;animation:fade .3s ease-out}
+.sheet .gr{width:36px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--mute) 60%,transparent);margin:0 auto 6px}
+.sheet h3{margin:0;font-size:24px;font-weight:700}
+.sheet p{font-size:14.5px;color:var(--fg2);line-height:1.4}
+.fp{font:400 13px/1.5 "Ubuntu Mono",monospace;color:var(--fg2);padding:14px;border-radius:16px;background:var(--chip);word-break:break-all}
+.cnl{height:44px;font-size:16px;color:var(--mute);text-align:center;width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Несколько серверов в приложении для телефона</h1>
+  <p class="dim">Экраны повторяют нынешнее приложение для iPhone (размеры, цвета и тексты взяты из исходников), в них вписан переключатель серверов. Слева живой телефон: нажимайте. Ниже раскадровка.</p>
+  <div class="tabs">
+    <span class="lbl">Тема</span><button id="t-light">Молоко</button><button id="t-dark" class="on">Графит</button>
+    <button id="reset" style="margin-left:14px">Сначала</button>
+  </div>
+  <div class="stage">
+    <div class="slot" style="--w:390px;--h:844px"><div class="phone" id="live"></div></div>
+    <div class="side">
+      <div class="card1"><b class="t">Что нажимать</b><ul>
+        <li><b>Переключение:</b> нажмите на имя сервера над названием экрана («● ОФИС ⌄»). Откроется поповер «Серверы».</li>
+        <li><b>Добавление:</b> в поповере «Добавить сервер», потом адрес, сертификат и вход: те же экраны, что при первом запуске.</li>
+        <li><b>Удаление:</b> ≡, «Настройки», страница «Серверы» (она же в поповере: «Управление серверами»). Нажмите на сервер, выберите «Забыть сервер». На странице «Основное» остались «Выйти» и «Забыть сервер» для открытого сервера.</li>
+        <li><b>Поиск:</b> лупа в шапке, как сейчас; ищет по открытому серверу.</li>
+        <li>У «Альфы» вход просрочен: выбрать её значит войти.</li>
+      </ul></div>
+      <div class="card1"><b class="t">Что нового, а что осталось</b><ul>
+        <li><b>Меню.</b> Все меню приложения это один и тот же поповер (скруглённый лист, синие значки, экран под ним темнеет). Переключатель сделан им же, нового вида нет.</li>
+        <li><b>Один открытый сервер.</b> Список, консоль, ресурсы и настройки показывают его. С одним сервером капсулы нет, всё выглядит как сегодня.</li>
+        <li><b>Настройки.</b> Отдельная страница «Серверы» в группе «Приложение». Страница «Основное» не меняется: «Подключение», «Выйти» и «Забыть сервер» относятся к открытому серверу.</li>
+        <li><b>«Забыть»</b> сохраняет текст приложения: сертификат, сеанс и сохранённый дашборд стираются с телефона. Устройство телефона остаётся в «Клиентах» сервера: его удаляют там.</li>
+      </ul></div>
+    </div>
+  </div>
+  <h2>Переключение</h2><div class="frames" id="f-switch"></div>
+  <h2>Добавление</h2><div class="frames" id="f-add"></div>
+  <h2>Удаление</h2><div class="frames" id="f-del"></div>
+</div>
+<script>
+/*ICONS*/
+/*OS*/
+const LOGO = '/*LOGO*/';
+const IC = {computer:'computer',server:'server',search:'search',menu:'menu',sliders:'sliders-horizontal',terminal:'terminal',layers:'layers',folder:'folder',down:'chevron-down',right:'chevron-right',left:'chevron-left',check:'check',x:'x',plus:'plus',out:'log-out',alert:'triangle-alert',moon:'moon',sun:'sun',lang:'languages',copy:'copy',upd:'download',power:'power',user:'user',kbd:'keyboard',globe:'globe',users:'users',code:'code',shieldok:'shield-check',phone:'smartphone',servercog:'server-cog',log:'scroll-text'};
+const ic = (n, s = 20, sw = 1.8) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[IC[n]] || ''}</svg>`;
+const osm = (k) => `<svg class="ic" width="18" height="18" viewBox="0 0 24 24">${(OS[k] || OS.linux).map((p) => `<path d="${p.d}" fill="${p.fill ? (/^#/.test(p.fill) ? p.fill : `var(--os-${p.fill})`) : 'none'}"${p.stroke ? ` stroke="var(--os-${p.stroke})" stroke-width="${p.width}"` : ''}/>`).join('')}</svg>`;
+
+// ---- the data of the mockup
+const TAGS = { p: ['П', '#5b8def'], b: ['Б', '#3fb67a'], o: ['О', '#e8923a'] };
+const dev = (name, os, o = {}) => ({ name, os, tags: o.tags || [], on: o.on !== false, cpu: o.cpu ?? 9, ram: o.ram ?? 31, rx: o.rx ?? 0.1, tx: o.tx ?? 0.1, chips: o.chips || [], since: o.since || '' });
+const DEVS = {
+  office: [['Серверы', [dev('web-01', 'linux', { cpu: 14, ram: 38, rx: 0.4, tx: 0.1, tags: [TAGS.p] }), dev('db-01', 'linux', { cpu: 41, ram: 78, rx: 0.2, tx: 0.1, tags: [TAGS.p, TAGS.b], chips: [['upd', 'info', 3]] }), dev('mail', 'linux', { on: false, since: '12 мин', chips: [['off', 'mute']] })]],
+    ['Офис', [dev('nas', 'linux', { cpu: 8, ram: 51, rx: 1.2, tx: 0.3, tags: [TAGS.o] }), dev('print-pc', 'windows', { cpu: 92, ram: 64, rx: 0, tx: 0, chips: [['fail', 'crit', 1], ['upd', 'warn', 12]] })]]],
+  home: [['Дом', [dev('nas-home', 'linux', { cpu: 3, ram: 22, rx: 2.4, tx: 0.2 }), dev('pi-hole', 'linux', { cpu: 5, ram: 18 }), dev('media', 'linux', { cpu: 22, ram: 44, rx: 0.8, tx: 0.1 })]]],
+  alfa: [['Клиент', [dev('crm', 'linux', { cpu: 17, ram: 36 }), dev('crm-db', 'linux', { cpu: 33, ram: 61 })]]],
+  depot: [['Склад', [dev('scan-01', 'linux', { cpu: 9, ram: 27 }), dev('label', 'windows', { cpu: 4, ram: 33 })]]],
+};
+const BASE = () => ({
+  theme: 'dark', place: 'eye', spage: null, cur: 'office', screen: 'dash', drawer: false, search: false, q: '', pop: null, sheet: null, toast: '', busy: false, form: { addr: '', port: '' }, pending: null,
+  servers: [
+    { id: 'office', name: 'Офис', addr: 'office.example.net:9443', state: 'ok', role: 'Администратор', login: 'admin', fp: 'A47F09…3B07' },
+    { id: 'home', name: 'Дом', addr: '192.168.1.10:9443', state: 'ok', role: 'Администратор', login: 'admin', fp: '5C20E1…98AF' },
+    { id: 'alfa', name: 'Альфа', addr: 'alfa.example.org:9443', state: 'login', role: 'Оператор', login: 'ivan', fp: '0B7D44…E219' },
+  ],
+});
+const NEWSRV = { id: 'depot', name: 'Склад', addr: 'sklad.example.net:9443', state: 'ok', role: 'Администратор', login: 'admin', fp: 'D91C3A…62B0' };
+const FP = 'A4:7F:09:C2:5E:1B:88:D3:6A:F0:12:9C:E7:30:B5:4D:21:8E:76:0F:CA:93:5B:E8:17:D4:6C:2A:90:F1:3B:07';
+const cur = (S) => S.servers.find((s) => s.id === S.cur);
+const rows = (S) => (DEVS[S.cur] || []).flatMap(([, r]) => r);
+const bad = (d) => !d.on || d.chips.some((c) => c[1] === 'crit' || c[1] === 'warn');
+const sum = (S) => { const r = rows(S); return { n: r.length, p: r.filter(bad).length, off: r.filter((d) => !d.on).length }; };
+const others = (S) => S.servers.filter((s) => s.id !== S.cur && s.state !== 'ok').length;
+const dotc = (s) => (s.state === 'ok' ? '' : s.state === 'login' ? 'warn' : 'off');
+
+// ---- the parts of the lists (RecordRows, Components)
+const level = (d) => (!d.on ? 'off' : d.chips.some((c) => c[1] === 'crit') ? 'crit' : d.chips.some((c) => c[1] === 'warn') ? 'warn' : '');
+const chipIcon = { upd: 'upd', fail: 'alert', off: null };
+const chipHtml = (c) => `<span class="chip ${c[1]}">${chipIcon[c[0]] ? ic(chipIcon[c[0]], 12, 2) : ''}${c[0] === 'off' ? 'нет связи' : c[2]}</span>`;
+const meter = (v) => `<div class="mb"><i class="${v >= 90 ? 'c' : v >= 75 ? 'w' : ''}" style="width:${v}%"></i></div>`;
+const num = (x) => x.toFixed(1).replace('.', ',');
+const card = (d) => `<div class="tile"><div class="crd"><div class="l1"><i class="ld ${level(d)}"></i><b class="${d.on ? '' : 'off'}">${d.name}</b><span class="marks">${osm(d.os)}${d.tags.map((t) => `<span class="tg" style="color:${t[1]};background:${t[1]}2e;border-color:${t[1]}61">${t[0]}</span>`).join('')}</span><span class="sp"></span><span class="chips">${d.chips.map(chipHtml).join('')}</span></div>
+  ${d.on ? `<div class="mets"><div class="met"><div class="mh"><span>CPU</span><em>${d.cpu}%</em></div>${meter(d.cpu)}</div><div class="met"><div class="mh"><span>ОЗУ</span><em>${d.ram}%</em></div>${meter(d.ram)}</div><div class="met net"><div class="mh"><span>Сеть</span><em>${num(d.rx + d.tx)} МБ/с</em></div><small>↓ ${num(d.rx)}  ↑ ${num(d.tx)}</small></div></div>` : `<div class="offl">Нет связи · ${d.since}</div>`}</div></div>`;
+
+// ---- the head (ScreenHeader) with the switcher in it
+const sname = (S) => cur(S).name;
+const capsule = (S, cls) => `<button class="${cls}" data-act="sw" aria-label="Серверы"><i class="sdot ${dotc(cur(S))}"></i><span>${sname(S)}</span>${ic('down', 14, 2)}${others(S) ? '<i class="more"></i>' : ''}</button>`;
+const eyebrow = (S) => `<button class="eye" data-act="sw" aria-label="Серверы"><i class="sdot ${dotc(cur(S))}"></i>${sname(S)}${ic('down', 12, 2)}</button>`;
+const notebtn = (S) => `<button class="notebtn" data-act="sw" aria-label="Серверы"><i class="sdot ${dotc(cur(S))}"></i><span>${sname(S)}</span>${ic('down', 13, 2)}</button>`;
+const inlist = (S) => (S.servers.length > 1 && S.place === 'inlist' ? `<div class="inl">${capsule(S, 'cap')}</div>` : '');
+const header = (S, icon, title, note, extra = '') => {
+  const many = S.servers.length > 1, place = many ? S.place : '';
+  const btns = `${extra}<button class="ib ${S.search ? 'on' : ''}" data-act="search" aria-label="Поиск">${ic('search', 22)}</button><button class="ib" data-act="menu" aria-label="Меню">${ic('menu', 22)}${extra === '' && S.screen === 'dash' && sum(S).p ? '<i class="pd"></i>' : ''}</button>`;
+  const lead = icon ? `<span class="lead">${ic(icon, 26)}</span>` : '';
+  const t = `<span class="ttl ${String(note).length > 6 || place === 'note' ? 'tight' : ''} ${place === 'note' ? 'nt' : ''}"><b>${title}</b>${place === 'note' ? notebtn(S) : `<span class="note">${note}</span>`}</span>`;
+  if (place === 'cap') return `<div class="caprow">${capsule(S, 'cap')}</div><div class="hdr low">${lead}${t}${btns}</div>`;
+  if (place === 'eye') return `<div class="eyerow">${eyebrow(S)}</div><div class="hdr low" style="padding-top:2px">${lead}${t}${btns}</div>`;
+  return `<div class="hdr">${lead}${t}${btns}</div>`;
+};
+
+// ---- the screens
+const dash = (S) => {
+  const c = cur(S), q = S.q.trim().toLowerCase(), s = sum(S);
+  const groups = (DEVS[c.id] || []).map(([g, r]) => [g, q ? r.filter((d) => d.name.toLowerCase().includes(q)) : r]).filter(([, r]) => r.length);
+  const bar = S.search ? `<div class="sbar">${ic('search', 18)}<input id="f-q" data-in="q" value="${S.q}" placeholder="Поиск по имени или IP" autocomplete="off"><button class="cn" data-act="search">Отмена</button></div>` : '';
+  const list = groups.length ? groups.map(([g, r]) => `<div class="gh"><b>${g}</b><span class="n">${r.length}</span><span class="sp"></span>${ic('down', 16)}</div>${r.map(card).join('')}`).join('') : `<div class="empty">${ic('search', 40)}<b>Ничего не найдено</b></div>`;
+  return `<div class="scr">${header(S, 'computer', 'Устройства', s.p ? `${s.n} · проблем: ${s.p}` : s.n)}${bar}<div class="prog">${S.busy ? '<i></i>' : ''}</div><div class="sc ${S.busy ? 'fade' : ''}" style="padding-bottom:40px">${inlist(S)}${list}</div></div>`;
+};
+const menuServerCard = (S) => { const c = cur(S); return `<span class="capt">Сервер</span><button class="scard" data-act="sw"><i class="sdot ${dotc(c)}"></i><span class="t1"><b>${c.name}</b><small>${c.addr}</small></span>${ic('right', 16)}</button>`; };
+const secPicker = (on) => `<div style="display:grid;gap:6px"><span class="capt">Раздел</span><div class="sec"><span>${ic('terminal', 20)}Консоль</span><span class="${on === 'dev' ? 'on' : ''}" data-act="dash">${ic('computer', 20)}Устройства</span><span class="${on === 'set' ? 'on' : ''}" data-act="settings">${ic('sliders', 20)}Настройки</span></div></div>`;
+const toolsRow = () => `<div class="tools"><span>${ic('moon', 18)}Графит</span><span>${ic('lang', 18)}RU</span></div>`;
+const RAIL = [['Приложение', [['sliders', 'Основное', 'main'], ['user', 'Профиль', 'profile'], ['server', 'Серверы', 'servers'], ['kbd', 'Клавиатура', 'kbd'], ['globe', 'DDNS', 'ddns']]],
+  ['Сервер', [['users', 'Пользователи', 'users'], ['code', 'Сниппеты', 'snip'], ['shieldok', 'Доступ к серверу', 'acc'], ['phone', 'Клиенты', 'dev', 1], ['alert', 'Предупреждения', 'warn'], ['servercog', 'Состояние сервера', 'health'], ['upd', 'Обновления', 'upd', 1], ['log', 'Журнал', 'audit']]]];
+const railPanel = (S) => {
+  const many = S.servers.length > 1, on = S.spage || 'main';
+  const groups = RAIL.map(([g, rows]) => `<div class="capt rg">${g}</div>${rows.map(([i, t, k, dt]) => `<button class="rr ${on === k ? 'on' : ''}" data-act="${k === 'main' || k === 'servers' ? 'page:' + k : 'noop'}">${ic(i, 20)}<span>${t}</span>${dt ? '<i class="dt"></i>' : ''}</button>`).join('')}`).join('');
+  return `<div class="panel"><div class="rhead"><i class="dd"></i><b>${many ? cur(S).name : 'Linager'}</b><span class="bdg ok">подключено</span></div><div class="rsc">${groups}</div>${secPicker('set')}${toolsRow()}</div>`;
+};
+const drawer = (S) => {
+  if (S.screen === 'settings') return `<div class="scr menubg">${railPanel(S)}<div class="main">${settings({ ...S, drawer: false })}<div class="ov" data-act="menu"></div></div></div>`;
+  const s = sum(S), c = cur(S);
+  const folders = (DEVS[c.id] || []).map(([g, r]) => `<div class="node"><span class="sp"></span>${ic('folder', 17)}${g}<span class="n">${r.length}</span></div>`).join('');
+  const panel = `<div class="panel">
+    <div class="tree"><span class="capt">Папки</span><div class="node on"><span class="sp"></span>${ic('layers', 17)}Все<span class="n">${s.n}</span></div>${folders}</div>
+    <div style="display:grid;gap:6px"><span class="capt">Показать</span><div class="cells"><span class="fc on"><strong>${s.n}</strong>Все</span><span class="fc ${s.p ? 'bad' : ''}"><strong>${s.p}</strong>Проблемы</span><span class="fc ${s.off ? 'bad' : ''}"><strong>${s.off}</strong>Офлайн</span></div></div>
+    ${secPicker('dev')}${toolsRow()}</div>`;
+  return `<div class="scr menubg">${panel}<div class="main">${dash({ ...S, drawer: false })}<div class="ov" data-act="menu"></div></div></div>`;
+};
+const srvRows = (S) => S.servers.map((s) => `<button class="sr" data-act="srv:${s.id}"><i class="ld ${s.state === 'ok' ? '' : s.state === 'login' ? 'warn' : 'off'}"></i><span class="t1"><b>${s.name}</b><small>${s.addr}</small></span>${s.id === S.cur ? `<span class="ck">${ic('check', 20)}</span>` : s.state === 'login' ? '<span class="bdg warn">нужен вход</span>' : s.state === 'down' ? '<span class="bdg mute">нет связи</span>' : ''}</button>`).join('');
+const settings = (S) => {
+  const c = cur(S);
+  if (S.spage === 'servers') {
+    const body = `<div class="blk"><div class="capt">Серверы</div>${srvRows(S)}<button class="lnk acc" data-act="add">${ic('plus', 20)}Добавить сервер</button></div>
+      <p class="foot">Нажмите на сервер: открыть, выйти или забыть. Открытый сервер назван над названием каждого экрана.</p>`;
+    return `<div class="scr">${header(S, null, 'Серверы', '')}<div class="sc" id="sc-set">${body}</div></div>`;
+  }
+  const fact = (a, b, m = '', tint = '') => `<div class="fact"><span>${a}</span><em class="${m}" style="${tint ? 'color:' + tint : ''}">${b}</em></div>`;
+  const body = `<div class="blk"><div class="capt">Подключение</div>${fact('Адрес', c.addr, 'mono')}${fact('Статус', 'подключено', '', 'var(--okT)')}${fact('Отпечаток', c.fp, 'mono')}${fact('Логин', c.login)}${fact('Роль', c.role)}</div>
+    <div class="blk"><div class="capt">Безопасность</div><div class="tg2">Блокировка Face ID<span class="sw on"></span></div><button class="lnk">Ключи<span class="v">Файл не выбран</span>${ic('right', 16)}</button></div>
+    <div class="blk"><div class="capt">Сеансы</div><button class="lnk">Работа в фоне<span class="v">не настроена</span>${ic('right', 16)}</button></div>
+    <div class="blk"><div class="capt">Внешний вид</div><div class="ch">Тема<span class="o"><span>Системная</span><span>Молоко</span><span class="on">Графит</span></span></div><div class="ch">Язык<span class="o"><span>Системная</span><span class="on">Русский</span><span>English</span></span></div></div>
+    <div class="blk"><div class="capt">О приложении</div><button class="lnk">О приложении<span class="v">1.23.1</span>${ic('right', 16)}</button><button class="lnk">Проверить обновления${ic('right', 16).replace('class="ic"', 'class="ic" style="margin-left:auto"')}</button></div>
+    <div style="padding-top:18px"><button class="dr" data-act="askout">Выйти</button><button class="dr" data-act="askforget">Забыть сервер</button></div><div class="love">w/ ❤️ by bolgov0zero</div>`;
+  return `<div class="scr">${header(S, 'sliders', 'Настройки', 'Linager')}<div class="sc" id="sc-set">${body}</div></div>`;
+};
+const connect = (S) => {
+  const ok = S.form.addr.trim().length > 0, first = !S.servers.length;
+  return `<div class="auth">${first ? '' : `<button class="backl" data-act="back">${ic('left', 18)}Назад</button>`}<div class="alogo"><img src="${LOGO}" alt=""><b>Linager</b><span>Подключение к вашему серверу</span></div>
+    <div class="inp"><input id="f-addr" data-in="addr" value="${S.form.addr}" placeholder="linager.example.com" autocomplete="off"></div>
+    <div class="inp"><input id="f-port" data-in="port" value="${S.form.port}" placeholder="Обязательно" inputmode="numeric" autocomplete="off"></div>
+    <p class="ahint">Порт приложения. Его показывает «Настройки» → «Подключение» на сервере или команда linager server app-port.</p>
+    <button class="pbtn ${ok ? '' : 'off'}" data-act="probe">Подключиться</button></div>`;
+};
+const login = (S) => `<div class="auth"><button class="backl" data-act="back">${ic('left', 18)}Сервер</button><div class="atitle" style="margin-top:0"><b>Вход</b><span>${S.pending.addr}</span></div>
+  <div class="inp"><input id="f-login" value="${S.pending.login}" placeholder="Логин" autocomplete="off"></div><div class="inp"><input id="f-pass" type="password" value="••••••••••" placeholder="Пароль"></div>
+  <div class="pin">${ic('check', 16)}Соединение закреплено за сертификатом сервера</div><button class="pbtn" data-act="login">Войти</button></div>`;
+const trust = (S) => `<div class="scrim" data-act="trustno"></div><div class="sheet"><div class="gr"></div><h3>Доверять этому серверу?</h3><p>Сервер ${S.form.addr.trim() || 'sklad.example.net'}:${S.form.port || '9443'} ещё не известен. Приложение запомнит этот сертификат. Сверьте отпечаток со строкой «Fingerprint for iPhone and iPad», которую команда linager server app-port печатает на сервере.</p><div class="fp">${FP}</div>
+  <button class="sbtn" data-act="noop">${ic('copy', 20)}Скопировать</button><button class="pbtn" data-act="trust">Доверять и продолжить</button><button class="cnl" data-act="trustno">Отмена</button></div>`;
+
+// ---- the popovers (PopCenter): the switcher, the menu of a server, the question
+const row = (icon, title, o = {}) => `<button class="pr ${o.dg ? 'dg' : ''}" ${o.act ? `data-act="${o.act}"` : ''}>${ic(icon, 22)}<span class="t"><b>${title}</b>${o.sub ? `<small>${o.sub}</small>` : ''}</span>${o.tail || ''}</button>`;
+const popover = (S) => {
+  const p = S.pop;
+  if (p.k === 'sw') {
+    const list = S.servers.map((s) => row('server', s.name, { act: `pick:${s.id}`, sub: s.addr, tail: s.id === S.cur ? `<span class="ck">${ic('check', 20)}</span>` : s.state === 'login' ? '<span class="bdg warn">нужен вход</span>' : s.state === 'down' ? '<span class="bdg mute">нет связи</span>' : '' })).join('');
+    return `<div class="dim2" data-act="popno"></div><div class="pop in" style="width:318px">${list}<div class="pgap"></div>${row('plus', 'Добавить сервер', { act: 'add' })}${row('sliders', 'Управление серверами', { act: 'manage' })}</div>`;
+  }
+  const s = S.servers.find((x) => x.id === p.id);
+  if (p.k === 'srv') return `<div class="dim2" data-act="popno"></div><div class="pop c in" style="width:300px"><div class="pt"><b>${s.name}</b><p style="font-family:'Ubuntu Mono',monospace;font-size:12.5px">${s.addr}</p></div>${s.id === S.cur ? '' : row('right', 'Открыть', { act: `pick:${s.id}` })}${row('out', 'Выйти с этого сервера', { act: `signout:${s.id}` })}<div class="pgap"></div>${row('alert', 'Забыть сервер', { dg: 1, act: `ask:${s.id}` })}</div>`;
+  if (p.k === 'ask') return `<div class="dim2" data-act="popno"></div><div class="pop c in" style="width:300px"><div class="pt"><b>Забыть сервер «${s.name}»?</b><p>Закреплённый сертификат, сеанс и сохранённый дашборд будут стёрты с этого телефона.${S.servers.length === 1 ? ' Это единственный сервер: откроется экран подключения.' : s.id === S.cur ? ' Это открытый сервер: приложение перейдёт на другой.' : ''}</p></div>${row('alert', 'Забыть сервер', { dg: 1, act: 'forget' })}${row('x', 'Отмена', { act: 'popno' })}</div>`;
+  if (p.k === 'asko') return `<div class="dim2" data-act="popno"></div><div class="pop c in" style="width:300px"><div class="pt"><b>Выйти с этого сервера?</b></div>${row('alert', 'Выйти', { dg: 1, act: `signoutc` })}${row('x', 'Отмена', { act: 'popno' })}</div>`;
+};
+
+function view(S) {
+  let base;
+  if (!S.servers.length || S.screen === 'connect') base = connect(S);
+  else if (S.screen === 'login') base = login(S);
+  else if (S.drawer) base = drawer(S);
+  else if (S.screen === 'settings') base = settings(S);
+  else base = dash(S);
+  return base + (S.sheet === 'trust' ? trust(S) : '') + (S.pop ? popover(S) : '') + (S.toast ? `<div class="toast">${S.toast}</div>` : '');
+}
+
+// ---- the live phone
+let S = BASE();
+const live = document.getElementById('live');
+let tt;
+function say(t) { S.toast = t; clearTimeout(tt); tt = setTimeout(() => { S.toast = ''; draw(); }, 2400); }
+function draw() {
+  const k = document.activeElement?.id, at = document.activeElement?.selectionStart, sc = live.querySelector('.sc')?.scrollTop || 0;
+  live.innerHTML = view(S);
+  const el = live.querySelector('.sc'); if (el) el.scrollTop = sc;
+  if (k) { const n = document.getElementById(k); if (n) { n.focus(); try { n.setSelectionRange(at, at); } catch (e) { /* no caret */ } } }
+}
+function switchTo(id) { S.q = ''; S.search = false; S.pop = null; S.drawer = false; S.screen = 'dash'; S.busy = true; S.cur = id; draw(); setTimeout(() => { S.busy = false; say('Открыт «' + cur(S).name + '»'); draw(); }, 900); }
+const sv = (id) => S.servers.find((x) => x.id === id);
+const ACT = {
+  sw: () => { S.drawer = false; S.pop = { k: 'sw' }; },
+  menu: () => { S.drawer = !S.drawer; },
+  search: () => { S.search = !S.search; if (!S.search) S.q = ''; },
+  settings: () => { S.drawer = false; S.screen = 'settings'; S.spage = null; },
+  dash: () => { S.drawer = false; S.screen = 'dash'; },
+  page: (k) => { S.spage = k === 'main' ? null : k; S.drawer = false; },
+  manage: () => { S.pop = null; S.drawer = false; S.screen = 'settings'; S.spage = 'servers'; },
+  popno: () => { S.pop = null; },
+  add: () => { S.pop = null; S.drawer = false; S.screen = 'connect'; },
+  back: () => { S.screen = S.pending ? 'settings' : 'dash'; S.pending = null; },
+  pick: (id) => { const s = sv(id); if (s.state === 'ok') { if (id === S.cur) { S.pop = null; S.screen = 'dash'; } else return switchTo(id); } else if (s.state === 'login') { S.pop = null; S.pending = { ...s, existing: true }; S.screen = 'login'; } else { S.pop = null; say('Нет связи с «' + s.name + '»'); } },
+  srv: (id) => { S.pop = { k: 'srv', id }; },
+  signout: (id) => { sv(id).state = 'login'; S.pop = null; say('Вы вышли с «' + sv(id).name + '»'); },
+  ask: (id) => { S.pop = { k: 'ask', id }; },
+  askforget: () => { S.pop = { k: 'ask', id: S.cur }; },
+  askout: () => { S.pop = { k: 'asko', id: S.cur }; },
+  signoutc: () => { const s = sv(S.cur); s.state = 'login'; S.pop = null; S.pending = { ...s, existing: true }; S.screen = 'login'; },
+  forget: () => {
+    const id = S.pop.id, s = sv(id), was = id === S.cur; S.pop = null; S.servers = S.servers.filter((x) => x.id !== id);
+    if (!S.servers.length) { S.screen = 'dash'; return; }
+    if (was) { const n = S.servers.find((x) => x.state === 'ok') || S.servers[0]; S.cur = n.id; S.screen = 'dash'; say('«' + s.name + '» забыт. Открыт «' + n.name + '»'); } else say('«' + s.name + '» забыт');
+  },
+  probe: () => { if (S.form.addr.trim()) S.sheet = 'trust'; },
+  trustno: () => { S.sheet = null; },
+  trust: () => { S.sheet = null; S.pending = { ...NEWSRV, addr: S.form.addr.trim() + ':' + (S.form.port || '9443') }; S.screen = 'login'; },
+  login: () => { const p = S.pending; if (p.existing) { sv(p.id).state = 'ok'; S.pending = null; return switchTo(p.id); } S.servers.push({ ...NEWSRV, addr: p.addr }); S.pending = null; S.form = { addr: '', port: '' }; switchTo(NEWSRV.id); },
+  noop: () => {},
+};
+live.addEventListener('click', (e) => { const t = e.target.closest('[data-act]'); if (!t) return; const [n, a] = t.dataset.act.split(':'); ACT[n]?.(a); draw(); });
+live.addEventListener('input', (e) => { const k = e.target.dataset.in; if (!k) return; if (k === 'q') { S.q = e.target.value; draw(); } else { S.form[k] = e.target.value; const b = live.querySelector('[data-act=probe]'); if (b) b.classList.toggle('off', !S.form.addr.trim()); } });
+
+// ---- the storyboard: the same screens from prepared states
+const st = (p) => Object.assign(BASE(), p);
+const SV = BASE().servers;
+const FRAMES = {
+  'f-switch': [
+    ['1. Устройства: имя сервера над названием', 'Надстрочная строка в стиле подписей приложения, +18 px высоты. Точка: на другом сервере нужен вход.', st({})],
+    ['2. Нажали на имя сервера', 'Поповер «Серверы», как все меню приложения. Открытый с галочкой, у «Альфы» просрочен вход, внизу «Добавить сервер» и «Управление серверами».', st({ pop: { k: 'sw' } })],
+    ['3. После выбора «Дом»', 'Список сменился, сверху бежит полоса, внизу короткое уведомление.', st({ cur: 'home', busy: true, toast: 'Открыт «Дом»' })],
+    ['Поиск', 'Лупа и строка поиска как сейчас; ищет по открытому серверу.', st({ search: true, q: 'nas' })],
+  ],
+  'f-add': [
+    ['4. «Добавить сервер»', 'Строка поповера. Та же кнопка есть на странице «Серверы» в Настройках.', st({ pop: { k: 'sw' } })],
+    ['5. Адрес и порт', 'Экран первого запуска; сверху «Назад».', st({ screen: 'connect', form: { addr: 'sklad.example.net', port: '9443' } })],
+    ['6. Сертификат', 'Тот же лист, что при первом запуске. Пока не подтвердили, ничего не сохраняется.', st({ screen: 'connect', sheet: 'trust', form: { addr: 'sklad.example.net', port: '9443' } })],
+    ['7. Вход', 'Логин и пароль, как сегодня.', st({ screen: 'login', pending: { ...NEWSRV, addr: 'sklad.example.net:9443' } })],
+    ['8. Готово', '«Склад» открыт; имя сервер сообщил сам.', st({ servers: [...SV, NEWSRV], cur: 'depot', toast: 'Открыт «Склад»' })],
+  ],
+  'f-del': [
+    ['9. Меню настроек: «Серверы»', 'В группе «Приложение» новая страница «Серверы», между «Профилем» и «Клавиатурой». Остальные страницы как сегодня.', st({ screen: 'settings', drawer: true, spage: 'servers' })],
+    ['10. Страница «Серверы»', 'Список серверов, «Добавить сервер». Нажатие на сервер откроет его меню.', st({ screen: 'settings', spage: 'servers' })],
+    ['11. Меню сервера', 'Открыть, выйти, забыть. «Забыть» красное, как все опасные действия.', st({ screen: 'settings', spage: 'servers', pop: { k: 'srv', id: 'home' } })],
+    ['12. Подтверждение', 'Текст приложения, названо имя сервера.', st({ screen: 'settings', spage: 'servers', pop: { k: 'ask', id: 'home' } })],
+    ['13. Забыт не открытый', 'Остаётся на странице «Серверы», внизу уведомление.', st({ screen: 'settings', spage: 'servers', servers: SV.filter((x) => x.id !== 'home'), toast: '«Дом» забыт' })],
+    ['14. Основное: «Выйти» и «Забыть сервер»', 'На странице «Основное» они остались, как сегодня, и относятся к открытому серверу.', st({ screen: 'settings', pop: { k: 'ask', id: 'office' } })],
+    ['15. Забыт открытый', 'Приложение само переходит на другой открытый сервер.', st({ servers: SV.filter((x) => x.id !== 'office'), cur: 'home', toast: '«Офис» забыт. Открыт «Дом»' })],
+    ['16. Забыт последний', 'Остаётся экран подключения, как при первом запуске.', st({ servers: [] })],
+  ],
+};
+function frames() {
+  for (const [id, list] of Object.entries(FRAMES)) {
+    document.getElementById(id).innerHTML = list.map(([t, d, s]) => `<figure style="--w:293px"><div class="slot" style="--w:293px;--h:633px"><div class="phone" style="--s:.75">${view(s)}</div></div><figcaption><b>${t}</b>${d}</figcaption></figure>`).join('');
+  }
+  // frame 13 shows the foot of the Settings
+  document.querySelectorAll('#f-del .phone').forEach((p, i) => { const sc = p.querySelector('#sc-set, .sc'); if (i === 5 && sc) sc.scrollTop = 99999; });
+}
+const theme = (v) => { document.documentElement.dataset.theme = v; S.theme = v; document.getElementById('t-light').classList.toggle('on', v === 'light'); document.getElementById('t-dark').classList.toggle('on', v === 'dark'); };
+document.getElementById('t-light').onclick = () => theme('light');
+document.getElementById('t-dark').onclick = () => theme('dark');
+document.getElementById('reset').onclick = () => { const t = S.theme; S = BASE(); S.theme = t; draw(); };
+draw(); frames();
+</script>
+</body>
+</html>

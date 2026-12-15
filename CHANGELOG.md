@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.23.2
+
+**Update the iPhone and Android applications.** The server and the computer application do not change.
+
+- New (iPhone, Android): **several servers on one phone.** The phone keeps any number of servers, each with its own address, pinned certificate, session and device; one is open at a time and the list, the console, the resources and the settings show it. The name of the open server stands as a small line over the title of every screen ("● OFFICE ⌄", only when there are several servers); a tap opens the list "Servers" in the popover of the application: choose another server, "Add a server", "Manage servers". The dot is amber when the open server does not answer or another one asks for the sign-in. The name comes from the server itself (Settings, Connection); without one the address is shown.
+- New (iPhone, Android): **adding a server.** The address, the check of the certificate and the sign-in are the screens of the first launch, with "Back" at the top. The same address is not added twice: that server is opened. Back from the sign-in of a server that was just added drops it and returns to the one that was open.
+- New (iPhone, Android): **the page "Servers" in the Settings** (the group "Application" of the side menu). A tap on a server gives the menu: open, sign out of it, forget it. "Forget" erases the pinned certificate, the session, the cached list and the client token of that server from the phone; the client stays in Settings, Clients of the server. A forgotten open server is replaced by another one, the last one leads to the connect screen. "Sign out" and "Forget the server" on the page "Main" are for the open server, as before.
+- Change (iPhone, Android): a phone that had one server keeps it: its profile is moved into the list by itself. Opened terminals and remote screens are closed when the server is changed. The names of servers and the new texts are in both languages.
+- Change (iPhone): the cached list of devices is kept for every server, so a server opened again shows its last data at once while it answers.
+
+
 ## 1.23.1
 
 **Update the server and the computer application.** The update of the server gets a stop button for the rollout of the agents; the phones and the agents do not change.

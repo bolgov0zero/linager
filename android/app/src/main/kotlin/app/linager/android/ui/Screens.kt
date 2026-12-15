@@ -29,9 +29,23 @@ import app.linager.android.core.*
 
 /** The head of a screen: the icon and the name with a note, what the screen offers, and the button of the menu. */
 @Composable
-fun ScreenHeader(state: ShellState, icon: String?, title: @Composable () -> Unit, trailing: @Composable () -> Unit = {}) {
+fun ScreenHeader(
+    state: ShellState, icon: String?, title: @Composable () -> Unit,
+    /** The name of the open server stands over the title when the phone has several servers (a page of a device does not name it). */
+    showsServer: Boolean = true,
+    trailing: @Composable () -> Unit = {},
+) {
+    val eyebrow = showsServer && state.model.servers.size > 1
+    Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+        if (eyebrow) Box(Modifier.padding(start = 20.dp, top = 6.dp)) { ServerEyebrow(state) }
+        HeaderRow(state, icon, title, trailing, top = if (eyebrow) 2.dp else 6.dp)
+    }
+}
+
+@Composable
+private fun HeaderRow(state: ShellState, icon: String?, title: @Composable () -> Unit, trailing: @Composable () -> Unit, top: androidx.compose.ui.unit.Dp) {
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = top, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) Icon(icon, 26, theme.accent)

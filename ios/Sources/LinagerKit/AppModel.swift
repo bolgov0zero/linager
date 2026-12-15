@@ -14,6 +14,31 @@ public struct PendingTrust: Equatable, Sendable, Identifiable {
     public var id: String { endpoint.display + fingerprint }
 }
 
+/// A server of the phone as the list of the servers shows it.
+public struct ServerEntry: Identifiable, Equatable, Sendable {
+    public let id: String
+    /// The name the server gave itself, else its host.
+    public let title: String
+    /// "host:port".
+    public let address: String
+    /// No session: the sign-in is needed to open it.
+    public let needsLogin: Bool
+    /// The server that is open now.
+    public let isCurrent: Bool
+    public let login: String?
+}
+
+/// What the person is told after a change of the servers; the screen words it (it is shown when the main screen is there).
+public enum ServerNotice: Equatable, Sendable {
+    /// A server was opened (chosen, or added and signed in to).
+    case opened(String)
+    /// The address that was typed is a server that is already there: it was opened.
+    case exists(String)
+    /// A server was forgotten; `opened` is the one the application moved to (nil: the forgotten one was not open).
+    case forgotten(String, opened: String?)
+    case signedOut(String)
+}
+
 /// The state of the whole application: which screen, what the server said last, what to show when it does not answer. The
 /// screens only read it and call its methods.
 @MainActor
@@ -79,6 +104,12 @@ public final class AppModel {
     public private(set) var updatedAt: Date?
     public private(set) var pinProblem: PinProblem?
 
+    // the servers of the phone
+    /// Every server the phone knows, in the order they were added.
+    public private(set) var servers: [ServerEntry] = []
+    /// The change of the servers the person has not been told of yet.
+    public var notice: ServerNotice?
+
     // MARK: dependencies
 
     private let store: ProfileStore
@@ -98,6 +129,11 @@ public final class AppModel {
     private var flagsAt: ContinuousClock.Instant?
 
     private var client: (any LinagerAPI)?
+    /// Grows with every change of the server that is open: an answer of an earlier one is thrown away.
+    private var epoch = 0
+    private var refreshEpoch = -1
+    /// The server that was open when "add a server" began: the way back leads to it.
+    private var previousID: String?
     private var liveTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var waitTask: Task<Void, Never>?
@@ -141,10 +177,17 @@ public final class AppModel {
 
     /// The first thing at the launch: the saved server and session, or the connect screen.
     public func launch() async {
+        if store.load() == nil, let first = store.all().first { store.select(first.id) }
         guard let profile = store.load() else {
+            reloadServers()
             screen = .connect
             return
         }
+        await open(profile)
+    }
+
+    /// Opens a server whose profile is the open one of the store: the sign-in when it has no session, else the dashboard.
+    private func open(_ profile: Profile) async {
         adopt(profile)
         guard profile.token != nil else {
             screen = .login
@@ -158,8 +201,10 @@ public final class AppModel {
         screen = .dashboard
         loading = cards.isEmpty
         guard let client else { return }
+        let mine = epoch
         do {
             let info = try await client.me()
+            guard mine == epoch else { return }
             session = info
             persist(from: client)
             if info.isWaiting {
@@ -169,13 +214,14 @@ public final class AppModel {
             }
             await refresh()
         } catch let e as LinagerError {
+            guard mine == epoch else { return }
             loading = false
             switch e {
             case .unauthorized: endSession()
             default: handle(e)
             }
         } catch {
-            loading = false
+            if mine == epoch { loading = false }
         }
     }
 
@@ -184,6 +230,16 @@ public final class AppModel {
         fingerprint = profile.fingerprint
         rememberedLogin = profile.login
         client = makeClient(profile)
+        epoch += 1
+        reloadServers()
+    }
+
+    /// Reads the servers of the store again, for the lists that show them.
+    private func reloadServers() {
+        let open = endpoint.map { "\($0.host):\($0.port)" }
+        servers = store.all().map { p in
+            ServerEntry(id: p.id, title: p.title, address: p.endpoint.display, needsLogin: p.token == nil, isCurrent: p.id == open, login: p.login)
+        }
     }
 
     // MARK: connect
@@ -193,6 +249,11 @@ public final class AppModel {
         connectError = nil
         guard let ep = Endpoint.parse(address: address, port: port) else {
             connectError = .unreachable("bad address")
+            return
+        }
+        if let known = store.all().first(where: { $0.endpoint == ep }) {
+            // the same address is the same server: it is opened, not added twice
+            await switchServer(to: known.id, notice: .exists(known.title))
             return
         }
         probing = true
@@ -240,6 +301,8 @@ public final class AppModel {
                 becomeWaiting()
                 return
             }
+            previousID = nil
+            if servers.count > 1, let title = store.load()?.title { notice = .opened(title) }
             screen = .dashboard
             loading = true
             await refresh()
@@ -263,7 +326,7 @@ public final class AppModel {
 
     /// Asks the server for the dashboard. Several callers at once share one request.
     public func refresh() async {
-        if let t = refreshTask {
+        if let t = refreshTask, refreshEpoch == epoch {
             await t.value
             return
         }
@@ -272,12 +335,15 @@ public final class AppModel {
             await self.load()
         }
         refreshTask = t
+        refreshEpoch = epoch
+        let mine = epoch
         await t.value
-        refreshTask = nil
+        if refreshEpoch == mine { refreshTask = nil }
     }
 
     private func load() async {
         guard let client, let endpoint else { return }
+        let mine = epoch
         do {
             // the flags of the agents (an update is available) change rarely and only an administrator may ask for them: they are asked for
             // now and then, not with every live event
@@ -289,11 +355,15 @@ public final class AppModel {
             async let web = client.webResources()
             async let qs = client.quickSupport()
             let (newCards, newFolders, flags) = try await (c, f, a)
+            // the person moved to another server meanwhile: this answer is of the one they left
+            guard mine == epoch else { return }
             cards = newCards
             folders = newFolders
-            favorites = await fav
-            webResources = await web
-            quickSupport = await qs
+            let (favs, webs, qsList) = await (fav, web, qs)
+            guard mine == epoch else { return }
+            favorites = favs
+            webResources = webs
+            quickSupport = qsList
             // one that left and comes back is new again
             quickSupportSeen.formIntersection(quickSupport.map(\.id))
             if !keyboardLoaded {
@@ -313,9 +383,11 @@ public final class AppModel {
             snapshots.save(DashboardSnapshot(endpoint: endpoint, savedAt: stamp, cards: newCards, folders: newFolders))
             persist(from: client)
         } catch let e as LinagerError {
+            guard mine == epoch else { return }
             loading = false
             handle(e)
         } catch {
+            guard mine == epoch else { return }
             loading = false
             offline = true
         }
@@ -598,7 +670,8 @@ public final class AppModel {
             keyboard = cached
         }
         guard let client else { return }
-        if let fresh = try? await client.keyboard() {
+        let mine = epoch
+        if let fresh = try? await client.keyboard(), mine == epoch {
             keyboard = fresh
             cacheKeyboard()
         }
@@ -701,30 +774,145 @@ public final class AppModel {
     public func signOut() async {
         stopLive()
         stopWaiting()
+        let was = endpoint
         await client?.logout()
         endSession()
         quickSupport = []
         quickSupportSeen = []
         cards = []
         folders = []
-        snapshots.clear()
+        if let was { snapshots.clear(for: was) }
     }
 
-    /// Forgets the server: the pin, the session and the cached dashboard are erased, the connect screen follows.
-    public func forgetServer() async {
-        stopLive()
-        stopWaiting()
-        await client?.logout()
+    /// Ends the session on a server that is not open (the server is told, the session on the phone goes), and keeps the server.
+    /// For the open one it is the sign-out of the screen: the sign-in follows.
+    public func signOutServer(_ id: String) async {
+        guard let profile = store.all().first(where: { $0.id == id }) else { return }
+        if profile.id == currentID {
+            await signOut()
+            return
+        }
+        await makeClient(profile).logout()
+        var p = profile
+        p.token = nil
+        p.csrf = nil
+        store.update(p)
+        snapshots.clear(for: p.endpoint)
+        reloadServers()
+        notice = .signedOut(p.title)
+    }
+
+    /// Forgets the server: the pin, the session and the cached dashboard are erased. When it was the open one the application moves to another
+    /// server (the one it came from, else one that has a session), or to the connect screen when there is none.
+    public func forgetServer(_ id: String? = nil) async {
+        let target = id ?? currentID
+        guard let profile = store.all().first(where: { $0.id == target }) else {
+            // nothing is known under this address: the connect screen is all that is left
+            if store.all().isEmpty { screen = .connect }
+            return
+        }
+        let wasOpen = profile.id == currentID
+        if wasOpen {
+            stopLive()
+            stopWaiting()
+            await client?.logout()
+        } else {
+            await makeClient(profile).logout()
+        }
         // the device is forgotten with the server: if it is added again the server sees a new device
-        if let endpoint { deviceTokens.forget(endpoint) }
-        store.clear()
-        snapshots.clear()
+        deviceTokens.forget(profile.endpoint)
+        snapshots.clear(for: profile.endpoint)
+        store.remove(profile.id)
+        if previousID == profile.id { previousID = nil }
+        guard wasOpen else {
+            reloadServers()
+            notice = .forgotten(profile.title, opened: nil)
+            return
+        }
         client = nil
         endpoint = nil
         fingerprint = nil
         rememberedLogin = nil
+        epoch += 1
         resetState()
+        reloadServers()
+        if let next = nextServer() {
+            await switchServer(to: next.id, notice: .forgotten(profile.title, opened: next.title))
+        } else {
+            screen = .connect
+        }
+    }
+
+    /// The server to go to when the open one is left: the one the person came from, else one that has a session, else the first.
+    private func nextServer() -> Profile? {
+        let list = store.all()
+        return list.first { $0.id == previousID } ?? list.first { $0.token != nil } ?? list.first
+    }
+
+    // MARK: several servers
+
+    /// The id of the server that is open.
+    public var currentID: String? { endpoint.map { "\($0.host):\($0.port)" } }
+
+    /// Opens a server of the phone: the sign-in when it has no session, else its dashboard. What belonged to the server that was open (the
+    /// stream, the answers on the way, the connections) is let go.
+    public func switchServer(to id: String, notice told: ServerNotice? = nil) async {
+        guard let profile = store.all().first(where: { $0.id == id }) else { return }
+        if profile.id == currentID && screen == .dashboard { return }
+        stopLive()
+        stopWaiting()
+        refreshTask?.cancel()
+        refreshTask = nil
+        store.select(id)
+        resetState()
+        pending = nil
+        previousID = nil
+        // the picture of the start: the screen of the server that was open is taken away, its connections end with it
+        screen = .launching
+        if profile.token == nil { notice = nil } else { notice = told ?? .opened(profile.title) }
+        await open(profile)
+    }
+
+    /// "Add a server": the connect screen over the servers the phone has; the way back leads to the open one.
+    public func beginAddingServer() {
+        previousID = currentID
+        stopLive()
+        stopWaiting()
+        refreshTask?.cancel()
+        refreshTask = nil
+        pending = nil
+        connectError = nil
         screen = .connect
+    }
+
+    /// The connect screen may be left: there is a server to go back to.
+    public var canCancelConnect: Bool { !store.all().isEmpty }
+
+    /// Back from the connect screen to the server that was open.
+    public func cancelAddingServer() async {
+        guard let target = previousID ?? store.load()?.id ?? store.all().first?.id else { return }
+        pending = nil
+        connectError = nil
+        await switchServer(to: target, notice: nil)
+    }
+
+    /// Back from the sign-in screen when the phone has other servers: a server that was added a moment ago and never signed in is not kept,
+    /// then the application goes back to the one it came from.
+    public func leaveLogin() async {
+        if let p = store.load(), p.login == nil, p.token == nil {
+            deviceTokens.forget(p.endpoint)
+            store.remove(p.id)
+            client = nil
+            endpoint = nil
+            epoch += 1
+            reloadServers()
+        }
+        guard let next = nextServer() else {
+            resetState()
+            screen = .connect
+            return
+        }
+        await switchServer(to: next.id, notice: nil)
     }
 
     /// The server shows a new certificate and the person confirmed it (after comparing the fingerprints): it replaces the pinned one.
@@ -763,7 +951,9 @@ public final class AppModel {
             p.token = c.token
             p.csrf = c.csrf
             if let login { p.login = login }
+            if let name = session?.serverName, !name.isEmpty { p.name = name }
             store.save(p)
+            reloadServers()
         }
     }
 

@@ -91,6 +91,9 @@ struct LoginView: View {
             model.restartLogin()
             code = ""
             backup = false
+        } else if model.servers.count > 1 {
+            // the phone has other servers: this one is left (a server just added is not kept), nothing is forgotten here
+            Task { await model.leaveLogin() }
         } else if model.rememberedLogin != nil {
             // the server was used before: forgetting it erases the pin
             pop.ask(L("acc.forget.title"), message: L("acc.forget.text"), button: L("acc.forget")) { Task { await model.forgetServer() } }

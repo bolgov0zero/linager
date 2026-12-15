@@ -146,6 +146,10 @@ Settings → Biometric lock. After the background the application is covered by 
 
 The emulator of the terminal is ConnectBot's [termlib](https://github.com/connectbot/termlib) (Apache 2.0, libvterm inside, MIT), pinned to a version.
 
+## Several servers
+
+The phone keeps several servers (each has its own address, pinned certificate, session and its own device), one is open: the list, the console, the resources and the settings show it. It works as on the iPhone ([ios.md](ios.md)): the name of the open server stands as a small line over the title of every screen ("● OFFICE ⌄"; with one server there is none), a tap opens the menu "Servers" (choose another, "Add a server", "Manage servers"). The server tells its own name, without a name the address is shown. A server without a session opens with the sign-in screen. **Add a server:** the address, the check of the certificate and the sign-in, with "Back" at the top (and the back button of Android); the same address is not added twice, it is opened. Settings, Servers (the group "Application" of the side menu): a tap on a server gives the menu "Open", "Sign out of this server", "Forget the server". "Forget" erases the certificate, the session and the client token of that server from the phone (the client stays in Settings, Clients of the server); a forgotten open server is replaced by another one, the last one leads to the connect screen. "Sign out" and "Forget the server" at the foot of the page "Main" are for the open server. The profile of one server from an earlier version is moved by itself. Opened terminals and remote screens are closed when the server is changed. Mockup: `docs/design/mobile-servers/`.
+
 ## Connecting to a server
 
 The application port is needed ([connection.md](connection.md)):

@@ -1,6 +1,7 @@
 package app.linager.android.core
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
@@ -15,21 +16,57 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
-/** What the phone keeps about the one server it is connected to. */
+/** What the phone keeps about a server it is connected to. */
 @Serializable
 data class Profile(
     val host: String, val port: Int, val fingerprint: String, val login: String? = null,
     /** The session cookie; null until the sign-in. */
     val token: String? = null, val csrf: String? = null,
+    /** The name the server gave itself; null until its first answer, and for a server that has none. */
+    val name: String? = null,
 ) {
     val endpoint get() = Endpoint(host, port)
+
+    /** One server is one address: the same address is the same server. */
+    val id: String get() = "$host:$port"
+
+    /** What the lists call the server: the name it gave itself, else its host. */
+    val title: String get() = name?.trim().orEmpty().ifEmpty { host }
 }
 
-/** The profile and the tokens of the device, kept encrypted (data/SecureStore.kt; a test brings its own). */
+/** Every server of the phone, in the order they were added, and which of them is open (ios/Sources/LinagerKit/Store.swift). */
+@Serializable
+data class ProfileBook(val current: String? = null, val list: List<Profile> = emptyList()) {
+    /** The open server. */
+    val open: Profile? get() = list.firstOrNull { it.id == current }
+
+    /** Keeps a server (a new one goes to the end, a known one is replaced) and opens it. */
+    fun save(p: Profile) = copy(current = p.id, list = if (list.any { it.id == p.id }) list.map { if (it.id == p.id) p else it } else list + p)
+
+    /** Changes a known server; the open one stays the same. */
+    fun update(p: Profile) = copy(list = list.map { if (it.id == p.id) p else it })
+
+    fun select(id: String) = if (list.any { it.id == id }) copy(current = id) else this
+
+    fun remove(id: String) = copy(current = if (current == id) null else current, list = list.filter { it.id != id })
+}
+
+/** The servers of the phone and the tokens of the device, kept encrypted (data/SecureStore.kt; a test brings its own). */
 interface ProfileStore {
+    /** The server that is open. */
     fun load(): Profile?
+    /** Keeps a server (a new one, or a known one by its address) and opens it. */
     fun save(profile: Profile)
+    /** Forgets the server that is open. */
     fun clear()
+    /** Every server of the phone, in the order they were added (a store of one server has just that one). */
+    fun all(): List<Profile> = listOfNotNull(load())
+    /** Changes a known server without opening it. */
+    fun update(profile: Profile) { if (load()?.id == profile.id) save(profile) }
+    /** Opens a known server. */
+    fun select(id: String) {}
+    /** Forgets a server. */
+    fun remove(id: String) { if (load()?.id == id) clear() }
     /** The token of this device for a server; made and kept at the first call. */
     fun deviceToken(endpoint: Endpoint): String
     fun forgetDeviceToken(endpoint: Endpoint)
@@ -111,6 +148,23 @@ class AppModel(
     var pinProblem by mutableStateOf<PinProblem?>(null)
         private set
 
+    /** Every server of the phone, in the order they were added. */
+    var servers by mutableStateOf(emptyList<ServerEntry>())
+        private set
+
+    /** The change of the servers the person has not been told of yet (the screen words it and clears it). */
+    var notice by mutableStateOf<ServerNotice?>(null)
+
+    /** Grows with every change of the server that is open: the screen that belonged to the one that was left is built again. */
+    var serverEpoch by mutableIntStateOf(0)
+        private set
+
+    private var epoch = 0
+    private var refreshEpoch = -1
+
+    /** The server that was open when "add a server" began: the way back leads to it. */
+    private var previousId: String? = null
+
     private var client: LinagerApi? = null
     private var liveJob: Job? = null
     private var waitJob: Job? = null
@@ -124,11 +178,18 @@ class AppModel(
     // start
 
     fun launch() {
+        if (store.load() == null) store.all().firstOrNull()?.let { store.select(it.id) }
         val profile = store.load()
         if (profile == null) {
+            reloadServers()
             screen = Screen.CONNECT
             return
         }
+        open(profile)
+    }
+
+    /** Opens a server whose profile is the open one of the store: the sign-in when it has no session, else the dashboard. */
+    private fun open(profile: Profile) {
         adopt(profile)
         if (profile.token == null) {
             screen = Screen.LOGIN
@@ -136,10 +197,12 @@ class AppModel(
         }
         screen = Screen.DASHBOARD
         loading = true
+        val mine = epoch
         scope.launch {
             val api = client ?: return@launch
             try {
                 val info = api.me()
+                if (mine != epoch) return@launch
                 session = info
                 persist(api)
                 if (info.isWaiting) {
@@ -150,6 +213,7 @@ class AppModel(
                 refresh()
                 startLive()
             } catch (e: LinagerError) {
+                if (mine != epoch) return@launch
                 loading = false
                 handle(e)
                 // the server did not answer: the stream tries again by itself
@@ -163,6 +227,15 @@ class AppModel(
         fingerprint = profile.fingerprint
         rememberedLogin = profile.login
         client = makeClient(profile)
+        epoch++
+        serverEpoch = epoch
+        reloadServers()
+    }
+
+    /** Reads the servers of the store again, for the lists that show them. */
+    private fun reloadServers() {
+        val open = endpoint?.let { "${it.host}:${it.port}" }
+        servers = store.all().map { ServerEntry(it.id, it.title, it.endpoint.display, it.token == null, it.id == open, it.login) }
     }
 
     // connect
@@ -174,6 +247,11 @@ class AppModel(
         val target = Endpoint.parse(address, port)
         if (target == null) {
             connectError = LinagerError.Unreachable("bad address")
+            return
+        }
+        store.all().firstOrNull { it.endpoint == target }?.let {
+            // the same address is the same server: it is opened, not added twice
+            switchServer(it.id, ServerNotice.Exists(it.title))
             return
         }
         probing = true
@@ -221,6 +299,8 @@ class AppModel(
                     becomeWaiting()
                     return@launch
                 }
+                previousId = null
+                if (servers.size > 1) store.load()?.title?.let { notice = ServerNotice.Opened(it) }
                 screen = Screen.DASHBOARD
                 loading = true
                 refresh()
@@ -247,17 +327,19 @@ class AppModel(
     /** Asks the server for the dashboard. Several callers at once share one request. */
     suspend fun refresh() {
         val running = refreshJob
-        if (running?.isActive == true) {
+        if (running?.isActive == true && refreshEpoch == epoch) {
             running.join()
             return
         }
         val job = scope.launch { load() }
         refreshJob = job
+        refreshEpoch = epoch
         job.join()
     }
 
     private suspend fun load() {
         val api = client ?: return
+        val mine = epoch
         // the server did not answer at the launch: who is signed in is asked first
         if (session == null) {
             try {
@@ -269,10 +351,12 @@ class AppModel(
                     return
                 }
             } catch (e: LinagerError) {
+                if (mine != epoch) return
                 loading = false
                 handle(e)
                 return
             }
+            if (mine != epoch) return
         }
         // only an administrator may ask for the flags of the agents, and they change rarely
         val askFlags = session?.role == "admin" && flagsAt.let { it == null || now() - it >= flagsEvery }
@@ -284,18 +368,27 @@ class AppModel(
                 val marks = async { api.favorites() }
                 val web = async { api.webResources() }
                 val quick = async { api.quickSupport() }
-                cards = newCards.await()
-                folders = newFolders.await()
-                favorites = marks.await()
-                webResources = web.await()
-                quickSupport = quick.await()
+                val gotCards = newCards.await()
+                val gotFolders = newFolders.await()
+                val gotMarks = marks.await()
+                val gotWeb = web.await()
+                val gotQuick = quick.await()
+                val gotFlags = flags.await()
+                // the person moved to another server meanwhile: this answer is of the one they left
+                if (mine != epoch) return@coroutineScope
+                cards = gotCards
+                folders = gotFolders
+                favorites = gotMarks
+                webResources = gotWeb
+                quickSupport = gotQuick
                 // one that left and comes back is new again
                 quickSupportSeen = quickSupportSeen.filter { id -> quickSupport.any { it.id == id } }.toSet()
-                flags.await()?.let {
+                gotFlags?.let {
                     agentFlags = it
                     flagsAt = now()
                 }
             }
+            if (mine != epoch) return
             offline = false
             pinProblem = null
             loading = false
@@ -303,6 +396,7 @@ class AppModel(
             updatedAt = now()
             persist(api)
         } catch (e: LinagerError) {
+            if (mine != epoch) return
             loading = false
             handle(e)
         }
@@ -474,10 +568,11 @@ class AppModel(
 
     suspend fun loadKeyboard() {
         if (keyboard == KeyboardDoc()) store.loadKeyboard(keyboardAccount)?.let { keyboard = it }
+        val mine = epoch
         try {
             val fresh = page { it.keyboard() }
             // what the person is changing right now is not taken from under their fingers
-            if (savingKeyboard == 0) {
+            if (savingKeyboard == 0 && mine == epoch) {
                 keyboard = fresh
                 store.saveKeyboard(keyboardAccount, fresh)
             }
@@ -558,22 +653,136 @@ class AppModel(
         }
     }
 
-    /** The pin, the session and the token of the device are erased; the connect screen follows. */
-    fun forgetServer() {
-        stopLive()
-        stopWaiting()
-        val api = client
+    /** Ends the session on a server that is not open (the server is told, the session on the phone goes), and keeps the server.
+     *  For the open one it is the sign-out of the screen: the sign-in follows. */
+    fun signOutServer(id: String) {
+        val profile = store.all().firstOrNull { it.id == id } ?: return
+        if (profile.id == currentId) {
+            signOut()
+            return
+        }
         scope.launch {
-            api?.logout()
-            endpoint?.let { store.forgetDeviceToken(it) }
-            store.clear()
+            runCatching { makeClient(profile).logout() }
+            store.update(profile.copy(token = null, csrf = null))
+            reloadServers()
+            notice = ServerNotice.SignedOut(profile.title)
+        }
+    }
+
+    /**
+     * Forgets the server: the pin, the session and the token of the device are erased. When it was the open one the application moves to another
+     * server (the one it came from, else one that has a session), or to the connect screen when there is none.
+     */
+    fun forgetServer(id: String? = null) {
+        val target = id ?: currentId
+        val profile = store.all().firstOrNull { it.id == target }
+        if (profile == null) {
+            // nothing is known under this address: the connect screen is all that is left
+            if (store.all().isEmpty()) screen = Screen.CONNECT
+            return
+        }
+        val wasOpen = profile.id == currentId
+        val api = if (wasOpen) client else makeClient(profile)
+        if (wasOpen) {
+            stopLive()
+            stopWaiting()
+        }
+        scope.launch {
+            runCatching { api?.logout() }
+            store.forgetDeviceToken(profile.endpoint)
+            store.remove(profile.id)
+            if (previousId == profile.id) previousId = null
+            if (!wasOpen) {
+                reloadServers()
+                notice = ServerNotice.Forgotten(profile.title, null)
+                return@launch
+            }
             client = null
             endpoint = null
             fingerprint = null
             rememberedLogin = null
+            epoch++
+            serverEpoch = epoch
+            reset()
+            reloadServers()
+            val next = nextServer()
+            if (next != null) switchServer(next.id, ServerNotice.Forgotten(profile.title, next.title)) else screen = Screen.CONNECT
+        }
+    }
+
+    /** The server to go to when the open one is left: the one the person came from, else one that has a session, else the first. */
+    private fun nextServer(): Profile? {
+        val list = store.all()
+        return list.firstOrNull { it.id == previousId } ?: list.firstOrNull { it.token != null } ?: list.firstOrNull()
+    }
+
+    // several servers
+
+    /** The id of the server that is open. */
+    val currentId: String? get() = endpoint?.let { "${it.host}:${it.port}" }
+
+    /**
+     * Opens a server of the phone: the sign-in when it has no session, else its dashboard. What belonged to the server that was open (the
+     * stream, the answers on the way, the connections) is let go.
+     */
+    fun switchServer(id: String, told: ServerNotice? = null) {
+        val profile = store.all().firstOrNull { it.id == id } ?: return
+        if (profile.id == currentId && screen == Screen.DASHBOARD) return
+        stopLive()
+        stopWaiting()
+        refreshJob?.cancel()
+        refreshJob = null
+        store.select(id)
+        reset()
+        pending = null
+        previousId = null
+        notice = if (profile.token == null) null else told ?: ServerNotice.Opened(profile.title)
+        open(profile)
+    }
+
+    /** "Add a server": the connect screen over the servers the phone has; the way back leads to the open one. */
+    fun beginAddingServer() {
+        previousId = currentId
+        stopLive()
+        stopWaiting()
+        refreshJob?.cancel()
+        refreshJob = null
+        pending = null
+        connectError = null
+        screen = Screen.CONNECT
+    }
+
+    /** Back from the connect screen to the server that was open. */
+    fun cancelAddingServer() {
+        val target = previousId ?: store.load()?.id ?: store.all().firstOrNull()?.id ?: return
+        pending = null
+        connectError = null
+        switchServer(target)
+    }
+
+    /**
+     * Back from the sign-in screen when the phone has other servers: a server that was added a moment ago and never signed in is not kept,
+     * then the application goes back to the one it came from.
+     */
+    fun leaveLogin() {
+        store.load()?.let {
+            if (it.login == null && it.token == null) {
+                store.forgetDeviceToken(it.endpoint)
+                store.remove(it.id)
+                client = null
+                endpoint = null
+                epoch++
+                serverEpoch = epoch
+                reloadServers()
+            }
+        }
+        val next = nextServer()
+        if (next == null) {
             reset()
             screen = Screen.CONNECT
+            return
         }
+        switchServer(next.id)
     }
 
     /** The server shows a new certificate and the person confirmed it, after comparing: it replaces the pinned one. */
@@ -604,8 +813,11 @@ class AppModel(
         val c = api.credentials()
         val p = store.load() ?: return
         if (p.endpoint != endpoint) return
-        val next = p.copy(token = c.token, csrf = c.csrf, login = login ?: p.login)
-        if (next != p) store.save(next)
+        val next = p.copy(token = c.token, csrf = c.csrf, login = login ?: p.login, name = session?.serverName ?: p.name)
+        if (next != p) {
+            store.save(next)
+            reloadServers()
+        }
     }
 
     private fun clearData() {
@@ -633,4 +845,48 @@ class AppModel(
         needsCode = false
         connectError = null
     }
+}
+
+/** A server of the phone as the list of the servers shows it. */
+data class ServerEntry(
+    val id: String,
+    /** The name the server gave itself, else its host. */
+    val title: String,
+    /** "host:port". */
+    val address: String,
+    /** No session: the sign-in is needed to open it. */
+    val needsLogin: Boolean,
+    /** The server that is open now. */
+    val isCurrent: Boolean,
+    val login: String?,
+)
+
+/** What the person is told after a change of the servers; the screen words it (it is shown when the main screen is there). */
+sealed interface ServerNotice {
+    /** A server was opened (chosen, or added and signed in to). */
+    data class Opened(val name: String) : ServerNotice
+    /** The address that was typed is a server that is already there: it was opened. */
+    data class Exists(val name: String) : ServerNotice
+    /** A server was forgotten; `opened` is the one the application moved to (null: the forgotten one was not open). */
+    data class Forgotten(val name: String, val opened: String?) : ServerNotice
+    data class SignedOut(val name: String) : ServerNotice
+}
+
+/** For the tests and for a phone that has no store yet: the servers are in memory. */
+class MemoryProfileStore(var book: ProfileBook = ProfileBook()) : ProfileStore {
+    constructor(profile: Profile?) : this(if (profile == null) ProfileBook() else ProfileBook().save(profile))
+
+    val tokens = mutableMapOf<String, String>()
+    val keyboards = mutableMapOf<String, KeyboardDoc>()
+    override fun load() = book.open
+    override fun all() = book.list
+    override fun save(profile: Profile) { book = book.save(profile) }
+    override fun update(profile: Profile) { book = book.update(profile) }
+    override fun select(id: String) { book = book.select(id) }
+    override fun remove(id: String) { book = book.remove(id) }
+    override fun clear() { book.current?.let { book = book.remove(it) } }
+    override fun deviceToken(endpoint: Endpoint) = tokens.getOrPut(endpoint.display) { DeviceIdentity.makeToken() }
+    override fun forgetDeviceToken(endpoint: Endpoint) { tokens.remove(endpoint.display) }
+    override fun loadKeyboard(account: String) = keyboards[account]
+    override fun saveKeyboard(account: String, doc: KeyboardDoc) { keyboards[account] = doc }
 }

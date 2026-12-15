@@ -24,7 +24,7 @@ struct ServerPageView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(icon: nil, title: { title }, trailing: { EmptyView() })
+            ScreenHeader(icon: nil, showsServer: false, title: { title }, trailing: { EmptyView() })
             Group {
                 switch shown {
                 case .overview: OverviewSection(card: live, page: page, actions: actions)

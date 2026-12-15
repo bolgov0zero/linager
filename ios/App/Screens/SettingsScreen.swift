@@ -83,6 +83,7 @@ struct SettingsScreen: View {
                     case .about: AboutPage()
                     case .keys: KeysPage()
                     case .profile: ProfilePage()
+                    case .servers: ServersPage()
                     case .warnings: WarningsPage(model: shell.warnings)
                     case .keyboard: KeyboardPage()
                     case .ddns: DdnsPage()
@@ -106,6 +107,7 @@ struct SettingsScreen: View {
         case .about: "about.title"
         case .keys: "keys.title"
         case .profile: "prof.title"
+        case .servers: "srv.title"
         case .warnings: "warn.title"
         case .keyboard: "kbd.title"
         case .ddns: "ddns.title"

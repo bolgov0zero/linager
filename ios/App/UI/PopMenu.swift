@@ -138,6 +138,7 @@ struct PopRow: View {
     let title: String
     var subtitle: String?
     var checked: Bool?
+    var badge: String?
     var destructive = false
     var enabled = true
     let action: () -> Void
@@ -147,7 +148,7 @@ struct PopRow: View {
             center.hide()
             action()
         } label: {
-            PopRowLabel(icon: icon, title: title, subtitle: subtitle, checked: checked, destructive: destructive, enabled: enabled)
+            PopRowLabel(icon: icon, title: title, subtitle: subtitle, checked: checked, badge: badge, destructive: destructive, enabled: enabled)
         }
         .buttonStyle(SoftPress(radius: 16))
         .disabled(!enabled)
@@ -161,6 +162,8 @@ struct PopRowLabel: View {
     let title: String
     var subtitle: String?
     var checked: Bool?
+    /// A word at the end of the line ("sign-in needed").
+    var badge: String?
     var destructive = false
     var enabled = true
 
@@ -174,6 +177,7 @@ struct PopRowLabel: View {
                 }
             }
             Spacer(minLength: 8)
+            if let badge { TextBadge(text: badge, tone: .warn) }
             if checked == true { Icon("check", 20).foregroundStyle(Theme.accentT) }
         }
         .padding(.horizontal, 14)

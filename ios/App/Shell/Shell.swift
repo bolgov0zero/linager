@@ -45,6 +45,12 @@ struct Shell: View {
             }
         }
         .task { model.startLive() }
+        // a server was opened, added, forgotten: the person is told when the main screen is there
+        .onChange(of: model.notice, initial: true) { _, notice in
+            guard let notice else { return }
+            toaster.show(notice.words)
+            model.notice = nil
+        }
         // the section of the menu and the selection are for one place: leaving it ends them
         .onChange(of: shell.section) { selection.end() }
         .onChange(of: shell.mode) { selection.end() }
@@ -119,12 +125,17 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
     let icon: String?
     let title: Title
     let trailing: Trailing
+    /// The name of the open server stands over the title when the phone has several servers (a page of a device does not name it).
+    let showsServer: Bool
 
-    init(icon: String?, @ViewBuilder title: () -> Title, @ViewBuilder trailing: () -> Trailing) {
+    init(icon: String?, showsServer: Bool = true, @ViewBuilder title: () -> Title, @ViewBuilder trailing: () -> Trailing) {
         self.icon = icon
+        self.showsServer = showsServer
         self.title = title()
         self.trailing = trailing()
     }
+
+    private var eyebrow: Bool { showsServer && model.servers.count > 1 }
 
     /// A computer of Quick Support is connected: its mark takes the corner of the button of the menu, where the dot of the problems
     /// stands otherwise.
@@ -136,6 +147,15 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if eyebrow {
+                ServerEyebrow().padding(.leading, 20).padding(.top, insets.top + 6)
+            }
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 6) {
             if let icon {
                 Icon(icon, 26).foregroundStyle(Theme.accent)
@@ -177,7 +197,7 @@ struct ScreenHeader<Title: View, Trailing: View>: View {
         .animation(Theme.snap, value: selection.on)
         .padding(.leading, 18)
         .padding(.trailing, 8)
-        .padding(.top, insets.top + 6)
+        .padding(.top, eyebrow ? 2 : insets.top + 6)
         .padding(.bottom, 4)
     }
 }

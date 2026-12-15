@@ -215,8 +215,14 @@ public struct SessionInfo: Decodable, Hashable, Sendable {
     public let devices: Bool
     /// What the server says of this device (nil: an older server that does not know devices).
     public let device: DeviceState?
+    /// The name the server gave itself and its stable id (an older server says neither).
+    public let serverName: String?
+    public let serverID: String?
 
-    public init(csrf: String, login: String, role: String = "admin", totpEnabled: Bool = false, modules: [String] = [], devices: Bool = true, device: DeviceState? = nil) {
+    public init(csrf: String, login: String, role: String = "admin", totpEnabled: Bool = false, modules: [String] = [], devices: Bool = true, device: DeviceState? = nil,
+                serverName: String? = nil, serverID: String? = nil) {
+        self.serverName = serverName
+        self.serverID = serverID
         self.csrf = csrf
         self.login = login
         self.role = role
@@ -245,8 +251,13 @@ public struct SessionInfo: Decodable, Hashable, Sendable {
     public var canUseDesktop: Bool { role == "admin" || (role == "operator" && modules.contains("desktop")) }
 
     enum CodingKeys: String, CodingKey {
-        case csrf, login, role, modules, devices, device
+        case csrf, login, role, modules, devices, device, server
         case totpEnabled = "totp_enabled"
+    }
+
+    private struct Brief: Decodable {
+        let id: String?
+        let name: String?
     }
 
     public init(from decoder: Decoder) throws {
@@ -258,6 +269,9 @@ public struct SessionInfo: Decodable, Hashable, Sendable {
         modules = try c.decodeIfPresent([String].self, forKey: .modules) ?? []
         devices = try c.decodeIfPresent(Bool.self, forKey: .devices) ?? true
         device = try c.decodeIfPresent(DeviceState.self, forKey: .device)
+        let brief = try? c.decodeIfPresent(Brief.self, forKey: .server)
+        serverName = brief?.name
+        serverID = brief?.id
     }
 }
 

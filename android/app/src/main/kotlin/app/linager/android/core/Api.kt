@@ -14,6 +14,9 @@ data class Snippet(val id: Long, val name: String = "", val command: String = ""
 @Serializable
 data class DeviceState(val confirm: Boolean = false, val id: Long? = null, val status: String? = null)
 
+@Serializable
+data class ServerBrief(val id: String = "", val name: String = "")
+
 /** What the server answers to a sign-in and to `api/me`. */
 @Serializable
 data class SessionInfo(
@@ -25,7 +28,12 @@ data class SessionInfo(
     val devices: Boolean = true,
     /** Null: an older server that does not know devices. */
     val device: DeviceState? = null,
+    /** The name the server gave itself and its stable id; null for an older server. */
+    val server: ServerBrief? = null,
 ) {
+    val serverName: String? get() = server?.name?.takeIf { it.isNotBlank() }
+    val serverId: String? get() = server?.id?.takeIf { it.isNotBlank() }
+
     /** The device waits for an administrator: nothing but "who am I" and the sign-out is allowed until then. */
     val isWaiting: Boolean get() = device?.confirm == true && device.status == "pending"
 

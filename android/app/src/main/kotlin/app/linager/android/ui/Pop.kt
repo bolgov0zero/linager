@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -35,20 +36,23 @@ import kotlin.math.roundToInt
 /** A line of a menu. */
 data class MenuItem(
     val icon: String, val title: String, val subtitle: String? = null, val checked: Boolean = false, val destructive: Boolean = false,
-    val enabled: Boolean = true, val gap: Boolean = false, val run: () -> Unit,
+    val enabled: Boolean = true, val gap: Boolean = false,
+    /** A word at the end of the line ("sign-in needed"). */
+    val badge: String? = null,
+    val run: () -> Unit,
 )
 
-enum class PopAnchor { TOP, BOTTOM, CENTER }
+enum class PopAnchor { TOP, TOP_CENTER, BOTTOM, CENTER }
 
-private data class Popup(val anchor: PopAnchor, val title: String?, val message: String?, val items: List<MenuItem>)
+private data class Popup(val anchor: PopAnchor, val title: String?, val message: String?, val items: List<MenuItem>, val width: Dp? = null)
 
 /** The one popover of a screen: a menu, a question, a word to the person. A dialog, so it stands over an open sheet too. */
 class Popups {
     private var current by mutableStateOf<Popup?>(null)
     val isOpen get() = current != null
 
-    fun menu(items: List<MenuItem>, anchor: PopAnchor = PopAnchor.TOP, title: String? = null) {
-        current = Popup(anchor, title, null, items)
+    fun menu(items: List<MenuItem>, anchor: PopAnchor = PopAnchor.TOP, title: String? = null, width: Dp? = null) {
+        current = Popup(anchor, title, null, items, width)
     }
 
     /** A question with two ways out. */
@@ -75,13 +79,14 @@ class Popups {
                 Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { hide() } }.padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = when (popup.anchor) {
                     PopAnchor.TOP -> Alignment.TopEnd
+                    PopAnchor.TOP_CENTER -> Alignment.TopCenter
                     PopAnchor.BOTTOM -> Alignment.BottomEnd
                     PopAnchor.CENTER -> Alignment.Center
                 },
             ) {
                 Column(
-                    Modifier.padding(top = if (popup.anchor == PopAnchor.TOP) 48.dp else 0.dp, bottom = if (popup.anchor == PopAnchor.BOTTOM) 80.dp else 0.dp)
-                        .width(if (popup.message != null) 300.dp else 264.dp).heightIn(max = 520.dp).shadow(20.dp, rounded(28))
+                    Modifier.padding(top = if (popup.anchor == PopAnchor.TOP || popup.anchor == PopAnchor.TOP_CENTER) 48.dp else 0.dp, bottom = if (popup.anchor == PopAnchor.BOTTOM) 80.dp else 0.dp)
+                        .width(popup.width ?: if (popup.message != null) 300.dp else 264.dp).heightIn(max = 520.dp).shadow(20.dp, rounded(28))
                         .background(theme.pop, rounded(28)).border(1.dp, theme.line, rounded(28)).pointerInput(Unit) { detectTapGestures { } }
                         .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
                 ) {
@@ -112,6 +117,7 @@ internal fun PopRow(item: MenuItem, run: () -> Unit) {
             Txt(item.title, 17f, if (item.enabled) theme.fg else theme.mute, lines = 2)
             if (item.subtitle != null) Txt(item.subtitle, 12.5f, theme.mute, mono = true, lines = 1)
         }
+        if (item.badge != null) TextBadge(item.badge, BadgeTone.WARN)
         if (item.checked) Icon("check", 20, theme.accentT)
     }
 }

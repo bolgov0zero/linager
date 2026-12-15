@@ -12,6 +12,20 @@ struct ConnectView: View {
 
     var body: some View {
         AuthPage {
+            // a phone that has servers adds one more: the way back leads to the server that was open
+            if !model.servers.isEmpty {
+                HStack {
+                    Button { Task { await model.cancelAddingServer() } } label: {
+                        HStack(spacing: 6) {
+                            Icon("left", 18)
+                            Text("srv.addBack").font(.ub(16))
+                        }
+                        .foregroundStyle(Theme.accentT).padding(.vertical, 8)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+            }
             AuthLogo(subtitle: "connect.subtitle")
             VStack(spacing: 10) {
                 InputField(title: "connect.addressPlaceholder", text: $address, keyboard: .URL, content: .URL, submit: { focus = .port }, submitLabel: .next)

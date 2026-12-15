@@ -161,7 +161,8 @@ fun App(
                 Screen.CONNECT -> ConnectScreen(model, localDenied, connect)
                 Screen.LOGIN -> LoginScreen(model)
                 Screen.WAITING -> WaitingScreen(model)
-                Screen.DASHBOARD -> CompositionLocalProvider(LocalLock provides (lock to unlocker)) {
+                // another server was opened: what belonged to the one that was left (its pages, its connections) is built again
+                Screen.DASHBOARD -> key(model.serverEpoch) { CompositionLocalProvider(LocalLock provides (lock to unlocker)) {
                     Shell(state)
                     state.connections.active?.let {
                         key(it) {
@@ -172,16 +173,28 @@ fun App(
                             }
                         }
                     }
-                }
+                } }
             }
             model.pinProblem?.let { PinChangeSheet(model, it) }
         }
     }
     LaunchedEffect(model.screen) { if (model.screen != Screen.DASHBOARD) state.leave() }
+    // the person moved to another server: what was open on the old one ends with it
+    LaunchedEffect(model.serverEpoch) {
+        state.leave()
+        state.connections.closeAll()
+    }
 }
 
 @Composable
 private fun Shell(state: ShellState) {
+    // a server was opened, added, forgotten: the person is told when the main screen is there
+    LaunchedEffect(state.model.notice) {
+        state.model.notice?.let {
+            state.say(it.words())
+            state.model.notice = null
+        }
+    }
     // the server of the open page went from the dashboard: back to the list
     LaunchedEffect(state.cards, state.pageId) {
         if (state.pageId != null && state.cards.isNotEmpty() && state.page == null) state.pageId = null

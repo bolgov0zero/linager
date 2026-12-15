@@ -39,7 +39,7 @@ fun ServerPage(state: ShellState, card: ServerCard) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(state, null, {
+        ScreenHeader(state, null, showsServer = false, title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LevelDot(levelOf(card), size = 10)
                 Txt(card.name, 30f, theme.fg, Modifier.weight(1f, fill = false), weight = FontWeight.Bold, tracking = -0.6f, lines = 1, shrink = 0.7f)

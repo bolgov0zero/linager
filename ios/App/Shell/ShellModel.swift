@@ -33,7 +33,7 @@ extension ShellSection {
 
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
-    case about, profile, keys, keyboard, ddns, users, snippets, access, devices, warnings, health, updates, journal
+    case about, profile, keys, keyboard, ddns, servers, users, snippets, access, devices, warnings, health, updates, journal
 
     /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
     static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .warnings, .health, .updates, .journal]
@@ -302,6 +302,16 @@ final class ShellModel {
     }
 
     static let drawLead = 0.24
+
+    /// Opens a page of the Settings (from anywhere) and closes the menu.
+    func openSettingsPage(_ page: SettingsPage?) {
+        change {
+            pageID = nil
+            self.page = nil
+            section = .settings
+            settingsPage = page
+        }
+    }
 
     /// Goes to a part of the application and closes the menu.
     func go(_ s: ShellSection) {

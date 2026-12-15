@@ -322,6 +322,7 @@ private fun SettingsMenu(state: ShellState) {
                 state.change { state.settingsPage = null }
             }
             RailRow(SettingsPage.PROFILE.icon, L(SettingsPage.PROFILE.key), page == SettingsPage.PROFILE) { state.change { state.settingsPage = SettingsPage.PROFILE } }
+            RailRow(SettingsPage.SERVERS.icon, L(SettingsPage.SERVERS.key), page == SettingsPage.SERVERS) { state.change { state.settingsPage = SettingsPage.SERVERS } }
             RailRow(SettingsPage.KEYBOARD.icon, L(SettingsPage.KEYBOARD.key), page == SettingsPage.KEYBOARD) { state.change { state.settingsPage = SettingsPage.KEYBOARD } }
             RailRow(SettingsPage.DDNS.icon, L(SettingsPage.DDNS.key), page == SettingsPage.DDNS) { state.change { state.settingsPage = SettingsPage.DDNS } }
             if (state.isAdmin) {
