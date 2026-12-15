@@ -26,7 +26,7 @@ test('tags are chosen with a click, without checkboxes', () => {
 
 test('the user and the snippets of a terminal are icons at the right of its bar, and another user is marked', () => {
   const s = read('./Terminal.svelte');
-  assert.match(s, /class="spacer"[\s\S]*<CustomSelect iconOnly marked=\{user !== ''\}[\s\S]*<Menu iconOnly /);
+  assert.match(s, /<CustomSelect iconOnly dd valueText=\{user\}[\s\S]*<Menu iconOnly dd /); // another user than the usual one is a word on the button
 });
 
 test('the marks of a package are icons in columns, security the first', () => {

@@ -7,12 +7,14 @@
   import { t } from '../i18n.svelte';
   import { hasModule } from '../me.svelte';
   import Modal from '../Modal.svelte';
+  import CustomSelect from '../CustomSelect.svelte';
+  import { into } from '../into';
   import SearchField from '../SearchField.svelte';
   import { fmtBytes, isWindows } from '../status';
   import { showToast } from '../toast';
   import { groupProcesses, type ProcessGroup, type ProcessSort } from './processes-view';
 
-  let { s }: { s: ServerDetail } = $props();
+  let { s, bar = null, status = null }: { s: ServerDetail; /** The bar of the manager window: the tools of the tab are drawn there, and the count into its status line. */ bar?: HTMLElement | null; status?: HTMLElement | null } = $props();
 
   // The processes are grouped by program, and the sums of a program need all of them: the agent gives up to this many.
   const ALL = 2000;
@@ -100,11 +102,13 @@
 {/snippet}
 
 <div class="sp-fill processes">
-<div class="sp-tools">
+<div class="sp-tools" use:into={bar}>
   <SearchField placeholder={t('proc.search')} bind:value={q} />
   <div class="seg sm">{#each ['cpu', 'mem', 'name'] as const as k (k)}<button type="button" aria-pressed={sort === k} onclick={() => (sort = k)}>{t(`proc.sort.${k}`)}</button>{/each}</div>
-  <span class="grow"></span><span class="dim">{t('sp.proc.total', { n: total })} · {t(total > ALL ? 'proc.first' : 'proc.every', { n: ALL })}</span>
+  {#if bar}<span class="mb-alt"><CustomSelect small value={sort} options={(['cpu', 'mem', 'name'] as const).map((k) => ({ v: k, t: t(`proc.sort.${k}`) }))} onchange={(v) => (sort = v as typeof sort)} /></span>
+  {:else}<span class="grow"></span><span class="dim">{t('sp.proc.total', { n: total })} · {t(total > ALL ? 'proc.first' : 'proc.every', { n: ALL })}</span>{/if}
 </div>
+{#if bar}<span class="dim" use:into={status}>{t('sp.proc.total', { n: total })} · {t(total > ALL ? 'proc.first' : 'proc.every', { n: ALL })}</span>{/if}
 {#if error}<div class="err">{error}</div>{/if}
 {#if !loaded}<p class="dim">{t('dash.loading')}</p>{:else}
 <div class="panel flush fill"><table class="tbl rows">

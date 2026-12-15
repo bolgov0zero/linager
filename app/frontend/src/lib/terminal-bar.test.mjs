@@ -9,7 +9,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the terminal shows the button only when it is given something to call', () => {
   const s = read('./Terminal.svelte');
-  assert.match(s, /\{#if onwindow\}<button[^>]*onclick=\{\(\) => onwindow\(user, active\)\}><Icon name="external-link"/);
+  assert.match(s, /\{#if onwindow\}<button[^>]*onclick=\{\(\) => onwindow\(user, active\)\}><Icon name="app-window"/);
   assert.match(read('../App.svelte'), /<Terminal id=\{win\.id\}(?![^>]*onwindow)/);
 });
 

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { api, ApiError, type WebCert } from '../api';
+  import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import CopyButton from '../CopyButton.svelte';
   import Icon from '../Icon.svelte';
+  import ModeBar from '../ModeBar.svelte';
   import { isAdmin } from '../me.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { native } from '../native';
@@ -25,6 +27,7 @@
   type Fail = '' | 'proxy_off' | 'offline' | 'down' | 'cert' | 'gone' | 'failed';
 
   const r = $derived(resource(resId));
+  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   let phase = $state<Phase>('conn');
   let fail = $state<Fail>('');
   let url = $state('');
@@ -202,8 +205,7 @@
 
 <svelte:window onmessage={onMessage} />
 
-<div class="wpane">
-  <div class="route">
+{#snippet routeCtx()}
     <div class="rt" role="img" aria-label={t('web.route', { server: r?.server_name ?? '' })}>
       <span class="rt-end" class:ok={!fail} class:bad={fail === 'proxy_off' || fail === 'offline'} title={t('web.route.here')}><Icon name="monitor" size={16} /></span>
       <span class="ln {lines[0]}"></span>
@@ -237,20 +239,26 @@
         {/if}
       </span>
     </div>
-    <span class="grow"></span>
-    {#if url && !fail}
-      <KeyPanel serverId={r?.server_id ?? ''} resourceId={resId} use="web" canFill={form.found} onact={fillKey} />
-    {/if}
-    {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
-    <div class="wzoom" role="group" aria-label={t('web.zoom')}>
-      <button class="btn icon sm" type="button" title={t('web.zoom.out')} aria-label={t('web.zoom.out')} disabled={zoom <= ZOOMS[0]} onclick={() => manual(zoomStep(zoom, -1))}><Icon name="minus" size={14} /></button>
-      <button class="btn icon sm" type="button" title={t('web.fit')} aria-label={t('web.fit')} aria-pressed={fitOn} onclick={toggleFit}><Icon name="maximize-2" size={14} /></button>
-      <button class="btn sm wz-v" type="button" title={t('web.zoom.reset')} aria-label={t('web.zoom.reset')} onclick={() => manual(1)}>{Math.round(zoom * 100)}%</button>
-      <button class="btn icon sm" type="button" title={t('web.zoom.in')} aria-label={t('web.zoom.in')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => manual(zoomStep(zoom, 1))}><Icon name="plus" size={14} /></button>
-    </div>
-    <button class="btn icon sm" type="button" title={t('web.refresh')} aria-label={t('web.refresh')} onclick={() => void start(!!url && !fail)}><Icon name="refresh-cw" size={14} /></button>
-    {#if busy}<span class="pbar" aria-hidden="true"></span>{/if}
+  {#if busy}<span class="pbar" aria-hidden="true"></span>{/if}
+{/snippet}
+{#snippet sessionTools()}
+  {#if url && !fail}<KeyPanel serverId={r?.server_id ?? ''} resourceId={resId} use="web" canFill={form.found} onact={fillKey} />{/if}
+  <button class="btn icon sm" type="button" title={t('web.refresh')} aria-label={t('web.refresh')} onclick={() => void start(!!url && !fail)}><Icon name="refresh-cw" size={14} /></button>
+  {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
+  <span class="mb-sepi"></span>
+  <div class="wzoom" role="group" aria-label={t('web.zoom')}>
+    <button class="btn icon sm" type="button" title={t('web.zoom.out')} aria-label={t('web.zoom.out')} disabled={zoom <= ZOOMS[0]} onclick={() => manual(zoomStep(zoom, -1))}><Icon name="minus" size={14} /></button>
+    <button class="btn sm icon wz-v" type="button" title={t('web.zoom.reset')} aria-label={t('web.zoom.reset')} onclick={() => manual(1)}>{Math.round(zoom * 100)}%</button>
+    <button class="btn icon sm" type="button" title={t('web.zoom.in')} aria-label={t('web.zoom.in')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onclick={() => manual(zoomStep(zoom, 1))}><Icon name="plus" size={14} /></button>
   </div>
+  <button class="btn icon sm" type="button" title={t('web.fit')} aria-label={t('web.fit')} aria-pressed={fitOn} onclick={toggleFit}><Icon name="scaling" size={14} /></button>
+{/snippet}
+{#snippet winTools()}
+  {#if isAdmin() && r}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); menu = { x: b.left, y: b.bottom + 2, items: [{ key: 'edit', label: t('web.edit'), onselect: onedit }] }; }}><Icon name="ellipsis" size={14} /></button>{/if}
+{/snippet}
+
+<div class="wpane">
+  <ModeBar ctx={routeCtx} session={sessionTools} win={isAdmin() && r ? winTools : undefined} />
   {#if fail}
     <div class="pe">
       <div class="big"><Icon name={fail === 'offline' || fail === 'proxy_off' ? 'wifi-off' : 'circle-alert'} size={22} /></div>
@@ -270,3 +278,4 @@
     </div>
   {/if}
 </div>
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

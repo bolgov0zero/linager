@@ -4,6 +4,8 @@
   import { confirmAsk } from '../dialogs.svelte';
   import Icon from '../Icon.svelte';
   import Modal from '../Modal.svelte';
+  import CustomSelect from '../CustomSelect.svelte';
+  import { into } from '../into';
   import SearchField from '../SearchField.svelte';
   import { t } from '../i18n.svelte';
   import { hasModule } from '../me.svelte';
@@ -12,7 +14,7 @@
   import { showToast } from '../toast';
   import { autostartKey, SERVICE_GROUPS, serviceGroup, type ServiceGroup } from './services-view';
 
-  let { s }: { s: ServerDetail } = $props();
+  let { s, bar = null, status = null }: { s: ServerDetail; /** The bar of the manager window: the tools of the tab are drawn there, and the count into its status line. */ bar?: HTMLElement | null; status?: HTMLElement | null } = $props();
 
   let list = $state<ServiceUnit[]>([]);
   let loaded = $state(false);
@@ -102,15 +104,16 @@
 </script>
 
 <div class="sp-fill services">
-<div class="sp-tools">
+<div class="sp-tools" use:into={bar}>
   <SearchField placeholder={t('svc.search')} bind:value={q} />
   <div class="seg sm">
     {#each ['all', 'running', 'stopped', 'failed'] as const as f (f)}<button type="button" aria-pressed={filter === f} onclick={() => (filter = f)}>{t(`svc.filter.${f}`)}{f === 'failed' && failedCount ? ` ${failedCount}` : ''}</button>{/each}
   </div>
-  <span class="grow"></span>
-  <span class="dim">{t('svc.count', { n: shownCount })}</span>
+  {#if bar}<span class="mb-alt"><CustomSelect small value={filter} options={(['all', 'running', 'stopped', 'failed'] as const).map((f) => ({ v: f, t: t(`svc.filter.${f}`) }))} onchange={(v) => (filter = v as typeof filter)} /></span>
+  {:else}<span class="grow"></span><span class="dim">{t('svc.count', { n: shownCount })}</span>{/if}
   <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button>
 </div>
+{#if bar}<span class="dim" use:into={status}>{t('svc.count', { n: shownCount })}</span>{/if}
 {#if error}<div class="err">{error}</div>{/if}
 {#if !loaded}<p class="dim">{t('dash.loading')}</p>{:else}
   <div class="panel flush fill"><table class="tbl rows">

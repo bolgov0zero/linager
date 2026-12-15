@@ -24,6 +24,6 @@ test('the tables of Windows are framed as those of Linux', () => {
 });
 
 test('the bar of a terminal takes the colours of the theme', () => {
-  assert.match(css, /\.term-tools\{[^}]*border-bottom:1px solid var\(--border\);background:var\(--bg2\)/);
-  assert.match(css, /\.term-tools \.btn\[aria-pressed=true\]\{background:var\(--seg-on\)\}/);
+  assert.match(css, /\.mbar\{[^}]*background:var\(--bg2\);border-bottom:1px solid var\(--border\)/);
+  assert.match(css, /\.mbar \.btn\.sm\.icon\[aria-pressed=true\][^{]*\{background:var\(--accent-soft\)/);
 });

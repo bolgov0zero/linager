@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { api, ApiError } from '../api';
+  import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import CopyButton from '../CopyButton.svelte';
   import Icon from '../Icon.svelte';
+  import ModeBar from '../ModeBar.svelte';
   import { isAdmin } from '../me.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { native, type TcpStats } from '../native';
@@ -93,6 +95,12 @@
   const local = $derived(stats ? `127.0.0.1:${stats.port}` : '');
   const noDevice = $derived(!!r && web.loaded && (!r.online || !r.proxy_on || (stats?.failure === 'tunnel' && (stats.status === 503 || stats.status === 409))));
   const noTarget = $derived(!noDevice && (stats?.failure === 'target' || (stats?.conns.length === 0 && r?.state === 'crit')));
+  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
+  /** The rare and the hard to undo: changing the resource, closing the tunnel. */
+  const moreItems = $derived<CtxItem[]>([
+    ...(isAdmin() && r ? [{ key: 'edit', label: t('web.edit'), onselect: onedit }] : []),
+    { key: 'close', icon: 'unplug', label: t('tcp.close'), danger: true, separated: isAdmin() && !!r, onselect: onclose },
+  ]);
   const refused = $derived(!noDevice && stats?.failure === 'tunnel');
   const flowing = $derived(!noDevice && (speed.sent > 0 || speed.received > 0));
   const bad = $derived(noDevice || noTarget || refused);
@@ -129,14 +137,13 @@
   <div class="tcpp-node {cls}"><div class="bx"><Icon name={icon} size={26} /></div><b>{name}</b><code>{sub}</code></div>
 {/snippet}
 
+{#snippet ctxTools()}<span class="badge b-info" title={t('tcp.note')}><Icon name="cable" size={12} /><span class="mb-lbl">TCP</span></span>{/snippet}
+{#snippet winTools()}
+  <button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); menu = { x: b.left, y: b.bottom + 2, items: moreItems }; }}><Icon name="ellipsis" size={14} /></button>
+{/snippet}
+
 <div class="tcpp">
-  <div class="tcpp-bar">
-    <Icon name={r?.icon ?? 'cable'} size={15} /><b>{r?.name ?? ''}</b><span class="badge b-info">TCP</span>
-    <span class="dim">{r?.server_name ?? ''}</span>
-    <span class="grow"></span>
-    {#if isAdmin() && r}<button class="btn sm icon" type="button" title={t('web.edit')} aria-label={t('web.edit')} onclick={onedit}><Icon name="pencil" size={14} /></button>{/if}
-    <button class="btn sm" type="button" onclick={onclose}><Icon name="unplug" size={14} />{t('tcp.close')}</button>
-  </div>
+  <ModeBar dot={fail || stats?.closed === 'idle' || noDevice ? 'off' : 'ok'} ctx={ctxTools} win={winTools} />
   {#if fail}
     <div class="pe">
       <h3>{t(`web.fail.${fail}.title`, { server: r?.server_name ?? '' })}</h3>
@@ -194,3 +201,4 @@
     {/if}
   {/if}
 </div>
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

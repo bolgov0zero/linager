@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { serverApi, type ServerDetail } from '../api';
-  import Icon from '../Icon.svelte';
+  import ModeBar from '../ModeBar.svelte';
   import { t } from '../i18n.svelte';
   import { hasModule } from '../me.svelte';
   import ProcessesTab from '../server/ProcessesTab.svelte';
@@ -13,6 +13,10 @@
   let { id, title }: { id: string; title: string } = $props();
   let s = $state<ServerDetail | null>(null);
   let tab = $state<'processes' | 'services' | 'users'>('processes');
+  // the tools of the open tab are drawn into the bar, its count into the status line under the window
+  let bar = $state<HTMLElement | null>(null);
+  let status = $state<HTMLElement | null>(null);
+  const TABS = [['processes', 'sp.processes'], ['services', 'sp.services'], ['users', 'mgr.users']] as const;
 
   /** The tabs this person has. A computer of Quick Support has its two for whoever may reach it. */
   const shows = (key: 'processes' | 'services' | 'users'): boolean =>
@@ -28,13 +32,19 @@
   });
 </script>
 
+{#snippet tabsCtx()}
+  <span class="mb-tabs" role="tablist">
+    {#each TABS as [k, label] (k)}
+      {#if (!s && k !== 'users') || (s && shows(k))}<button class="mb-tab" class:on={tab === k} type="button" role="tab" aria-selected={tab === k} onclick={() => (tab = k)}>{t(label)}</button>{/if}
+    {/each}
+  </span>
+{/snippet}
+{#snippet toolsSlot()}<span class="mb-slot" bind:this={bar}></span>{/snippet}
+
 <div class="win-full mgr">
-  <div class="tbar">
-    {#if !s || shows('processes')}<button class="btn sm" type="button" aria-pressed={tab === 'processes'} onclick={() => (tab = 'processes')}><Icon name="cpu" size={14} />{t('sp.processes')}</button>{/if}
-    {#if !s || shows('services')}<button class="btn sm" type="button" aria-pressed={tab === 'services'} onclick={() => (tab = 'services')}><Icon name="list-checks" size={14} />{t('sp.services')}</button>{/if}
-    {#if shows('users')}<button class="btn sm" type="button" aria-pressed={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={14} />{t('mgr.users')}</button>{/if}
-  </div>
+  <ModeBar ctx={tabsCtx} session={toolsSlot} />
   <div class="mgr-body">
-    {#if s && shows(tab)}{#key tab}{#if tab === 'processes'}<ProcessesTab {s} />{:else if tab === 'services'}<ServicesTab {s} />{:else if isWindows(s.os)}<WinSessionsTab {s} />{:else}<SessionsTab {s} />{/if}{/key}{/if}
+    {#if s && shows(tab)}{#key tab}{#if tab === 'processes'}<ProcessesTab {s} {bar} {status} />{:else if tab === 'services'}<ServicesTab {s} {bar} {status} />{:else if isWindows(s.os)}<WinSessionsTab {s} {bar} {status} />{:else}<SessionsTab {s} {bar} {status} />{/if}{/key}{/if}
   </div>
+  <div class="mb-status" bind:this={status}></div>
 </div>

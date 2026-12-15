@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: единая панель режимов подключения</title>
+<style>/*CSS*/
+/* ---- the page of the mockup only ---- */
+html,body{height:auto;overflow:auto}
+body{background:var(--bg);padding-bottom:80px}
+.mk{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;background:var(--pop-bg);border-bottom:1px solid var(--border-h);padding:8px 24px;color:var(--text3);font-size:12px}
+.mk label{display:flex;gap:8px;align-items:center}
+.mk input[type=range]{width:170px;accent-color:var(--accent)}
+.mk output{font:500 12px var(--mono);color:var(--text2);min-width:52px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+h1{font:650 25px var(--sans);letter-spacing:-.02em;margin:30px 0 8px}
+h2{font:650 18px var(--sans);letter-spacing:-.01em;margin:46px 0 4px}
+h2 small{font:400 13px var(--sans);color:var(--text3);margin-left:8px}
+.lead{color:var(--text2);max-width:780px;font-size:14px}
+.sub{color:var(--text3);margin:0 0 14px;max-width:780px}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.rule{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);padding:12px 14px;display:grid;grid-template-columns:24px 1fr;gap:2px 10px}
+.rule>i{grid-row:span 2;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent-t);font:600 12px var(--mono);display:grid;place-items:center;font-style:normal;margin-top:1px}
+.rule b{font-weight:600}
+.rule p{color:var(--text2);font-size:12.5px}
+.rule kbd{font-size:11.5px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:0 4px}
+.rule .ic{display:inline;vertical-align:-3px}
+
+/* the mock window */
+.mode{margin-top:26px}
+.mode-h{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.mode-h h3{font:650 15px var(--sans)}
+.mode-h .ic{color:var(--text2)}
+.mode-h .badge{margin-left:2px}
+.frame{border:1px solid var(--border-h);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-s);margin:0 0 10px;max-width:100%;position:relative;transition:width .12s}
+.fclip{border-radius:11px;overflow:hidden;position:relative}
+.os-bar{height:30px;display:flex;align-items:center;gap:7px;padding:0 12px;background:var(--win-h-bg);border-bottom:1px solid var(--border);font-size:12px;color:var(--text2)}
+.os-bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57;flex:none}.os-bar i+i{background:#febc2e}.os-bar i+i+i{background:#28c840}
+.os-bar .t{flex:1;text-align:center;margin-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xtabs{display:flex;align-items:flex-end;gap:2px;height:34px;padding:0 8px;background:var(--bg);border-bottom:1px solid var(--border)}
+.xt{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 10px;border-radius:7px 7px 0 0;color:var(--text3);font-size:12.5px;white-space:nowrap}
+.xt .dot{width:7px;height:7px;box-shadow:none}
+.xt i{display:grid;place-items:center;width:18px;height:18px;border-radius:5px;margin-left:2px;font-style:normal}
+.xt.on{background:var(--bg2);color:var(--text);box-shadow:0 0 0 1px var(--border);position:relative;top:1px;height:29px}
+.body{height:150px;position:relative;overflow:hidden;background:var(--bg)}
+.body.tall{height:236px}
+.cmpl{display:flex;align-items:center;gap:8px;margin:12px 0 5px;font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.cmpl i{width:7px;height:7px;border-radius:50%;background:var(--warn);display:inline-block}
+.cmpl.std i{background:var(--ok)}
+.cmpl:first-child{margin-top:0}
+.note{border:1px dashed var(--border-h);border-radius:var(--radius);padding:12px 14px;color:var(--text3);font-size:12.5px;max-width:560px}
+
+/* the contents of the mock windows */
+.b-term{position:absolute;inset:0;background:var(--term-bg);color:var(--term-fg);font:13px/1.5 var(--mono);padding:10px 14px;display:flex;flex-direction:column;white-space:pre}
+.b-term .g{color:#34c98b}.b-term .d{color:#7c7f86}
+.b-desk{position:absolute;inset:0;background:linear-gradient(135deg,#1b3a73,#2f6fed 55%,#78a8ff)}
+.b-desk b{position:absolute;border-radius:6px;background:rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.b-desk b:nth-child(1){left:7%;top:14%;width:40%;height:56%}
+.b-desk b:nth-child(2){left:36%;top:30%;width:44%;height:50%;background:rgba(245,247,252,.96)}
+.b-desk i{position:absolute;left:0;right:0;bottom:0;height:22px;background:rgba(10,14,28,.78)}
+.b-web{position:absolute;inset:0;padding:12px 16px;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:54px;gap:10px;align-content:start;background:var(--bg)}
+.b-web b{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.b-web b:first-child{grid-column:span 4;height:30px}
+.b-tcp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:0;background:var(--bg)}
+.b-tcp .xnd{width:110px;text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:4px;color:var(--text2);font-size:12px}
+.b-tcp .xbx{width:46px;height:46px;border:1px solid var(--border-h);border-radius:12px;background:var(--surface);display:grid;place-items:center;color:var(--ok-t)}
+.b-tcp .ln{width:120px}
+
+/* ---- the standard bar ---- */
+.pb,.xfb{--dot-ring:var(--bg2);font-size:12.5px}
+.pb{display:flex;align-items:center;gap:4px;height:38px;padding:0 8px 0 12px;background:var(--bg2);border-bottom:1px solid var(--border);flex:none;min-width:0}
+.pc{display:flex;align-items:center;gap:2px;min-width:0}
+.pc.end{margin-left:auto}
+.pz{display:flex;align-items:center;gap:2px;min-width:0}
+.pz.z-state{gap:8px;margin-right:6px}
+.pz.z-ctx{gap:6px;margin-right:6px}
+.pb-sep{width:1px;height:16px;background:var(--border-h);margin:0 5px;flex:none}
+.pb .dot,.xfb .dot{width:8px;height:8px;box-shadow:none}
+.pb .dot.off,.xfb .dot.off{background:var(--off)}
+.pb .dim,.xfb .dim{color:var(--text3);white-space:nowrap}
+.xfb .dim{display:inline}
+.pb b,.xfb b{font-weight:600;white-space:nowrap}
+.pb .btn.sm.icon,.xfb .btn.sm.icon{border-color:transparent;background:transparent;color:var(--text2)}
+.pb .btn.sm.icon:hover,.xfb .btn.sm.icon:hover{background:var(--hover);color:var(--text)}
+.pb .btn.sm.icon:disabled{opacity:.4}
+.pb .btn.sm.icon[aria-pressed=true],.xfb .btn.sm.icon[aria-pressed=true],.pb .btn.open,.xfb .btn.open{background:var(--accent-soft);color:var(--accent-t)}
+.pb .btn.sm.dd,.xfb .btn.sm.dd{width:auto;padding:0 4px 0 7px;gap:2px}
+.pb .btn.sm.dd .ic+.ic,.xfb .btn.sm.dd .ic+.ic{opacity:.65}
+.pb .btn.val,.xfb .btn.val{background:var(--surface);border-color:var(--border-h);color:var(--text);padding:0 6px 0 9px;gap:6px}
+.pb .btn.val .ic:last-child,.xfb .btn.val .ic:last-child{color:var(--text3)}
+.pb .btn.primary{padding:0 11px}
+.pb .badge,.xfb .badge{height:22px;gap:5px;font-size:12px}
+.pb .btn.zoomv{width:auto;padding:0 6px;font:500 12px var(--mono);color:var(--text)}
+.pc.zoom{gap:0}
+/* route of a web resource inside the bar */
+.pb .rt{display:flex;align-items:center}
+.pb .rt-end{width:24px;height:24px;border-radius:7px}
+.pb .rt .ln{width:44px;margin:0 5px}
+.pb .rt .sb{height:24px}
+.pb .rt .sb.sch{margin-left:6px;padding:0 7px 0 6px;gap:5px}
+.pb.n1 .rt .ln{width:26px}
+/* narrower: texts of the badges go, the lines get shorter; narrowest: the files and the manager are in the menu */
+.pb.n1 .badge .lbl,.xfb.n1 .badge .lbl{display:none}
+.pb.n1 .badge{padding:0 5px}
+/* the island of the full screen (the same groups) */
+.xfb{padding:5px 6px 5px 4px;gap:4px}
+.xfb .pc{margin:0}
+.xfb .pz.z-state{margin-right:4px}
+.xfb .pb-sep{margin:0 4px}
+.fb.xfb.mid{white-space:nowrap}
+.fb.sq{position:relative;display:inline-flex;transform:none;left:auto}
+/* a hint at once, not after a second */
+[data-tip]{position:relative}
+[data-tip]:hover::before{content:attr(data-tip);position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--pop-bg);color:var(--text);border:1px solid var(--border-h);border-radius:6px;padding:4px 8px;font:400 11.5px var(--sans);box-shadow:var(--shadow-pop);z-index:90;pointer-events:none}
+.pc.end [data-tip]:last-child:hover::before{left:auto;right:0;transform:none}
+.cmpl+.frame .pb [data-tip]:hover::before{z-index:95}
+/* menus */
+.xmenu{position:fixed;z-index:100;min-width:250px;max-width:340px;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:10px;box-shadow:var(--shadow-pop);padding:5px;font-size:12.5px;color:var(--text)}
+.xmenu .mi{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 10px 0 30px;border-radius:6px;position:relative;white-space:nowrap}
+.xmenu .mi:hover{background:var(--hover)}
+.xmenu .mi>.ic:first-child{position:absolute;left:9px}
+.xmenu .mi .h{margin-left:auto;padding-left:18px;color:var(--text3);font:11.5px var(--mono)}
+.xmenu .mi.off{opacity:.45}
+.xmenu .mi.danger{color:var(--crit-t)}
+.xmenu .sep{height:1px;background:var(--border);margin:4px 2px}
+.xmenu .cap{padding:6px 10px 2px;color:var(--text3);font-size:11px}
+.xmenu .badge{height:18px;font-size:11px;padding:0 6px}
+
+/* anatomy */
+.anat{position:relative;padding:0 0 74px}
+.zl{position:absolute;top:44px;height:10px;border:1px solid var(--accent);border-top:0;border-radius:0 0 5px 5px;min-width:6px}
+.zl span{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font:600 11px var(--mono);display:grid;place-items:center}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;margin-top:6px}
+.legend div{display:grid;grid-template-columns:22px 1fr;gap:2px 9px;font-size:12.5px;color:var(--text2)}
+.legend i{grid-row:span 2;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font:600 11px var(--mono);display:grid;place-items:center;font-style:normal;margin-top:1px}
+.legend b{color:var(--text);font-weight:600}
+
+/* the two columns under a mode */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;margin-top:6px}
+.cols h4{font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:4px}
+.cols ul{margin:0;padding:0 0 0 17px;color:var(--text2);font-size:12.5px;display:grid;gap:3px}
+.cols li::marker{color:var(--text3)}
+.cols .code{font:12px var(--mono);background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:0 4px}
+
+/* tables */
+.tbx{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow-x:auto;overflow-y:hidden}
+.tbx table{border-collapse:collapse;width:100%;font-size:12.5px}
+.tbx th{background:var(--th-bg);text-align:left;font:600 11px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--text3);padding:8px 12px;border-bottom:1px solid var(--border)}
+.tbx td{padding:7px 12px;border-top:1px solid var(--border);vertical-align:middle;color:var(--text2)}
+.tbx tr:first-child td{border-top:0}
+.tbx.mx th:not(:first-child){text-align:center}
+.tbx td:first-child{color:var(--text);font-weight:500;white-space:nowrap}
+.tbx td.c{text-align:center;color:var(--text)}
+.tbx td.no{color:var(--text3)}
+.tbx .ib{display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid var(--border-h);border-radius:6px;background:var(--bg2);color:var(--text);vertical-align:middle}
+.tbx .ib.was{background:transparent;border-style:dashed;color:var(--text3)}
+.tbx .xchg{color:var(--warn-t);font-size:11.5px}
+.tbx code{font-size:11.5px;color:var(--text2);white-space:nowrap}
+.state-row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:center;margin-top:10px}
+.state-row>div:first-child b{display:block;font-weight:600}
+.state-row>div:first-child span{color:var(--text3);font-size:12px}
+.state-row .frame{margin:0}
+.dec{display:grid;gap:8px;margin-top:12px}
+.dec div{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);padding:11px 14px;display:grid;grid-template-columns:26px 1fr;gap:2px 10px}
+.dec i{grid-row:span 2;font:600 13px var(--mono);color:var(--accent-t);font-style:normal;margin-top:1px}
+.dec b{font-weight:600}.dec p{color:var(--text2);font-size:12.5px}
+.chg-list{margin:8px 0 0;padding-left:18px;color:var(--text2);display:grid;gap:5px;max-width:860px}
+.chg-list code{font-size:12px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:0 4px}
+
+.acc{border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);background:var(--ok-s);border-radius:var(--radius);padding:10px 14px;color:var(--text);margin-top:10px;max-width:860px}
+.pb-sep.s{margin:0 4px}
+.pb .btn.dng:hover,.xfb .btn.dng:hover{background:var(--crit-s);color:var(--crit-t)}
+.pc:has(.mtabs),.pz:has(.mtabs){align-self:stretch}
+.mtabs{display:flex;align-items:stretch;gap:2px}
+.mtab{border:0;background:none;padding:0 10px;color:var(--text2);font-weight:500;font-size:12.5px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:default}
+.mtab:hover{color:var(--text)}.mtab.on{color:var(--text);border-color:var(--accent)}
+.pb .field.xf{height:26px;flex:1 1 90px;min-width:90px;max-width:210px;padding:0 8px;gap:6px}
+.mtabs{flex:none}.pb .pc:has(.mtabs){flex:none}
+.pb .seg.sm{height:26px;flex:none}.pb .seg.sm button{height:100%}
+.pb .fa-srch{height:26px}
+.tl-w{background:var(--surface)}
+.tl-st{display:flex;align-items:center;height:26px;padding:0 12px;border-top:1px solid var(--border);background:var(--bg2);font-size:11.5px;color:var(--text3)}
+.tl-l{font-size:12.5px;background:var(--surface)}
+.tl-l .h,.tl-l .r{display:grid;gap:8px;padding:0 14px;align-items:center;height:28px}
+.tl-l .h{color:var(--text3);font-size:11.5px;border-bottom:1px solid var(--border);background:var(--th-bg)}
+.tl-l .r{border-bottom:1px solid var(--border);color:var(--text2)}
+.tl-l .r.sel{background:var(--accent-soft)}
+.tl-l .n{display:flex;align-items:center;gap:8px;color:var(--text);min-width:0;white-space:nowrap}
+.tl-l .n .ic{color:var(--text3)}
+.tl-l .rt{text-align:right}
+.tl-dual{display:flex}.tl-dual>div:not(.fm-mid){flex:1 1 50%;min-width:0}
+.tl-dual .fm-mid{width:40px}
+.tl-dual .fa-addr{min-width:0}
+.tl-b{height:206px;overflow:hidden}
+.tl-code{height:196px;overflow:hidden;background:var(--surface);font:13px/1.6 var(--mono);padding:8px 0;color:var(--text)}
+.tl-code div{display:flex;gap:14px;padding:0 14px 0 0;white-space:pre}.tl-code i{flex:none;width:44px;text-align:right;color:var(--text3);font-style:normal}
+.pb .xp{font:12px var(--mono);color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pc:has(.xp),.pz:has(.xp){flex:1 1 0;min-width:0}
+.pz.z-ctx:has(.xp){margin-right:10px}
+</style>
+</head>
+<body>
+<div class="mk">
+  <label>Тема <span class="seg" id="c-theme"><button type="button" data-v="dark" aria-pressed="true">Графит</button><button type="button" data-v="light">Молоко</button></span></label>
+  <label>Где <span class="seg" id="c-where"><button type="button" data-v="embedded" aria-pressed="true">Во вкладке Консоли</button><button type="button" data-v="window">Отдельное окно</button><button type="button" data-v="full">Полный экран</button></span></label>
+  <label>Показать <span class="seg" id="c-cmp"><button type="button" data-v="std" aria-pressed="true">Стандарт</button><button type="button" data-v="now">Сейчас</button><button type="button" data-v="both">Рядом</button></span></label>
+  <label>Ширина окна <input type="range" id="c-w" min="380" max="1100" step="10" value="1000"><output id="c-wv">1000 px</output></label>
+</div>
+
+<main class="wrap">
+  <h1>Единая панель режимов подключения</h1>
+  <p class="lead">Терминал, удалённый рабочий стол (RDP), Помощник, веб-ресурс и TCP-туннель сейчас имеют каждый свою панель: разная высота, у одних кнопки с подписью, у других значок, значки повторяются в разных смыслах. Ниже один стандарт: одно устройство панели, один порядок кнопок, подписи только там, где без них нельзя. Он одинаков во вкладке Консоли и в отдельном окне; полный экран показывает те же кнопки в «острове». Всё интерактивное: наведите на кнопку, нажмите на значок с шевроном или на «⋯». Окна «Диспетчер» и «Редактор» в разделе 4 (окно «Файлы» остаётся как есть).</p>
+
+  <h2>1. Правила</h2>
+  <div class="rules">
+    <div class="rule"><i>1</i><b>Семь мест, один порядок</b><p>Слева состояние и контекст, справа три группы: «Сеанс», «Сервер», «Окно». Кнопка стоит на одном и том же месте во всех режимах. Чего в режиме нет, того не рисуем, остальное не перемешивается.</p></div>
+    <div class="rule"><i>2</i><b>Значок, подпись только по необходимости</b><p>Подпись допустима, когда на кнопке стоит <em>текущее значение</em> («Консоль», «root», «100%») или это единственный выход из мёртвого состояния («Подключиться снова»). Всё остальное: значок и подсказка с названием и сочетанием клавиш.</p></div>
+    <div class="rule"><i>3</i><b>Один значок — одно значение</b><p>Значок не работает на два дела. <span class="mono" style="font-size:12px">external-link</span> теперь только «Открыть в браузере», «в отдельное окно» получает свой значок, «Вид» не занимает значок монитора (он у режима RDP и у «этого компьютера» в маршруте).</p></div>
+    <div class="rule"><i>4</i><b>Вид кнопки говорит, что она делает</b><p>Просто значок — действие. Значок с маленьким шевроном — меню. Подсвеченный значок — переключатель включён. Текст с шевроном — выбор, на кнопке видно его значение. «⋯» — меню само по себе.</p></div>
+    <div class="rule"><i>5</i><b>Редкое и опасное в «⋯»</b><p>«Отключиться», «Закрыть туннель», «Изменить ресурс», буфер обмена — в «⋯», опасное внизу и красным. Нет пунктов — нет и кнопки. Никаких «Ещё ▾» с подписью.</p></div>
+    <div class="rule"><i>6</i><b>Имя не повторяем</b><p>Имя компьютера уже есть на вкладке и в заголовке окна. Панель показывает точку состояния; текст состояния, только когда сеанс не «подключён». Имя возвращается лишь на полном экране, где ни вкладки, ни заголовка нет.</p></div>
+    <div class="rule"><i>7</i><b>Меню без украшений</b><p>В пунктах меню нет значков «для красоты»: название и сочетание клавиш, галочка у выбранного. Значок остаётся у пункта, который дублирует кнопку, и у «Отключиться».</p></div>
+    <div class="rule"><i>8</i><b>Один размер</b><p>Высота 38 px, кнопки 26 px, значки 14 px, зазор 2 px внутри группы, разделитель между группами. Кнопки без рамки, рамка появляется при наведении. Так во всех режимах и во всех местах.</p></div>
+  </div>
+
+  <h2>2. Устройство панели <small>на примере Помощника во вкладке Консоли</small></h2>
+  <p class="sub">Семь мест слева направо. Пустое место не занимает ширину.</p>
+  <div class="anat" id="anat"></div>
+  <div class="legend">
+    <div><i>1</i><b>Состояние</b><span>Точка: зелёная — подключено, жёлтая — подключаюсь, серая — закрыто или не в сети. Текст только в исключении. На полном экране добавляется имя.</span></div>
+    <div><i>2</i><b>Контекст</b><span>Что за сеанс: выбор сеанса (значение!), бейджи «Экран входа», «Просмотр», «Подключён: …», маршрут веб-ресурса, метка TCP.</span></div>
+    <div><i>3</i><b>Действия режима</b><span>То, что есть только в этом режиме: ключи, клавиши, сообщение, сниппеты, пользователь, обновить страницу.</span></div>
+    <div><i>4</i><b>Вид</b><span>Как показана картинка: масштаб, мониторы, разрешение. У веб-ресурса это «− 100% +» и «по ширине».</span></div>
+    <div><i>5</i><b>Сервер</b><span>Файлы и Диспетчер этого компьютера. Одно и то же и на одном месте в терминале, RDP и Помощнике.</span></div>
+    <div><i>6</i><b>Окно</b><span>«Во весь экран» и «В отдельное окно». В отдельном окне второй кнопки нет, на полном экране первая меняется на «Выйти».</span></div>
+    <div><i>7</i><b>Ещё «⋯»</b><span>Буфер обмена, информация, качество, «Отключиться» (внизу, красным). Пусто — кнопки нет. На узком окне сюда уходят «Файлы» и «Диспетчер».</span></div>
+  </div>
+
+  <h2>3. Режимы <small>переключатели сверху меняют «где», «что показать» и ширину</small></h2>
+  <div id="modes"></div>
+
+  <h2>4. Окна инструментов <small>«Диспетчер» и «Редактор»: сейчас и по стандарту</small></h2>
+  <p class="sub">Это окна, а не режимы подключения, но панель у них того же устройства. Окно «Файлы» не меняется: остаётся как Проводник. В «Диспетчере» вкладки рабочие, ширина окна меняется ползунком сверху.</p>
+  <div id="tools"></div>
+
+  <h2>5. Состояния</h2>
+  <p class="sub">Тот же стандарт, когда что-то не в норме. Пока сеанс не открыт, группа «Сеанс» пропадает: ей нечего делать.</p>
+  <div id="states"></div>
+
+  <h2>6. Что есть в каком режиме и окне</h2>
+  <div class="tbx mx"><table>
+    <thead><tr><th>Место</th><th>Терминал</th><th>RDP</th><th>Помощник</th><th>Веб</th><th>TCP</th><th>Диспетчер</th><th>Редактор</th></tr></thead>
+    <tbody>
+      <tr><td>1 Состояние</td><td class="c">точка</td><td class="c">точка</td><td class="c">точка</td><td class="c no">в маршруте</td><td class="c">точка</td><td class="c no">—</td><td class="c no">—</td></tr>
+      <tr><td>2 Контекст</td><td class="c no">—</td><td class="c no">—</td><td class="c">Сеанс ▾, бейджи</td><td class="c">маршрут, сертификат</td><td class="c">метка TCP</td><td class="c">вкладки текстом</td><td class="c">путь, «изменён»</td></tr>
+      <tr><td>3 Действия</td><td class="c">бродкаст*, пользователь, сниппеты</td><td class="c">ключи, клавиши ▾</td><td class="c">ключи, сообщение, клавиши ▾<br><span class="dim">Android: назад, домой, недавние</span></td><td class="c">ключи, обновить, в браузере</td><td class="c no">—</td><td class="c">поиск, сортировка или фильтр, обновить</td><td class="c">перенос строк, «Сохранить»</td></tr>
+      <tr><td>4 Вид</td><td class="c no">—</td><td class="c">вид ▾</td><td class="c">вид ▾</td><td class="c">− 100% +, по ширине</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+      <tr><td>5 Сервер</td><td class="c">файлы, диспетчер</td><td class="c">файлы, диспетчер</td><td class="c">файлы, диспетчер</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+      <tr><td>6 Окно</td><td class="c">в окно</td><td class="c">во весь экран, в окно</td><td class="c">во весь экран, в окно</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+      <tr><td>7 Ещё ⋯</td><td class="c no">—</td><td class="c">буфер, отключиться</td><td class="c">буфер, информация, качество, отключиться</td><td class="c">изменить ресурс**</td><td class="c">изменить ресурс**, закрыть туннель</td><td class="c no">—</td><td class="c no">—</td></tr>
+    </tbody>
+  </table></div>
+  <p class="sub" style="margin-top:8px">* Бродкаст только когда во вкладке несколько терминалов. ** Только администратору. Права по-прежнему решают, какая кнопка есть: нет права на «Файлы» — нет кнопки. Окно «Файлы» в таблицу не входит: оно остаётся как Проводник. Веб и TCP бывают только во вкладке; полного экрана у терминала, веба и TCP пока нет, и я его не добавлял.</p>
+
+  <h2>7. Значки</h2>
+  <div class="tbx"><table>
+    <thead><tr><th>Действие</th><th>Будет</th><th>Было</th><th>Подсказка</th><th></th></tr></thead>
+    <tbody id="icons"></tbody>
+  </table></div>
+
+  <h2>8. Что нужно решить</h2>
+  <div class="acc"><b>Принято 15 декабря.</b> А: «В отдельное окно» это <span class="mono" style="font-size:12px">app-window</span>. Б: Ctrl+Alt+Del внутри меню «Клавиши». В: имя компьютера убрано из панели, остаётся на полном экране. Г: кнопки без рамки. Д: окно «Файлы» не трогаем, остаётся как Проводник. Е: «Диспетчер» в одну строку. Ж: переходов между окнами инструментов («Терминал», «Файлы» в панелях) нет.</div>
+  <p class="sub">Открытое. Рядом то, что я заложил в макет.</p>
+  <div class="dec">
+    <div><i>З</i><b>Окно «Редактор»: перенос значком, «Сохранить» словом</b><p>Сравните в разделе 4. «Перенос строк» становится переключателем-значком <span class="mono" style="font-size:12px">wrap-text</span>; такого значка в <span class="mono" style="font-size:12px">icons.json</span> нет, его надо добавить (Lucide, как остальные). Если не хотите нового значка, перенос остаётся с подписью. «Сохранить» остаётся текстом: это единственная главная кнопка окна.</p></div>
+  </div>
+
+  <h2>9. Что поменяется в приложении <small>после вашего согласия</small></h2>
+  <ul class="chg-list">
+    <li>Один компонент панели с местами 1–7. На нём собираются <code>Terminal</code>, <code>DesktopPane</code>, <code>AssistantPane</code>, <code>WebPane</code>, <code>TcpPane</code>, а остров <code>FloatingBar</code> показывает те же группы. Стили <code>.term-tools</code>, <code>.asst-bar</code>, <code>.route</code>-как-панель и <code>.tcpp-bar</code> заменяются одним.</li>
+    <li>Значки: <code>external-link</code> → <code>app-window</code> у «В отдельное окно», <code>monitor</code> → <code>scaling</code> у «Вид», <code>ellipsis</code> вместо подписи «Ещё». Новых значков в <code>icons.json</code> не нужно.</li>
+    <li>Тексты ru/en: убрать «Ещё», «RDP · …», «Помощник · …» из панели, добавить подсказки с сочетаниями клавиш; пункты меню без значков.</li>
+    <li>Узкое окно: ниже ~780 px бейджи теряют текст, ниже ~560 px «Файлы» и «Диспетчер» уходят в «⋯» (сейчас панель переносится на вторую строку).</li>
+    <li>Окна: «Диспетчер» и «Редактор» переходят на ту же панель (<code>.tbar</code> и <code>.sp-tools</code> заменяются одной строкой, <code>.ed-bar</code> панелью 38 px). «Файлы» (<code>FilesBar.svelte</code>) остаются как есть.</li>
+    <li>Тесты панелей и документация (<code>docs/ru</code>, <code>docs/en</code>), скриншоты в README потом, вместе с релизом.</li>
+  </ul>
+</main>
+
+<script>/*ICONS*/
+const ic = (n, s = 14) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const NAME = 'HOMESRV';
+const view = { theme: 'dark', where: 'embedded', cmp: 'std', width: 1000, mtab: 'proc' };
+const bars = [];
+
+/* ---------- elements of the standard bar ---------- */
+function B(icon, tip, o = {}) {
+  const a = [`class="btn sm icon${o.dd ? ' dd' : ''}${o.cls ? ' ' + o.cls : ''}"`, 'type="button"', `data-tip="${esc(tip + (o.key ? ' · ' + o.key : ''))}"`, `aria-label="${esc(tip)}"`];
+  if (o.menu) a.push(`data-menu="${o.menu}"`);
+  if (o.act) a.push(`data-act="${o.act}"`);
+  if (o.on) a.push('aria-pressed="true"');
+  if (o.off) a.push('disabled');
+  if (o.keys) a.push(`data-keys="${o.keys}"`);
+  return `<button ${a.join(' ')}>${ic(icon)}${o.dd ? ic('chevron-down', 10) : ''}</button>`;
+}
+function V(label, tip, menu, icon) {
+  return `<button class="btn sm val" type="button" data-tip="${esc(tip)}" data-menu="${menu}">${icon ? ic(icon) : ''}<span>${label}</span>${ic('chevron-down', 11)}</button>`;
+}
+const badge = (tone, icon, text, tip) => `<span class="badge b-${tone}" data-tip="${esc(tip || text)}">${ic(icon, 12)}<span class="lbl">${text}</span></span>`;
+const STATUS = {
+  open: { dot: 'ok', text: '' },
+  connecting: { dot: 'warn', text: 'Подключение…' },
+  closed: { dot: 'off', text: 'Сеанс закрыт', again: true },
+  offline: { dot: 'off', text: 'Компьютер не в сети' },
+};
+const FULL_OK = { rdp: 1, asst: 1 };
+const WIN_OK = { term: 1, rdp: 1, asst: 1 };
+const TITLE = { term: 'Терминал', rdp: 'RDP', asst: 'Помощник', web: 'Веб', tcp: 'TCP' };
+const RAIL = { term: 'terminal', rdp: 'monitor', asst: 'life-buoy', web: 'waypoints', tcp: 'cable' };
+
+function route(c) {
+  const bad = c.st !== 'open';
+  const ln = bad ? 'idle' : 'go';
+  return `<div class="rt"><span class="rt-end ${bad ? '' : 'ok'}" data-tip="Этот компьютер">${ic('monitor', 15)}</span><span class="ln ${ln}"></span>`
+    + `<span class="sb" data-tip="Подключение идёт через сервер HOMESRV"><span class="dot ${bad ? 'off' : 'ok'}"></span>HOMESRV</span><span class="ln ${ln}"></span>`
+    + `<span class="rt-end ${bad ? '' : 'ok'}" data-tip="Wiki">${ic('globe', 15)}</span>`
+    + `<button class="sb sch" type="button" data-tip="HTTPS: сертификат проверен">${ic('key-round', 13)}<span class="dot"></span></button></div>`;
+}
+const SRV = (c) => B('folder', 'Файлы') + B('activity', 'Диспетчер');
+
+/* what each mode puts into its places; c = { where, st, narrow, flags } */
+const SPEC = {
+  term: (c) => ({
+    state: true, ctx: '',
+    act: (c.split ? B('radio', 'Ввод во все терминалы вкладки', { on: c.bcast }) : '')
+      + (c.user ? V(c.user, 'Открыть оболочку от имени пользователя', 'user', 'circle-user-round') : B('circle-user-round', 'Пользователь оболочки', { dd: true, menu: 'user' }))
+      + B('code', 'Сниппеты', { dd: true, menu: 'snip' }),
+    view: '', srv: SRV(c), more: null,
+  }),
+  rdp: () => ({
+    state: true, ctx: '',
+    act: B('key-round', 'Ключи: логин и пароль для входа', { keys: 'open' }) + B('keyboard', 'Клавиши', { dd: true, menu: 'keys' }),
+    view: B('scaling', 'Вид', { dd: true, menu: 'view-rdp' }), srv: SRV(), more: 'rdp-more',
+  }),
+  asst: (c) => {
+    const f = c.flags || {};
+    const ctx = (c.noSession ? '' : V('Консоль', 'Сеанс', 'sess'))
+      + (f.secure ? badge('warn', 'triangle-alert', 'Экран входа', 'Показан экран входа или UAC, не рабочий стол') : '')
+      + (f.watch ? badge('info', 'eye', 'Просмотр', 'Только просмотр, без управления') : '')
+      + (f.peers ? badge('info', 'users', 'Подключён: Иван', 'Этот компьютер сейчас смотрит ещё и Иван') : '');
+    const act = c.android
+      ? B('chevron-left', 'Назад') + B('house', 'Домой') + B('square', 'Недавние')
+      : (f.watch ? '' : B('key-round', 'Ключи: ввести логин или пароль', { keys: 'open' }) + B('message-square', 'Сообщение на экран') + B('keyboard', 'Клавиши', { dd: true, menu: 'keys' }));
+    return { state: true, ctx, act, view: B('scaling', 'Вид', { dd: true, menu: 'view-asst' }), srv: c.android ? '' : SRV(), more: f.watch ? 'asst-watch-more' : 'asst-more' };
+  },
+  web: () => ({
+    state: false, ctx: '', routeHtml: true,
+    act: B('key-round', 'Ключи: логин и пароль для входа', { keys: 'waiting' }) + B('refresh-cw', 'Обновить страницу') + B('external-link', 'Открыть в браузере'),
+    view: `<span class="pc zoom">${B('minus', 'Уменьшить')}<button class="btn sm icon zoomv" type="button" data-tip="Сбросить до 100%">100%</button>${B('plus', 'Увеличить')}</span>` + B('scaling', 'Подгонять под ширину вкладки', { on: true }),
+    srv: '', more: 'web-more',
+  }),
+  mgr: (c) => {
+    const tabs = [['proc', 'Процессы'], ['svc', 'Службы'], ['users', 'Пользователи']];
+    const ctx = `<span class="mtabs">${tabs.map(([k, n]) => `<button class="mtab${view.mtab === k ? ' on' : ''}" type="button" data-mtab="${k}">${n}</button>`).join('')}</span>`;
+    const field = (ph) => `<label class="field xf">${ic('search')}<input placeholder="${ph}" aria-label="${ph}"></label>`;
+    const segm = (items, on) => `<span class="seg sm">${items.map((x, i) => `<button type="button" aria-pressed="${i === on}">${x}</button>`).join('')}</span>`;
+    const small = c.width < 780;
+    let act = '';
+    if (view.mtab === 'proc') act = field('Имя, пользователь или PID') + (small ? V('По CPU', 'Сортировка', 'm-sort') : segm(['По CPU', 'По памяти', 'По имени'], 0));
+    if (view.mtab === 'svc') act = field('Имя или описание') + (small ? V('Все', 'Фильтр', 'm-filt') : segm(['Все', 'Работают', 'Остановлены', 'Сбой 2'], 0)) + B('refresh-cw', 'Обновить');
+    if (view.mtab === 'users') act = B('refresh-cw', 'Обновить');
+    return { state: false, ctx, act, view: '', srv: '', more: null };
+  },
+  ed: () => ({
+    state: false,
+    ctx: `<span class="xp" data-tip="/etc/nginx/nginx.conf">/etc/nginx/nginx.conf</span><span class="badge b-warn">изменён</span>`,
+    act: B('wrap-text', 'Перенос строк', { on: true }) + `<button class="btn sm primary" type="button" data-tip="Сохранить · Ctrl+S">Сохранить</button>`,
+    view: '', srv: '', more: null,
+  }),
+  tcp: () => ({ state: true, ctx: badge('info', 'cable', 'TCP', 'Туннель TCP: порт этого компьютера ведёт к ресурсу'), act: '', view: '', srv: '', more: 'tcp-more' }),
+};
+
+function cluster(...parts) {
+  const s = parts.join('');
+  return s ? `<span class="pc">${s}</span>` : '';
+}
+function zone(n, cls, html) {
+  return html ? `<span class="pz ${cls}" data-z="${n}">${html}</span>` : '';
+}
+function compose(m, c) {
+  c = Object.assign({ where: 'embedded', st: 'open', narrow: false }, c);
+  const z = SPEC[m](c);
+  const st = STATUS[c.st];
+  const live = c.st === 'open';
+  const full = c.where === 'full';
+  let stateHtml = '';
+  if (z.state) {
+    stateHtml = `<span class="dot ${st.dot}"></span>`;
+    if (full) stateHtml += `<b>${NAME}</b>`;
+    if (st.text) stateHtml += `<span class="dim">${st.text}</span>`;
+    if (st.again) stateHtml += `<button class="btn sm primary" type="button">Подключиться снова</button>`;
+  }
+  const ctxHtml = z.routeHtml ? route(c) : (c.st === 'offline' ? '' : z.ctx);
+  // the groups
+  let srv = c.st === 'offline' ? '' : z.srv;
+  let more = live ? z.more : null;
+  const narrowSrv = c.narrow && srv;
+  if (narrowSrv) { more = more || 'srv-more'; srv = ''; }
+  c.pullSrv = !!narrowSrv;
+  c.srvItems = z.srvItems;
+  let win = '';
+  if (FULL_OK[m]) win += full ? B('minimize-2', 'Выйти из полного экрана', { key: 'Esc' }) : B('maximize', 'Во весь экран');
+  if (!full && c.where === 'embedded' && WIN_OK[m]) win += B('app-window', 'В отдельное окно');
+  const idx = bars.push(c) - 1;
+  const left = zone(1, 'z-state', stateHtml) + zone(2, 'z-ctx', ctxHtml);
+  const c1 = live ? cluster(zone(3, 'z-act', z.act), zone(4, 'z-view', z.view)) : '';
+  const c2 = cluster(zone(5, 'z-srv', srv));
+  const c3 = cluster(zone(6, 'z-win', win), more ? zone(7, 'z-more', B('ellipsis', 'Ещё', { menu: more })) : '');
+  const rights = [c1, c2, c3].filter(Boolean);
+  const body = (left ? `<span class="pc">${left}</span>` : '') + (rights.length ? `<span class="pc end">${rights.join('<i class="pb-sep"></i>')}</span>` : '');
+  const cls = (c.width < 780 ? ' n1' : '');
+  if (full) {
+    return `<div class="fb mid xfb${cls}" data-bar="${idx}" style="top:12px"><span class="fb-grip" data-tip="Перетащить панель">${ic('grip-horizontal', 16)}</span>${body}<button class="btn sm icon" type="button" data-tip="Свернуть панель">${ic('chevron-up', 14)}</button></div>`;
+  }
+  return `<div class="pb${cls}" data-bar="${idx}">${body}</div>`;
+}
+
+/* ---------- the bars as they are now ---------- */
+const NB = (icon, tip) => `<button class="btn sm icon" type="button" title="${esc(tip)}">${ic(icon)}</button>`;
+const NT = (text, tip) => `<button class="btn sm" type="button" title="${esc(tip)}">${text}${ic('chevron-down', 13)}</button>`;
+function nowBar(m, c) {
+  const embedded = c.where === 'embedded', full = c.where === 'full';
+  const exit = full ? NB('minimize-2', 'Выйти из полного экрана') : (embedded && WIN_OK[m] ? NB('external-link', 'В отдельном окне') : '');
+  const files = NB('folder', 'Файлы'), mgr = NB('activity', 'Диспетчер');
+  let inner = '', cls = 'asst-bar';
+  const dot = `<span class="dot ok"></span>`;
+  if (m === 'term') { cls = 'term-tools'; inner = `<span class="spacer"></span>${NB('circle-user-round', 'Пользователь')}${NB('code', 'Сниппеты')}${files}${mgr}${exit}`; }
+  if (m === 'rdp') inner = `${dot}<b>RDP · ${NAME}</b><span class="dim">· подключено</span><span class="grow"></span>${NB('key-round', 'Ключи')}${NB('monitor', 'Режим отображения')}${NB('keyboard', 'Ctrl+Alt+Del')}${NT('Ещё', '')}${files}${mgr}${exit}`;
+  if (m === 'asst') inner = `${dot}<b>Помощник · ${NAME}</b><span class="dim">· подключено</span>${c.flags && c.flags.peers ? `<span class="badge b-info">${ic('users', 12)}Подключён: Иван</span>` : ''}<span class="grow"></span>${NT('Сеанс', '')}${NB('monitor', 'Режим отображения')}${NB('key-round', 'Ключи')}${NB('message-square', 'Сообщение')}${NB('keyboard', 'Ctrl+Alt+Del')}${NT('Ещё', '')}${files}${mgr}${exit}`;
+  if (m === 'web') {
+    return `<div class="route"><div class="rt"><span class="rt-end ok">${ic('monitor', 16)}</span><span class="ln go"></span><span class="sb"><span class="dot ok"></span>HOMESRV</span><span class="ln go"></span><span class="rt-end ok">${ic('globe', 16)}</span><button class="sb sch" type="button">${ic('key-round', 13)}<span class="dot"></span></button></div><span class="grow"></span>${NB('key-round', 'Ключи')}${NB('external-link', 'Открыть в браузере')}<div class="wzoom">${NB('minus', 'Уменьшить')}${NB('maximize-2', 'По ширине')}<button class="btn sm wz-v" type="button">100%</button>${NB('plus', 'Увеличить')}</div>${NB('refresh-cw', 'Обновить')}</div>`;
+  }
+  if (m === 'tcp') return `<div class="tcpp-bar">${ic('cable', 15)}<b>Бухгалтерия</b><span class="badge b-info">TCP</span><span class="dim">${NAME}</span><span class="grow"></span>${NB('pencil', 'Изменить')}<button class="btn sm" type="button">${ic('unplug', 14)}Закрыть туннель</button></div>`;
+  if (full) return `<div class="fb mid" style="top:12px"><span class="fb-grip">${ic('grip-horizontal', 16)}</span>${inner.replace(/<span class="grow"><\/span>/, '')}${NB('chevron-up', 'Свернуть панель')}</div>`;
+  return `<div class="${cls}">${inner}</div>`;
+}
+
+/* ---------- the window around a bar ---------- */
+const BODY = {
+  term: `<div class="b-term"><span class="d">Last login: Mon Dec 15 09:12:41 2026</span><span>bolgov@homesrv:~$ systemctl status nginx</span><span class="g">● nginx.service - A high performance web server</span><span class="d">   Active: active (running) since Mon 09:00</span><span>bolgov@homesrv:~$ █</span></div>`,
+  rdp: `<div class="b-desk"><b></b><b></b><i></i></div>`,
+  asst: `<div class="b-desk"><b></b><b></b><i></i></div>`,
+  web: `<div class="b-web"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>`,
+  tcp: `<div class="b-tcp"><div class="xnd"><span class="xbx">${ic('monitor', 22)}</span>Этот компьютер</div><span class="ln go"></span><div class="xnd"><span class="xbx">${ic('server', 22)}</span>${NAME}</div><span class="ln go"></span><div class="xnd"><span class="xbx">${ic('cable', 22)}</span>Бухгалтерия</div></div>`,
+};
+function frameHtml(m, barHtml, c, tall) {
+  const w = `style="width:${c.width}px"`;
+  if (c.where === 'full') {
+    return `<div class="frame" ${w}><div class="fclip"><div class="body tall">${BODY[m]}</div></div>${barHtml}</div>`;
+  }
+  const chrome = c.where === 'window'
+    ? `<div class="os-bar"><i></i><i></i><i></i><span class="t">${TITLE[m]} · ${NAME}</span></div>`
+    : `<div class="xtabs"><span class="xt"><span class="dot ok"></span>${ic('terminal', 13)}DB-02<i>${ic('x', 12)}</i></span><span class="xt on"><span class="dot ok"></span>${ic(RAIL[m], 13)}${m === 'tcp' ? 'Бухгалтерия' : m === 'web' ? 'Wiki' : NAME}<i>${ic('x', 12)}</i></span><span class="xt"><span class="dot warn"></span>${ic('life-buoy', 13)}OFFICE-PC<i>${ic('x', 12)}</i></span></div>`;
+  return `<div class="frame" ${w}><div class="fclip">${chrome}${barHtml}<div class="body${tall ? ' tall' : ''}">${BODY[m]}</div></div></div>`;
+}
+
+/* ---------- the modes ---------- */
+const MODES = [
+  { id: 'term', name: 'Терминал', badge: '', opt: { split: false },
+    now: ['Кнопки с прозрачным фоном и рамкой, остальные панели рисуют их иначе (рамка и фон другие).', 'Выбор пользователя и сниппеты выглядят как значки, но один из них подсвечивается рамкой, когда выбран не «по умолчанию», а другого признака нет.', 'Состояние («Подключаюсь…», «Сеанс закрыт», «Подключиться снова») появляется текстом без точки и только в одиночной вкладке.', '«В отдельном окне» значком выхода из приложения (external-link).'],
+    std: ['Точка состояния, текст и «Подключиться снова» только когда сеанс не открыт.', 'Пользователь: значок; когда выбран не обычный, на кнопке подпись («root ▾»), это значение.', 'Файлы и Диспетчер там же, где у RDP и Помощника. «В отдельное окно» своим значком.', 'Кнопки как во всех остальных режимах.'] },
+  { id: 'rdp', name: 'Удалённый рабочий стол (RDP)', badge: '', opt: {},
+    now: ['«RDP · HOMESRV · подключено» повторяет вкладку или заголовок окна и занимает полпанели.', '«Ещё ▾» с подписью, а внутри всё вперемешку: клавиши Windows, буфер обмена, «Отключиться»; Ctrl+Alt+Del вынесен отдельной кнопкой от остальных сочетаний.', 'Значок монитора у «Режима отображения», хотя это и значок самого режима RDP; «На весь экран» спрятан в этом же меню.', '«В отдельном окне» тем же значком, что у «Открыть в браузере» в вебе.'],
+    std: ['Нет имени и слова «подключено»: точка слева, текст только при сбое.', 'Все сочетания клавиш в одном меню <span class="code">keyboard</span>, Ctrl+Alt+Del первым.', '«Вид» (<span class="code">scaling</span>): масштаб и разрешение; «Во весь экран» отдельной кнопкой.', 'В «⋯» буфер обмена и «Отключиться» красным внизу.'] },
+  { id: 'asst', name: 'Помощник', badge: '', opt: { flags: { peers: true } },
+    now: ['Самая длинная панель: 12 элементов, два с подписью («Сеанс ▾», «Ещё ▾»), имя, статус и бейджи в одной строке с кнопками.', 'На узком окне панель переносится на вторую строку.', 'Клавиши (Ctrl+Alt+Del) и «Ещё» с остальными сочетаниями разведены; «Сообщение» и «Ключи» между экраном и клавишами.', 'Тот же значок монитора у «Режима отображения».'],
+    std: ['Слева «Сеанс: Консоль ▾» (его значение видно) и бейджи; их текст пропадает на узком окне, остаются значки.', 'Те же «Клавиши», «Вид», «Файлы», «Диспетчер», «Окно», «⋯», что у RDP, на тех же местах.', 'В «⋯»: буфер, информация, качество, «Отключиться». Для телефона Android вместо «Клавиш» три кнопки: назад, домой, недавние.', 'Не помещается, и «Файлы» с «Диспетчером» уходят в «⋯», вторая строка не появляется.'] },
+  { id: 'web', name: 'Веб-ресурс', badge: 'только во вкладке', opt: {},
+    now: ['Своя панель высотой 44 px (остальные 38) со своими кнопками.', '«Открыть в браузере» тем же значком, что «в отдельном окне» в других режимах.', 'Масштаб четырьмя кнопками, одна из них с подписью «100%», у другой значок <span class="code">maximize-2</span> (он же «Во весь экран» в других местах).', '«Изменить ресурс» только на странице ошибки.'],
+    std: ['Маршрут остаётся: он и состояние, и контекст. Высота 38 px, как у всех.', 'Ключи, «Обновить», «Открыть в браузере» в группе «Действия»; масштаб: «− 100% +» и «по ширине» (<span class="code">scaling</span>).', '«Изменить ресурс» (администратору) в «⋯».', 'Файлов и Диспетчера тут нет, веб-ресурс не компьютер.'] },
+  { id: 'tcp', name: 'TCP-туннель', badge: 'только во вкладке', opt: {},
+    now: ['Панель 44 px с именем ресурса и именем сервера: оба уже есть на вкладке.', 'Единственная в приложении кнопка со значком и подписью рядом: «Закрыть туннель».', '«Изменить» значком карандаша отдельной кнопкой.'],
+    std: ['Точка состояния и метка TCP.', '«Изменить ресурс» и «Закрыть туннель» (красным, внизу) в «⋯».', 'Картина туннеля под панелью остаётся как есть.'] },
+];
+
+function renderModes() {
+  const root = document.getElementById('modes');
+  const narrow = view.width < 560;
+  root.innerHTML = MODES.map((M) => {
+    const c = Object.assign({ where: view.where, width: view.width, narrow }, M.opt);
+    let inner;
+    const noFull = view.where === 'full' && !FULL_OK[M.id];
+    const noWin = view.where === 'window' && !WIN_OK[M.id];
+    if (noFull || noWin) {
+      const cc = Object.assign({}, c, { where: 'embedded' });
+      const one = (kind) => `${view.cmp === 'both' ? `<div class="cmpl ${kind}"><i></i>${kind === 'now' ? 'Сейчас' : 'Стандарт'}</div>` : ''}${frameHtml(M.id, kind === 'now' ? nowBar(M.id, cc) : compose(M.id, cc), cc, false)}`;
+      inner = `<div class="note" style="margin-bottom:10px">${noFull ? 'Полного экрана у этого режима нет: показана панель во вкладке.' : 'Этого режима нет в отдельном окне: показана панель во вкладке.'}</div>` + (view.cmp === 'both' ? one('now') + one('std') : one(view.cmp));
+    } else {
+      const one = (kind) => `${view.cmp === 'both' ? `<div class="cmpl ${kind}"><i></i>${kind === 'now' ? 'Сейчас' : 'Стандарт'}</div>` : ''}${frameHtml(M.id, kind === 'now' ? nowBar(M.id, c) : compose(M.id, c), c, view.where === 'full')}`;
+      inner = view.cmp === 'both' ? one('now') + one('std') : one(view.cmp);
+    }
+    return `<section class="mode"><div class="mode-h">${ic(RAIL[M.id], 16)}<h3>${M.name}</h3>${M.badge ? `<span class="badge b-info">${M.badge}</span>` : ''}</div>${inner}<div class="cols"><div><h4>Сейчас</h4><ul>${M.now.map((x) => `<li>${x}</li>`).join('')}</ul></div><div><h4>Стандарт</h4><ul>${M.std.map((x) => `<li>${x}</li>`).join('')}</ul></div></div></section>`;
+  }).join('');
+}
+
+/* ---------- tool windows: Files and Manager ---------- */
+function list(cols, head, rows, sel) {
+  const tpl = `grid-template-columns:${cols}`;
+  return `<div class="tl-l"><div class="h" style="${tpl}">${head.map((x, i) => `<span class="${i === head.length - 1 && /Размер|Память|CPU|Вошёл/.test(x) ? 'rt' : ''}">${x}</span>`).join('')}</div>`
+    + rows.map((r, k) => `<div class="r${k === sel ? ' sel' : ''}" style="${tpl}">${r.map((x, i) => `<span class="${i === 0 ? 'n' : i === r.length - 1 && head.length > 2 && /Размер|Память|CPU|Вошёл/.test(head[i]) ? 'rt' : ''}">${x}</span>`).join('')}</div>`).join('') + '</div>';
+}
+const BADGE = (tone, text) => `<span class="badge b-${tone}">${text}</span>`;
+function mgrBody() {
+  if (view.mtab === 'proc') return `<div class="tl-w"><div class="tl-b">${list('minmax(0,1fr) 140px 90px 100px', ['Имя', 'Пользователь', 'CPU', 'Память'], [['nginx', 'www-data', '4,2%', '212 МБ'], ['postgres', 'postgres', '1,1%', '1,4 ГБ'], ['dockerd', 'root', '0,6%', '180 МБ'], ['linager', 'root', '0,3%', '96 МБ'], ['sshd', 'root', '0,0%', '12 МБ'], ['cron', 'root', '0,0%', '3 МБ']], -1)}</div><div class="tl-st">Процессов: 312 · показаны первые 200</div></div>`;
+  if (view.mtab === 'svc') return `<div class="tl-w"><div class="tl-b">${list('minmax(0,1fr) minmax(0,1.4fr) 120px', ['Служба', 'Описание', 'Состояние'], [['nginx.service', 'Веб-сервер', BADGE('ok', 'работает')], ['postgresql.service', 'База данных', BADGE('ok', 'работает')], ['fail2ban.service', 'Защита от перебора', BADGE('crit', 'сбой')], ['cron.service', 'Планировщик', BADGE('ok', 'работает')], ['bluetooth.service', 'Bluetooth', BADGE('info', 'остановлена')], ['ssh.service', 'Доступ по SSH', BADGE('ok', 'работает')]], -1)}</div><div class="tl-st">Служб: 143</div></div>`;
+  return `<div class="tl-w"><div class="tl-b">${list('minmax(0,1fr) 150px 100px', ['Пользователь', 'Откуда', 'Вошёл'], [['bolgov', '10.0.0.5', '09:12'], ['ivan', '10.0.0.18', '10:40']], -1)}</div><div class="tl-st">Сеансов: 2</div></div>`;
+}
+/* the bars as they are now */
+function nowMgr() {
+  const tabs = [['proc', 'cpu', 'Процессы'], ['svc', 'list-checks', 'Службы'], ['users', 'users', 'Пользователи']];
+  const field = (ph) => `<label class="field sf">${ic('search')}<input placeholder="${ph}"></label>`;
+  const segm = (items) => `<div class="seg sm">${items.map((x, i) => `<button type="button" aria-pressed="${i === 0}">${x}</button>`).join('')}</div>`;
+  const rf = `<button class="btn sm icon" type="button" title="Обновить">${ic('refresh-cw')}</button>`;
+  let tools = '';
+  if (view.mtab === 'proc') tools = field('Имя, пользователь или PID') + segm(['По CPU', 'По памяти', 'По имени']) + '<span class="grow"></span><span class="dim">Процессов: 312 · первые 200</span>';
+  if (view.mtab === 'svc') tools = field('Имя или описание') + segm(['Все', 'Работают', 'Остановлены', 'Сбой 2']) + '<span class="grow"></span><span class="dim">Служб: 143</span>' + rf;
+  if (view.mtab === 'users') tools = '<span class="dim">Сеансов: 2</span><span class="grow"></span>' + rf;
+  return `<div class="tbar">${tabs.map(([k, i, n]) => `<button class="btn sm" type="button" aria-pressed="${view.mtab === k}" data-mtab="${k}">${ic(i)}${n}</button>`).join('')}</div><div class="sp-tools" style="padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface)">${tools}</div>`;
+}
+function toolFrame(title, bar, body, w) {
+  return `<div class="frame" style="width:${w}px"><div class="fclip"><div class="os-bar"><i></i><i></i><i></i><span class="t">${title}</span></div>${bar}${body}</div></div>`;
+}
+const EDLINES = ['user www-data;', 'worker_processes auto;', '', 'events {', '    worker_connections 1024;', '}', 'http {', '    server_tokens off;', '    include /etc/nginx/conf.d/*.conf;', '}'];
+function edBody() {
+  return `<div class="tl-w"><div class="tl-code">${EDLINES.map((l, i) => `<div><i>${i + 1}</i><span>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '&nbsp;'}</span></div>`).join('')}</div><div class="ed-s mono"><span>UTF-8</span><span class="grow"></span><span></span><span>10 стр.</span></div></div>`;
+}
+function nowEd() {
+  return `<div class="ed-bar"><span class="mono ed-path">/etc/nginx/nginx.conf</span><span class="ed-mod">изменён</span><span class="grow"></span><button class="btn sm on" type="button" aria-pressed="true">Перенос строк</button><button class="btn sm primary" type="button">Сохранить</button></div>`;
+}
+const TOOLS = [
+  { name: 'Окно «Диспетчер»', icon: 'activity', title: `Диспетчер · ${NAME}`,
+    now: ['Две строки: вкладки кнопками со значком и подписью, под ними строка с поиском, переключателем и счётчиком.', 'Значок у каждой вкладки повторяет подпись и ничего не добавляет.', 'Счётчик («Служб: 143») зажат между полем и кнопкой; на узком окне строка переносится.'],
+    std: ['Одна строка: вкладки текстом с подчёркиванием, справа инструменты открытой вкладки (поиск, сортировка или фильтр, «Обновить»).', 'Счётчики уходят в строку состояния под таблицей.', 'На узком окне переключатель из 3–4 вариантов становится кнопкой со значением («По CPU ▾»).', 'Группы «Сервер» и «Окно» тут нет: окно инструмента, переходов к другим окнам не добавляем.'],
+    bar: (c) => ({ now: nowMgr(), std: compose('mgr', c) }), body: () => mgrBody() },
+  { name: 'Окно «Редактор»', icon: 'file-text', title: 'Редактор · nginx.conf',
+    now: ['Панель без заданной высоты (по содержимому, около 40 px), у остальных 38.', '«Перенос строк» текстовой кнопкой с рамкой и заливкой, когда включён; в стандарте переключатель это подсвеченный значок.', '«изменён» простым текстом, а не бейджем, как состояния в других панелях.'],
+    std: ['Та же панель 38 px. Путь слева (длинный обрезается), бейдж «изменён» только пока есть несохранённое.', '«Перенос строк» значком-переключателем <span class="code">wrap-text</span> (значок Lucide, в <span class="code">icons.json</span> его пока нет), подсказка с названием.', '«Сохранить» остаётся словом: это единственная главная кнопка окна, как «Подключиться снова» в панелях подключения; активна только при изменениях, Ctrl+S в подсказке.', 'Строка состояния внизу (кодировка, число строк, результат сохранения) без изменений.'],
+    bar: (c) => ({ now: nowEd(), std: compose('ed', c) }), body: () => edBody() },
+];
+function renderTools() {
+  const c = { where: 'window', width: view.width, narrow: view.width < 560 };
+  document.getElementById('tools').innerHTML = TOOLS.map((T) => {
+    const bars2 = T.bar(Object.assign({}, c));
+    const one = (kind) => `${view.cmp === 'both' ? `<div class="cmpl ${kind}"><i></i>${kind === 'now' ? 'Сейчас' : 'Стандарт'}</div>` : ''}${toolFrame(T.title, kind === 'now' ? bars2.now : bars2.std, T.body(c), view.width)}`;
+    const inner = view.cmp === 'both' ? one('now') + one('std') : one(view.cmp);
+    return `<section class="mode"><div class="mode-h">${ic(T.icon, 16)}<h3>${T.name}</h3><span class="badge b-info">только отдельное окно</span></div>${inner}<div class="cols"><div><h4>Сейчас</h4><ul>${T.now.map((x) => `<li>${x}</li>`).join('')}</ul></div><div><h4>Стандарт</h4><ul>${T.std.map((x) => `<li>${x}</li>`).join('')}</ul></div></div></section>`;
+  }).join('');
+}
+
+/* ---------- states ---------- */
+function renderStates() {
+  const W = 880;
+  const rows = [
+    ['Подключение', 'Помощник, RDP', 'asst', { st: 'connecting' }],
+    ['Сеанс закрыт', 'в любом режиме', 'rdp', { st: 'closed' }],
+    ['Компьютер не в сети', 'группа «Сервер» тоже пропадает', 'asst', { st: 'offline' }],
+    ['Экран входа или UAC', 'бейдж и ключи для ввода', 'asst', { flags: { secure: true, peers: true } }],
+    ['Только просмотр', 'нет ключей, клавиш, сообщения', 'asst', { flags: { watch: true } }],
+    ['Телефон Android', 'Quick Support: свои три кнопки', 'asst', { android: true, noSession: true, flags: {} }],
+    ['Несколько терминалов', 'бродкаст включён, пользователь root', 'term', { split: true, bcast: true, user: 'root' }],
+    ['Терминал закрыт', 'сеанс оболочки завершён', 'term', { st: 'closed' }],
+  ];
+  document.getElementById('states').innerHTML = rows.map(([t, s, m, o]) => {
+    const c = Object.assign({ where: 'embedded', width: W }, o);
+    return `<div class="state-row"><div><b>${t}</b><span>${s}</span></div><div class="frame" style="width:${W}px"><div class="fclip">${compose(m, c)}</div></div></div>`;
+  }).join('')
+    + `<div class="state-row"><div><b>Полный экран, свёрнуто</b><span>квадрат со стрелкой, его можно перетащить</span></div><div><div class="fb sq" style="position:relative;top:0;left:0"><button class="fb-sq" type="button" data-tip="Показать панель">${ic('chevron-down', 16)}</button></div></div></div>`;
+}
+
+/* ---------- the anatomy ---------- */
+function renderAnatomy() {
+  const host = document.getElementById('anat');
+  const c = { where: 'embedded', width: 1000, flags: { peers: true } };
+  host.innerHTML = `<div class="frame" style="width:1000px"><div class="fclip">${compose('asst', c)}</div></div>`;
+  const bar = host.querySelector('.pb');
+  const box = host.getBoundingClientRect();
+  const frame = host.querySelector('.frame').getBoundingClientRect();
+  const top = frame.height;
+  bar.querySelectorAll('[data-z]').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    const l = document.createElement('div');
+    l.className = 'zl';
+    l.style.left = `${r.left - box.left}px`;
+    l.style.width = `${r.width}px`;
+    l.style.top = `${top + 6}px`;
+    l.innerHTML = `<span>${el.dataset.z}</span>`;
+    host.appendChild(l);
+  });
+}
+
+/* ---------- the icons table ---------- */
+const ICONS_ROWS = [
+  ['В отдельное окно', 'app-window', 'external-link', 'В отдельное окно', 'меняется'],
+  ['Открыть в браузере', 'external-link', 'external-link', 'Открыть в браузере', 'теперь только это'],
+  ['Вид: масштаб, мониторы, разрешение', 'scaling', 'monitor', 'Вид', 'меняется'],
+  ['Во весь экран / выйти', 'maximize', 'пункт меню', 'Во весь экран / Выйти из полного экрана (Esc)', 'отдельная кнопка'],
+  ['Клавиши и Ctrl+Alt+Del', 'keyboard', 'keyboard (только CAD)', 'Клавиши', 'одно меню'],
+  ['Ключи', 'key-round', 'key-round', 'Ключи: логин и пароль', ''],
+  ['Файлы', 'folder', 'folder', 'Файлы', ''],
+  ['Диспетчер', 'activity', 'activity', 'Диспетчер', ''],
+  ['Сниппеты', 'code', 'code', 'Сниппеты', ''],
+  ['Пользователь оболочки', 'circle-user-round', 'circle-user-round', 'Пользователь оболочки', ''],
+  ['Бродкаст', 'radio', 'radio', 'Ввод во все терминалы вкладки', ''],
+  ['Сообщение на экран', 'message-square', 'message-square', 'Сообщение на экран', ''],
+  ['Обновить страницу', 'refresh-cw', 'refresh-cw', 'Обновить страницу', ''],
+  ['Масштаб страницы', 'scaling', 'maximize-2', 'Подгонять под ширину вкладки', 'maximize-2 больше не путается с «Во весь экран»'],
+  ['Назад / Домой / Недавние (Android)', 'chevron-left', 'chevron-left, house, square', 'Назад, Домой, Недавние', ''],
+  ['Ещё', 'ellipsis', 'текст «Ещё ▾»', 'Ещё', 'меняется'],
+  ['Свернуть панель (полный экран)', 'chevron-up', 'chevron-up', 'Свернуть панель', ''],
+  ['Перенос строк в редакторе', 'wrap-text', 'текст «Перенос строк»', 'Перенос строк', 'новый значок Lucide, решение З'],
+  ['Отключиться / закрыть туннель', 'unplug', 'unplug', 'в «⋯», красным', 'уходит в меню'],
+];
+function renderIcons() {
+  document.getElementById('icons').innerHTML = ICONS_ROWS.map(([a, n, was, tip, chg]) => `<tr><td>${a}</td><td><span class="ib">${ic(n, 15)}</span> <code>${n}</code></td><td>${ICONS[was] ? `<span class="ib was">${ic(was, 15)}</span> ` : ''}<code>${was}</code></td><td>${tip}</td><td class="xchg">${chg}</td></tr>`).join('');
+}
+
+/* ---------- menus ---------- */
+const CLIP = [{ t: 'Отправить буфер обмена на компьютер' }, { t: 'Забрать буфер обмена с компьютера' }];
+const MENUS = {
+  keys: () => [{ t: 'Ctrl+Alt+Del', h: 'Ctrl+Alt+Del' }, 'sep', { t: 'Диспетчер задач Windows', h: 'Ctrl+Shift+Esc' }, { t: 'Меню «Пуск»', h: 'Win' }, { t: 'Блокировка', h: 'Win+L' }, { t: 'Выполнить', h: 'Win+R' }, { t: 'Переключить окно', h: 'Alt+Tab' }],
+  'view-rdp': () => [{ cap: 'Масштаб' }, { t: 'По размеру окна', sel: 1 }, { t: '100% (прокрутка у краёв)' }, 'sep', { t: 'Менять разрешение под окно', sel: 1 }],
+  'view-asst': (c) => [{ cap: 'Масштаб' }, { t: 'По размеру окна', sel: 1 }, { t: 'Растянуть на всё окно' }, { t: '100% (прокрутка у краёв)' }, { cap: 'Монитор' }, { t: 'Монитор 1 (основной)', h: '1920×1080', sel: 1 }, { t: 'Монитор 2', h: '1280×1024' }, { t: 'Все мониторы' }]
+    .concat(c.where === 'window' ? ['sep', { t: 'Окно по размеру картинки' }] : []),
+  sess: () => [{ t: 'Консоль', sel: 1 }, 'sep', { t: '1 · bolgov', h: 'локальный' }, { t: '2 · ivan', h: 'RDP · 10.0.0.5' }, { t: '3 · служебный', h: 'нет экрана', off: 1 }],
+  'rdp-more': () => [...CLIP, { t: 'Вставить файлы из буфера' }, 'sep', { t: 'Отключиться', danger: 1, icon: 'unplug' }],
+  'asst-more': () => [...CLIP, 'sep', { t: 'Информация о подключении', sel: 1 }, { t: 'Качество изображения…' }, 'sep', { t: 'Отключиться', danger: 1, icon: 'unplug' }],
+  'asst-watch-more': () => [{ t: 'Информация о подключении', sel: 1 }, 'sep', { t: 'Отключиться', danger: 1, icon: 'unplug' }],
+  'web-more': () => [{ t: 'Изменить ресурс…' }],
+  'tcp-more': () => [{ t: 'Изменить ресурс…' }, 'sep', { t: 'Закрыть туннель', danger: 1, icon: 'unplug' }],
+  'srv-more': () => [],
+  'm-sort': () => [{ t: 'По CPU', sel: 1 }, { t: 'По памяти' }, { t: 'По имени' }],
+  'm-filt': () => [{ t: 'Все', sel: 1 }, { t: 'Работают' }, { t: 'Остановлены' }, { t: 'Сбой', h: '2' }],
+  snip: () => [{ t: 'Обновление системы' }, { t: 'Перезапуск nginx' }, { t: 'Свободное место на дисках' }, 'sep', { t: 'Управление сниппетами…' }, { cap: 'Alt+клик: вставить без Enter' }],
+  user: () => [{ t: 'Пользователь по умолчанию', sel: 1 }, { t: 'root' }, { t: 'bolgov' }],
+};
+let openMenu = null;
+function closeMenu() {
+  if (openMenu) { openMenu.btn.classList.remove('open'); openMenu.el.remove(); openMenu = null; }
+}
+function showMenu(btn) {
+  const bar = btn.closest('[data-bar]');
+  const c = bars[Number(bar.dataset.bar)] || {};
+  const same = openMenu && openMenu.btn === btn;
+  closeMenu();
+  if (same) return;
+  const id = btn.dataset.menu;
+  let items = (MENUS[id] || (() => []))(c);
+  if (c.pullSrv && (id === 'srv-more' || /more$/.test(id))) {
+    items = (c.srvItems || [{ t: 'Файлы', icon: 'folder' }, { t: 'Диспетчер', icon: 'activity' }]).concat(items.length ? ['sep'] : [], items);
+  }
+  const el = document.createElement('div');
+  el.className = 'xmenu';
+  el.innerHTML = items.map((i) => {
+    if (i === 'sep') return '<div class="sep"></div>';
+    if (i.cap) return `<div class="cap">${i.cap}</div>`;
+    const lead = i.sel ? ic('check', 13) : i.icon ? ic(i.icon, 14) : '';
+    return `<div class="mi${i.off ? ' off' : ''}${i.danger ? ' danger' : ''}">${lead}<span>${i.t}</span>${i.h ? `<span class="h">${i.h}</span>` : ''}</div>`;
+  }).join('');
+  document.body.appendChild(el);
+  const r = btn.getBoundingClientRect();
+  const w = el.offsetWidth;
+  el.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+  el.style.top = `${r.bottom + 4}px`;
+  btn.classList.add('open');
+  openMenu = { el, btn };
+}
+document.addEventListener('click', (e) => {
+  const mt = e.target.closest('[data-mtab]');
+  if (mt) { view.mtab = mt.dataset.mtab; paint(); return; }
+  const sb = e.target.closest('#tools .seg button');
+  if (sb) { sb.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === sb))); return; }
+  const b = e.target.closest('[data-menu]');
+  if (b) { e.stopPropagation(); showMenu(b); return; }
+  if (!e.target.closest('.xmenu')) closeMenu();
+});
+document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
+window.addEventListener('scroll', closeMenu, { passive: true });
+
+/* ---------- controls ---------- */
+function paint() {
+  closeMenu();
+  bars.length = 0;
+  renderModes();
+  renderTools();
+  renderStates();
+  renderAnatomy();
+}
+function seg(id, key, after) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    view[key] = b.dataset.v;
+    after ? after() : paint();
+  });
+}
+seg('c-theme', 'theme', () => { document.documentElement.dataset.theme = view.theme; });
+seg('c-where', 'where');
+seg('c-cmp', 'cmp');
+document.getElementById('c-w').addEventListener('input', (e) => {
+  view.width = Number(e.target.value);
+  document.getElementById('c-wv').textContent = `${view.width} px`;
+  paint();
+});
+renderIcons();
+paint();
+window.addEventListener('load', renderAnatomy);
+</script>
+</body>
+</html>

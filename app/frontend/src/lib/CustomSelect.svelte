@@ -11,8 +11,10 @@
     iconOnly = false,
     title = '',
     marked = false,
+    dd = false,
+    valueText = '',
     onchange,
-  }: { value: string; options: { v: string; t: string; d?: number; b?: string; i?: string }[]; icon?: string; small?: boolean; /** A button with the icon alone (a toolbar): title names it, marked draws it as one with a choice of its own. */ iconOnly?: boolean; title?: string; marked?: boolean; onchange: (v: string) => void } = $props();
+  }: { value: string; options: { v: string; t: string; d?: number; b?: string; i?: string }[]; icon?: string; small?: boolean; /** A button with the icon alone (a toolbar): title names it, marked draws it as one with a choice of its own. */ iconOnly?: boolean; title?: string; marked?: boolean; /** An icon button that opens a list carries a small chevron. */ dd?: boolean; /** An icon button whose choice is not the usual one shows it as a word (a value on a frame). */ valueText?: string; onchange: (v: string) => void } = $props();
 
   let open = $state(false);
   let btn = $state<HTMLButtonElement | null>(null);
@@ -55,8 +57,10 @@
 
 <svelte:window onclick={outside} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
 
-{#if iconOnly}
-  <button bind:this={btn} type="button" class="btn sm icon" class:who-other={marked} {title} aria-label={title} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}><Icon name={icon} size={14} /></button>
+{#if iconOnly && valueText}
+  <button bind:this={btn} type="button" class="btn sm val" {title} aria-label={title} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}><Icon name={icon} size={14} /><span>{valueText}</span><Icon name="chevron-down" size={11} /></button>
+{:else if iconOnly}
+  <button bind:this={btn} type="button" class="btn sm icon" class:dd class:who-other={marked} {title} aria-label={title} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}><Icon name={icon} size={14} />{#if dd}<Icon name="chevron-down" size={10} />{/if}</button>
 {:else}
   <button bind:this={btn} type="button" class="csel" class:sm={small} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}>
     {#if icon}<Icon name={icon} size={14} />{/if}

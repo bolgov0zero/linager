@@ -5,11 +5,12 @@
   import { confirmAsk } from '../../dialogs.svelte';
   import { errorText } from '../../errors';
   import Icon from '../../Icon.svelte';
+  import { into } from '../../into';
   import { t } from '../../i18n.svelte';
 
   // Who is signed in to a Windows computer now (the manager window): the sessions of the console and of the remote desktop, with
   // "Sign out". The SSH list of SessionsTab is for Linux: a Windows agent has no module for it.
-  let { s }: { s: ServerDetail } = $props();
+  let { s, bar = null, status = null }: { s: ServerDetail; /** The bar of the manager window: the tools of the tab are drawn there, and the count into its status line. */ bar?: HTMLElement | null; status?: HTMLElement | null } = $props();
   const sid = $derived(s.id);
   let sessions = $state<WinSession[]>([]);
   let loaded = $state(false);
@@ -48,8 +49,9 @@
 
 {#if !loaded}<p class="dim">{t('dash.loading')}</p>{:else}
   <div class="sp-fill">
-    <div class="sp-tools"><span class="dim">{t('sec.sessions')}: {sessions.length}</span><span class="grow"></span>
+    <div class="sp-tools" use:into={bar}>{#if !bar}<span class="dim">{t('sec.sessions')}: {sessions.length}</span><span class="grow"></span>{/if}
       <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
+    {#if bar}<span class="dim" use:into={status}>{t('sec.sessions')}: {sessions.length}</span>{/if}
     {#if error}<div class="err">{error}</div>{/if}
     <div class="panel flush fill"><table class="tbl compact">
       <thead><tr><th>{t('wu.name')}</th><th>{t('wu.sessionType')}</th><th>{t('wu.state')}</th><th>ID</th><th></th></tr></thead>

@@ -19,7 +19,7 @@ for (const [file, pane] of [['AssistantWindow.svelte', 'AssistantPane'], ['Deskt
 
 test('the manager shows the Windows sessions on Windows and the SSH ones elsewhere (a Windows agent has no security module)', () => {
   const s = src('ManagerWindow.svelte');
-  assert.match(s, /isWindows\(s\.os\)\}<WinSessionsTab \{s\} \/>\{:else\}<SessionsTab \{s\} \/>/);
+  assert.match(s, /isWindows\(s\.os\)\}<WinSessionsTab \{s\} \{bar\} \{status\} \/>\{:else\}<SessionsTab \{s\} \{bar\} \{status\} \/>/);
   const w = src('../server/win/WinSessionsTab.svelte');
   assert.match(w, /winCall<WinUsersState>\(sid, 'users', 'state'\)/);
   assert.match(w, /winCall\(sid, 'users', 'logoff'/);

@@ -4,6 +4,8 @@
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { t } from '../i18n.svelte';
   import FloatingBar from '../FloatingBar.svelte';
+  import ModeBar from '../ModeBar.svelte';
+  import { narrowServerItems, withServerItems } from '../mode-bar';
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
   import { asstDisplayKey, parseAsstDisplay, type AsstDisplay } from '../display-pref';
@@ -148,7 +150,6 @@
   });
   const current = $derived(entries.find((e) => e.value === session)?.s);
   const canCad = $derived((current?.type ?? (session === 'console' ? 'console' : '')) === 'console');
-  const statusText = $derived(phase === 'connecting' ? t('assist.connectingShort') : phase === 'open' ? t('assist.open') : t('assist.closed'));
   /** The name of a session without the computer or the domain ("HOMESRV\\bolgov" is "bolgov"). */
   const userOf = (u: string): string => u.slice(u.lastIndexOf('\\') + 1);
   function open(items: CtxItem[], ev: MouseEvent): void {
@@ -177,55 +178,81 @@
       showToast(t('common.genericError'));
     }
   }
-  const displayItems = $derived<CtxItem[]>([
-    { key: 'fit', icon: 'scaling', label: t('assist.mode.fit'), selected: display === 'fit', onselect: () => setDisplay('fit') },
-    { key: 'fill', icon: 'expand', label: t('assist.mode.fill'), selected: display === 'fill', onselect: () => setDisplay('fill') },
-    { key: 'real', icon: 'scan', label: t('assist.mode.real'), selected: display === 'real', onselect: () => setDisplay('real') },
-    ...(onwindow || !live ? [] : [{ key: 'fitwin', icon: 'proportions', label: t('assist.mode.window'), separated: true, disabled: full.on, onselect: () => void fitWindow() }]),
-    { key: 'full', icon: full.on ? 'minimize-2' : 'maximize', label: full.on ? t('fs.exit') : t('assist.mode.full'), separated: true, onselect: () => void full.toggle() },
-  ]);
-  const moreItems = $derived.by<CtxItem[]>(() => {
-    const s = screen;
-    const clip = s?.clipboardAvailable() ?? false;
+  const files = $derived(hasModule('files'));
+  const manager = $derived(canManage());
+  let narrow = $state(false);
+  /** The button of the session: what is on the screen now. */
+  const sessionLabel = $derived.by(() => {
+    if (session === 'console') return t('assist.console').replace(/^./, (c) => c.toUpperCase());
+    const s = current;
+    return s ? `${s.id} · ${userOf(s.user) || t('assist.noUser')}` : session;
+  });
+  // the menu "view": the scale of the picture, the monitor and the size of the window
+  const viewItems = $derived.by<CtxItem[]>(() => {
     const mons = info?.monitors ?? [];
     const picked = info?.monitor ?? -1;
     const monitors: CtxItem[] = mons.length < 2 ? [] : [
-      ...mons.map((m, i) => ({ key: `mon${i}`, icon: 'monitor', label: `${t('assist.monitorN', { n: i + 1 })}${m.primary ? ` (${t('assist.monitorPrimary')})` : ''} · ${m.w}×${m.h}`, selected: picked === i, separated: i === 0, onselect: () => s?.selectMonitor(i) })),
-      { key: 'monall', icon: 'monitor', label: t('assist.monitorAll'), selected: picked === -1, onselect: () => s?.selectMonitor(-1) },
-    ];
-    if (watching) {
-      return [
-        ...monitors,
-        { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, separated: monitors.length > 0, onselect: toggleAssistInfo },
-        { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
-      ];
-    }
-    // a Mac has its own shortcuts: Command is the key the others call Windows
-    const keys: CtxItem[] = android
-      ? []
-      : mac
-      ? [
-          { key: 'spot', icon: 'search', label: t('assist.spotlight'), hint: '⌘ Space', onselect: () => s?.combo(['MetaLeft', 'Space']) },
-          { key: 'lock', icon: 'lock', label: t('assist.lock'), hint: '⌃ ⌘ Q', onselect: () => s?.combo(['ControlLeft', 'MetaLeft', 'KeyQ']) },
-          { key: 'alttab', icon: 'arrow-left-right', label: t('assist.altTab'), hint: '⌘ Tab', onselect: () => s?.combo(['MetaLeft', 'Tab']) },
-        ]
-      : [
-      ...(linux ? [] : [{ key: 'tm', icon: 'activity', label: t('assist.taskManager'), hint: 'Ctrl+Shift+Esc', onselect: () => s?.combo(['ControlLeft', 'ShiftLeft', 'Escape']) }]),
-      { key: 'win', icon: 'layout-grid', label: t('assist.winKey'), hint: 'Win', onselect: () => s?.winKey() },
-      { key: 'lock', icon: 'lock', label: t('assist.lock'), hint: 'Win+L', onselect: () => s?.combo(['MetaLeft', 'KeyL']) },
-      ...(linux ? [] : [{ key: 'run', icon: 'play', label: t('assist.run'), hint: 'Win+R', onselect: () => s?.combo(['MetaLeft', 'KeyR']) }]),
-      { key: 'alttab', icon: 'arrow-left-right', label: t('assist.altTab'), hint: 'Alt+Tab', onselect: () => s?.combo(['AltLeft', 'Tab']) },
+      ...mons.map((m, i) => ({ key: `mon${i}`, label: `${t('assist.monitorN', { n: i + 1 })}${m.primary ? ` (${t('assist.monitorPrimary')})` : ''} · ${m.w}×${m.h}`, selected: picked === i, separated: i === 0, onselect: () => screen?.selectMonitor(i) })),
+      { key: 'monall', label: t('assist.monitorAll'), selected: picked === -1, onselect: () => screen?.selectMonitor(-1) },
     ];
     return [
-      ...keys,
+      { key: 'fit', label: t('assist.mode.fit'), selected: display === 'fit', onselect: () => setDisplay('fit') },
+      { key: 'fill', label: t('assist.mode.fill'), selected: display === 'fill', onselect: () => setDisplay('fill') },
+      { key: 'real', label: t('assist.mode.real'), selected: display === 'real', onselect: () => setDisplay('real') },
       ...monitors,
-      ...(pointer ? [] : [{ key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: !android, disabled: !clip, onselect: () => void s?.sendClipboard() }]),
-      // Android lets only the application in front read the clipboard
-      ...(android ? [] : [{ key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
-      { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, separated: true, onselect: toggleAssistInfo },
-      { key: 'quality', icon: 'sliders-horizontal', label: t('assist.quality'), onselect: () => (quality = true) },
-      { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
+      ...(onwindow || !live ? [] : [{ key: 'fitwin', label: t('assist.mode.window'), separated: true, disabled: full.on, onselect: () => void fitWindow() }]),
     ];
+  });
+  // the menu "keys": the combinations that the local system keeps to itself; a Mac has its own, Command is the key the others call Windows
+  const keysItems = $derived.by<CtxItem[]>(() => {
+    const s = screen;
+    if (mac) {
+      return [
+        { key: 'spot', label: t('assist.spotlight'), hint: '⌘ Space', onselect: () => s?.combo(['MetaLeft', 'Space']) },
+        { key: 'lock', label: t('assist.lock'), hint: '⌃ ⌘ Q', onselect: () => s?.combo(['ControlLeft', 'MetaLeft', 'KeyQ']) },
+        { key: 'alttab', label: t('assist.altTab'), hint: '⌘ Tab', onselect: () => s?.combo(['MetaLeft', 'Tab']) },
+      ];
+    }
+    return [
+      ...(linux || quickSupport ? [] : [{ key: 'cad', label: 'Ctrl+Alt+Del', hint: 'Ctrl+Alt+Del', disabled: !canCad, onselect: () => s?.ctrlAltDel() }]),
+      ...(linux ? [] : [{ key: 'tm', label: t('assist.taskManager'), hint: 'Ctrl+Shift+Esc', separated: !quickSupport, onselect: () => s?.combo(['ControlLeft', 'ShiftLeft', 'Escape']) }]),
+      { key: 'win', label: t('assist.winKey'), hint: 'Win', onselect: () => s?.winKey() },
+      { key: 'lock', label: t('assist.lock'), hint: 'Win+L', onselect: () => s?.combo(['MetaLeft', 'KeyL']) },
+      ...(linux ? [] : [{ key: 'run', label: t('assist.run'), hint: 'Win+R', onselect: () => s?.combo(['MetaLeft', 'KeyR']) }]),
+      { key: 'alttab', label: t('assist.altTab'), hint: 'Alt+Tab', onselect: () => s?.combo(['AltLeft', 'Tab']) },
+    ];
+  });
+  /** The tools of the computer that a bar without room hands to its menu. */
+  const serverItems = $derived.by<CtxItem[]>(() => {
+    if (quickSupport) {
+      if (!live || watching) return [];
+      return [
+        ...(pc?.files_terminal ? [
+          { key: 'terminal', icon: 'terminal', label: t('term.title'), disabled: askingFiles, onselect: () => void openAsked('terminal') },
+          { key: 'files', icon: 'folder', label: t('term.files'), disabled: askingFiles, onselect: () => void openAsked('files') },
+        ] : []),
+        ...narrowServerItems({ serverId, name, nativeWindows, files: false, manager: !android }),
+      ];
+    }
+    return narrowServerItems({ serverId, name, nativeWindows, files, manager: !android && manager });
+  });
+  const hasServer = $derived(serverItems.length > 0);
+  const moreItems = $derived.by<CtxItem[]>(() => {
+    const s = screen;
+    const clip = s?.clipboardAvailable() ?? false;
+    const disconnect: CtxItem = { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() };
+    const info_: CtxItem = { key: 'info', label: t('assist.info'), selected: $assistInfoShown, onselect: toggleAssistInfo };
+    const rest: CtxItem[] = watching
+      ? [info_, disconnect]
+      : [
+          ...(pointer ? [] : [{ key: 'send', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() }]),
+          // Android lets only the application in front read the clipboard
+          ...(android ? [] : [{ key: 'save', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
+          { ...info_, separated: !pointer || !android },
+          { key: 'quality', label: t('assist.quality'), onselect: () => (quality = true) },
+          disconnect,
+        ];
+    return withServerItems(narrow ? serverItems : [], rest);
   });
   const canType = $derived(live && !watching && !linux && !mac && !android && isSignInDesktop(info?.desktop));
   /** Types the login, the password, or both (login, Tab, password, Enter) of a key on the sign-in or UAC screen. */
@@ -238,43 +265,50 @@
   }
 </script>
 
-{#snippet bar()}
-    <span class="dot" class:ok={online && phase === 'open'}></span>
-    <b>{t('assist.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
-    {#if online && phase === 'open'}<AssistantBadge desktop={info?.desktop} />{#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} />{t('assist.watch')}</span>{/if}{#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} />{t('assist.peers', { names: peersLabel(peers) })}</span>{/if}{/if}
-    {#if live && pointer}<span class="badge b-info" role="status" title={t('assist.pointerHint')}><Icon name="hand" size={12} />{t('assist.pointer')}</span>{/if}
-    {#if askingFiles}<span class="badge b-warn" role="status">{t('qs.files.asking')}</span>{/if}
-    <span class="grow"></span>
-    {#if online}
-      {#if !quickSupport}<button class="btn sm" type="button" onclick={(e) => open(sessionItems, e)}>{t('assist.sessionBtn')}<Icon name="chevron-down" size={13} /></button>{/if}
-      <button class="btn sm icon" type="button" title={t('assist.display')} aria-label={t('assist.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
-      {#if live}
-        {#if android && !watching && !pointer}
-          <button class="btn sm icon" type="button" title={t('assist.android.back')} aria-label={t('assist.android.back')} onclick={() => screen?.combo(['Escape'])}><Icon name="chevron-left" size={14} /></button>
-          <button class="btn sm icon" type="button" title={t('assist.android.home')} aria-label={t('assist.android.home')} onclick={() => screen?.winKey()}><Icon name="house" size={14} /></button>
-          <button class="btn sm icon" type="button" title={t('assist.android.recents')} aria-label={t('assist.android.recents')} onclick={() => screen?.combo(['ContextMenu'])}><Icon name="square" size={14} /></button>
-        {/if}
-        {#if !watching && !linux && !android}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
-        {#if !linux && !mac && !android && !watching && !quickSupport}<button class="btn sm icon" class:on={msgOpen} type="button" title={info?.messages ? t('assist.msg.title') : t('assist.msg.oldAgent')} aria-label={t('assist.msg.title')} aria-expanded={msgOpen} disabled={!info?.messages} onclick={() => (msgOpen = !msgOpen)}><Icon name="message-square" size={14} /></button>{/if}
-        {#if !linux && !mac && !watching && !quickSupport}<button class="btn sm icon" type="button" title={canCad ? t('assist.cadHint') : t('assist.cadConsoleOnly')} aria-label="Ctrl+Alt+Del" disabled={!canCad} onclick={() => screen?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>{/if}
-        <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('assist.more')}<Icon name="chevron-down" size={13} /></button>
-      {/if}
+{#snippet ctxTools()}
+  {#if online && !quickSupport}<button class="btn sm val" type="button" title={t('assist.sessionBtn')} aria-haspopup="menu" onclick={(e) => open(sessionItems, e)}><span>{sessionLabel}</span><Icon name="chevron-down" size={11} /></button>{/if}
+  {#if online && phase === 'open'}
+    <AssistantBadge desktop={info?.desktop} />
+    {#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} /><span class="mb-lbl">{t('assist.watch')}</span></span>{/if}
+    {#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} /><span class="mb-lbl">{t('assist.peers', { names: peersLabel(peers) })}</span></span>{/if}
+  {/if}
+  {#if live && pointer}<span class="badge b-info" role="status" title={t('assist.pointerHint')}><Icon name="hand" size={12} /><span class="mb-lbl">{t('assist.pointer')}</span></span>{/if}
+  {#if askingFiles}<span class="badge b-warn" role="status">{t('qs.files.asking')}</span>{/if}
+{/snippet}
+{#snippet sessionTools()}
+  {#if android && !watching && !pointer}
+    <button class="btn sm icon" type="button" title={t('assist.android.back')} aria-label={t('assist.android.back')} onclick={() => screen?.combo(['Escape'])}><Icon name="chevron-left" size={14} /></button>
+    <button class="btn sm icon" type="button" title={t('assist.android.home')} aria-label={t('assist.android.home')} onclick={() => screen?.winKey()}><Icon name="house" size={14} /></button>
+    <button class="btn sm icon" type="button" title={t('assist.android.recents')} aria-label={t('assist.android.recents')} onclick={() => screen?.combo(['ContextMenu'])}><Icon name="square" size={14} /></button>
+  {/if}
+  {#if !watching && !linux && !android}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
+  {#if !linux && !mac && !android && !watching && !quickSupport}<button class="btn sm icon" class:on={msgOpen} type="button" title={info?.messages ? t('assist.msg.title') : t('assist.msg.oldAgent')} aria-label={t('assist.msg.title')} aria-expanded={msgOpen} disabled={!info?.messages} onclick={() => (msgOpen = !msgOpen)}><Icon name="message-square" size={14} /></button>{/if}
+  {#if !watching && !android}<button class="btn sm icon dd" type="button" title={t('mode.keys')} aria-label={t('mode.keys')} aria-haspopup="menu" onclick={(e) => open(keysItems, e)}><Icon name="keyboard" size={14} /><Icon name="chevron-down" size={10} /></button>{/if}
+  <button class="btn sm icon dd" type="button" title={t('mode.view')} aria-label={t('mode.view')} aria-haspopup="menu" onclick={(e) => open(viewItems, e)}><Icon name="scaling" size={14} /><Icon name="chevron-down" size={10} /></button>
+{/snippet}
+{#snippet serverTools()}
+  {#if quickSupport}
+    {#if pc?.files_terminal}
+      <button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} disabled={askingFiles} onclick={() => void openAsked('terminal')}><Icon name="terminal" size={14} /></button>
+      <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} disabled={askingFiles} onclick={() => void openAsked('files')}><Icon name="folder" size={14} /></button>
     {/if}
-    {#if !quickSupport || (live && !watching)}
-      {#if !quickSupport && hasModule('files')}
-        <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
-      {:else if pc?.files_terminal}
-        <button class="btn sm icon" type="button" title={t('term.title')} aria-label={t('term.title')} disabled={askingFiles} onclick={() => void openAsked('terminal')}><Icon name="terminal" size={14} /></button>
-        <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} disabled={askingFiles} onclick={() => void openAsked('files')}><Icon name="folder" size={14} /></button>
-      {/if}
-      {#if !android && (quickSupport || canManage())}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
-    {/if}
-    {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
-    {:else if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => { screen?.handOver(); onwindow(); }}><Icon name="external-link" size={14} /></button>{/if}
+  {:else if files}
+    <button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>
+  {/if}
+  {#if !android && (quickSupport || manager)}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
+{/snippet}
+{#snippet winTools()}
+  {#if live || full.on}<button class="btn sm icon" type="button" title={full.on ? t('fs.exit') : t('mode.fullscreen')} aria-label={full.on ? t('fs.exit') : t('mode.fullscreen')} onclick={() => void full.toggle()}><Icon name={full.on ? 'minimize-2' : 'maximize'} size={14} /></button>{/if}
+  {#if !full.on && onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => { screen?.handOver(); onwindow(); }}><Icon name="app-window" size={14} /></button>{/if}
+  {#if live}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => open(moreItems, e)}><Icon name="ellipsis" size={14} /></button>{/if}
+{/snippet}
+{#snippet bar(island: boolean)}
+  <ModeBar {island} {name} dot={!online ? 'off' : phase === 'open' ? 'ok' : phase === 'connecting' ? 'warn' : 'off'} text={!online ? '' : phase === 'connecting' ? t('assist.connectingShort') : phase === 'closed' ? t('term.closed') : ''}
+    ctx={online ? ctxTools : undefined} session={online && live ? sessionTools : undefined} server={!narrow && hasServer ? serverTools : undefined} win={live || full.on || onwindow ? winTools : undefined} bind:narrow />
 {/snippet}
 
 <div class="asst-pane" class:fs={full.on} bind:this={root}>
-  {#if full.on}<FloatingBar>{@render bar()}</FloatingBar>{:else}<div class="asst-bar">{@render bar()}</div>{/if}
+  {#if full.on}<FloatingBar>{@render bar(true)}</FloatingBar>{:else}{@render bar(false)}{/if}
   {#if !online}<p class="dim pad">{t(quickSupport ? 'qs.offline' : 'assist.offline')}</p>
   {:else}
     <div class="asst-box">

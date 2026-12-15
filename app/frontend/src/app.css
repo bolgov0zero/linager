@@ -246,7 +246,7 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 .term-slot.carried{opacity:.45}
 .term-slot.over::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);background:rgba(111,156,255,.14);pointer-events:none;z-index:5}
 .term-panes.bcast .term-slot::before{content:"";position:absolute;inset:0;border:2px solid #e0a13c;pointer-events:none;z-index:4}
-.term-tools .btn.term-bcast[aria-pressed=true]{background:#e0a13c;border-color:#e0a13c;color:#1b1205}
+.mbar .btn.sm.icon.term-bcast[aria-pressed=true]{background:#e0a13c;border-color:#e0a13c;color:#1b1205}
 .term-divider{position:absolute;z-index:3;background:#363940;touch-action:none}
 .term-divider.v{top:0;width:5px;cursor:col-resize}
 .term-divider.h{left:0;width:100%;height:5px;cursor:row-resize}
@@ -389,8 +389,6 @@ input{cursor:text}
 .term-win.embedded{height:100%}
 .card,.tbl tr{cursor:pointer}
 .card:hover{border-color:var(--border-hh)}
-.term-tools{display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border-bottom:1px solid var(--border);background:var(--bg2);flex:none}
-.term-tools .btn{background:transparent}
 .note-win{display:flex;flex-direction:column;height:100vh;background:var(--surface)}
 .note-win textarea{flex:1;border:0;outline:0;resize:none;background:var(--input-bg);color:var(--text);font:13px/1.55 var(--sans);padding:12px 14px}
 .note-bar{display:flex;gap:10px;padding:5px 12px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text3);font-family:var(--mono)}
@@ -426,10 +424,7 @@ input{cursor:text}
 
 /* file editor window */
 .edw{display:flex;flex-direction:column;flex:1;min-height:0}
-.ed-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border);flex:none}
-.ed-path{font-size:12px;color:var(--text2)}.ed-mod{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--warn-t)}.ed-mod[hidden]{display:none}
 .ed{display:flex;flex:1;min-height:0;background:var(--surface);color:var(--text)}
-.ed-bar .btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-t)}
 .ed-s{display:flex;gap:14px;padding:4px 12px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text3);flex:none;background:var(--bg2)}
 .nd{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:2px}
 .note-w textarea{flex:1;border:0;outline:0;resize:none;background:var(--input-bg);color:var(--text);font:13px/1.55 var(--sans);padding:12px 14px}
@@ -456,9 +451,6 @@ input{cursor:text}
 .sp-fill .logv{flex:1 1 0;min-height:0;max-height:none}
 
 /* ---- the common toolbar (terminal, manager): a bar with bordered buttons ---- */
-.tbar{display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border-bottom:1px solid var(--border);background:var(--bg2);flex:none}
-.tbar .btn[aria-pressed=true]{background:var(--seg-on);border-color:var(--border-hh);box-shadow:var(--shadow-s)}
-.term-tools .btn[aria-pressed=true]{background:var(--seg-on)}
 .btn.warn{color:var(--warn-t);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}.btn.warn:hover{background:var(--warn-s);border-color:var(--warn)}
 .mgr-body{overflow:hidden}
 .ck-c{width:30px;text-align:center}
@@ -703,8 +695,6 @@ textarea.cfg{min-height:300px}
 
 /* ---- the Assistant ---- */
 .asst-pane{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
-.asst-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border);flex:none;flex-wrap:wrap;background:var(--bg2)}
-.asst-bar .dot{background:var(--text3);box-shadow:none}.asst-bar .dot.ok{background:var(--ok)}
 .asst-box{flex:1;min-height:0;display:flex;flex-direction:column}.asst-screen{flex:1;min-height:0;display:flex}
 .asst-stat{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding:4px 10px;border-top:1px solid var(--border);background:var(--bg2);font-size:11.5px;color:var(--text2);flex:none}
 .asst{position:relative;flex:1;width:100%;height:100%;min-width:0;min-height:0;display:flex;background:#0b0e14}
@@ -1038,7 +1028,7 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .asst-pane.fs{position:fixed;inset:0;z-index:200;background:#000}
 .asst-pane.fs .asst-box{position:absolute;inset:0}
 .fb{position:absolute;z-index:5;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:5px 6px;border:1px solid var(--border-h);border-radius:12px;background:color-mix(in srgb,var(--bg2) 94%,transparent);box-shadow:0 6px 24px rgba(0,0,0,.5);backdrop-filter:blur(8px);font-size:12.5px;color:var(--text)}
-.fb .grow{display:none}.fb .dim{display:none}.fb b{font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.fb .grow{display:none}.fb b{font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .fb-grip{display:grid;place-items:center;width:20px;height:28px;color:var(--text3);cursor:grab;touch-action:none}.fb-grip:active{cursor:grabbing}
 .fb.sq{padding:0;width:34px;height:34px;border-radius:10px}
 .fb-sq{width:100%;height:100%;display:grid;place-items:center;border:0;background:none;color:var(--text);cursor:pointer;touch-action:none}
@@ -1062,6 +1052,51 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .tokrow{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
 .fb.mid{left:50%;transform:translateX(-50%)}
 .fb.mid{width:max-content}
+
+/* ---- the bar of a mode (ModeBar.svelte): the terminal, the remote desktop, the Assistant, a web resource, a TCP tunnel, the windows of the
+   manager and of the editor. Left: the state and the context; right: session | server | window. Flat icon buttons, 26 px, in a bar of 38 px. ---- */
+.mbar{--dot-ring:var(--bg2);position:relative;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px 0 12px;background:var(--bg2);border-bottom:1px solid var(--border);flex:none;min-width:0;font-size:12.5px}
+.mb-l,.mb-r,.mb-c{display:flex;align-items:center;min-width:0}
+.mb-l{gap:8px;flex:0 1 auto}.mb-r{margin-left:auto;flex:none}.mb-c{gap:2px}
+.mb-st{display:flex;align-items:center;gap:8px;margin-right:6px;flex:none}
+.mb-sep{width:1px;height:16px;background:var(--border-h);margin:0 5px;flex:none}
+.mbar .dot{width:8px;height:8px;box-shadow:none;flex:none}.mbar .dot.warn{background:var(--warn)}.mbar .dot.off{background:var(--off)}
+.mbar .dim{color:var(--text3);white-space:nowrap}
+.mbar b{font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.mbar .btn.sm.icon{border-color:transparent;background:transparent;color:var(--text2)}
+.mbar .btn.sm.icon:hover{background:var(--hover);color:var(--text)}
+.mbar .btn.sm.icon:disabled{opacity:.4}
+.mbar .btn.sm.icon[aria-pressed=true],.mbar .btn.sm.icon.on,.mbar .btn.sm.icon[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-t)}
+.mbar .btn.sm.icon.dd{width:auto;padding:0 4px 0 7px;gap:2px}.mbar .btn.sm.icon.dd .ic:last-child{opacity:.65}
+.mbar .btn.sm.icon.dng:hover{background:var(--crit-s);color:var(--crit-t)}
+/* a button that shows a value keeps its frame: it looks like a choice */
+.mbar .btn.sm.val{background:var(--surface);border-color:var(--border-h);color:var(--text);padding:0 6px 0 9px;gap:6px}
+.mbar .btn.sm.val .ic:last-child{color:var(--text3)}
+.mbar .badge{height:22px;gap:5px;font-size:12px}
+/* below ~780 px the words of the badges go (JS sets n1: a container query would make the bar the containing block of the menus that open under it) */
+.mbar.n1 .mb-lbl{display:none}.mbar.n1 .badge{padding:0 5px}
+/* the island of the full screen holds the same groups */
+.fb .mbar{height:auto;padding:0;background:none;border:0;gap:4px}.fb .mb-r{margin-left:4px}.fb .mbar .btn.sm.icon{--dot-ring:var(--bg2)}
+.fb .mb-st{margin-right:4px}
+/* the tabs of the manager and the path of the editor sit in the context */
+.mb-tabs{display:flex;align-self:stretch;align-items:stretch;gap:2px}
+.mb-tab{border:0;background:none;padding:0 10px;color:var(--text2);font-weight:500;font-size:12.5px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:default}
+.mb-tab:hover{color:var(--text)}.mb-tab.on{color:var(--text);border-color:var(--accent)}
+.mb-l:has(.mb-tabs){align-self:stretch}
+.mb-path{font:12px var(--mono);color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mb-l:has(.mb-path){flex:1 1 0;min-width:0}
+/* the tools of a tab of the manager are drawn into the bar: the field flexes, the switch of a few words gives way to a value button when narrow */
+.mb-slot{display:flex;align-items:center;gap:6px;min-width:0}
+.mbar .field{height:26px;flex:1 1 90px;min-width:90px;max-width:210px;padding:0 8px;gap:6px}
+.mbar .seg.sm{height:26px;flex:none}.mbar .seg.sm button{height:100%}
+.mb-alt{display:none}
+.mbar.n1 .mb-slot .seg{display:none}.mbar.n1 .mb-slot .mb-alt{display:inline-flex}
+.mb-sepi{width:1px;height:16px;background:var(--border-h);margin:0 4px;flex:none}
+.mbar .wzoom{gap:0}.mbar .wzoom .btn.sm.icon.wz-v{width:auto;min-width:46px;padding:0 6px;font:500 12px var(--mono);color:var(--text)}
+.mbar .rt-end{width:24px;height:24px;border-radius:7px}.mbar .rt .ln{width:44px;margin:0 5px}.mbar .rt .sb{height:24px}.mbar .rt .sb.sch{margin-left:6px;padding:0 7px 0 6px;gap:5px}.mbar.n1 .rt .ln{width:26px}
+.mb-r:has(.mb-slot){flex:1 1 0;min-width:0}.mb-c:has(.mb-slot){flex:1;min-width:0;justify-content:flex-end}
+.mbar .sp-tools{flex-wrap:nowrap;gap:6px;min-width:0}
+.mb-status{display:flex;align-items:center;height:26px;padding:0 12px;border-top:1px solid var(--border);background:var(--bg2);font-size:11.5px;color:var(--text3);flex:none}
 
 /* Tags: a coloured label (name with a dot) and a swatch of the colour picker. --tg is the colour of the key, the text mixes it with the theme text so it reads on both themes. */
 .tlab{--tg:#8a919d;display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;line-height:1;white-space:nowrap;color:color-mix(in srgb,var(--tg) 55%,var(--text));background:color-mix(in srgb,var(--tg) 15%,transparent);border:1px solid color-mix(in srgb,var(--tg) 34%,transparent)}
@@ -1330,7 +1365,6 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 
 /* the tab of a resource: the route under the tab, then the page */
 .wpane{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface);position:relative}
-.route{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;flex:none;border-bottom:1px solid var(--border);background:var(--bg2);position:relative}
 .rt{display:flex;align-items:center}
 .rt-end{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:8px;background:var(--surface);color:var(--text2);transition:color .2s,border-color .2s,background .2s}
 .rt-end.bad{color:var(--crit-t);border-color:color-mix(in srgb,var(--crit) 55%,transparent);background:var(--crit-s)}
@@ -1713,7 +1747,6 @@ body.side-dragging iframe{pointer-events:none}
 .qs-li .row>.badge{gap:6px;padding:0 9px;border-color:color-mix(in srgb,currentColor 34%,transparent)}
 .qs-li .row>.badge::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
 /* the toolbar of a terminal: icons only; the account that is not the default one is marked */
-.term-tools .btn.who-other{color:var(--accent-t);border-color:var(--accent)}
 /* the marks of a package among the updates: icons in squares, security the leftmost */
 .pk-marks{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;vertical-align:middle}
 .pk-marks .badge{width:22px;height:22px;padding:0;justify-content:center}.pk-gap{width:22px;height:22px;flex:none}
@@ -1892,8 +1925,6 @@ body.side-dragging iframe{pointer-events:none}
 .web-port{width:96px;flex:none}.web-port input{min-width:0;width:100%}
 .mdl-stack .seg{justify-self:start}
 .tcpp{flex:1;min-height:0;overflow:auto;background:var(--surface);display:flex;flex-direction:column;padding-bottom:16px}
-.tcpp-bar{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;flex:none;border-bottom:1px solid var(--border);background:var(--bg2)}
-.tcpp-bar b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tcpp-stage{display:flex;align-items:flex-start;justify-content:center;padding:26px 20px 18px}
 .tcpp-node{width:150px;flex:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;overflow-wrap:anywhere}
 .tcpp-node .bx{width:60px;height:60px;display:grid;place-items:center;border-radius:14px;border:1px solid var(--border-h);background:var(--bg2);color:var(--text2)}
@@ -1919,7 +1950,6 @@ body.side-dragging iframe{pointer-events:none}
 
 /* the message to the person at the computer (assistant/AssistantMessage.svelte), over the picture */
 .asst-screen{position:relative}
-.asst-bar .btn.on,.fb .btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-t)}
 .amsg{position:absolute;right:12px;top:10px;z-index:6;width:340px;max-width:calc(100% - 24px);max-height:calc(100% - 20px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--border-h);border-radius:10px;background:var(--pop-bg);box-shadow:var(--shadow-pop)}
 .amsg h4{display:flex;align-items:center;justify-content:space-between;font-size:13.5px}
 .amsg .seg{align-self:flex-start}

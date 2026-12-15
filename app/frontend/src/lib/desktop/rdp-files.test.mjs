@@ -90,7 +90,7 @@ test('a paste without its key (the menu, the context menu) is the same paste, an
   assert.match(desk, /if \(!pasteWait && Date\.now\(\) - lastPasteKey > 1500\)/, 'the paste event of the key itself is not a second paste');
   assert.match(desk, /export async function pasteFilesNow\(\)/);
   assert.match(desk, /showToast\(t\('desk\.files\.noneHere'\)\)/, 'it says when the clipboard holds no files');
-  assert.match(read('./DesktopPane.svelte'), /hasModule\('files'\)[^\n]*pasteFilesNow\(\)/);
+  assert.match(read('./DesktopPane.svelte'), /\.\.\.\(files \? \[\{ key: 'files'[^\n]*pasteFilesNow\(\)/);
 });
 
 test('no blue frame around the remote screen: the line the client draws is switched off in its shadow root', () => {

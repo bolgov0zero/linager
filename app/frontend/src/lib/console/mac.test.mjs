@@ -27,7 +27,9 @@ test('the Assistant of a Mac keeps Command as Command and offers no keys of Wind
   assert.match(session, /hello\.no_input/);
   const pane = read('../assistant/AssistantPane.svelte');
   assert.match(pane, /\['MetaLeft', 'Space'\]/);
-  assert.match(pane, /!linux && !mac && !watching && !quickSupport/);
+  // a Mac has its own menu of keys and no message to the screen
+  assert.match(pane, /!linux && !mac && !android && !watching && !quickSupport/);
+  assert.match(pane, /if \(mac\) \{[\s\S]*assist\.spotlight/);
 });
 
 test('every language has the strings of a Mac', () => {

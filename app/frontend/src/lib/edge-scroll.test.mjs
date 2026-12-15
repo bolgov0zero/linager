@@ -34,25 +34,20 @@ test('"100%" scrolls by the edges in the Assistant and in the remote desktop, wi
   assert.match(src('../app.css'), /\.asst-view\.real\{scrollbar-width:none\}/);
 });
 
-test('the menus show the chosen mode by the highlight (no tick), have icons, and the full screen stands last', () => {
+test('the menus show the chosen mode by the highlight (no tick), have no icons for decoration, and the full screen is a button of its own', () => {
   const menu = src('./ContextMenu.svelte');
   assert.match(menu, /class:on=\{it\.selected\}/);
   assert.match(menu, /it\.hint/);
-  for (const f of ['./assistant/AssistantPane.svelte', './desktop/DesktopPane.svelte']) {
+  for (const [f, view] of [['./assistant/AssistantPane.svelte', 'viewItems'], ['./desktop/DesktopPane.svelte', 'viewItems']]) {
     const s = src(f);
     assert.doesNotMatch(s, /✓/, f);
-    const display = s.slice(s.indexOf('const displayItems'), s.indexOf('const moreItems'));
-    assert.match(display, /selected:/, f);
-    const keys = [...display.matchAll(/key: '(\w+)'/g)].map((m) => m[1]);
-    assert.equal(keys.at(-1), 'full', f); // the full screen is the last entry
-    assert.match(display, /icon: 'scaling'/, f);
-    assert.match(display, /icon: full\.on \? 'minimize-2' : 'maximize'/, f);
+    const from = s.indexOf(`const ${view}`);
+    const items = s.slice(from, s.indexOf('\n  const ', from + 10));
+    assert.match(items, /selected:/, f);
+    assert.doesNotMatch(items, /icon: '/, f); // the items of a menu have no icons of their own
+    assert.doesNotMatch(items, /key: 'full'/, f); // the full screen is not in the menu
+    assert.match(s, /name=\{full\.on \? 'minimize-2' : 'maximize'\}/, f);
   }
-  const asst = src('./assistant/AssistantPane.svelte');
-  assert.match(asst, /key: 'fitwin', icon: 'proportions'/);
-  assert.match(asst, /native\.fitWindow\(d\.dw, d\.dh\)/);
-  assert.match(asst, /key: 'off', icon: 'unplug', label: t\('assist\.disconnect'\), danger: true/);
-  assert.match(asst, /hint: 'Ctrl\+Shift\+Esc'/);
 });
 
 test('the menu "Session" shows the number, the user without the domain, the address of the client, and the kind as a badge', () => {

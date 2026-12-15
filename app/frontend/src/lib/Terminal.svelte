@@ -1,11 +1,15 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { serverApi2, type Snippet } from './api';
+  import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import CustomSelect from './CustomSelect.svelte';
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
   import { canManage, hasModule } from './me.svelte';
   import Menu from './Menu.svelte';
+  import ModeBar from './ModeBar.svelte';
+  import ServerTools from './ServerTools.svelte';
+  import { narrowServerItems } from './mode-bar';
   import { native } from './native';
   import { place, tiles, type Shell } from './terminal-layout';
   import TerminalPane from './TerminalPane.svelte';
@@ -55,6 +59,12 @@
   const current = $derived(all.find((s) => s.sid === active));
   const user = $derived(as[active] ?? '');
   const phase = $derived(phases[active] ?? 'connecting');
+  let narrow = $state(false);
+  let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
+  const files = $derived(hasModule('files'));
+  const manager = $derived(canManage());
+  /** With no room for the server tools they go into the menu "more". */
+  const moreItems = $derived(narrow && current ? narrowServerItems({ serverId: current.serverId, name: current.name, nativeWindows, files, manager }) : []);
   $effect(() => {
     const sid = active;
     if (sid >= 0) untrack(() => onactive?.(sid));
@@ -162,18 +172,21 @@
   }
 </script>
 
+{#snippet sessionTools()}
+  {#if multi && onbroadcast}<button class="btn sm icon term-bcast" type="button" aria-pressed={broadcast} title={broadcast ? t('term.broadcastOn') : t('term.broadcast')} aria-label={t('term.broadcast')} onclick={() => { onbroadcast(!broadcast); refs[active]?.focus(); }}><Icon name="radio" size={14} /></button>{/if}
+  <CustomSelect iconOnly dd valueText={user} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (as[active] = v)} />
+  <Menu iconOnly dd icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
+{/snippet}
+{#snippet serverTools()}{#if current}<ServerTools serverId={current.serverId} name={current.name} {nativeWindows} {files} {manager} />{/if}{/snippet}
+{#snippet winTools()}
+  {#if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => onwindow(user, active)}><Icon name="app-window" size={14} /></button>{/if}
+  {#if moreItems.length}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { const r = e.currentTarget.getBoundingClientRect(); menu = { x: r.left, y: r.bottom + 2, items: moreItems }; }}><Icon name="ellipsis" size={14} /></button>{/if}
+{/snippet}
+
 <div class="term-win" class:embedded>
-  <div class="term-tools">
-    <span class="spacer"></span>
-    {#if !multi && phase !== 'open'}<span class="muted" style="font-size:12px">{phase === 'connecting' ? t('term.connecting') : t('term.closed')}</span>{/if}
-    {#if !multi && phase === 'closed'}<button class="btn sm" type="button" onclick={() => refs[active]?.reconnect()}>{t('term.reconnect')}</button>{/if}
-    {#if multi && onbroadcast}<button class="btn sm icon term-bcast" type="button" aria-pressed={broadcast} title={broadcast ? t('term.broadcastOn') : t('term.broadcast')} aria-label={t('term.broadcast')} onclick={() => { onbroadcast(!broadcast); refs[active]?.focus(); }}><Icon name="radio" size={14} /></button>{/if}
-    <CustomSelect iconOnly marked={user !== ''} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (as[active] = v)} />
-    <Menu iconOnly icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
-    {#if hasModule('files')}<button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => current && native.openWindow('files', current.serverId, current.name, nativeWindows)}><Icon name="folder" size={14} /></button>{/if}
-    {#if canManage()}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => current && native.openWindow('manager', current.serverId, current.name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
-    {#if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => onwindow(user, active)}><Icon name="external-link" size={14} /></button>{/if}
-  </div>
+  <ModeBar dot={phase === 'open' ? 'ok' : phase === 'connecting' ? 'warn' : 'off'} text={multi || phase === 'open' ? '' : phase === 'connecting' ? t('term.connecting') : t('term.closed')}
+    again={!multi && phase === 'closed' ? { label: t('term.reconnect'), run: () => refs[active]?.reconnect() } : undefined}
+    session={sessionTools} server={!narrow && (files || manager) ? serverTools : undefined} win={onwindow || moreItems.length ? winTools : undefined} bind:narrow />
   <div class="term-panes" class:bcast={multi && broadcast} bind:this={box}>
     {#each ordered as shell (shell.sid)}
       <div class="term-slot" class:multi class:active={multi && shell.sid === active} class:over={carried?.over === shell.sid} class:carried={carried?.moved && carried.sid === shell.sid} data-sid={shell.sid} style={rect(shell.sid)} onfocusin={() => (chosen = shell.sid)} onpointerdown={() => (chosen = shell.sid)} role="presentation">
@@ -196,3 +209,4 @@
     {/if}
   </div>
 </div>
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => { menu = null; refs[active]?.focus(); }} />{/if}

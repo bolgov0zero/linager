@@ -73,7 +73,7 @@ test('the zoom of a page: steps from the list, 100% resets, kept per resource, t
   assert.match(p, /linager\.webzoom\.\$\{resId\}/);
   assert.match(p, /style="width:\{100 \/ zoom\}%;height:\{100 \/ zoom\}%;transform:scale\(\{zoom\}\)"/);
   assert.match(p, /onclick=\{\(\) => manual\(1\)\}>\{Math\.round\(zoom \* 100\)\}%/); // 100% is a scale by hand: it turns the fit off
-  assert.ok(p.indexOf('wzoom') < p.indexOf("t('web.refresh')")); // the buttons stand next to Refresh, before it
+  assert.ok(p.indexOf("t('web.refresh')") < p.indexOf('wzoom')); // Refresh is an action of the page, the scale is the view: it comes after
 });
 
 test('the key button: the page says whether it has a login form, a picked key is sent to the frame only, and web keys are the types any and rdp', () => {

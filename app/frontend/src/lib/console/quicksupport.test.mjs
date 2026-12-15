@@ -26,8 +26,9 @@ test('a tab of Quick Support is not saved and closes with its computer', () => {
 
 test('the terminal and the files of Quick Support are there only with the switch of the person, and are asked for', () => {
   const pane = read('../assistant/AssistantPane.svelte');
-  assert.match(pane, /\{#if !quickSupport \|\| \(live && !watching\)\}/);
-  assert.match(pane, /\{:else if pc\?\.files_terminal\}/);
+  // the server group of a computer of Quick Support exists only with a session that may be controlled
+  assert.match(pane, /if \(quickSupport\) \{\s*if \(!live \|\| watching\) return \[\];/);
+  assert.match(pane, /\{#if pc\?\.files_terminal\}/);
   assert.match(pane, /if \(!\(await qsApi\.access\(serverId\)\)\.allowed\) \{[^}]*return;/);
   assert.doesNotMatch(pane, /\{#if quickSupport\}<button[^\n]*native\.openWindow\('terminal'/);
 });
@@ -57,8 +58,8 @@ test('a lost connection to a Quick Support computer comes back by itself with th
 test('a computer of Quick Support has no list of sessions, no Ctrl+Alt+Del and no buttons of services', () => {
   const pane = read('../assistant/AssistantPane.svelte');
   assert.match(pane, /if \(quickSupport\) return;/);
-  assert.match(pane, /\{#if !quickSupport\}<button[^\n]*sessionItems/);
-  assert.match(pane, /!watching && !quickSupport\}<button[^\n]*canCad/);
+  assert.match(pane, /\{#if online && !quickSupport\}<button[^\n]*sessionItems/);
+  assert.match(pane, /linux \|\| quickSupport \? \[\] : \[\{ key: 'cad'/);
   assert.match(read('../server/ServicesTab.svelte'), /canAct = \$derived\(!s\.quick_support && hasModule\('services'\)\)/);
 });
 

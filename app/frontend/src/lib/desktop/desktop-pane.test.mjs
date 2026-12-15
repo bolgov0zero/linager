@@ -15,18 +15,22 @@ const block = (name) => {
 };
 const keys = (b) => [...b.matchAll(/key: '([a-z]+)'/g)].map((m) => m[1]);
 
-test('the display menu has the scale, the resolution and the full screen', () => {
-  assert.deepEqual(keys(block('displayItems')), ['fit', 'real', 'auto', 'full']);
+test('the view menu has the scale and the resolution; the full screen is a button of its own', () => {
+  assert.deepEqual(keys(block('viewItems')), ['fit', 'real', 'auto']);
+  assert.match(src, /name=\{full\.on \? 'minimize-2' : 'maximize'\}/);
 });
 
-test('the More menu no longer has them', () => {
+test('the keys menu holds Ctrl+Alt+Del and the combinations; the menu more holds the clipboard and the disconnect', () => {
+  assert.deepEqual(keys(block('keysItems')), ['cad', 'tm', 'win', 'lock', 'run', 'alttab']);
   const more = keys(block('moreItems'));
-  for (const k of ['fit', 'real', 'auto', 'full']) assert.ok(!more.includes(k), `${k} is not in More`);
-  assert.deepEqual(more, ['tm', 'win', 'lock', 'run', 'alttab', 'send', 'save', 'files', 'off']);
+  for (const k of ['fit', 'real', 'auto', 'full', 'tm']) assert.ok(!more.includes(k), `${k} is not in More`);
+  assert.deepEqual(more, ['send', 'save', 'files', 'off']);
 });
 
-test('the bar has an icon button with the monitor icon that opens the display menu', () => {
-  assert.match(src, /<Icon name="monitor" size=\{14\} \/>/);
-  assert.match(src, /open\(displayItems, e\)/);
+test('the bar has the icon buttons of the keys, the view and more (the monitor icon is the mode itself, not the view)', () => {
+  assert.match(src, /<Icon name="scaling" size=\{14\} \/>/);
+  assert.doesNotMatch(src, /<Icon name="monitor"/);
+  assert.match(src, /open\(keysItems, e\)/);
+  assert.match(src, /open\(viewItems, e\)/);
   assert.match(src, /open\(moreItems, e\)/);
 });

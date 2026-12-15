@@ -4240,5 +4240,9 @@
   "virt.mem.assigned": "assigned, {pct}% of the host memory",
   "virt.mem.atStart": "assigned at start",
   "virt.address": "Address",
-  "virt.address.off": "the machine is not running"
+  "virt.address.off": "the machine is not running",
+  "mode.view": "View",
+  "mode.keys": "Keys",
+  "mode.more": "More",
+  "mode.fullscreen": "Full screen"
 }

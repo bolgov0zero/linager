@@ -4241,5 +4241,9 @@
   "virt.mem.assigned": "выделено, {pct}% памяти хоста",
   "virt.mem.atStart": "будет выделено при запуске",
   "virt.address": "Адрес",
-  "virt.address.off": "машина не работает"
+  "virt.address.off": "машина не работает",
+  "mode.view": "Вид",
+  "mode.keys": "Клавиши",
+  "mode.more": "Ещё",
+  "mode.fullscreen": "Во весь экран"
 }

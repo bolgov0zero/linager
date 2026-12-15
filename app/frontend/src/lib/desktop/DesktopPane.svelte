@@ -2,11 +2,13 @@
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { t } from '../i18n.svelte';
   import FloatingBar from '../FloatingBar.svelte';
+  import ModeBar from '../ModeBar.svelte';
+  import ServerTools from '../ServerTools.svelte';
+  import { narrowServerItems, withServerItems } from '../mode-bar';
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
   import { flagValue, parseFlag, parseRdpScale, rdpAutoKey, rdpScaleKey, type RdpScale } from '../display-pref';
   import { canManage, hasModule } from '../me.svelte';
-  import { native } from '../native';
   import { getPref, setPref } from '../prefs';
   import KeyPanel from '../keys/KeyPanel.svelte';
   import DesktopSessionView, { type DeskPhase } from './DesktopSession.svelte';
@@ -47,28 +49,37 @@
   const full = createFullscreen({ native: () => nativeWindows, root: () => root });
 
   const live = $derived(phase === 'open');
-  const statusText = $derived(phase === 'connecting' ? t('desk.connecting') : phase === 'open' ? t('desk.open') : t('desk.closed'));
-  // the button "display": the scale of the picture, the resolution that follows the window and the full screen
-  const displayItems = $derived<CtxItem[]>([
-    { key: 'fit', icon: 'scaling', label: t('desk.scaleFit'), selected: scale === 'fit', onselect: () => setScale('fit') },
-    { key: 'real', icon: 'scan', label: t('desk.scaleReal'), selected: scale === 'real', onselect: () => setScale('real') },
-    { key: 'auto', icon: 'refresh-cw', label: t('desk.autoResize'), selected: autoResize, separated: true, onselect: toggleAuto },
-    { key: 'full', icon: full.on ? 'minimize-2' : 'maximize', label: full.on ? t('fs.exit') : t('desk.fullscreen'), separated: true, onselect: () => void full.toggle() },
+  const files = $derived(hasModule('files'));
+  const manager = $derived(canManage());
+  let narrow = $state(false);
+  // the menu "keys": the combinations that the local system keeps to itself
+  const keysItems = $derived.by<CtxItem[]>(() => {
+    const s = session;
+    return [
+      { key: 'cad', label: 'Ctrl+Alt+Del', hint: 'Ctrl+Alt+Del', onselect: () => s?.ctrlAltDel() },
+      { key: 'tm', label: t('desk.taskManager'), hint: 'Ctrl+Shift+Esc', separated: true, onselect: () => s?.combo(['ControlLeft', 'ShiftLeft', 'Escape']) },
+      { key: 'win', label: t('desk.winKey'), hint: 'Win', onselect: () => s?.winKey() },
+      { key: 'lock', label: t('desk.lock'), hint: 'Win+L', onselect: () => s?.combo(['MetaLeft', 'KeyL']) },
+      { key: 'run', label: t('desk.run'), hint: 'Win+R', onselect: () => s?.combo(['MetaLeft', 'KeyR']) },
+      { key: 'alttab', label: t('desk.altTab'), hint: 'Alt+Tab', onselect: () => s?.combo(['AltLeft', 'Tab']) },
+    ];
+  });
+  // the menu "view": the scale of the picture and the resolution that follows the window
+  const viewItems = $derived<CtxItem[]>([
+    { key: 'fit', label: t('desk.scaleFit'), selected: scale === 'fit', onselect: () => setScale('fit') },
+    { key: 'real', label: t('desk.scaleReal'), selected: scale === 'real', onselect: () => setScale('real') },
+    { key: 'auto', label: t('desk.autoResize'), selected: autoResize, separated: true, onselect: toggleAuto },
   ]);
   const moreItems = $derived.by<CtxItem[]>(() => {
     const s = session;
     const clip = s?.clipboardAvailable() ?? false;
-    return [
-      { key: 'tm', icon: 'activity', label: t('desk.taskManager'), hint: 'Ctrl+Shift+Esc', onselect: () => s?.combo(['ControlLeft', 'ShiftLeft', 'Escape']) },
-      { key: 'win', icon: 'layout-grid', label: t('desk.winKey'), hint: 'Win', onselect: () => s?.winKey() },
-      { key: 'lock', icon: 'lock', label: t('desk.lock'), hint: 'Win+L', onselect: () => s?.combo(['MetaLeft', 'KeyL']) },
-      { key: 'run', icon: 'play', label: t('desk.run'), hint: 'Win+R', onselect: () => s?.combo(['MetaLeft', 'KeyR']) },
-      { key: 'alttab', icon: 'arrow-left-right', label: t('desk.altTab'), hint: 'Alt+Tab', onselect: () => s?.combo(['AltLeft', 'Tab']) },
-      { key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), separated: true, disabled: !clip, onselect: () => void s?.sendClipboard() },
-      { key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => void s?.saveClipboard() },
-      ...(hasModule('files') ? [{ key: 'files', icon: 'upload', label: t('desk.files.pasteMenu'), onselect: () => void s?.pasteFilesNow() }] : []),
+    const rest: CtxItem[] = [
+      { key: 'send', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() },
+      { key: 'save', label: t('desk.clipSave'), disabled: !clip, onselect: () => void s?.saveClipboard() },
+      ...(files ? [{ key: 'files', label: t('desk.files.pasteMenu'), onselect: () => void s?.pasteFilesNow() }] : []),
       { key: 'off', icon: 'unplug', label: t('desk.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
     ];
+    return withServerItems(narrow ? narrowServerItems({ serverId, name, nativeWindows, files, manager }) : [], rest);
   });
   function open(items: CtxItem[], ev: MouseEvent): void {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
@@ -76,24 +87,26 @@
   }
 </script>
 
-{#snippet bar()}
-    <span class="dot" class:ok={online && phase === 'open'}></span>
-    <b>{t('desk.header', { name })}</b>{#if online}<span class="dim">· {statusText}</span>{/if}
-    <span class="grow"></span>
-    {#if online}<KeyPanel {serverId} use="rdp" label={t('keys.act.titleRdp')} canFill={!live} hint="keys.web.noFormRdp" onact={(e, a) => session?.keyAct(e, a)} />{/if}
-    {#if online && live}
-      <button class="btn sm icon" type="button" title={t('desk.display')} aria-label={t('desk.display')} onclick={(e) => open(displayItems, e)}><Icon name="monitor" size={14} /></button>
-      <button class="btn sm icon" type="button" title={t('desk.cadHint')} aria-label="Ctrl+Alt+Del" onclick={() => session?.ctrlAltDel()}><Icon name="keyboard" size={14} /></button>
-      <button class="btn sm" type="button" onclick={(e) => open(moreItems, e)}>{t('desk.more')}<Icon name="chevron-down" size={13} /></button>
-    {/if}
-    {#if hasModule('files')}<button class="btn sm icon" type="button" title={t('term.files')} aria-label={t('term.files')} onclick={() => native.openWindow('files', serverId, name, nativeWindows)}><Icon name="folder" size={14} /></button>{/if}
-    {#if canManage()}<button class="btn sm icon" type="button" title={t('term.manager')} aria-label={t('term.manager')} onclick={() => native.openWindow('manager', serverId, name, nativeWindows)}><Icon name="activity" size={14} /></button>{/if}
-    {#if full.on}<button class="btn sm icon" type="button" title={t('fs.exit')} aria-label={t('fs.exit')} onclick={() => void full.set(false)}><Icon name="minimize-2" size={14} /></button>
-    {:else if onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={onwindow}><Icon name="external-link" size={14} /></button>{/if}
+{#snippet sessionTools()}
+  {#if online}<KeyPanel {serverId} use="rdp" label={t('keys.act.titleRdp')} canFill={!live} hint="keys.web.noFormRdp" onact={(e, a) => session?.keyAct(e, a)} />{/if}
+  {#if online && live}
+    <button class="btn sm icon dd" type="button" title={t('mode.keys')} aria-label={t('mode.keys')} aria-haspopup="menu" onclick={(e) => open(keysItems, e)}><Icon name="keyboard" size={14} /><Icon name="chevron-down" size={10} /></button>
+    <button class="btn sm icon dd" type="button" title={t('mode.view')} aria-label={t('mode.view')} aria-haspopup="menu" onclick={(e) => open(viewItems, e)}><Icon name="scaling" size={14} /><Icon name="chevron-down" size={10} /></button>
+  {/if}
+{/snippet}
+{#snippet serverTools()}<ServerTools {serverId} {name} {nativeWindows} {files} {manager} />{/snippet}
+{#snippet winTools()}
+  {#if live || full.on}<button class="btn sm icon" type="button" title={full.on ? t('fs.exit') : t('mode.fullscreen')} aria-label={full.on ? t('fs.exit') : t('mode.fullscreen')} onclick={() => void full.toggle()}><Icon name={full.on ? 'minimize-2' : 'maximize'} size={14} /></button>{/if}
+  {#if !full.on && onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={onwindow}><Icon name="app-window" size={14} /></button>{/if}
+  {#if online && live}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => open(moreItems, e)}><Icon name="ellipsis" size={14} /></button>{/if}
+{/snippet}
+{#snippet bar(island: boolean)}
+  <ModeBar {island} {name} dot={!online || phase !== 'open' ? (phase === 'connecting' ? 'warn' : 'off') : 'ok'} text={!online ? '' : phase === 'connecting' ? t('desk.connecting') : phase === 'closed' ? t('term.closed') : ''}
+    session={online ? sessionTools : undefined} server={!narrow && (files || manager) ? serverTools : undefined} win={live || full.on || onwindow ? winTools : undefined} bind:narrow />
 {/snippet}
 
 <div class="asst-pane" class:fs={full.on} bind:this={root}>
-  {#if full.on}<FloatingBar>{@render bar()}</FloatingBar>{:else}<div class="asst-bar">{@render bar()}</div>{/if}
+  {#if full.on}<FloatingBar>{@render bar(true)}</FloatingBar>{:else}{@render bar(false)}{/if}
   {#if !online}<p class="dim pad">{t('desk.offline')}</p>
   {:else}<div class="asst-box"><div class="asst-screen"><DesktopSessionView {serverId} {address} bind:phase bind:autoResize bind:this={session} /></div></div>{/if}
 </div>

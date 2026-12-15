@@ -3,6 +3,8 @@
   import { serverApi2 } from '../api';
   import { t } from '../i18n.svelte';
   import CodeEditor from '../editor/CodeEditor.svelte';
+  import Icon from '../Icon.svelte';
+  import ModeBar from '../ModeBar.svelte';
 
   let { id, path }: { id: string; path: string } = $props();
 
@@ -52,10 +54,14 @@
 
 <svelte:window onkeydown={(e) => (e.metaKey || e.ctrlKey) && e.key === 's' && (e.preventDefault(), void save())} />
 
+{#snippet pathCtx()}<span class="mb-path" title={path}>{path}</span>{#if dirty}<span class="badge b-warn">{t('win.editor.changed')}</span>{/if}{/snippet}
+{#snippet actions()}
+  <button class="btn sm icon" type="button" aria-pressed={wrap} title={t('files.editor.wrap')} aria-label={t('files.editor.wrap')} onclick={toggleWrap}><Icon name="wrap-text" size={14} /></button>
+  <button class="btn sm primary" type="button" title="{t('win.editor.save')} · Ctrl+S" disabled={!dirty || busy} onclick={save}>{t('win.editor.save')}</button>
+{/snippet}
+
 <div class="edw win-full">
-  <div class="ed-bar"><span class="mono ed-path">{path}</span>{#if dirty}<span class="ed-mod">{t('win.editor.changed')}</span>{/if}<span class="grow"></span>
-    <button class="btn sm" class:on={wrap} type="button" aria-pressed={wrap} onclick={toggleWrap}>{t('files.editor.wrap')}</button>
-    <button class="btn sm primary" type="button" disabled={!dirty || busy} onclick={save}>{t('win.editor.save')}</button></div>
+  <ModeBar ctx={pathCtx} session={actions} />
   <div class="ed">
     {#if status !== 'loading' && status !== 'toobig'}
       <CodeEditor bind:value={text} {path} label={name} {wrap} />
