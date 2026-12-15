@@ -59,7 +59,7 @@ func TestRouteTableIsComplete(t *testing.T) {
 			t.Errorf("route %s names a server but its rule %q does not check access to it", r.Pattern, r.Spec)
 		}
 	}
-	for _, must := range []string{"DELETE /api/servers/{id}", "POST /api/servers/{id}/reboot", "POST /api/enrollments/{id}/approve", "GET /api/audit", "POST /api/users", "PUT /api/users/{id}/access", "POST /api/updates/agents"} {
+	for _, must := range []string{"DELETE /api/servers/{id}", "POST /api/servers/{id}/reboot", "POST /api/enrollments/{id}/approve", "GET /api/audit", "POST /api/users", "PUT /api/users/{id}/access", "POST /api/updates/agents", "POST /api/updates/agents/stop"} {
 		var spec string
 		for _, r := range a.routes {
 			if r.Pattern == must {

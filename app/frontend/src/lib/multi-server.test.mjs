@@ -225,3 +225,18 @@ test('the rows of the tray menu say which server they are of, and the order of t
   const route = read('./route.svelte.ts');
   assert.match(route, /\(\?:\\\?srv=\(\[0-9a-f\]\*\)\)\?/);
 });
+
+test('a server forgotten in the Settings window leaves the top bar of the main window at once', () => {
+  const servers = read('./servers.svelte.ts');
+  assert.match(servers, /new BroadcastChannel\('linager\.servers'\)/);
+  assert.match(servers, /export function announceServers/);
+  assert.match(servers, /window\.addEventListener\('focus', fn\)/);
+  const block = read('./settings/ServersBlock.svelte');
+  for (const call of ['native.forget(id)', 'native.order(ids)', 'native.disconnect(id)']) {
+    const i = block.indexOf(call);
+    assert.ok(i > 0 && block.indexOf('announceServers()', i) > i && block.indexOf('announceServers()', i) - i < 120, `${call} is announced`);
+  }
+  const app = read('../App.svelte');
+  assert.match(app, /watchServers\(\(\) => void resync\(\)\)/);
+  assert.match(app, /!s\.profiles\.some\(\(p\) => p\.id === servers\.current\)\) await enter\(s\)/);
+});

@@ -13,7 +13,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'firewall.apply', 'firewall.confirm', 'firewall.rollback', 'firewall.draft.save', 'firewall.draft.reset',
   'docker.container.start', 'docker.container.stop', 'docker.container.restart', 'docker.container.remove', 'docker.container.edit',
   'docker.image.remove', 'docker.ignore', 'docker.unignore', 'apt.ignore', 'apt.unignore',
-  'update.check', 'update.channel', 'update.prefetch', 'update.cache.prune', 'update.server', 'update.agents',
+  'update.check', 'update.channel', 'update.prefetch', 'update.cache.prune', 'update.server', 'update.agents', 'update.agents.stop',
   'stream.open', 'stream.close',
   'desktop.open', 'desktop.close', 'desktop.files', 'desktop.enable', 'desktop.disable',
   'assistant.open', 'assistant.close', 'assistant.settings', 'assistant.operators', 'assistant.sas', 'connection.limits',

@@ -143,6 +143,20 @@ func (a *Admin) updatesAgents(w http.ResponseWriter, r *http.Request, u *store.U
 	writeJSON(w, http.StatusOK, a.Updates.Overview(r.Context()))
 }
 
+func (a *Admin) updatesAgentsStop(w http.ResponseWriter, r *http.Request, u *store.User) {
+	n, ok := a.Updates.StopRollout(a.bg())
+	res := "ok"
+	if !ok {
+		res = "failed"
+	}
+	a.audit(r, u, "update.agents.stop", "system", "", version.Version, res, map[string]any{"dropped": n})
+	if !ok {
+		jsonErr(w, http.StatusConflict, "no rollout is running")
+		return
+	}
+	writeJSON(w, http.StatusOK, a.Updates.Overview(r.Context()))
+}
+
 func (a *Admin) updatesSummary(w http.ResponseWriter, r *http.Request, _ *store.User) {
 	writeJSON(w, http.StatusOK, map[string]int{"count": a.Updates.Summary(r.Context())})
 }

@@ -104,6 +104,7 @@ func TestRolesOperatorAndAuditor(t *testing.T) {
 		{"GET", "/api/audit", nil, 403},
 		{"GET", "/api/updates", nil, 403},
 		{"POST", "/api/updates/agents", map[string]any{}, 403},
+		{"POST", "/api/updates/agents/stop", map[string]any{}, 403},
 		{"GET", "/api/enrollments", nil, 403},
 		{"GET", "/api/connect", nil, 403},
 		{"POST", "/api/groups", map[string]string{"name": "x"}, 403},

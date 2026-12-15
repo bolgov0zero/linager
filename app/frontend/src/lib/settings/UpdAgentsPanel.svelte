@@ -5,13 +5,20 @@
   import Icon from '../Icon.svelte';
   import { APPLICABLE } from './upd-format';
 
-  let { info, onrun }: { info: UpdatesInfo; /** Resolves true when the request was accepted. */ onrun: (ids: string[] | 'all', mode: RolloutMode, stopOnError: boolean) => Promise<boolean> } = $props();
+  let { info, onrun, onstop }: {
+    info: UpdatesInfo;
+    /** Resolves true when the request was accepted. */
+    onrun: (ids: string[] | 'all', mode: RolloutMode, stopOnError: boolean) => Promise<boolean>;
+    /** Stops the rollout that is running. */
+    onstop: () => Promise<void>;
+  } = $props();
 
   let mode = $state<RolloutMode>('first_then_rest');
   let stopOnError = $state(true);
   /** Checkbox state by agent id. Kept apart from `info`, so refreshes never reset it. */
   let picked = $state<Record<string, boolean>>({});
   let submitting = $state(false);
+  let stopping = $state(false);
 
   const applicable = $derived(info.agents.filter((a) => APPLICABLE.has(a.status)));
   const selectedIds = $derived(applicable.filter((a) => picked[a.id]).map((a) => a.id));
@@ -30,6 +37,11 @@
       for (const id of clear) next[id] = false;
       picked = next;
     }
+  }
+  async function stop(): Promise<void> {
+    stopping = true;
+    await onstop();
+    stopping = false;
   }
   function toggleAll(on: boolean): void {
     const next = { ...picked };
@@ -75,9 +87,10 @@
     <span class="grow"></span>
     <button class="btn sm" type="button" disabled={!canAct || selectedIds.length === 0} title={t('st.upd.agents.runSelected', { count: selectedIds.length })} onclick={() => run(selectedIds, selectedIds)}><span class="t-long">{t('st.upd.agents.runSelected', { count: selectedIds.length })}</span><span class="t-short">{t('st.upd.agents.runSelectedShort', { count: selectedIds.length })}</span></button>
     <button class="btn sm primary" type="button" disabled={!canAct || applicable.length === 0} title={t('st.upd.agents.runAll', { count: applicable.length })} onclick={() => run('all')}><span class="t-long">{t('st.upd.agents.runAll', { count: applicable.length })}</span><span class="t-short">{t('st.upd.agents.runAllShort', { count: applicable.length })}</span></button>
+    {#if rolloutRunning}<button class="btn sm icon danger" type="button" disabled={stopping} title={t('st.upd.agents.stop')} aria-label={t('st.upd.agents.stop')} onclick={() => void stop()}><Icon name="square" size={14} /></button>{/if}
   </div>
 
-  <table class="tbl compact uag">
+  <div class="upd-scroll fill"><table class="tbl compact uag">
     <colgroup><col class="c-ck" /><col /><col class="c-ver" /><col class="c-st" /><col class="c-prog" /><col class="c-act" /></colgroup>
     <thead><tr>
       <th><input type="checkbox" aria-label={t('st.upd.agents.selectAll')} checked={allSelected} disabled={!canAct || applicable.length === 0} onchange={(e) => toggleAll(e.currentTarget.checked)} /></th>
@@ -99,6 +112,6 @@
         <tr><td colspan="6" class="dim">{t('st.upd.agents.empty')}</td></tr>
       {/each}
     </tbody>
-  </table>
+  </table></div>
   </div>
 </section>

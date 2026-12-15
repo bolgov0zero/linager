@@ -1,9 +1,9 @@
 <script lang="ts">
   import ServersBlock from './ServersBlock.svelte';
   import SetHead from './SetHead.svelte';
+  import UpdRunLine from './UpdRunLine.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { fmtBytes } from '../status';
-  import Icon from '../Icon.svelte';
   import { autoCheck, checkUpdate, githubToken, installUpdate, setAutoCheck, setChannel, startAutoCheck, upd, updateBusy } from '../update.svelte';
   import { onMount } from 'svelte';
   import { native } from '../native';
@@ -20,8 +20,20 @@
     if (upd.info) upd.info = { ...upd.info, channel: v, newer: false, latest: undefined };
     void checkUpdate();
   }
-  const phaseText = $derived(
-    upd.status.phase === 'downloading' ? t('set.upd.downloading', { pct: upd.status.pct }) : upd.status.phase === 'installing' ? t('set.upd.installing') : upd.status.phase === 'restarting' ? t('set.upd.restarting') : '',
+  // The progress of an update is a line inside the block, the same as for the server: filled while it downloads, running while it installs
+  // and restarts. The line under the version says what is going on.
+  const phase = $derived(upd.status.phase);
+  const busy = $derived(updateBusy());
+  let since = $state(0);
+  $effect(() => {
+    if (busy) {
+      if (!since) since = Date.now();
+    } else since = 0;
+  });
+  const lineLabel = $derived(phase === 'downloading' ? t('set.upd.line.downloading') : phase === 'installing' ? t('set.upd.line.installing') : t('set.upd.line.restarting'));
+  const sizeText = $derived(info?.size ? fmtBytes(info.size) : '');
+  const phaseSub = $derived(
+    phase === 'downloading' ? t('set.upd.sub.downloading', { version: upd.status.version ?? info?.latest ?? '' }) : phase === 'installing' ? t('set.upd.sub.installing') : phase === 'restarting' ? t('set.upd.sub.restarting') : '',
   );
   /** What went wrong with the last check: the limit of GitHub (with the time it ends), or no connection. */
   const failText = $derived.by(() => {
@@ -85,45 +97,55 @@
 <section>
   <h4 class="gr-t">{t('set.upd.title')}</h4>
   <div class="pf-list">
-    <div class="pfr gr">
+    <div class="pfr gr srv-head">
       <span class="gr-l">
-        <span class="mono gr-ver">{info?.current ?? '—'}{#if info?.supported && info.newer}<span class="dim"> → </span><span class="gr-new">{info.latest ?? ''}</span>{/if}</span>
+        <span class="mono gr-ver">{info?.current ?? '—'}{#if info?.supported && info.newer}<span class="dim gr-arr">→</span><span class="gr-new">{info.latest ?? ''}</span>{/if}</span>
         {#if reason}<small>{reason}</small>
-        {:else if upd.status.phase === 'error'}<small class="gr-bad" role="alert">{t('set.upd.failed')}: {upd.status.error}</small>
+        {:else if busy}<small>{phaseSub}</small>
+        {:else if phase === 'error'}<small class="gr-bad" role="alert">{t('set.upd.failed')}</small>
         {:else if upd.failed}<small class="gr-bad" role="alert">{failText}</small>
-        {:else if updateBusy()}<small>{phaseText}</small>
-        {:else if info?.supported && info.newer}<small>{t('set.upd.newVersion')}{#if info.size} · {fmtBytes(info.size)}{/if}</small>
-        {:else if checkedText}<small>{checkedText}</small>{/if}
+        {:else if info?.supported}<small class="srv-facts">{#if info.newer}<span>{t('set.upd.newVersion')}</span>{/if}{#if checkedText}<span>{checkedText}</span>{/if}</small>{/if}
       </span>
-      <span class="grow"></span>
       {#if info?.supported}
-        {#if updateBusy()}
-          <span class="bar lv-ok upd-bar"><i style="width:{upd.status.pct}%"></i></span>
-        {:else if info.newer}
-          {#if info.notes?.length}<button class="linkbtn" type="button" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>{t('set.upd.whatsNew')}<Icon name={notesOpen ? 'chevron-up' : 'chevron-down'} size={12} /></button>{/if}
-          <button class="btn sm icon" type="button" title={t('set.upd.check')} aria-label={t('set.upd.check')} disabled={upd.checking} onclick={checkUpdate}><Icon name="refresh-cw" size={14} /></button>
-          <button class="btn sm primary" type="button" onclick={installUpdate}>{t('set.upd.install')}</button>
-        {:else}
-          {#if info.checked_at && !upd.failed}<span class="badge b-ok">{t('set.upd.latestShort')}</span>{/if}
-          <button class="btn sm" type="button" disabled={upd.checking} onclick={checkUpdate}>{upd.checking ? t('set.upd.checking') : t('set.upd.check')}</button>
-        {/if}
+        <span class="srv-act">
+          {#if busy}
+            <button class="btn sm" type="button" disabled>{t('st.upd.srv.check')}</button>
+            <button class="btn sm primary" type="button" disabled><span class="spin"><i></i><i></i></span>{phase === 'restarting' ? t('st.upd.srv.restartingBtn') : t('st.upd.srv.updating')}</button>
+          {:else}
+            {#if !info.newer && info.checked_at && !upd.failed}<span class="badge b-ok">{t('st.upd.srv.current')}</span>{/if}
+            {#if info.newer && info.notes?.length}<button class="linkbtn" type="button" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>{t('set.upd.whatsNew')}</button>{/if}
+            <button class="btn sm" type="button" disabled={upd.checking} onclick={checkUpdate}>{upd.checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>
+            {#if info.newer}<button class="btn sm primary" type="button" onclick={installUpdate}>{phase === 'error' ? t('st.upd.srv.retry') : t('st.upd.srv.updateShort')}</button>{/if}
+          {/if}
+        </span>
       {/if}
     </div>
+    {#if busy}<UpdRunLine label={lineLabel} pct={phase === 'downloading' ? upd.status.pct : null} warn={phase === 'restarting'} tail={phase === 'downloading' ? sizeText : ''} since={phase === 'downloading' ? 0 : since} />{/if}
+    {#if phase === 'error'}<div class="err" role="alert">{t('set.upd.failed')}: {upd.status.error}</div>{/if}
     {#if notesOpen && info?.newer && info.notes?.length}<ul class="upd-notes gr-notes">{#each info.notes as n (n)}<li>{n}</li>{/each}</ul>{/if}
     {#if info?.supported}
-      <div class="pfr gr">
-        <span class="gr-l"><b>{t('set.upd.channel')}</b><small>{t('set.upd.channelSub')}</small></span>
-        <span class="grow"></span>
-        <span class="seg" role="radiogroup" aria-label={t('set.upd.channel')}>
-          {#each channels as c (c.v)}<button type="button" role="radio" aria-checked={info.channel === c.v} class:on={info.channel === c.v} onclick={() => info.channel !== c.v && pickChannel(c.v)}>{c.t}</button>{/each}
-        </span>
+      <div class="kvg" class:lock={busy}>
+        <div>
+          <small>{t('set.upd.channel')}</small>
+          <span class="seg" role="radiogroup" aria-label={t('set.upd.channel')}>
+            {#each channels as c (c.v)}<button type="button" role="radio" aria-checked={info.channel === c.v} class:on={info.channel === c.v} disabled={busy} onclick={() => info.channel !== c.v && pickChannel(c.v)}>{c.t}</button>{/each}
+          </span>
+        </div>
+        <div>
+          <small>{t('set.upd.size')}</small>
+          <b>{sizeText || '—'}</b>
+        </div>
+        <div>
+          <small>{t('set.upd.after')}</small>
+          <b>{t('set.upd.afterRestart')}</b>
+        </div>
       </div>
-      <label class="pfr gr">
+      <label class="pfr gr" class:lock={busy}>
         <span class="gr-l"><b>{t('set.upd.autoShort2')}</b><small>{t('set.upd.autoSub')}</small></span>
         <span class="grow"></span>
         <input type="checkbox" bind:checked={auto} onchange={() => setAutoCheck(auto)} />
       </label>
-      <div class="pfr gr">
+      <div class="pfr gr" class:lock={busy}>
         <span class="gr-l"><b>{t('set.upd.token.title')}</b><small>{t('set.upd.token.sub')}</small></span>
         <span class="grow"></span>
         {#if tokenSet}<small class="ok-t">{t('set.upd.token.isSet')}</small>{/if}

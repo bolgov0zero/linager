@@ -6,7 +6,7 @@
   import { t } from '../i18n.svelte';
   import { rightsOn } from '../me.svelte';
   import { native } from '../native';
-  import { servers, setServers, setServerState, type ServerState } from '../servers.svelte';
+  import { announceServers, servers, setServers, setServerState, type ServerState } from '../servers.svelte';
   import { sortable } from '../sortable';
 
   // Settings, Application: the Linager servers this computer knows, in the order of the lists (drag a row to move it), with how each one is
@@ -29,6 +29,7 @@
     ids.splice(to, 0, moved);
     try {
       setServers(await native.order(ids));
+      announceServers();
     } catch {
       void refresh();
     }
@@ -44,6 +45,7 @@
     try {
       setServers(await native.disconnect(id));
       setServerState(id, 'login');
+      announceServers();
     } finally {
       busy = false;
     }
@@ -53,6 +55,7 @@
     busy = true;
     try {
       setServers(await native.forget(id));
+      announceServers();
     } finally {
       busy = false;
     }

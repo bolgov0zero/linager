@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: обновление сервера и приложения без окна и этапов</title>
+<style>/*CSS*/
+/* mockup only */
+html,body{height:auto;overflow:auto}
+body{background:var(--bg);padding-bottom:40px}
+.mk{position:sticky;top:0;z-index:20;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--pop-bg);border-bottom:1px solid var(--border-h);padding:8px 16px;color:var(--text3);font-size:12px}
+.mk .grp{display:flex;gap:8px;align-items:center}
+.wrap{max-width:860px;margin:0 auto;padding:18px 20px;display:flex;flex-direction:column;gap:22px}
+.intro{color:var(--text2);font-size:13px;line-height:1.5;margin:0}
+.intro b{color:var(--text);font-weight:500}
+.var>h3{font-size:15px;margin:0 0 2px;font-weight:650}
+.var>p{color:var(--text3);font-size:12.5px;line-height:1.45;margin:0 0 12px;max-width:70ch}
+.st{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.st>.cap{font-size:11px;color:var(--text3);letter-spacing:.04em;text-transform:uppercase;margin-left:4px}
+.st section{width:100%}
+.note{font-size:12px;color:var(--text3);margin:6px 4px 0}
+.lock{opacity:.5;pointer-events:none}
+
+/* the block stands in .set as in the Settings window (its rules for the rows and the buttons), but is not the whole window */
+#out.set{display:block;height:auto;background:none}
+/* the pieces of the block that the real application does not have yet */
+.pfr.gr.srv-head{align-items:center}
+.sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tm{font-variant-numeric:tabular-nums}
+.btn .spin{margin-right:2px}
+.btn.wait{color:var(--text2)}
+.okline{display:inline-flex;align-items:center;gap:6px;color:var(--ok-t)}
+.run-line{flex:1;min-width:0}
+.run-line.warn .bar{--fill:var(--warn)}
+.run-line .tx{display:flex;justify-content:space-between;gap:12px;color:var(--text3)}
+.pfr.line{padding-top:2px;padding-bottom:14px;border-top:0}
+
+/* the update of the application: the same line as in A, but the download has a percent, so its bar is filled */
+.run-line .bar.pct i{transition:none}
+.was{opacity:.95}
+.srv-act .linkbtn{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.was .cap2{color:var(--warn-t)}
+
+/* B: the arrow of the version becomes a track with a dot that runs along it */
+.trk{display:inline-block;position:relative;width:74px;height:2px;margin:0 .7em;vertical-align:middle;background:var(--border-hh);border-radius:2px;overflow:visible}
+.trk::after{content:"";position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:trk-run 1.6s ease-in-out infinite alternate;box-shadow:0 0 0 3px var(--accent-soft)}
+.trk.warn::after{background:var(--warn);box-shadow:0 0 0 3px var(--warn-s);animation:trk-pulse 1.4s ease-in-out infinite;left:calc(50% - 4px)}
+.trk.warn{background:repeating-linear-gradient(90deg,var(--warn) 0 4px,transparent 4px 8px);opacity:.9}
+.trk.ok{background:var(--ok)}.trk.ok::after{display:none}
+@keyframes trk-run{to{left:calc(100% - 8px)}}
+@keyframes trk-pulse{50%{transform:scale(1.5);opacity:.5}}
+
+/* G: a tile with a ring that turns around the icon */
+.tile{position:relative;flex:none;align-self:center;display:grid;place-items:center;width:38px;height:38px;min-height:0;border-radius:11px;background:var(--accent-soft);color:var(--accent-t)}
+.tile.warn{background:var(--warn-s);color:var(--warn-t)}.tile.ok{background:var(--ok-s);color:var(--ok-t)}.tile.bad{background:var(--crit-s);color:var(--crit-t)}
+.tile.run::before{content:"";position:absolute;inset:-3px;border-radius:14px;border:2px solid transparent;border-top-color:currentColor;border-right-color:color-mix(in srgb,currentColor 35%,transparent);animation:tile-turn 1.1s linear infinite}
+@keyframes tile-turn{to{transform:rotate(360deg)}}
+
+/* V: the whole row breathes (one line of light runs over the head of the block) */
+.shine{position:relative;overflow:hidden}
+.shine::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:shine-run 1.5s ease-in-out infinite alternate}
+.shine.warn::after{background-image:linear-gradient(90deg,transparent,var(--warn),transparent)}
+@keyframes shine-run{from{background-position:-10% 0}to{background-position:110% 0}}
+
+@media (prefers-reduced-motion:reduce){.trk::after,.tile.run::before,.shine::after{animation:none}.tile.run::before{border-color:currentColor;opacity:.4}}
+</style>
+</head>
+<body>
+<div class="mk">
+  <span class="grp">Вариант <span class="seg" id="vsw"></span></span>
+  <span class="grp">Тема <span class="seg"><button data-theme-v="light">Молоко</button><button data-theme-v="dark">Графит</button></span></span>
+</div>
+<div class="wrap">
+  <p class="intro">Блок «Сервер Linager» во вкладке «Сервер» раздела «Обновления». <b>Окна с процессом больше нет, этапов и подсказки с этапами тоже:</b> ход обновления показывает только анимация внутри самого блока. Состояния для каждого варианта одни и те же: идёт обновление, сервер перезапускается (связь пропала на несколько секунд), готово, ошибка с откатом. Цифры времени тикают сами. Выбран вариант А для сервера; по его образцу сделано обновление самого приложения (кнопка «Приложение»).</p>
+  <div id="out" class="set"></div>
+</div>
+<script>/*ICONS*/
+const ic = (n, s = 15) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
+const SPIN = '<span class="spin"><i></i><i></i></span>';
+const OLD = 'v1.22.1', NEW = 'v1.22.2';
+const SRC = 'github.com/bolgov0zero/linager';
+
+const facts = `<small class="srv-facts"><span>Доступна новая версия</span><span>Проверено: сегодня, 18:13</span><span class="mono">${SRC}</span></small>`;
+const kvg = (locked) => `<div class="kvg ${locked ? 'lock' : ''}">
+  <div><small>Канал</small><span class="seg"><button class="on">Стабильный</button><button>Бета</button></span></div>
+  <div><small>Миграции базы данных</small><span><span class="badge b-ok">${ic('check', 12)}актуальны</span></span></div>
+  <div><small>Бэкап БД</small><b>перед обновлением</b></div></div>`;
+const tm = (s) => `<span class="tm" data-t="${s}">0:${String(s).padStart(2, '0')}</span>`;
+const btnIdle = `<button class="linkbtn" type="button">Что нового</button><button class="btn sm" type="button">Проверить обновления</button><button class="btn sm primary" type="button">Обновить</button>`;
+const btnWait = (label) => `<button class="btn sm" type="button" disabled>Проверить обновления</button><button class="btn sm primary" type="button" disabled>${SPIN}${label}</button>`;
+const btnDone = `<span class="badge b-ok">${ic('check', 12)}Актуальная версия</span><button class="btn sm" type="button">Проверить обновления</button>`;
+const btnFail = `<button class="btn sm" type="button">Проверить обновления</button><button class="btn sm primary" type="button">Повторить</button>`;
+const ERR = `<div class="err" role="alert"><b>Обновление не удалось, сервер вернулся на ${OLD}.</b> Миграции не применены, данные не изменены. Причина: служба не ответила за 60 секунд после запуска.</div>`;
+
+// a block: lead (a tile, B uses none), the version line, the line under it, the buttons, a row under the head, the error
+function block({ lead = '', ver, sub, act, under = '', err = '', locked = false, head = '', title = 'Сервер Linager', cells = kvg(locked), tail = '' }) {
+  return `<section><h4 class="gr-t">${title}</h4><div class="pf-list">
+    <div class="pfr gr srv-head ${head}">${lead}<span class="gr-l"><span class="mono gr-ver">${ver}</span>${sub}</span><span class="srv-act">${act}</span></div>
+    ${under}${err}${cells}${tail}</div></section>`;
+}
+const verPlain = (o = OLD, n = NEW) => `${o}<span class="dim gr-arr">→</span><span class="gr-new">${n}</span>`;
+const verDone = `${NEW}`;
+
+// ---- the update of the application (Settings > Application): the same line as in the variant A of the server
+const AOLD = 'v1.23.0', ANEW = 'v1.23.1';
+const aVer = `${AOLD}<span class="dim gr-arr">→</span><span class="gr-new">${ANEW}</span>`;
+const aRows = (locked) => `<div class="pfr gr ${locked ? 'lock' : ''}"><span class="gr-l"><b>Канал</b><small>Бета получает версии раньше, но они проверены меньше</small></span><span class="grow"></span><span class="seg"><button class="on">Стабильный</button><button>Бета</button></span></div>
+  <label class="pfr gr ${locked ? 'lock' : ''}"><span class="gr-l"><b>Проверять автоматически</b><small>При запуске и раз в несколько часов</small></span><span class="grow"></span><input type="checkbox" checked></label>
+  <div class="pfr gr ${locked ? 'lock' : ''}"><span class="gr-l"><b>Токен GitHub (необязательно)</b><small>Нужен, только если GitHub ограничивает число проверок</small></span><span class="grow"></span><button class="btn sm" type="button">Добавить</button></div>`;
+function aOld({ ver = aVer, sub, act, under = '', err = '', locked = false, head = '' }) {
+  return `<section><h4 class="gr-t">Обновления приложения</h4><div class="pf-list">
+    <div class="pfr gr srv-head ${head}"><span class="gr-l"><span class="mono gr-ver">${ver}</span>${sub}</span><span class="srv-act">${act}</span></div>
+    ${under}${err}${aRows(locked)}</div></section>`;
+}
+// the new block of the application is the block of the server: the same head, the same buttons, the same three cells; only the two rows below stay its own
+const aCells = (locked) => `<div class="kvg ${locked ? 'lock' : ''}">
+  <div><small>Канал</small><span class="seg"><button class="on">Стабильный</button><button>Бета</button></span></div>
+  <div><small>Размер загрузки</small><b>18,4 МБ</b></div>
+  <div><small>После обновления</small><b>перезапуск приложения</b></div></div>`;
+const aTail = (locked) => `<label class="pfr gr ${locked ? 'lock' : ''}"><span class="gr-l"><b>Проверять автоматически</b><small>При запуске и раз в несколько часов</small></span><span class="grow"></span><input type="checkbox" checked></label>
+  <div class="pfr gr ${locked ? 'lock' : ''}"><span class="gr-l"><b>Токен GitHub (необязательно)</b><small>Нужен, только если GitHub ограничивает число проверок</small></span><span class="grow"></span><button class="btn sm" type="button">Добавить</button></div>`;
+const aBlock = (o) => block({ ...o, title: 'Обновления приложения', ver: o.ver ?? aVer, cells: aCells(o.locked), tail: aTail(o.locked) });
+const aFacts = facts;
+const aErr = `<div class="err" role="alert"><b>Не удалось обновить.</b> Приложение осталось на ${AOLD}. Причина: контрольная сумма загруженного файла не совпала.</div>`;
+const aBar = (pct, left, right, cls = '') => `<div class="pfr gr line"><div class="run-line ${cls}"><span class="bar ${pct === null ? 'busy' : 'pct'}"><i${pct === null ? '' : ` style="width:${pct}%" data-pct`}></i></span><span class="tx"><span>${left}</span><span class="tm2">${right}</span></span></div></div>`;
+const A_STATES = ['was', 'idle', 'down', 'install', 'restart', 'done', 'fail'];
+const A_CAP = {
+  was: 'Как сейчас (загрузка): полоса 200 px справа, кнопок нет, слово «Загрузка 37%» под версией',
+  idle: 'Есть новая версия (до нажатия)',
+  down: 'Загрузка: полоса заполняется, справа проценты и размер',
+  install: 'Установка: процентов нет, полоса бегает',
+  restart: 'Перезапуск: окно закроется и откроется само, полоса жёлтая',
+  done: 'После перезапуска: приложение уже новое (сверху всплывает уведомление)',
+  fail: 'Ошибка: приложение осталось на старой версии',
+};
+const A = (s) => ({
+  was: aOld({ sub: '<small>Загрузка 37%</small>', act: '<span class="bar lv-ok upd-bar"><i style="width:37%"></i></span>' }),
+  idle: aBlock({ sub: aFacts, act: btnIdle }),
+  down: aBlock({ sub: `<small>Загружается ${ANEW} · 18,4 МБ</small>`, act: btnWait('Обновляется…'), locked: true, under: aBar(37, 'Загрузка', '<span data-pcttx>37%</span> · 18,4 МБ') }),
+  install: aBlock({ sub: '<small>Файлы проверены, ставлю новую версию</small>', act: btnWait('Обновляется…'), locked: true, under: aBar(null, 'Установка', tm(4)) }),
+  restart: aBlock({ sub: '<small>Окно закроется и откроется само через несколько секунд</small>', act: btnWait('Перезапуск…'), locked: true, under: aBar(null, 'Перезапуск', tm(9), 'warn') }),
+  done: aBlock({ ver: ANEW, sub: `<small>Приложение обновлено · сегодня, 18:31</small>`, act: btnDone }),
+  fail: aBlock({ sub: '<small class="gr-bad" role="alert">Не удалось обновить</small>', act: btnFail, err: aErr }),
+})[s];
+
+const STATES = ['idle', 'run', 'restart', 'done', 'fail'];
+const CAP = {
+  idle: 'Есть новая версия (до нажатия)', run: 'Идёт обновление', restart: 'Сервер перезапускается (связи нет, окно ждёт)',
+  done: 'Готово (так остаётся до следующей проверки; сверху всплывает уведомление)', fail: 'Ошибка, сервер откатился',
+};
+
+const V = {
+  A: { title: 'А. Бегущая полоса под строкой версии', text: 'Тот же приём, что у задач без процентов в приложении (Windows Update, «Консоль»): тонкая полоса бегает туда-сюда. Под ней слева слово, справа время. Кнопка «Обновить» превращается в неактивную «Обновляется…». Рекомендую: ничего нового в языке интерфейса.',
+    r: (s) => ({
+      idle: block({ ver: verPlain(), sub: facts, act: btnIdle }),
+      run: block({ ver: verPlain(), sub: '<small>Сервер обновляется, окно можно не закрывать</small>', act: btnWait('Обновляется…'), locked: true,
+        under: `<div class="pfr gr line"><div class="run-line"><span class="bar busy"><i></i></span><span class="tx"><span>Обновление</span>${tm(23)}</span></div></div>` }),
+      restart: block({ ver: verPlain(), sub: '<small>Сервер перезапускается, это занимает до минуты</small>', act: btnWait('Перезапуск…'), locked: true,
+        under: `<div class="pfr gr line"><div class="run-line warn"><span class="bar busy"><i></i></span><span class="tx"><span>Связи с сервером нет, ждём</span>${tm(41)}</span></div></div>` }),
+      done: block({ ver: verDone, sub: '<small>Сервер обновлён · сегодня, 18:31</small>', act: btnDone }),
+      fail: block({ ver: verPlain(), sub: '<small class="gr-bad" role="alert">Обновление не удалось, сервер откатился</small>', act: btnFail, err: ERR }),
+    })[s] },
+  B: { title: 'Б. Только кнопка и слово', text: 'Самое тихое: никакой отдельной полосы. «Обновить» превращается в «Обновляется…» с пиксельным индикатором (тот же, что в строках агентов), под версией слово и время. Остальное в блоке блёкнет. Меньше всего места, но анимация мелкая.',
+    r: (s) => ({
+      idle: block({ ver: verPlain(), sub: facts, act: btnIdle }),
+      run: block({ ver: verPlain(), sub: `<small class="sub">${SPIN}Идёт обновление · ${tm(23)}</small>`, act: btnWait('Обновляется…'), locked: true }),
+      restart: block({ ver: verPlain(), sub: `<small class="sub">${SPIN}Сервер перезапускается · ${tm(41)}</small>`, act: btnWait('Перезапуск…'), locked: true }),
+      done: block({ ver: verDone, sub: `<small class="okline">${ic('circle-check', 14)}Сервер обновлён · сегодня, 18:31</small>`, act: btnDone }),
+      fail: block({ ver: verPlain(), sub: '<small class="gr-bad" role="alert">Обновление не удалось, сервер откатился</small>', act: btnFail, err: ERR }),
+    })[s] },
+  V: { title: 'В. Стрелка между версиями становится дорожкой', text: 'Анимация в самой надписи версии: между старой и новой бежит точка. При перезапуске дорожка пунктирная и точка пульсирует, в конце дорожка сплошная зелёная. Показывает «откуда и куда» без слов.',
+    r: (s) => ({
+      idle: block({ ver: verPlain(), sub: facts, act: btnIdle }),
+      run: block({ ver: `${OLD}<span class="trk"></span><span class="gr-new">${NEW}</span>`, sub: `<small>Идёт обновление · ${tm(23)}</small>`, act: btnWait('Обновляется…'), locked: true }),
+      restart: block({ ver: `${OLD}<span class="trk warn"></span><span class="gr-new">${NEW}</span>`, sub: `<small>Сервер перезапускается · ${tm(41)}</small>`, act: btnWait('Перезапуск…'), locked: true }),
+      done: block({ ver: `${OLD}<span class="trk ok"></span><span class="okline">${NEW}</span>`, sub: '<small>Сервер обновлён · сегодня, 18:31</small>', act: btnDone }),
+      fail: block({ ver: `${OLD}<span class="trk" style="background:var(--crit)"></span><span class="gr-new">${NEW}</span>`, sub: '<small class="gr-bad" role="alert">Обновление не удалось, сервер откатился</small>', act: btnFail, err: ERR }),
+    })[s] },
+  G: { title: 'Г. Плитка со значком и кольцом', text: 'Слева от версии плитка со значком загрузки: во время обновления вокруг неё крутится кольцо, при перезапуске плитка жёлтая, в конце зелёная с галочкой, при ошибке красная. Видно даже издалека. Плитки раньше в этих блоках не было: это единственный вариант с новым элементом.',
+    r: (s) => ({
+      idle: block({ lead: `<span class="tile">${ic('download', 18)}</span>`, ver: verPlain(), sub: facts, act: btnIdle }),
+      run: block({ lead: `<span class="tile run">${ic('download', 18)}</span>`, ver: verPlain(), sub: `<small>Идёт обновление · ${tm(23)}</small>`, act: btnWait('Обновляется…'), locked: true }),
+      restart: block({ lead: `<span class="tile warn run">${ic('server', 18)}</span>`, ver: verPlain(), sub: `<small>Сервер перезапускается · ${tm(41)}</small>`, act: btnWait('Перезапуск…'), locked: true }),
+      done: block({ lead: `<span class="tile ok">${ic('check', 18)}</span>`, ver: verDone, sub: '<small>Сервер обновлён · сегодня, 18:31</small>', act: btnDone }),
+      fail: block({ lead: `<span class="tile bad">${ic('triangle-alert', 18)}</span>`, ver: verPlain(), sub: '<small class="gr-bad" role="alert">Обновление не удалось, сервер откатился</small>', act: btnFail, err: ERR }),
+    })[s] },
+  L: { title: 'Д. Живая нижняя кромка строки', text: 'Без отдельной полосы и без плитки: вдоль нижней кромки строки с версией бежит световая линия (синяя, при перезапуске жёлтая). Самый «встроенный» вариант: блок не меняет размеров совсем.',
+    r: (s) => ({
+      idle: block({ ver: verPlain(), sub: facts, act: btnIdle }),
+      run: block({ head: 'shine', ver: verPlain(), sub: `<small>Идёт обновление · ${tm(23)}</small>`, act: btnWait('Обновляется…'), locked: true }),
+      restart: block({ head: 'shine warn', ver: verPlain(), sub: `<small>Сервер перезапускается · ${tm(41)}</small>`, act: btnWait('Перезапуск…'), locked: true }),
+      done: block({ ver: verDone, sub: `<small class="okline">${ic('circle-check', 14)}Сервер обновлён · сегодня, 18:31</small>`, act: btnDone }),
+      fail: block({ ver: verPlain(), sub: '<small class="gr-bad" role="alert">Обновление не удалось, сервер откатился</small>', act: btnFail, err: ERR }),
+    })[s] },
+};
+
+let cur = 'APP';
+const out = document.getElementById('out');
+function draw() {
+  if (cur === 'APP') {
+    out.innerHTML = `<div class="var"><h3>Обновление приложения по образцу варианта А</h3><p>Раздел «Приложение», блок «Обновления». Блок такой же, как у сервера: та же строка с версией и кнопками («Что нового», «Проверить обновления», «Обновить»), те же три ячейки (канал, размер загрузки, что будет после обновления), та же полоса под строкой. Отличаются только две строки внизу: автопроверка и токен GitHub. У загрузки есть проценты, поэтому полоса заполняется; у установки и перезапуска процентов нет, полоса бегает (при перезапуске жёлтая). Окон здесь не было и раньше: убирается только полоса справа без кнопок.</p>${A_STATES.map((s) => `<div class="st${s === 'was' ? ' was' : ''}"><div class="cap ${s === 'was' ? 'cap2' : ''}">${A_CAP[s]}</div>${A(s)}</div>`).join('')}</div>`;
+    return;
+  }
+  const ids = cur === '*' ? Object.keys(V) : [cur];
+  out.innerHTML = ids.map((id) => {
+    const v = V[id];
+    return `<div class="var"><h3>${v.title}</h3><p>${v.text}</p>${STATES.map((s) => `<div class="st"><div class="cap">${CAP[s]}</div>${v.r(s)}</div>`).join('')}</div>`;
+  }).join('');
+}
+const sw = document.getElementById('vsw');
+sw.innerHTML = Object.keys(V).map((k) => `<button data-v="${k}">${k === 'L' ? 'Д' : k === 'G' ? 'Г' : k === 'V' ? 'В' : k === 'B' ? 'Б' : 'А'}</button>`).join('') + '<button data-v="*">Все</button><button data-v="APP">Приложение</button>';
+const mark = () => sw.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === cur));
+sw.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.v; draw(); mark(); };
+draw(); mark();
+// the download fills up (only the mockup: the real percent comes from the updater)
+let pct = 37;
+setInterval(() => {
+  pct = pct >= 100 ? 5 : pct + 1;
+  document.querySelectorAll('[data-pct]').forEach((i) => (i.style.width = pct + '%'));
+  document.querySelectorAll('[data-pcttx]').forEach((e) => (e.textContent = pct + '%'));
+}, 250);
+// the time ticks in the states that run
+setInterval(() => document.querySelectorAll('.tm').forEach((el) => {
+  const s = Number(el.dataset.t) + 1; el.dataset.t = s;
+  el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}), 1000);
+const theme = (v) => {
+  document.documentElement.dataset.theme = v;
+  document.querySelectorAll('[data-theme-v]').forEach((b) => b.classList.toggle('on', b.dataset.themeV === v));
+};
+document.querySelectorAll('[data-theme-v]').forEach((b) => (b.onclick = () => theme(b.dataset.themeV)));
+theme('dark');
+</script>
+</body>
+</html>

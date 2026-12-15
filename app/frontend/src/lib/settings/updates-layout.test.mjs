@@ -9,10 +9,11 @@ test('the tab "Updates" is the summary card, the tabs and one section at a time'
   const s = src('./UpdatesSection.svelte');
   assert.match(s, /role="tablist"/);
   assert.match(s, /role="tabpanel"/);
-  for (const id of ['agents', 'cache', 'history', 'cli']) assert.match(s, new RegExp(`id: '${id}'`));
+  for (const id of ['server', 'agents', 'cache', 'history', 'cli']) assert.match(s, new RegExp(`id: '${id}'`));
   assert.doesNotMatch(s, /Fold/); // no folds any more: the tabs replace them
   assert.match(s, /<UpdServerPanel /);
-  assert.match(s, /\{#if tab === 'agents'\}/);
+  assert.match(s, /\{#if tab === 'server'\}/);
+  assert.match(s, /\{:else if tab === 'agents'\}/);
   // the check is the button of the row of the server
   assert.match(s, /oncheck=\{check\}/);
 });
@@ -21,7 +22,7 @@ test('the server block is rows: the version with what is available in the first,
   const s = src('./UpdServerPanel.svelte');
   assert.match(s, /class="mono gr-ver"/);
   assert.match(s, /st\.upd\.srv\.updateShort/);
-  assert.match(s, /onclick=\{oncheck\}/);
+  assert.match(s, /onclick=\{check\}/);
   assert.doesNotMatch(s, /detailsOpen/);
   const css = src('../../app.css');
   assert.match(css, /container-type:inline-size;container-name:upd/);

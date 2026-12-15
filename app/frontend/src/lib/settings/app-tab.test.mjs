@@ -10,7 +10,7 @@ test('the tab "Application" is rows of the list of the settings: a name with a s
   for (const gone of ['set.upd.hint', 'set.upd.channelHint', 'set.upd.token.hint', 'set.tray.hint']) assert.doesNotMatch(s, new RegExp(gone.replace(/\./g, '\\.')), gone);
   assert.match(s, /class="pf-list"/);
   assert.match(s, /class="pfr gr"/);
-  assert.match(s, /<small>\{t\('set\.upd\.channelSub'\)\}<\/small>/);
+  assert.match(s, /<small>\{t\('set\.upd\.channel'\)\}<\/small>/);
   assert.match(s, /<small>\{t\('set\.tray\.tip'\)\}<\/small>/);
   assert.match(s, /aria-expanded=\{notesOpen\}/);
   assert.match(s, /aria-expanded=\{tokenOpen\}/);
@@ -20,6 +20,6 @@ test('the tab "Application" is rows of the list of the settings: a name with a s
 test('the locales have the short texts of the tab', () => {
   for (const l of ['ru', 'en']) {
     const j = JSON.parse(src(`../locales/${l}.json`));
-    for (const k of ['set.upd.availShort', 'set.upd.latestShort', 'set.upd.whatsNew', 'set.upd.tipChannel', 'set.upd.tipToken', 'set.tray.tip', 'set.upd.token.addLink', 'set.upd.token.setLink']) assert.ok(j[k], `${l} ${k}`);
+    for (const k of ['set.upd.availShort', 'set.upd.whatsNew', 'set.upd.tipChannel', 'set.upd.tipToken', 'set.tray.tip', 'set.upd.token.addLink', 'set.upd.token.setLink']) assert.ok(j[k], `${l} ${k}`);
   }
 });

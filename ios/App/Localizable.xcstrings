@@ -6053,6 +6053,23 @@
         }
       }
     },
+    "audit.action.update.agents.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates: rollout stopped"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления: остановка раскатки"
+          }
+        }
+      }
+    },
     "audit.action.update.cache.prune": {
       "extractionState": "manual",
       "localizations": {

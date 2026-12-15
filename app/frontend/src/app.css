@@ -812,11 +812,16 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 /* the Settings window */
 /* a section with a long table takes the height of the window: the table scrolls, what is above it stays */
 .set-body:has(>.sp-fill){display:flex;flex-direction:column;overflow:hidden}
-/* the updates: the card and the tabs stay, the table of the tab takes what is left and scrolls; a low window scrolls as a whole */
-.set-body:has(>.updtab){overflow-y:auto}.set-sec.updtab>.upd-pane{flex:1 1 0;min-height:220px}
-.updtab .upd-agents,.updtab .upd-hist,.updtab .upd-cache{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
-.updtab .upd-agents>*,.updtab .upd-hist>*,.updtab .upd-cache>*{flex:none}
-.updtab .upd-pane .panel.flush.fill{flex:0 1 auto;min-height:0}
+/* the updates: the window is split in the head, the tabs and the pane. The tabs with a table (agents, cache, history) fit the pane: what is above and below the table stays, the table scrolls inside. A low window scrolls as a whole. */
+.set-body:has(>.updtab){display:flex;flex-direction:column;overflow:hidden}
+.set-sec.updtab{flex:1 1 0;min-height:0;overflow-y:auto}
+.set-sec.updtab>.upd-pane{flex:0 0 auto}
+.set-sec.updtab>.upd-pane.fit{flex:1 0 260px;min-height:260px}
+.upd-pane.fit>*{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
+.upd-pane.fit>*>*{flex:none}
+.upd-pane.fit>*>.fill,.upd-pane.fit>*>.pf-list{flex:1 1 0;min-height:0}
+.upd-pane.fit .pf-list{display:flex;flex-direction:column}.upd-pane.fit .pf-list>*{flex:none}.upd-pane.fit .pf-list>.upd-scroll{flex:1 1 0;min-height:0}
+.upd-pane .panel.flush.fill,.upd-scroll.fill{overflow-x:hidden;overflow-y:auto}
 /* the audit log: two lines in a record at most, what does not fit is cut with dots and read from the hint */
 .aud{table-layout:fixed}.aud col.c-time{width:100px}.aud col.c-who{width:150px}.aud col.c-res{width:92px}.aud col.c-more{width:48px}
 .aud td{height:48px;overflow:hidden}.aud tbody tr{cursor:default}
@@ -2379,8 +2384,6 @@ label.ax-tr{cursor:pointer}
 @container pg (max-width:520px){.set .acc-row{flex-wrap:wrap}}
 .set .kvg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border-top:1px solid var(--border)}
 .set .kvg>div{padding:12px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.set .kvg small{color:var(--text3);font-size:12px}.set .kvg b{font-weight:500;font-size:13px}
-.set .stps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;width:100%;font-size:12px;color:var(--text2)}
-.set .stps li{display:flex;align-items:center;gap:7px}.set .stps i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--track);color:var(--text3);font:600 11px var(--sans);font-style:normal;flex:none}
 .set .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.set .tools .grow{flex:1}.set .tools .field{width:200px;max-width:100%}.set .tools-sel{min-width:160px}
 @container pg (max-width:520px){.set .tools .field,.set .tools-sel{width:100%}}
 .set .tgl-new2{display:flex;align-items:flex-start;gap:12px;padding:16px;background:none}.set .tgl-nf{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}.set .tgl-nf .field{width:260px;max-width:100%}.set .tgl-new2 .tgl-pal{padding:0;background:none}
@@ -2479,3 +2482,25 @@ label.ax-tr{cursor:pointer}
 .set-body{position:relative}
 .set-srv{position:absolute;top:22px;right:32px;z-index:30}
 .set-srvh .dim{text-transform:none;letter-spacing:0;font-weight:400}
+
+/* the head of the table stays on top of the rows that scroll under it: an opaque fill (the tint of the head over the surface) */
+.set .fill .tbl thead th{background:var(--surface) linear-gradient(var(--th-bg),var(--th-bg))}
+/* the version arrow: the room is in the margins, not in the text (Svelte trims the spaces at the edge of an element) */
+.gr-arr{margin:0 .6em}
+.gr-ver{white-space:nowrap}
+/* the card of the server update: the facts wrap by themselves, the buttons keep together on the right */
+.srv-head{flex-wrap:nowrap}
+.srv-head>.gr-l{flex:1 1 220px}
+.srv-facts{display:flex;flex-wrap:wrap;gap:0 8px}
+.srv-facts>span+span::before{content:"·";margin-right:8px}
+.srv-act{display:flex;align-items:center;flex:none;gap:10px}
+@container upd (max-width: 560px){.srv-head{flex-wrap:wrap}.srv-act{flex-wrap:wrap}}
+
+/* the line of the progress under the head of an update block (the server, the application): no dialog, no steps */
+.run-line{flex:1;min-width:0}
+.run-line.warn .bar{--fill:var(--warn)}
+.run-line .tx{display:flex;justify-content:space-between;gap:12px;color:var(--text3)}
+.pfr.line{padding-top:2px;padding-bottom:14px;border-top:0}
+.okline{display:inline-flex;align-items:center;gap:6px;color:var(--ok-t)}
+.srv-head .btn .spin{margin-right:2px}
+.lock{opacity:.5;pointer-events:none}

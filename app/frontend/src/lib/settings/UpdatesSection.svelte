@@ -26,12 +26,13 @@
   let channelBusy = $state(false);
   let prefetching = $state<string | null>(null);
   let pruning = $state(false);
-  type Tab = 'agents' | 'cache' | 'history' | 'cli';
-  let tab = $state<Tab>('agents');
+  type Tab = 'server' | 'agents' | 'cache' | 'history' | 'cli';
+  let tab = $state<Tab>('server');
 
   const needCount = $derived(info ? info.agents.filter((a) => APPLICABLE.has(a.status)).length : 0);
   const tabs = $derived<{ id: Tab; label: string; n?: number; warn?: boolean }[]>([
-    { id: 'agents', label: t('st.upd.tab.main'), n: info?.agents.length ?? 0, warn: needCount > 0 },
+    { id: 'server', label: t('st.upd.tab.server'), warn: Boolean(info?.server.available) && info?.server.available !== info?.server.current },
+    { id: 'agents', label: t('st.upd.tab.agents'), n: info?.agents.length ?? 0, warn: needCount > 0 },
     { id: 'cache', label: t('st.upd.tab.cache'), n: info?.cache.length ?? 0 },
     { id: 'history', label: t('st.upd.tab.history'), n: info?.history.length ?? 0 },
     { id: 'cli', label: t('st.upd.tab.cli') },
@@ -147,6 +148,15 @@
       prefetching = null;
     }
   }
+  async function stopAgents(): Promise<void> {
+    try {
+      applyInfo(await api.updatesAgentsStop());
+      kick();
+      showToast(t('st.upd.agents.stopped'));
+    } catch (e) {
+      showToast(t('st.upd.err.request', { error: errText(e) }));
+    }
+  }
   async function runAgents(ids: string[] | 'all', mode: RolloutMode, stopOnError: boolean): Promise<boolean> {
     try {
       applyInfo(await api.updatesAgents(ids, mode, stopOnError));
@@ -171,10 +181,11 @@
         <button type="button" role="tab" id="upd-tab-{x.id}" aria-selected={tab === x.id} aria-controls="upd-pane" class:on={tab === x.id} onclick={() => (tab = x.id)}>{x.label}{#if x.n !== undefined}<em class:warn={x.warn}>{x.n}</em>{/if}</button>
       {/each}
     </div>
-    <div id="upd-pane" role="tabpanel" aria-labelledby="upd-tab-{tab}" class="upd-pane">
-      {#if tab === 'agents'}
+    <div id="upd-pane" role="tabpanel" aria-labelledby="upd-tab-{tab}" class="upd-pane" class:fit={tab === 'agents' || tab === 'cache' || tab === 'history'}>
+      {#if tab === 'server'}
         <UpdServerPanel {info} busy={serverBusy} {restarting} channelBusy={channelBusy || serverBusy} {checking} oncheck={check} onchannel={changeChannel} onupdate={startServerUpdate} />
-        <UpdAgentsPanel {info} onrun={runAgents} />
+      {:else if tab === 'agents'}
+        <UpdAgentsPanel {info} onrun={runAgents} onstop={stopAgents} />
       {:else if tab === 'cache'}
         <UpdCachePanel cache={info.cache} prunable={info.cache_prunable ?? 0} {pruning} {prefetching} onprefetch={prefetch} onprune={prune} />
       {:else if tab === 'history'}

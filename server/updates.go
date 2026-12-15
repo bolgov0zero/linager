@@ -545,6 +545,31 @@ func (u *Updates) StartRollout(ctx context.Context, req RolloutRequest) (int, er
 	return len(order), nil
 }
 
+// StopRollout stops the running rollout: the agents still waiting in the queue are taken out of it. An agent that was already told to
+// update is not called back (its binary is being replaced), it ends its run by itself. It reports how many queued agents were dropped
+// and false when no rollout was running.
+func (u *Updates) StopRollout(ctx context.Context) (int, bool) {
+	u.mu.Lock()
+	ro := u.ro
+	if ro == nil || ro.state != "running" {
+		u.mu.Unlock()
+		return 0, false
+	}
+	ro.state = "stopped"
+	u.mu.Unlock()
+	rows, _ := u.DB.AgentUpdates(ctx)
+	queued := 0
+	for _, r := range rows {
+		if r.Status == "queued" {
+			queued++
+		}
+	}
+	u.cancelQueued(ctx)
+	u.persistRollout(ctx)
+	u.Log.Info("agent rollout stopped by the administrator", "dropped", queued)
+	return queued, true
+}
+
 // RolloutInfo describes the active rollout for the UI.
 func (u *Updates) RolloutInfo() map[string]any {
 	u.mu.Lock()

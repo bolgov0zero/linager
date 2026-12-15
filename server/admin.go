@@ -187,6 +187,7 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/updates/cache/prune", "admin", a.updatesCachePrune)
 	a.route(mux, "POST /api/updates/server", "admin", a.updatesServer)
 	a.route(mux, "POST /api/updates/agents", "admin", a.updatesAgents)
+	a.route(mux, "POST /api/updates/agents/stop", "admin", a.updatesAgentsStop)
 	a.route(mux, "GET /api/audit", "admin", a.auditList)
 	a.route(mux, "GET /api/server/health", "admin", a.healthGet)
 	a.route(mux, "PUT /api/server/health/thresholds", "admin", a.healthThresholdsPut)

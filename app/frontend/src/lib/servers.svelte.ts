@@ -30,6 +30,23 @@ export function setServers(st: AppState): void {
   setServerNames(servers.list);
 }
 
+// The Settings are a window of their own with their own copy of this list: a server forgotten or signed out there is told to the other
+// windows here, and the main window also looks at the state of the application again when it is brought to the front.
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('linager.servers');
+/** Tells the other windows that the servers were changed (forgotten, signed out, reordered). */
+export function announceServers(): void {
+  channel?.postMessage('changed');
+}
+/** Calls `fn` when another window changed the servers or this one was brought to the front. Returns the stop function. */
+export function watchServers(fn: () => void): () => void {
+  if (channel) channel.onmessage = () => fn();
+  window.addEventListener('focus', fn);
+  return () => {
+    if (channel) channel.onmessage = null;
+    window.removeEventListener('focus', fn);
+  };
+}
+
 export function setServerState(id: string, state: ServerState): void {
   servers.checked[id] = state;
   const e = servers.list.find((x) => x.id === id);

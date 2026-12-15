@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.23.1
+
+**Update the server and the computer application.** The update of the server gets a stop button for the rollout of the agents; the phones and the agents do not change.
+
+- Change (computer): **the update of the server has no dialog and no list of steps.** The progress is a line inside the block under the version: a running bar, the time that has passed and a word ("the server is updating", "the server is restarting, this takes up to a minute"). During the update the buttons and the channel stand dim. The end is told in the block and by a notice; a failed update shows the reason and the button "Retry".
+- Change (computer): **the update of the application is the same block as the one of the server.** The same head and buttons, three cells (the channel, the size of the download, what happens after), the same line: it fills with a percent while the file is downloaded and runs while it is installed and while the application restarts. Only the auto-check and the GitHub token stay its own rows.
+- Change (computer): **the page "Updates" has the server and the agents on two tabs.** The tables of the agents, the cache and the history take the height of the window and scroll inside it; what is above and below them stays in place.
+- New (server, computer): **a button "Stop" for the rollout of the agents.** While a rollout runs, an icon button next to "All" takes the agents that still wait out of the queue (`POST /api/updates/agents/stop`, the journal says `update.agents.stop`). An agent that was already told to update finishes by itself. The iPhone and Android journals know the new action.
+- Fix (computer): **the head of the tables "Cache" and "History" was transparent and the tables were small.** The rows showed through the head when scrolled. The head is filled now, in every table of the Settings.
+- Fix (computer): **a server that was forgotten in the Settings stayed in the top bar** until the application was started again. The window of the Settings now tells the main window, and the main window also reads the list when it is brought to the front; if the forgotten server was the one it showed, it moves to another open server or to the connection screen.
+- Fix (computer): **the arrow between the versions had no spaces** in the update blocks.
+
 ## 1.23.0
 
 **Update the server and the computer application.** Several Linager servers in one application are for the computer application; a server gets a name and an id for it. The phones and the agents do not change.

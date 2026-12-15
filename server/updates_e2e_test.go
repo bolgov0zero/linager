@@ -188,6 +188,10 @@ func TestUpdatesAndAuditAPI(t *testing.T) {
 	if code := api.do("POST", "/api/updates/agents", map[string]any{"all": true}, nil); code != http.StatusConflict {
 		t.Fatalf("a rollout with no agents must be refused, got %d", code)
 	}
+	// nothing is running, so there is nothing to stop
+	if code := api.do("POST", "/api/updates/agents/stop", map[string]any{}, nil); code != http.StatusConflict {
+		t.Fatalf("stop without a rollout: %d", code)
+	}
 
 	// audit log: filters and paging
 	var au struct {

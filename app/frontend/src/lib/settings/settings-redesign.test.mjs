@@ -66,6 +66,6 @@ test('the pages follow the mockup: the clients are a table, the access mode a sw
   assert.match(src('./WarningsSection.svelte'), /class="set-kpis"/);
   assert.match(src('./MetricsSection.svelte'), /<Stepper /);
   assert.match(src('./ServerSection.svelte'), /<Stepper /);
-  assert.match(src('./UpdServerPanel.svelte'), /class="stps"/);
+  assert.match(src('./UpdServerPanel.svelte'), /class="kvg"/);
   assert.match(src('./sections.ts'), /SETTINGS_INDEX/);
 });

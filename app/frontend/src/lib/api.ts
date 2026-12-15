@@ -621,6 +621,8 @@ export const api = {
   updatesServer: (version: string) => request<{ ok: boolean }>('POST', 'api/updates/server', { version, confirm: true }),
   updatesAgents: (serverIds: string[] | 'all', mode: RolloutMode, stopOnError: boolean) =>
     request<UpdatesInfo>('POST', 'api/updates/agents', serverIds === 'all' ? { all: true, mode, stop_on_error: stopOnError } : { server_ids: serverIds, mode, stop_on_error: stopOnError }),
+  /** Stops the running rollout of the agents: the queue is dropped, the agents that were told to update finish by themselves. */
+  updatesAgentsStop: () => request<UpdatesInfo>('POST', 'api/updates/agents/stop', {}),
 
   enrollments: () => request<Enrollment[]>('GET', 'api/enrollments'),
   approveEnrollment: (id: string, key: string) => request<void>('POST', `api/enrollments/${encodeURIComponent(id)}/approve`, { key }),

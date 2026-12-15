@@ -3,7 +3,7 @@
   import { api, ApiError, forServer, getActiveServer, onAuthLost, setActiveServer, subscribeLive, type Session } from './lib/api';
   import AddServerModal from './lib/AddServerModal.svelte';
   import { confirmAsk } from './lib/dialogs.svelte';
-  import { checkServer, serverById, servers, setServers, setServerState, stateOfError, type ServerEntry, type ServerState } from './lib/servers.svelte';
+  import { checkServer, serverById, servers, setServers, setServerState, stateOfError, watchServers, type ServerEntry, type ServerState } from './lib/servers.svelte';
   import Connect from './lib/Connect.svelte';
   import Dashboard from './lib/Dashboard.svelte';
   import { t } from './lib/i18n.svelte';
@@ -125,6 +125,20 @@
       stage = 'error';
     }
   });
+
+  // The Settings are a window of their own: a server forgotten or signed out there is learned here from the state of the application.
+  // When the server this window shows is gone, the window starts over (another open server, or the connection screen).
+  async function resync(): Promise<void> {
+    if (win || stage !== 'main') return;
+    try {
+      const s = await native.state();
+      if (servers.current && !s.profiles.some((p) => p.id === servers.current)) await enter(s);
+      else adopt(s);
+    } catch {
+      // the application does not answer: the list stays as it was
+    }
+  }
+  onMount(() => (win ? undefined : watchServers(() => void resync())));
 
   // the other servers are looked at once the main window is up: their state and the rights on them are known before they are needed
   let looked = false;
