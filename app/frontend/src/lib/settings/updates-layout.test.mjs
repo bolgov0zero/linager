@@ -35,16 +35,17 @@ test('no line of the update blocks wraps: the rows do not wrap, long texts have 
   const agents = src('./UpdAgentsPanel.svelte');
   assert.match(agents, /class="t-long"/);
   assert.match(agents, /class="t-short"/);
-  assert.match(src('./UpdAgentsPanel.svelte'), /class="dim one"/); // the intro is one line
+  assert.match(src('./UpdAgentsPanel.svelte'), /class="gr-l"/); // the head of the card: what is to be updated, and the line under it
   assert.match(css, /@container app \(max-width: 640px\)/);
   const ru = JSON.parse(src('../locales/ru.json')), en = JSON.parse(src('../locales/en.json'));
   for (const k of ['set.upd.autoShort', 'st.upd.srv.updateShort', 'st.upd.agents.stopOnErrorShort', 'st.upd.agents.runSelectedShort', 'st.upd.agents.runAllShort']) assert.ok(ru[k] && en[k], k);
 });
 
-test('the table of the agents: columns of a fixed width, four states (going on, up to date, an error, an update to take) with a mark, no column of progress', () => {
+test('the table of the agents: columns of a fixed width, four states (going on, up to date, an error, an update to take) with a mark, a column of progress for the agent that is updating', () => {
   const a = src('./UpdAgentsPanel.svelte');
   assert.match(a, /<colgroup>/);
-  assert.doesNotMatch(a, /colProgress|class="prow"|UpdAgentSteps|upb/);
+  assert.match(a, /colProgress/);
+  assert.doesNotMatch(a, /class="prow"|UpdAgentSteps|upb/);
   assert.match(a, /type St = 'run' \| 'ok' \| 'err' \| 'upd' \| ''/);
   for (const [status, st] of [['updating', 'run'], ['queued', 'run'], ['current', 'ok'], ['available', 'upd'], ['failed', 'err'], ['rollback', 'err'], ['unsupported', 'err']]) {
     assert.match(a, new RegExp(`case '${status}':[\\s\\S]*?return '${st}'`), status);
@@ -73,10 +74,10 @@ test('the channel is named in the language of the interface, not by the raw valu
   assert.doesNotMatch(src('./AppSection.svelte'), /t: 'stable'/);
 });
 
-test('the buttons of the rollout stand at the right of one line, and the summary has no backup fact', () => {
+test('the buttons of the rollout stand at the right of one line, and the summary says only that a backup is made before an update', () => {
   const a = src('./UpdAgentsPanel.svelte');
   assert.match(a, /<span class="grow"><\/span>\s*<button class="btn sm"[^>]*>[\s\S]*?<button class="btn sm primary"/);
-  assert.doesNotMatch(src('./UpdServerPanel.svelte'), /st\.upd\.srv\.backup/); // the server does not make that backup: the fact was always empty
+  assert.doesNotMatch(src('./UpdServerPanel.svelte'), /last_backup/); // the date of the last backup was always empty: only the fact that one is made before an update stays
 });
 
 test('the controls of the agents are kept apart from the table by a gap', () => {

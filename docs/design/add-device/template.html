@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: добавить устройство</title>
+<style>/*CSS*/
+/*SHARED*/
+/* ================= the window "Add device" ================= */
+.mdl{display:flex;flex-direction:column;height:100%}
+.mdl .mt{display:flex;align-items:center;gap:12px;height:48px;flex:none;padding:0 10px 0 20px;border-bottom:1px solid var(--border);background:var(--bg)}
+.mdl .mt b{font:600 15px var(--sans);letter-spacing:-.01em;white-space:nowrap}
+.mdl .mt small{white-space:nowrap}
+@container win (max-width:600px){.mdl .mt small{display:none}}
+.mdl .mt small{color:var(--text3);font-size:12px}
+.mdl .mt .grow{flex:1}
+.mdl .va{height:auto;flex:1;min-height:0}
+.mdl .va .head{padding-top:20px}
+.va .menu .how{margin:14px 10px 0;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:8px;font-size:12px;color:var(--text3);line-height:1.4}
+.va .menu .how b{color:var(--text2);font-weight:500}
+@container win (max-width:900px){.va .menu .how{display:none}}
+.va .inner{max-width:none}
+.va .body{padding-top:20px}
+/* two columns: what is entered, what comes of it */
+.pg2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}
+.pg2>div{display:flex;flex-direction:column;gap:24px;min-width:0}
+@container pg (max-width:700px){.pg2{grid-template-columns:minmax(0,1fr)}}
+/* a form inside a card */
+.fgrid{display:grid;gap:14px;padding:16px}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text3)}
+.fld>span:first-child{color:var(--text2);font-weight:500}
+.fld .field,.fld .csel{width:100%}
+.fld .field input.mono,.fld input.mono{font-family:var(--mono)}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:12px}
+.fld .seg{display:flex}.fld .seg button{flex:1;justify-content:center}
+.area{width:100%;resize:vertical;min-height:88px;padding:8px 10px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font:12px/1.5 var(--mono)}
+.area:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.cf{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:var(--th-bg)}
+.cf .grow{flex:1}
+.cf .btn.wide{flex:1;justify-content:center}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset:disabled{opacity:.55}
+.dl2{display:grid;grid-template-columns:116px minmax(0,1fr);gap:9px 16px;padding:14px 16px;margin:0;font-size:12.5px}
+.dl2 dt{color:var(--text3)}.dl2 dd{margin:0;word-break:break-all}
+.dl2 dd.mono{font-size:12px}
+/* the mark of a system */
+.os{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:var(--bg2);border:1px solid var(--border)}
+.os svg{display:block}
+/* a list of requests */
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;border:0;border-left:3px solid transparent;background:none;color:inherit;text-align:left;cursor:pointer}
+.pick+.pick{border-top:1px solid var(--border)}
+.pick:hover{background:var(--hover)}
+.pick[aria-current=true]{background:var(--accent-soft);border-left-color:var(--accent)}
+.pick .t1{flex:1;min-width:0;display:flex;flex-direction:column}
+.pick .t1 b{font-weight:550}.pick .t1 small{color:var(--text3);font:12px var(--mono)}
+/* the code to compare and the key */
+.vbox{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border-top:1px solid var(--border)}
+.vbox .lb{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--text3)}
+.vbox .lb b{font-weight:500;font-size:13px;color:var(--text)}
+.vbox.col{flex-direction:column;align-items:flex-start}
+.vcode{font:600 26px/1 var(--mono);letter-spacing:.14em;padding:10px 16px;border-radius:10px;background:var(--accent-soft);color:var(--accent-t);white-space:nowrap}
+.keyb{display:flex;align-items:center;gap:6px}
+.keyb i{width:34px;height:42px;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:8px;background:var(--input-bg);font:600 19px var(--mono);font-style:normal;text-transform:uppercase}
+.keyb i.cur{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.keyb s{width:10px;height:2px;border-radius:1px;background:var(--text3);opacity:.6}
+/* a countdown */
+.r .l b.tm,.tm{font:600 28px/1.1 var(--mono);letter-spacing:-.01em}
+.sw3{display:flex;align-items:center;gap:8px}
+/* stages */
+.stl{list-style:none;margin:0;padding:0}
+.stl li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 16px}
+.stl li+li{border-top:1px solid var(--border)}
+.stl .sti{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--track);color:var(--text3);font-size:10px}
+.stl .nm{font-weight:500}
+.stl .x-pending .nm{color:var(--text3);font-weight:400}
+.stl .x-done .sti{background:var(--ok-s);color:var(--ok-t)}
+.stl .x-run .sti{background:var(--accent-soft);color:var(--accent-t)}
+.stl .x-failed .sti{background:var(--crit-s);color:var(--crit-t)}
+.stl .x-warn .sti{background:var(--warn-s);color:var(--warn-t)}
+.stl small{color:var(--text3);font-size:12px}
+.stl .x-warn small.nt{color:var(--warn-t)}.stl .x-failed small.nt{color:var(--crit-t)}
+.stl .full{grid-column:2/-1}
+.stl .pb{grid-column:2/-1;margin-top:4px}
+.spin{animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.prog{height:4px;background:var(--track);display:block}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.gate{border:1px solid color-mix(in srgb,var(--warn) 38%,var(--border));border-radius:var(--rc);background:var(--surface);overflow:hidden}
+.gate .gh{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--warn-s)}
+.gate .gh b{font-weight:550}
+.gate .gb{padding:14px 16px;display:grid;gap:12px;font-size:12.5px;color:var(--text2)}
+.gate .gb p{margin:0}
+.fpx2{font:12.5px/1.6 var(--mono);color:var(--text);background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;word-break:break-all}
+.log{margin:0;padding:12px 16px;max-height:170px;overflow:auto;font:12px/1.6 var(--mono);color:var(--text2);background:var(--input-bg);white-space:pre-wrap}
+.log .cmd{color:var(--accent-t)}
+.empty2{display:grid;justify-items:center;gap:6px;text-align:center;padding:56px 24px;color:var(--text3)}
+.empty2 .ic{color:var(--ok)}.empty2 b{color:var(--text);font-size:15px;font-weight:550;margin-top:6px}
+.lk .l small{font:12px var(--mono)}
+@container pg (max-width:520px){
+  .dl2{grid-template-columns:minmax(0,1fr);gap:2px}.dl2 dd{margin-bottom:8px}
+  .vbox{flex-direction:column;align-items:flex-start}
+  .keyb i{width:28px;height:38px}
+  .f2{grid-template-columns:minmax(0,1fr) 88px}
+}
+.mk .seg.wrapseg{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="mk">
+  <div class="g">Тема <span class="seg"><button data-theme-v="light">Молоко</button><button data-theme-v="dark">Графит</button></span></div>
+  <label>Ширина окна <input type="range" id="w" min="360" max="1240" step="10" value="1000"><output id="wo">1000 px</output></label>
+  <div class="g"><span class="seg" id="wp"><button data-w="1000">Широкое</button><button data-w="860">Среднее</button><button data-w="620">Узкое</button><button data-w="400">Телефон</button></span></div>
+  <label>Высота <input type="range" id="hh" min="520" max="1000" step="20" value="700"><output id="ho">700 px</output></label>
+  <label><input type="checkbox" id="outl"> Контуры блоков</label>
+  <label><input type="checkbox" id="emp"> Запросов нет</label>
+</div>
+<div class="mk" style="top:41px;z-index:79">
+  <div class="g">Состояние «По SSH» <span class="seg wrapseg" id="ph"></span></div>
+</div>
+
+<div class="wrap">
+  <h1 class="pg">Добавить устройство: макет в стиле настроек</h1>
+  <p class="lead">Окно с тремя способами: подтвердить устройство, которое уже просится на сервер, создать ссылку установки или поставить агента по SSH. Устройство оформлено так же, как «Настройки» (вариант А): слева способы со счётчиком, справа страница. Две колонки «что вводится» и «что получится» остались, но на узком окне складываются в одну. Состояния «По SSH» переключаются верхней полосой, чтобы увидеть все шаги и вопросы мастера.</p>
+  <div class="std" id="std"></div>
+  <div class="win" id="win"></div>
+  <div class="notes">
+    <div><h4>Что изменилось</h4><ul><li>Те же размеры, что в настройках: поля и кнопки 32, строки от 56, отступы 16</li><li>Кнопки действия стоят внизу карточки, а не разбросаны по колонке</li><li>Рядом с названием способа счётчик ожидающих и подсказка «что выбрать»</li></ul></div>
+    <div><h4>Адаптация</h4><ul><li>Страница ≥ 700 px: две колонки; уже: одна</li><li>Окно ≤ 900 px: способы в колонку значков; ≤ 600 px: полоса сверху</li><li>Ключ из 8 ячеек и код сжимаются в узкой колонке</li></ul></div>
+    <div><h4>Цвет</h4><ul><li>Статусы шагов: зелёный, синий (идёт), жёлтый (нужно решение), красный</li><li>Бейдж «нужен ключ» жёлтый, «по ссылке» синий</li><li>Вопросы мастера (ключ хоста, sudo) в жёлтой рамке</li></ul></div>
+  </div>
+</div>
+
+<script>/*ICONS*/
+const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
+/*ATOMS*/
+const osm = (os) => `<span class="os" title="${os}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${OSG[os] || ''}</svg></span>`;
+const csel = (t) => `<button class="csel" type="button"><span>${t}</span>${ic('chevron-down', 14)}</button>`;
+const fld = (label, inner) => `<label class="fld"><span>${label}</span>${inner}</label>`;
+const cardf = (body, foot) => `<div class="sbd">${body}<div class="cf">${foot}</div></div>`;
+
+const S = { tab: 'confirm', pick: 1, empty: false, ttl: '3600', uses: '3', auto: false, created: false, platform: 'linux', auth: 'password', phase: 'form', logOpen: true, w: 1000, h: 700 };
+
+/* ---------- data ---------- */
+const REQ = [
+  { id: 1, host: 'web-prod-03', os: 'linux', sys: 'Debian 13 · агент 1.22.1', addr: 'web-prod-03.lan:7443', from: '94.25.3.18', fp: 'SHA256:3F9AC1075BE284D61CA07F33B948E52D', key: true, code: '7K2-M9Q' },
+  { id: 2, host: 'DESKTOP-4F2K', os: 'windows', sys: 'Windows 11 · агент 1.22.1', addr: 'DESKTOP-4F2K:7443', from: '192.168.5.40', fp: 'SHA256:A07F33B948E52D6A910CF758B3D24E86', key: false, via: 'k7m2-91xq' },
+  { id: 3, host: 'Mac-mini-офис', os: 'mac', sys: 'macOS 15 · агент 1.22.1', addr: 'Mac-mini-офис.local:7443', from: '192.168.5.12', fp: 'SHA256:1CA07F33B948E52D6A910CF758B3D24E', key: true, code: '4TD-X83' },
+];
+const LINKS = [
+  { id: 'k7m2-91xq', left: 'через 23 ч 59 мин', used: '1 из 3', mode: 'вручную', nets: '10.0.1.0/24', folder: 'Прод' },
+  { id: 'p0c8-ab4d', left: 'через 41 мин', used: '0 из 1', mode: 'автоматически', nets: 'любые', folder: 'Без папки' },
+];
+const NAV = [['confirm', 'Подтверждения', 'circle-check'], ['link', 'По ссылке', 'link'], ['ssh', 'По SSH', 'terminal']];
+const LEAD = {
+  confirm: 'Устройства, которые попросились на сервер, ждут вашего решения. Сверьте код и ключ с экраном устройства.',
+  link: 'Одна команда на новом устройстве: оно само скачает агента и попросится на сервер.',
+  ssh: 'Сервер сам зайдёт на устройство по SSH, проверит его и установит агента.',
+};
+const PHASES = [['form', 'Форма'], ['checking', 'Проверка'], ['hostkey', 'Ключ хоста'], ['sudo', 'sudo'], ['addr', 'Адрес'], ['reinstall', 'Переустановка'], ['ready', 'Готово к установке'], ['installing', 'Установка'], ['done', 'Добавлено'], ['failed', 'Ошибка']];
+
+/* ================= Подтверждения ================= */
+function pageConfirm() {
+  const items = S.empty ? [] : REQ;
+  const cur = items.find((r) => r.id === S.pick) || items[0];
+  const left = sec('Ждут подтверждения' + (items.length ? ` · ${items.length}` : ''),
+      items.length ? items.map((r) => `<button class="pick" type="button" data-pick="${r.id}" aria-current="${cur && cur.id === r.id}">${osm(r.os)}<span class="t1"><b>${r.host}</b><small>${r.from}</small></span>${r.key ? bdg('b-warn', 'нужен ключ') : bdg('b-info', 'по ссылке')}</button>`).join('')
+        : '<div class="r"><div class="l"><small>Запросов нет.</small></div></div>')
+    + sec('Ручная установка', row('Адрес и порт', 'ещё 192.168.1.10:7443', `<span class="mono" style="font-size:13px">panel.example.org:7443</span>${icb('copy', 'Копировать адрес:порт')}`)
+        + `<div class="r"><div class="l"><b>Отпечаток сервера</b><small class="mono" style="word-break:break-all;max-width:none">3F:9A:C1:07:5B:E2:84:D6:1C:A0:7F:33:B9:48:E5:2D</small></div><div class="c">${icb('copy', 'Копировать отпечаток')}</div></div>`)
+    + note('Укажите их при установке агента вручную на управляемом устройстве. Порт агентов не проходит через прокси.');
+  let right;
+  if (!cur) right = `<div class="sbd"><div class="empty2">${ic('circle-check', 34)}<b>Всё подтверждено</b><span>Новый запрос появится здесь сам.</span></div></div>`;
+  else {
+    const boxes = [...'7K2M', '', ...'9Q4X'].map((c, i) => c === '' ? '<s></s>' : `<i class="${i === 5 ? 'cur' : ''}">${i === 5 ? '' : c}</i>`).join('');
+    right = sec('Запрос', `<div class="r" style="min-height:64px">${osm(cur.os)}<div class="l"><b style="font-size:15px">${cur.host}</b><small>${cur.key ? 'пришёл сам, нужен ключ с устройства' : 'пришёл по вашей ссылке ' + cur.via}</small></div><div class="c">${cur.key ? bdg('b-warn', 'нужен ключ') : bdg('b-info', 'по ссылке ' + cur.via)}</div></div>
+      <dl class="dl2" style="border-top:1px solid var(--border)"><dt>Система</dt><dd>${cur.sys}</dd><dt>Адрес</dt><dd class="mono">${cur.addr}</dd><dt>Пришёл с</dt><dd class="mono">${cur.from}</dd><dt>Отпечаток</dt><dd class="mono">${cur.fp}</dd></dl>
+      ${cur.key ? `<div class="vbox"><div class="lb"><b>Код на устройстве должен совпасть</b><span>Он показан на экране устройства</span></div><span class="vcode">${cur.code}</span></div>
+        <div class="vbox col"><div class="lb"><b>Ключ с устройства</b><span>8 символов, вводите или вставьте</span></div><span class="keyb">${boxes}</span></div>`
+        : `<div style="padding:0 16px 14px">${cl('ok', 'shield-check', 'Пришёл по вашей ссылке, ключ не нужен.')}</div>`}
+      <div class="cf">${btn('Отклонить', { cls: 'danger' })}<span class="grow"></span>${btn('Подтвердить', { cls: 'primary', ic: 'check' })}</div>`);
+  }
+  return `<div class="pg2"><div>${left}</div><div>${right}</div></div>`;
+}
+
+/* ================= По ссылке ================= */
+const CMD = {
+  linux: 'curl -fsSL https://panel.example.org/j/k7m2-91xq | sudo bash',
+  windows: 'iwr https://panel.example.org/j/k7m2-91xq -UseBasicParsing | iex',
+  macos: 'curl -fsSL https://panel.example.org/j/k7m2-91xq | sudo bash',
+};
+const RUN = { linux: 'Выполните на новом устройстве от root.', windows: 'Вставьте в PowerShell от имени администратора.', macos: 'Выполните в «Терминале» на новом Mac: sudo спросит пароль.' };
+function pageLink() {
+  const ttls = [['900', '15 мин'], ['3600', '1 час'], ['86400', '24 часа'], ['604800', '7 дней']];
+  const uses = [['1', '1'], ['3', '3'], ['10', '10'], ['0', '∞']];
+  const form = cardf(`<div class="fgrid">
+      ${fld('Срок действия', seg(ttls, S.ttl, 'ttl'))}
+      ${fld('Сколько устройств', seg(uses, S.uses, 'uses'))}
+      ${fld('Папка', csel('Без папки'))}
+      ${fld('Только из сетей', '<span class="field"><input class="mono" placeholder="любые, например 10.0.1.0/24"></span>')}
+      <div class="sw3"><span style="flex:1"><b style="font-weight:500;color:var(--text);font-size:13px">Одобрять автоматически</b><br><small style="color:var(--text3);font-size:12px">Без этого каждое устройство ждёт вашего «Подтвердить». Включайте, когда ссылку получат только свои.</small></span>${sw(S.auto)}</div>
+    </div>`, btn(S.created ? 'Создать ещё одну' : 'Создать ссылку', { cls: 'primary wide', ic: 'link', attr: 'data-created="1"' }));
+  const cr = S.created, ttlName = { 900: '15 минут', 3600: '1 час', 86400: '24 часа', 604800: '7 дней' }[S.ttl], max = S.uses === '0' ? '∞' : S.uses;
+  const right = `<section class="sec"><header class="shd"><div class="st1"><h3>${cr ? 'Ссылка готова' : 'Что получится'}</h3></div><div class="sac">${seg([['linux', 'Linux'], ['windows', 'Windows'], ['macos', 'macOS']], S.platform, 'platform')}</div></header>
+      <div class="sbd"><div class="r" style="min-height:76px"><div class="l"><small>${cr ? 'Действует ещё' : 'Будет действовать'}</small><b class="tm">${cr ? '23:59:41' : ttlName}</b></div><div class="c">${icb('info', 'Команды показываются только сейчас: сервер хранит лишь хеш ссылки')}</div></div>
+      <div class="kvg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>Устройств</small><b>${cr ? '0 из ' + max : S.uses === '0' ? 'без ограничения' : S.uses}</b></div><div><small>Одобрение</small><b style="font-family:var(--sans)">${S.auto ? 'автоматически' : 'подтверждаете вы'}</b></div><div><small>Папка</small><b style="font-family:var(--sans)">Без папки</b></div><div><small>Сети</small><b style="font-family:var(--sans)">любые</b></div></div></div></section>`
+    + sec('Команда установки',
+        `<div class="r"><span class="ico">${ic('globe', 16)}</span><div class="l"><b>Внешняя установка</b><small>${cr ? 'через panel.example.org' : 'для устройств вне вашей сети'}</small></div><div class="c">${btn('Копировать', { cls: 'sm' + (cr ? ' primary' : ''), ic: 'copy', attr: cr ? '' : 'disabled' })}</div></div>`
+        + `<div class="r"><span class="ico">${ic('network', 16)}</span><div class="l"><b>Локальная установка</b><small>${cr ? 'через 192.168.1.10' : 'для устройств в вашей сети'}</small></div><div class="c">${btn('Копировать', { cls: 'sm', ic: 'copy', attr: cr ? '' : 'disabled' })}</div></div>`
+        + (cr ? `<div class="r"><div class="code"><span>${CMD[S.platform]}</span>${icb('copy', 'Копировать')}</div></div>` : '')
+        + `<div class="r" style="min-height:44px;background:var(--th-bg)"><div class="l"><small>${RUN[S.platform]}</small></div></div>`)
+    + sec('Действующие ссылки · ' + LINKS.length, LINKS.map((l) => `<div class="r lk">${ic('link', 15)}<div class="l"><b><span class="mono">${l.id}</span> <span class="dim2">· ${l.left}</span></b><small style="font-family:var(--sans)">${l.used} · ${l.mode} · ${l.nets} · ${l.folder}</small></div><div class="c">${icb('trash-2', 'Отозвать', 1)}</div></div>`).join(''));
+  return `<div class="pg2"><div>${sec('Новая ссылка', '').replace(/<div class="sbd"><\/div>/, form)}</div><div>${right}</div></div>`;
+}
+
+/* ================= По SSH ================= */
+const CHECK = ['Соединение по SSH', 'Ключ хоста', 'Вход', 'Система', 'systemd и место на диске', 'Права', 'Связь хоста с сервером', 'Агент на хосте'];
+const INST = ['Одноразовый токен для установки', 'Скачивание агента с сервера', 'Проверка подписи и хеша', 'Установка: бинарник и служба systemd', 'Привязка к серверу', 'Первое подключение агента'];
+function stagesFor(ph) {
+  const mk = (names, states) => names.map((n, i) => ({ n, ...(states[i] || { s: 'pending' }) }));
+  const D = (note, t) => ({ s: 'done', note, t });
+  if (ph === 'form') return mk(CHECK, []);
+  if (ph === 'checking') return mk(CHECK, [D('', '0,4 с'), D('сверено', '0,2 с'), D('по паролю', '0,6 с'), D('Debian 13 · amd64', '0,5 с'), { s: 'run', t: '1,1 с' }]);
+  if (ph === 'hostkey') return mk(CHECK, [D('', '0,4 с'), { s: 'warn', note: 'Сверьте отпечаток с консолью устройства или панелью хостинга' }]);
+  if (ph === 'sudo') return mk(CHECK, [D('', '0,4 с'), D('сверено', '0,2 с'), D('по паролю', '0,6 с'), D('Debian 13 · amd64', '0,5 с'), D('systemd, свободно 14 ГБ', '0,7 с'), { s: 'warn', note: 'sudo просит пароль' }]);
+  if (ph === 'addr') return mk(CHECK, [D('', '0,4 с'), D('сверено', '0,2 с'), D('по паролю', '0,6 с'), D('Debian 13 · amd64', '0,5 с'), D('systemd, свободно 14 ГБ', '0,7 с'), D('sudo без пароля', '0,3 с'), { s: 'warn', note: 'Хост не достучался до сервера' }]);
+  if (ph === 'reinstall') return mk(CHECK, [D('', '0,4 с'), D('сверено', '0,2 с'), D('по паролю', '0,6 с'), D('Debian 13', '0,5 с'), D('systemd', '0,7 с'), D('sudo без пароля', '0,3 с'), D('panel.example.org доступен с хоста', '0,9 с'), { s: 'warn', note: 'Уже установлен агент 1.21.2: его заменят' }]);
+  if (ph === 'ready') return mk(CHECK, [D('', '0,4 с'), D('сверено', '0,2 с'), D('по паролю', '0,6 с'), D('Debian 13 · amd64', '0,5 с'), D('systemd, свободно 14 ГБ', '0,7 с'), D('sudo без пароля', '0,3 с'), D('panel.example.org доступен с хоста', '0,9 с'), D('агента нет', '0,2 с')]);
+  if (ph === 'installing') return mk(INST, [D('', '0,1 с'), D('64 МБ', '3,2 с'), D('хеш 3f9ac107…', '0,4 с'), { s: 'run', t: '6,8 с', p: 0.6 }]);
+  if (ph === 'done') return mk(INST, [D('', '0,1 с'), D('64 МБ', '3,2 с'), D('хеш 3f9ac107…', '0,4 с'), D('', '7,9 с'), D('устройство web-prod-07', '0,6 с'), D('', '4,0 с')]);
+  if (ph === 'failed') return mk(INST, [D('', '0,1 с'), D('64 МБ', '3,2 с'), { s: 'failed', note: 'Хеш не совпал: загрузка повреждена. Повторите.', t: '0,3 с' }]).concat([{ n: 'Откат: остановлена служба, агент удалён с хоста', s: 'done', note: '', t: '1,2 с' }]);
+  return mk(CHECK, []);
+}
+const SI = { done: () => ic('check', 12), run: () => ic('refresh-cw', 12).replace('class="ic"', 'class="ic spin"'), failed: () => ic('x', 12), warn: () => ic('triangle-alert', 12), pending: () => '' };
+const LOG = ['$ curl -fsSL https://panel.example.org/dl/agent-linux-amd64 -o /tmp/linager', '  % Total    % Received  64.1M 100 64.1M  in 3.2s', '$ sha256sum /tmp/linager', '3f9ac1075be284d61ca07f33b948e52d6a910cf758b3d24e86  /tmp/linager', '$ install -m 0755 /tmp/linager /usr/local/bin/linager', '$ systemctl enable --now linager-agent'];
+function pageSsh() {
+  const ph = S.phase, form = ph === 'form', inst = ['installing', 'done', 'failed'].includes(ph), stages = stagesFor(ph);
+  const done = stages.filter((s) => s.s === 'done').length;
+  const key = S.auth === 'key';
+  const left = sec('Подключение', '').replace(/<div class="sbd"><\/div>/, cardf(`<fieldset ${form ? '' : 'disabled'}><div class="fgrid">
+      <div class="f2">${fld('Адрес устройства', '<span class="field"><input class="mono" value="10.0.1.57"></span>')}${fld('Порт SSH', '<span class="field"><input class="mono" value="22" inputmode="numeric"></span>')}</div>
+      ${fld('Логин', '<span class="field"><input class="mono" value="admin"></span>')}
+      ${fld('Вход', `<span class="seg"><button type="button" data-set="auth:password" class="${key ? '' : 'on'}">${ic('lock', 13)} Пароль</button><button type="button" data-set="auth:key" class="${key ? 'on' : ''}">${ic('key-round', 13)} Ключ</button></span>`)}
+      ${key ? `${fld('Закрытый ключ', '<textarea class="area" rows="4" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea>')}${fld('Парольная фраза ключа (если есть)', '<span class="field"><input class="mono" type="password"></span>')}`
+        : fld('Пароль', '<span class="field"><input class="mono" type="password" value="••••••••••"></span>')}
+      ${fld('Папка', csel('Без папки'))}
+      <small style="color:var(--text3);font-size:12px;line-height:1.45;display:flex;gap:8px"><span style="margin-top:2px">${ic('lock', 12)}</span><span>Данные для входа передаются только по HTTPS, хранятся в памяти сервера, пока идут проверка и установка, и нигде не записываются.</span></small>
+    </div></fieldset>`, btn(form ? 'Проверить' : 'Изменить данные', { cls: (form ? 'primary ' : '') + 'wide', ic: form ? 'arrow-right' : '', attr: form ? 'data-phase="checking"' : 'data-phase="form"' })));
+
+  const title = form ? 'Что проверим' : inst ? 'Установка' : 'Проверка';
+  const total = stages.length, pct = Math.round((done / total) * 100);
+  const list = `<div class="sbd"><span class="prog" aria-hidden="true"><i style="width:${form ? 0 : pct}%"></i></span><ol class="stl">${stages.map((s) => `<li class="x-${s.s}"><span class="sti">${SI[s.s]()}</span><span class="nm">${s.n}</span><span style="display:flex;gap:10px;align-items:center">${s.note && s.s !== 'warn' && s.s !== 'failed' ? `<small>${s.note}</small>` : ''}${s.t ? `<small class="mono">${s.t}</small>` : ''}</span>${s.note && (s.s === 'warn' || s.s === 'failed') ? `<small class="nt full">${s.note}</small>` : ''}${s.p !== undefined ? `<span class="bar blue pb" style="width:auto"><i style="width:${s.p * 100}%"></i></span>` : ''}</li>`).join('')}</ol></div>`;
+  const gh = (icon, t) => `<div class="gh">${ic(icon, 16)}<b>${t}</b></div>`;
+  const acts = (a, b, dis) => `<div class="cf">${btn(a)}<span class="grow"></span>${b}</div>`;
+  let gate = '';
+  if (ph === 'hostkey') gate = `<div class="gate">${gh('key-round', 'Это ваше устройство?')}<div class="gb"><p>Сервер впервые подключается к этому хосту. Отпечаток ключа (ED25519):</p><div class="fpx2">SHA256:3F9AC1075BE284D61CA07F33B948E52D6A910CF758B3D24E86</div></div>${acts('Отмена', btn('Доверять и продолжить', { cls: 'primary' }))}</div>`;
+  if (ph === 'sudo') gate = `<div class="gate">${gh('lock', 'Нужен пароль sudo')}<div class="gb"><p>Для пользователя <b class="mono">admin</b>. Он понадобится только на время установки и нигде не сохранится.</p>${fld('Пароль sudo', '<span class="field"><input class="mono" type="password"></span>')}</div>${acts('Отмена', btn('Продолжить', { cls: 'primary' }))}</div>`;
+  if (ph === 'addr') gate = `<div class="gate">${gh('network', 'Хост не достучался до сервера')}<div class="gb"><p>Агент подключается к серверу сам, поэтому порт 7443 должен быть открыт со стороны хоста (файрвол, NAT). Можно попробовать другой адрес сервера.</p>${csel('panel.example.org')}${fld('Другой адрес', '<span class="field"><input class="mono" placeholder="panel.example.com"></span>')}</div>${acts('Отмена', btn('Повторить', { cls: 'primary' }))}</div>`;
+  if (ph === 'reinstall') gate = `<div class="gate">${gh('triangle-alert', 'На хосте уже есть агент')}<div class="gb"><p>Прежний агент будет заменён: он перестанет отчитываться старому серверу.</p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox"> Переустановить и подключить к этому серверу</label></div>${acts('Отмена', btn('Продолжить', { cls: 'primary', attr: 'disabled' }))}</div>`;
+  let after = '';
+  if (ph === 'ready') after = `<div class="sbd"><div class="r"><span class="ico ok">${ic('circle-check', 16)}</span><div class="l"><b>Всё готово к установке.</b></div></div><dl class="dl2" style="border-top:1px solid var(--border)"><dt>Устройство</dt><dd class="mono">admin@10.0.1.57:22</dd><dt>Агент подключится к</dt><dd class="mono">panel.example.org:7443</dd><dt>Права</dt><dd>sudo без пароля</dd><dt>Подтверждение</dt><dd>не потребуется</dd><dt>Имя устройства</dt><dd>возьмём у агента</dd></dl><div class="cf">${btn('Изменить данные', { attr: 'data-phase="form"' })}<span class="grow"></span>${btn('Установить', { cls: 'primary', ic: 'download', attr: 'data-phase="installing"' })}</div></div>`;
+  if (ph === 'done') after = cl('ok', 'circle-check', '<b>Устройство web-prod-07 добавлено.</b> Оно уже на связи.') + `<div style="display:flex;gap:8px;justify-content:flex-end">${btn('Добавить ещё', { attr: 'data-phase="form"' })}${btn('Открыть устройство', { cls: 'primary', ic: 'arrow-right' })}</div>`;
+  if (ph === 'failed') after = cl('crit', 'triangle-alert', '<b>Установка не удалась.</b> Хеш скачанного агента не совпал с ожидаемым. Служба остановлена, агент с хоста удалён.') + `<div style="display:flex;gap:8px;justify-content:flex-end">${btn('Изменить данные', { attr: 'data-phase="form"' })}${btn('Повторить с проверкой', { cls: 'primary', attr: 'data-phase="checking"' })}</div>`;
+  if (ph === 'checking') after = `<div style="display:flex;justify-content:flex-end">${btn('Отмена', { attr: 'data-phase="form"' })}</div>`;
+  const log = inst ? `<div class="sbd"><button class="fdh" type="button" data-tg="log" style="display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 16px;border:0;background:none;color:inherit;text-align:left"><span style="flex:1"><b style="font-weight:550">Вывод</b> <span class="dim2" style="margin-left:6px">${LOG.length} строк</span></span>${ic(S.logOpen ? 'chevron-down' : 'chevron-right', 16)}</button>${S.logOpen ? `<pre class="log">${LOG.map((l) => `<span class="${l.startsWith('$') ? 'cmd' : ''}">${l.replace(/</g, '&lt;')}</span>`).join('\n')}</pre>` : ''}</div>` : '';
+  const right = `<section class="sec"><header class="shd"><div class="st1"><h3>${title}</h3></div><div class="sac"><span class="dim2 mono">${form ? '' : done + ' из ' + total}</span></div></header>${list}</section>${gate}${after}${log}`;
+  return `<div class="pg2"><div>${left}</div><div>${right}</div></div>`;
+}
+
+/* ================= window ================= */
+const win = document.getElementById('win');
+function frame() {
+  const t = S.tab, pend = S.empty ? 0 : REQ.length;
+  const nav = NAV.map(([id, name, icon]) => `<button class="sn" type="button" data-tab="${id}" title="${name}" aria-current="${t === id}"><span class="tl">${ic(icon, 16)}</span><span class="t">${name}</span>${id === 'confirm' && pend ? `<i class="cnt">${pend}</i>` : ''}</button>`).join('');
+  const body = t === 'confirm' ? pageConfirm() : t === 'link' ? pageLink() : pageSsh();
+  return `<div class="mdl"><div class="mt"><b>Добавить устройство</b><small>сервер panel.example.org</small><span class="grow"></span>${icb('x', 'Закрыть')}</div>
+    <div class="va"><nav><div class="menu"><h2>Способы</h2>${nav}
+      <div class="how"><span><b>Подтверждения:</b> агент уже запущен и просится на сервер.</span><span><b>По ссылке:</b> есть доступ к консоли нового устройства.</span><span><b>По SSH:</b> есть логин и пароль или ключ.</span></div></div></nav>
+    <main><header class="head"><div><h1>${NAV.find((n) => n[0] === t)[1]}</h1><p>${LEAD[t]}</p></div></header><div class="body"><div class="inner">${body}</div></div></main></div></div>`;
+}
+function render() {
+  const sc = win.querySelector('.body')?.scrollTop || 0, same = win.dataset.k === S.tab;
+  win.dataset.k = S.tab;
+  win.innerHTML = frame();
+  const b = win.querySelector('.body'); if (b) b.scrollTop = same ? sc : 0;
+  document.querySelectorAll('#ph button').forEach((x) => x.classList.toggle('on', x.dataset.phase === S.phase));
+}
+function setSize(k, v) {
+  S[k] = +v;
+  document.documentElement.style.setProperty(k === 'w' ? '--w' : '--h', v + 'px');
+  document.getElementById(k === 'w' ? 'w' : 'hh').value = v;
+  document.getElementById(k === 'w' ? 'wo' : 'ho').textContent = v + ' px';
+  if (k === 'w') document.querySelectorAll('#wp button').forEach((b) => b.classList.toggle('on', +b.dataset.w === +v));
+}
+const theme = (v) => {
+  document.documentElement.dataset.theme = v;
+  document.querySelectorAll('[data-theme-v]').forEach((b) => b.classList.toggle('on', b.dataset.themeV === v));
+};
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, [data-pick], [data-set]');
+  if (!t) return;
+  if (t.dataset.themeV) return theme(t.dataset.themeV);
+  if (t.closest('#wp')) return setSize('w', t.dataset.w);
+  if (t.closest('#ph')) { S.phase = t.dataset.phase; S.tab = 'ssh'; return render(); }
+  if (!t.closest('.win')) return;
+  if (t.dataset.tab) { S.tab = t.dataset.tab; return render(); }
+  if (t.dataset.pick) { S.pick = +t.dataset.pick; return render(); }
+  if (t.dataset.set) { const [k, v] = t.dataset.set.split(':'); S[k] = v; return render(); }
+  if (t.dataset.phase) { S.phase = t.dataset.phase; return render(); }
+  if (t.dataset.created) { S.created = true; return render(); }
+  if (t.dataset.tg) { S.logOpen = !S.logOpen; return render(); }
+  if (t.closest('.seg')) t.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === t));
+});
+document.getElementById('w').addEventListener('input', (e) => setSize('w', e.target.value));
+document.getElementById('hh').addEventListener('input', (e) => setSize('h', e.target.value));
+document.getElementById('outl').addEventListener('change', (e) => win.classList.toggle('outl', e.target.checked));
+document.getElementById('emp').addEventListener('change', (e) => { S.empty = e.target.checked; render(); });
+document.getElementById('ph').innerHTML = PHASES.map(([k, t]) => `<button type="button" data-phase="${k}">${t}</button>`).join('');
+document.getElementById('std').innerHTML = ['Кнопка, поле: <b>32</b>', 'Малая кнопка: <b>28</b>', 'Строка: <b>от 56</b>', 'Карточка: <b>r10</b>', 'Отступы: <b>4 · 8 · 12 · 16 · 24</b>', 'Шаг мастера: <b>22</b> значок', 'Ячейка ключа: <b>34×42</b>'].map((x) => `<span>${x}</span>`).join('');
+const q = new URLSearchParams(location.hash.slice(1).replace(/,/g, '&'));
+if (q.get('tab')) S.tab = q.get('tab');
+if (q.get('phase')) S.phase = q.get('phase');
+if (q.get('pick')) S.pick = +q.get('pick');
+if (q.has('empty')) { S.empty = true; document.getElementById('emp').checked = true; }
+if (q.has('created')) S.created = true;
+if (q.get('platform')) S.platform = q.get('platform');
+theme(q.has('light') ? 'light' : 'dark');
+setSize('w', q.get('w') || 1000);
+setSize('h', q.get('h') || 700);
+render();
+</script>
+</body>
+</html>

@@ -17,7 +17,7 @@
 
   const POLL_MS = 5000;
   const TTLS = [900, 3600, 86400, 604800];
-  const USES = [1, 5, 10, 25, 0];
+  const USES = [1, 3, 10, 0];
 
   let ttl = $state(3600);
   let uses = $state(1);
@@ -134,6 +134,8 @@
 
 <section class="asv-col">
   <div class="asv-head"><span class="asv-lbl">{t('asv.link.new')}</span></div>
+  <div class="asv-fcard">
+  <div class="asv-fb">
   <div class="fl"><span>{t('asv.link.ttl')}</span>
     <div class="seg full">{#each TTLS as v (v)}<button type="button" aria-pressed={ttl === v} onclick={() => (ttl = v)}>{t(`asv.link.ttl.${v}`)}</button>{/each}</div></div>
   <div class="fl"><span>{t('asv.link.uses')}</span>
@@ -146,7 +148,9 @@
     <label class="sw"><input type="checkbox" role="switch" aria-label={t('asv.link.auto')} bind:checked={auto} /><i></i></label>
   </div>
   {#if formError}<div class="err" role="alert">{formError}</div>{/if}
+  </div>
   <div class="asv-foot"><button class="btn primary wide" type="button" disabled={busy} onclick={() => void create()}><Icon name="link" size={14} />{t(created ? 'asv.link.again' : 'asv.link.create')}</button></div>
+  </div>
 </section>
 
 <section class="asv-col right">
@@ -183,6 +187,10 @@
         <button class="btn sm" class:primary={!created ? way.kind === 'external' : way.kind === first} type="button" disabled={!cmd || left <= 0} aria-label={t('asv.link.copyOf', { name: t(way.title) })} onclick={() => cmd && void copy(cmd)}><Icon name="copy" size={14} />{t('st.common.copy')}</button>
       </div>
     {/each}
+    {#if created}
+      {@const pv = command(first)}
+      {#if pv}<div class="asv-cmd"><code class="mono">{pv.command}</code><button class="btn sm icon" type="button" title={t('asv.link.copyOf', { name: t(first === 'external' ? 'asv.link.ext' : 'asv.link.loc') })} aria-label={t('asv.link.copyOf', { name: t(first === 'external' ? 'asv.link.ext' : 'asv.link.loc') })} onclick={() => void copy(pv)}><Icon name="copy" size={14} /></button></div>{/if}
+    {/if}
   </div>
   <p class="asv-run dim">{t(platform === 'windows' ? 'asv.link.runWindows' : platform === 'macos' ? 'asv.link.runMac' : 'asv.link.runLinux')}{#if platform === 'windows'}<Hint text={t('asv.link.winHint')} side="left" />{:else if platform === 'macos'}<Hint text={t('asv.link.macHint')} side="left" />{/if}</p>
 

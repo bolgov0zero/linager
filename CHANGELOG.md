@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.2
+
+**Update the computer application.**
+
+- Change (computer): **the window "Settings" is redone.** A search of the sections at the top of the list, counters of the clients that wait for an approval and of an update of the server, the list turns into a column of icons in a window narrower than 900 px and into a strip in one narrower than 600 px. Every page has a head that stays at the top (the title, a line under it and the main buttons) and groups: a small caption and a card of rows. The same sizes everywhere (fields and buttons 32 and 28 high, rows from 56, spaces of 16), switches instead of boxes, a number with a minus and a plus for the limits, the days of the metrics and the thresholds, the roles in colour (administrator blue, operator teal, auditor violet). What is not applied yet (the ports, the periods of the metrics, the thresholds, the access, the warnings) is a bar at the foot of the window with what will happen and the buttons. The search of the list also finds a section by the name of a setting in it.
+- Change (computer): **the pages of the Settings.** "Clients" is a table with a note about the ones that wait; "Server access" has the mode as a switch and folds with an icon; "Warnings" has tiles and a card for each group; "Server" has small charts in the tiles and two charts in a row; "Updates" has the tabs on top and the server, the steps of an update and the agents in cards (the order of a rollout is a switch, the states are badges, the column of progress); "Audit" has the search, the name and the result in one line; "Tags" has all the colours in the card of a new tag; "Folders" show who got access from a folder.
+- Change (computer): **the window "Add device" in the same look.** The three ways at the left with a hint what to choose, a head and two columns (what to enter, what comes of it; one column in a narrow window), a form in a card with its button at its foot. A request to confirm is one card with the code and the key, the install link shows its command in a box, a question of the check over SSH (the key of the host, sudo, the address, a re-install) is a card with a yellow head. The number of devices of a link is 1, 3, 10 or no limit.
+
 ## 1.22.1
 
 **Update the computer application.**

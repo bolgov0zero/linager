@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount } from 'svelte';
   import { api, type AuditItem } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
@@ -108,12 +109,15 @@
 </script>
 
 <div class="set-sec wide audit sp-fill">
-  <div class="row"><h3 style="margin:0">{t('st.audit.title')}</h3><span class="grow"></span><button class="btn sm" type="button" disabled={loading} onclick={() => void load(true)}>{t('st.audit.refresh')}</button></div>
-  <div class="row wrapr">
-    <label class="fl small"><span>{t('st.audit.filter.result')}</span><CustomSelect value={result} options={resultOptions} onchange={(v) => { result = v; void load(true); }} /></label>
-    <label class="fl small"><span>{t('st.audit.filter.group')}</span><CustomSelect value={group} options={groupOptions} onchange={(v) => { group = v; void load(true); }} /></label>
-    <div class="fl grow"><span>{t('st.audit.filter.search')}</span><SearchField placeholder={t('st.audit.filter.searchPlaceholder')} bind:value={search} spellcheck={false} /></div>
-    <label class="fl small"><span>{t('st.audit.filter.actor')}</span><span class="field"><input placeholder={t('st.audit.filter.actorPlaceholder')} bind:value={actor} oninput={onTextInput} /></span></label>
+  <SetHead title={t('st.settings.section.audit')} lead={t('st.settings.lead.audit')}>
+    <button class="btn" type="button" disabled={loading} onclick={() => void load(true)}><Icon name="refresh-cw" size={14} />{t('st.audit.refresh')}</button>
+  </SetHead>
+  <div class="tools">
+    <SearchField placeholder={t('st.audit.filter.searchPlaceholder')} bind:value={search} spellcheck={false} />
+    <span class="field"><Icon name="user" size={14} /><input placeholder={t('st.audit.filter.actorPlaceholder')} aria-label={t('st.audit.filter.actor')} bind:value={actor} oninput={onTextInput} /></span>
+    <div class="seg" role="radiogroup" aria-label={t('st.audit.filter.result')}>{#each resultOptions.filter((o, i, all) => all.findIndex((x) => x.t === o.t) === i) as o (o.v)}<button type="button" role="radio" aria-checked={result === o.v} class:on={result === o.v} onclick={() => { result = o.v; void load(true); }}>{o.t}</button>{/each}</div>
+    <span class="grow"></span>
+    <span class="tools-sel"><CustomSelect value={group} options={groupOptions} onchange={(v) => { group = v; void load(true); }} /></span>
   </div>
 
   {#if failed}<div class="err" role="alert">{t('st.audit.loadFailed')}</div>{/if}

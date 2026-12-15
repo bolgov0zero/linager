@@ -7,7 +7,7 @@ const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
 test('the tab "Profile" is the identity line and three rows that open in place', () => {
   const s = src('./ProfileSection.svelte');
-  assert.match(s, /class="pf-who"/);
+  assert.match(s, /pf-who/);
   // three rows that open in place, and the two rows only an administrator has (the name and the notice on the computers)
   assert.equal((s.match(/class="pfr"/g) ?? []).length, 5);
   assert.match(s, /aria-expanded=\{pwOpen\}/);
@@ -17,7 +17,7 @@ test('the tab "Profile" is the identity line and three rows that open in place',
   assert.match(s, /class="pf-fg"/);
   // no big cards and no explaining paragraphs of the old page
   assert.doesNotMatch(s, /class="panel"/);
-  for (const gone of ['st.security.totpOn', 'st.security.totpOff', 'st.recovery.hint']) assert.doesNotMatch(s.replace(/title: t\('st\.security\.disable'\)[^\n]*/, ''), new RegExp(gone.replace(/\./g, '\\.')), gone);
+  for (const gone of ['st.security.totpOn', 'st.security.totpOff']) assert.doesNotMatch(s.replace(/title: t\('st\.security\.disable'\)[^\n]*/, ''), new RegExp(gone.replace(/\./g, '\\.')), gone);
 });
 
 test('the form of a closed row is not drawn, and a changed password or a disabled 2FA closes its row', () => {

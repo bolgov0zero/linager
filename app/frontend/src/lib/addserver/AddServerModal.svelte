@@ -38,14 +38,22 @@
 </script>
 
 <Modal title={t('asv.title')} wide {onclose}>
+  {#snippet head()}<span class="mdl-ht"><h3>{t('asv.title')}</h3><small class="mdl-sub">{t('asv.server', { host })}</small></span>{/snippet}
   <div class="asv">
     <nav class="asv-nav" aria-label={t('asv.nav')}>
+      <h2 class="asv-nh">{t('asv.nav.title')}</h2>
       {#each TABS as id (id)}
-        <button type="button" aria-current={tab === id} onclick={() => (tab = id)}><Icon name={TAB_ICON[id]} size={15} /><span>{t(`asv.tab.${id}`)}</span>{#if id === 'confirm' && pending > 0}<em class="cnt">{pending}</em>{/if}</button>
+        <button type="button" title={t(`asv.tab.${id}`)} aria-current={tab === id} onclick={() => (tab = id)}><Icon name={TAB_ICON[id]} size={15} /><span class="t">{t(`asv.tab.${id}`)}</span>{#if id === 'confirm' && pending > 0}<em class="cnt">{pending}</em>{/if}</button>
       {/each}
+      <div class="asv-how">{#each TABS as id (id)}<span><b>{t(`asv.tab.${id}`)}:</b> {t(`asv.how.${id}`)}</span>{/each}</div>
     </nav>
-    <div class="asv-tab" hidden={tab !== 'confirm'}><ConfirmTab {host} bind:count={pending} {onadded} {onauthlost} /></div>
-    <div class="asv-tab" hidden={tab !== 'link'}><LinkTab active={tab === 'link'} {groups} {onauthlost} /></div>
-    <div class="asv-tab" hidden={tab !== 'ssh'}><SshTab {groups} {onadded} {onauthlost} onopen={(name) => { onclose(); onopen(name); }} /></div>
+    <div class="asv-main">
+      <header class="asv-hd"><h3>{t(`asv.tab.${tab}`)}</h3><p>{t(`asv.lead.${tab}`)}</p></header>
+      <div class="asv-body">
+        <div class="asv-tab" hidden={tab !== 'confirm'}><ConfirmTab {host} bind:count={pending} {onadded} {onauthlost} /></div>
+        <div class="asv-tab" hidden={tab !== 'link'}><LinkTab active={tab === 'link'} {groups} {onauthlost} /></div>
+        <div class="asv-tab" hidden={tab !== 'ssh'}><SshTab {groups} {onadded} {onauthlost} onopen={(name) => { onclose(); onopen(name); }} /></div>
+      </div>
+    </div>
   </div>
 </Modal>

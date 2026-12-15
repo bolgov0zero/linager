@@ -158,40 +158,38 @@
 </section>
 
 <section class="asv-col right">
+  <div class="asv-head"><span class="asv-lbl">{t('asv.confirm.request')}</span></div>
   {#if current}
     {@const item = current}
-    <div class="asv-title">
-      <OsMark os={item.os} />
-      <b>{item.hostname}</b>
-      <span class="badge {item.needs_key ? 'b-warn' : 'b-info'}">{item.needs_key ? t('asv.confirm.needsKey') : t('asv.confirm.byLink', { via: item.via ?? '' })}</span>
-    </div>
-    <div class="asv-card">
-      <dl class="asv-dl">
+    <div class="asv-fcard">
+      <div class="asv-trow">
+        <OsMark os={item.os} />
+        <span class="asv-txt"><b>{item.hostname}</b><small>{item.needs_key ? t('asv.confirm.sub.key') : t('asv.confirm.sub.link', { via: item.via ?? '' })}</small></span>
+        <span class="badge {item.needs_key ? 'b-warn' : 'b-info'}">{item.needs_key ? t('asv.confirm.needsKey') : t('asv.confirm.byLink', { via: item.via ?? '' })}</span>
+      </div>
+      <dl class="asv-dl asv-dl2">
         <dt>{t('asv.confirm.system')}</dt><dd>{item.os}{item.agent_version ? ` · ${t('asv.confirm.agent', { version: item.agent_version })}` : ''}</dd>
         <dt>{t('asv.confirm.address')}</dt><dd class="mono">{item.address}</dd>
         <dt>{t('asv.confirm.from')}</dt><dd class="mono">{item.remote_addr}</dd>
         <dt>{t('asv.confirm.fingerprint')}</dt><dd class="mono">{item.key_fingerprint}</dd>
       </dl>
-    </div>
-    {#if item.needs_key}
-      <div class="asv-card asv-codes">
-        <span class="asv-lbl">{t('asv.confirm.code')}</span>
-        <span class="asv-code">{item.verify_code}</span>
-        <span class="asv-lbl">{t('asv.confirm.keyLabel')}</span>
-        {#key item.id}
-          <KeyBoxes value={keys[item.id] ?? ''} label={t('asv.confirm.keyLabel')} oninput={(e) => onKeyInput(item.id, e)} onenter={() => void approve(item)} />
-        {/key}
+      {#if item.needs_key}
+        <div class="asv-vbox"><span class="asv-vl"><b>{t('asv.confirm.code')}</b></span><span class="asv-code">{item.verify_code}</span></div>
+        <div class="asv-vbox col"><span class="asv-vl"><b>{t('asv.confirm.keyLabel')}</b></span>
+          {#key item.id}
+            <KeyBoxes value={keys[item.id] ?? ''} label={t('asv.confirm.keyLabel')} oninput={(e) => onKeyInput(item.id, e)} onenter={() => void approve(item)} />
+          {/key}
+        </div>
+      {:else}
+        <div class="asv-vbox"><div class="asv-note ok"><Icon name="shield-check" size={16} /><span>{t('asv.confirm.viaInfo')}</span></div></div>
+      {/if}
+      {#if errors[item.id]}<div class="asv-vbox"><div class="err" role="alert">{errors[item.id]}</div></div>{/if}
+      <div class="asv-foot asv-act">
+        <button class="btn danger" type="button" disabled={busy[item.id]} onclick={() => void reject(item)}>{t('asv.confirm.reject')}</button>
+        <button class="btn primary" type="button" disabled={busy[item.id] || !typed(item)} onclick={() => void approve(item)}><Icon name="check" size={14} />{t('asv.confirm.approve')}</button>
       </div>
-    {:else}
-      <div class="asv-note ok"><Icon name="shield-check" size={16} /><span>{t('asv.confirm.viaInfo')}</span></div>
-    {/if}
-    {#if errors[item.id]}<div class="err" role="alert">{errors[item.id]}</div>{/if}
-    <div class="asv-foot asv-act">
-      <button class="btn danger" type="button" disabled={busy[item.id]} onclick={() => void reject(item)}>{t('asv.confirm.reject')}</button>
-      <button class="btn primary" type="button" disabled={busy[item.id] || !typed(item)} onclick={() => void approve(item)}><Icon name="check" size={14} />{t('asv.confirm.approve')}</button>
     </div>
   {:else}
-    <div class="asv-head"><span class="asv-lbl">{t('asv.confirm.request')}</span></div>
-    {#if loaded}<div class="asv-empty"><Icon name="circle-check" size={30} /><b>{t('asv.confirm.allDone')}</b><span>{t('asv.confirm.allDoneHint')}</span></div>{/if}
+    {#if loaded}<div class="asv-fcard"><div class="asv-empty"><Icon name="circle-check" size={30} /><b>{t('asv.confirm.allDone')}</b><span>{t('asv.confirm.allDoneHint')}</span></div></div>{/if}
   {/if}
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type Snippet } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -85,8 +86,9 @@
 </script>
 
 <div class="set-sec">
-  <div class="row"><h3 style="margin:0">{t('st.snippets.title')}</h3><span class="grow"></span><button class="btn primary" type="button" onclick={() => edit(null)}>{t('st.snippets.add')}</button></div>
-  <p class="dim">{t('st.snippets.hint')}</p>
+  <SetHead title={t('st.settings.section.snippets')} lead={t('st.settings.lead.snippets')}>
+    <button class="btn primary" type="button" onclick={() => edit(null)}><Icon name="plus" size={14} />{t('st.snippets.add')}</button>
+  </SetHead>
   {#if editId !== null}
     <form class="panel mdl-stack" onsubmit={(e) => { e.preventDefault(); void save(); }}>
       <label class="fl"><span>{t('st.snippets.name')}</span><span class="field"><input maxlength="80" required bind:value={name} /></span></label>

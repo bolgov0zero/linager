@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError } from '../api';
   import CopyButton from '../CopyButton.svelte';
@@ -95,13 +96,10 @@
 {/snippet}
 
 <div class="set-sec wide crt">
-  <div class="crt-head">
-    <h3>{t('st.settings.section.certificates')}</h3>
-    <span class="grow"></span>
-    <div class="seg sm">
-      <button type="button" aria-pressed={tab === 'server'} onclick={() => (tab = 'server')}>{t('st.cert.tab.server')}</button>
-      <button type="button" aria-pressed={tab === 'agents'} onclick={() => (tab = 'agents')}>{t('st.cert.tab.agents')}</button>
-    </div>
+  <SetHead title={t('st.settings.section.certificates')} lead={t('st.settings.lead.certificates')} />
+  <div class="upd-tabs" role="tablist" aria-label={t('st.settings.section.certificates')}>
+    <button type="button" role="tab" aria-selected={tab === 'server'} class:on={tab === 'server'} onclick={() => (tab = 'server')}>{t('st.cert.tab.server')}</button>
+    <button type="button" role="tab" aria-selected={tab === 'agents'} class:on={tab === 'agents'} onclick={() => (tab = 'agents')}>{t('st.cert.tab.agents')}</button>
   </div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   {#if !st}

@@ -58,6 +58,6 @@
   onMount(() => void load());
 </script>
 
-<TagList title={t('st.tags.title')} hint={t('st.tags.hint')} empty={t('st.tags.empty')} tags={rows} {max} {loaded} {busy} {error}
+<TagList page title={t('st.settings.section.tags')} hint={t('st.settings.lead.tags')} empty={t('st.tags.empty')} tags={rows} {max} {loaded} {busy} {error}
   columns={[{ label: t('st.tags.col.servers'), icon: 'computer' }, { label: t('st.tags.col.users'), icon: 'users' }]}
   deleteText={(x) => t('st.tags.deleteText', { name: x.name, servers: x.a, users: x.b })} onadd={add} onsave={save} onremove={remove} />

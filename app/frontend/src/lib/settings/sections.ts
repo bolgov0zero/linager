@@ -37,3 +37,24 @@ export function grouped<T extends { group: SettingsGroup }>(sections: T[]): { gr
 export function isSection(v: string): v is SettingsSection {
   return v === 'about' || SETTINGS_SECTIONS.some((s) => s.id === v);
 }
+
+/** What a page holds, by the keys of the texts: the search of the list finds a section by the name of a setting in it too. */
+export const SETTINGS_INDEX: Record<SettingsSection, string[]> = {
+  app: ['set.upd.title', 'set.upd.channel', 'set.upd.autoShort2', 'set.upd.token.title', 'set.look.osIcons', 'set.look.tags', 'set.tray.login'],
+  profile: ['st.profile.name', 'st.profile.notice', 'st.profile.password.title', 'st.profile.2fa.title', 'st.recovery.title'],
+  users: ['st.users.add', 'st.users.role.admin', 'st.users.role.operator', 'st.users.role.auditor', 'st.users.reset2fa'],
+  devices: ['st.dev.gate', 'st.dev.approve', 'st.dev.rename'],
+  access: ['aa.restrict', 'aa.mode.white', 'aa.mode.black', 'aa.test.title', 'aa.log.title', 'aa.host.interval'],
+  certificates: ['st.cert.issueNew', 'st.cert.ca.issue', 'st.cert.tab.agents', 'st.cert.agents.reissue'],
+  audit: ['st.audit.filter.actor', 'st.audit.filter.search', 'st.audit.title'],
+  folders: ['fld.add', 'fld.search', 'fld.showServers'],
+  tags: ['st.tags.new', 'st.tags.color'],
+  snippets: ['st.snippets.add', 'st.snippets.command'],
+  quicksupport: ['qs.files.new', 'qs.files.title', 'qs.tags.title'],
+  warnings: ['st.warn.head', 'st.warn.k.cpu', 'st.warn.k.mem', 'st.warn.k.disk', 'st.warn.k.svc', 'st.warn.k.reboot', 'st.warn.k.agent', 'st.warn.k.off'],
+  server: ['health.cpu', 'health.memory', 'health.disks', 'health.limits', 'health.process', 'health.connections'],
+  connection: ['st.conn.agent', 'st.conn.app', 'st.conn.lim.title', 'st.conn.fp', 'st.conn.lim.terminal', 'st.conn.lim.desktop', 'st.conn.lim.assistant'],
+  metrics: ['st.metrics.retention', 'st.metrics.guard', 'st.metrics.preset.eco', 'st.metrics.preset.max', 'st.metrics.disk'],
+  updates: ['st.upd.srv.channel', 'st.upd.tab.cache', 'st.upd.tab.history', 'st.upd.cli.title', 'st.upd.agents.title'],
+  about: ['about.licenses', 'about.source'],
+};

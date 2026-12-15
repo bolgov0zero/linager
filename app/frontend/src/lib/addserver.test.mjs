@@ -16,10 +16,11 @@ test('the clock of a new link runs by the second and gives way to words from a d
   assert.equal(fmtClock(86400), null);
 });
 
-test('the link is not shown: the command is only copied, one button for each of the two ways', () => {
+test('the command of the first way is shown in a box with a copy button, and each of the two ways has its own copy button', () => {
   const link = src('./addserver/LinkTab.svelte');
   const markup = link.slice(link.indexOf('</script>'));
-  assert.doesNotMatch(markup, /\.command\}|<pre|\.token/);
+  assert.match(markup, /class="asv-cmd"/);
+  assert.doesNotMatch(markup, /<pre|\.token/);
   assert.match(link, /kind: 'external'/);
   assert.match(link, /kind: 'local'/);
   assert.match(link, /writeText\(cmd\.command\)/);

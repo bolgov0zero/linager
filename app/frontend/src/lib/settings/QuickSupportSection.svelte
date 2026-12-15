@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount } from 'svelte';
   import { ApiError, qsApi, subscribeLive, type QSAddress, type QSFile, type QSPlatform, type QSTagRow } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
@@ -142,11 +143,11 @@
 </script>
 
 <div class="set-sec">
-  <h3>{t('qs.files.title')}</h3>
-  <p class="dim">{t('qs.files.hint')}</p>
+  <SetHead title={t('st.settings.section.quicksupport')} lead={t('st.settings.lead.quicksupport')}>
+    <button class="btn primary" type="button" disabled={!loaded} onclick={() => { editError = ''; editing = { file: null }; }}><Icon name="plus" size={14} />{t('qs.files.new')}</button>
+  </SetHead>
   <p class="warnbox warn" role="note">{t('qs.files.antivirus')}</p>
   <p class="dim">{t('qs.files.android')}</p>
-  <div class="row"><span class="grow"></span><button class="btn primary" type="button" disabled={!loaded} onclick={() => { editError = ''; editing = { file: null }; }}><Icon name="plus" size={14} />{t('qs.files.new')}</button></div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   {#if !loaded}<p class="dim">{t('dash.loading')}</p>
   {:else if files.length === 0}<p class="dim">{t('qs.files.empty')}</p>

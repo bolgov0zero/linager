@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const css = read('../app.css');
 
-test('the tables of the updates scroll on their own, under the card and the tabs', () => {
-  assert.match(read('./settings/UpdatesSection.svelte'), /class="set-sec wide updtab sp-fill"/);
-  for (const f of ['UpdAgentsPanel', 'UpdCachePanel', 'UpdHistory']) assert.match(read(`./settings/${f}.svelte`), /class="panel flush fill"/, f);
-  assert.match(css, /\.set-sec\.updtab>\.upd-pane\{flex:1 1 0;min-height:220px\}/);
+test('the page of the updates scrolls as a whole: the tabs on top, the cards under them', () => {
+  assert.match(read('./settings/UpdatesSection.svelte'), /class="set-sec wide updtab"/);
+  assert.doesNotMatch(read('./settings/UpdatesSection.svelte'), /sp-fill/);
+  for (const f of ['UpdCachePanel', 'UpdHistory']) assert.match(read(`./settings/${f}.svelte`), /class="panel flush fill"/, f);
+  assert.match(read('./settings/UpdAgentsPanel.svelte'), /class="pf-list"/);
 });
 
 test('the icons of a web resource scroll as a block, the grid lies inside it', () => {

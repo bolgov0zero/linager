@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
+  import SetGroup from './SetGroup.svelte';
   import { isHybrid, kexName } from '../kex';
   import { onMount } from 'svelte';
   import { api, ApiError, subscribeLive, type DeviceRow, type DevicesState } from '../api';
@@ -96,28 +98,25 @@
 </script>
 
 <div class="set-sec">
-  <div class="row"><h3 style="margin:0">{t('st.dev.title')}</h3></div>
-  <p class="dim">{t('st.dev.hint')}</p>
+  <SetHead title={t('st.settings.section.devices')} lead={t('st.settings.lead.devices')} />
 
   {#if failed}<div class="err" role="alert">{t('st.dev.loadFailed')}</div>
   {:else if !info}<p class="dim">{t('dash.loading')}</p>
   {:else}
-    <section class="panel dev-gate">
-      <div class="row">
-        <div class="grow">
-          <b>{t('st.dev.gate')}</b>
-          <span class="badge {info.enabled ? 'b-ok' : 'b-mute'}">{info.enabled ? t('st.dev.on') : t('st.dev.off')}</span>
-          <p class="dim" style="margin:4px 0 0">{info.enabled ? t('st.dev.gateOnHint') : t('st.dev.gateOffHint')}</p>
-        </div>
+    <SetGroup title={t('st.dev.group.gate')}>
+      <div class="pfr">
+        <span class="gr-l"><b>{t('st.dev.gate')}</b><small>{info.enabled ? t('st.dev.gateOnHint') : t('st.dev.gateOffHint')}</small></span>
+        <span class="badge {info.enabled ? 'b-ok' : 'b-mute'}">{info.enabled ? t('st.dev.on') : t('st.dev.off')}</span>
+        <span class="grow"></span>
         {#if info.enabled}
           <button class="btn" type="button" disabled={busy} onclick={() => void turnOff()}>{t('st.dev.gateOff')}</button>
         {:else}
           <button class="btn primary" type="button" disabled={busy || !info.can_enable} onclick={() => (enabling = !enabling)}>{t('st.dev.gateOn')}</button>
         {/if}
       </div>
-      {#if !info.enabled && !info.can_enable}<p class="dim" style="margin:8px 0 0">{t('st.dev.cannotEnable')}</p>{/if}
+      {#if !info.enabled && !info.can_enable}<div class="pfx"><p class="dim">{t('st.dev.cannotEnable')}</p></div>{/if}
       {#if enabling}
-        <div class="mdl-stack sub">
+        <div class="mdl-stack pfx">
           <p style="margin:0">{t('st.dev.enableText')}</p>
           <label class="ck"><input type="radio" name="keep" checked={keep} onchange={() => (keep = true)} />{t('st.dev.keepSessions')}</label>
           <label class="ck"><input type="radio" name="keep" checked={!keep} onchange={() => (keep = false)} />{t('st.dev.cutSessions')}</label>
@@ -125,58 +124,53 @@
           <div class="row end"><button class="btn" type="button" onclick={() => (enabling = false)}>{t('common.cancel')}</button><button class="btn primary" type="button" disabled={busy} onclick={() => void turnOn()}>{t('st.dev.gateOn')}</button></div>
         </div>
       {/if}
-    </section>
+    </SetGroup>
 
-    <h4 class="ph dev-h">
-      {t('st.dev.all')}
-      {#if pending.length}<span class="badge b-warn">{t('st.dev.waiting', { n: pending.length })}</span>{/if}
-    </h4>
+    {#if pending.length}
+      <div class="cl warn" role="status"><Icon name="clock" size={16} /><div class="grow"><b>{t('st.dev.waiting', { n: pending.length })}.</b> {t('st.dev.waiting.hint')}</div></div>
+    {/if}
+    <SetGroup title="{t('st.dev.all')} · {rows.length}" bare>
     {#if rows.length === 0}
       <p class="dim">{t('st.dev.empty')}</p>
     {:else}
-      <ul class="dev-list">
-        {#each rows as d (d.id)}
-          <li class="dev-row" class:wait={d.status === 'pending'}>
-            <span class="dev-ic"><Icon name={isMobile(d.platform) ? 'smartphone' : 'monitor'} size={17} /></span>
-            <div class="dev-main">
-              {#if renaming && renaming.id === d.id}
-                <form class="row" onsubmit={(e) => { e.preventDefault(); void saveLabel(); }}>
-                  <span class="field"><input bind:value={renaming.label} maxlength="64" placeholder={d.model || t(platformKey(d.platform))} aria-label={t('st.dev.name')} /></span>
-                  <button class="btn sm primary" type="submit">{t('common.save')}</button>
-                  <button class="btn sm" type="button" onclick={() => (renaming = null)}>{t('common.cancel')}</button>
-                </form>
-              {:else}
-                <div class="dev-t">
-                  <b>{name(d)}</b>
-                  {#if d.current}<span class="badge b-info">{t('st.dev.thisOne')}</span>{/if}
-                  <span class="badge {d.status === 'approved' ? 'b-ok' : d.status === 'pending' ? 'b-warn' : 'b-crit'}">{t(`st.dev.status.${d.status}`)}</span>
-                </div>
-                <div class="dev-m">
-                  <span>{t(platformKey(d.platform))}{d.label && d.model ? ` · ${d.model}` : ''}</span>
-                  <span>{d.user}</span>
-                  {#if versions(d)}<span>{versions(d)}</span>{/if}
-                  {#if d.last_ip}<span class="mono">{d.last_ip}</span>{/if}
-                  {#if d.kex}
-                    {#if isHybrid(d.kex)}<span title={t('st.dev.kex')}>ML-KEM</span>
-                    {:else}<span class="badge b-warn" title={t('st.dev.kex')}>{kexName(d.kex)}</span>{/if}
+      <div class="pf-list"><table class="tbl dev-tbl">
+        <thead><tr><th>{t('st.dev.col.device')}</th><th class="hide-m">{t('st.dev.col.app')}</th><th class="hide-l">{t('st.dev.col.seen')}</th><th>{t('st.dev.col.status')}</th><th></th></tr></thead>
+        <tbody>
+          {#each rows as d (d.id)}
+            <tr class:wait={d.status === 'pending'}>
+              <td>
+                {#if renaming && renaming.id === d.id}
+                  <form class="row" onsubmit={(e) => { e.preventDefault(); void saveLabel(); }}>
+                    <span class="field"><input bind:value={renaming.label} maxlength="64" placeholder={d.model || t(platformKey(d.platform))} aria-label={t('st.dev.name')} /></span>
+                    <button class="btn sm primary" type="submit">{t('common.save')}</button>
+                    <button class="btn sm" type="button" onclick={() => (renaming = null)}>{t('common.cancel')}</button>
+                  </form>
+                {:else}
+                  <div class="wh"><span class="dev-ic"><Icon name={isMobile(d.platform) ? 'smartphone' : 'monitor'} size={16} /></span>
+                    <span class="two-l"><span><b>{name(d)}</b>{#if d.current}<span class="badge b-info mini">{t('st.dev.thisOne')}</span>{/if}</span>
+                      <small>{d.user}{#if d.last_ip} · <span class="mono">{d.last_ip}</span>{/if}{#if d.kex && !isHybrid(d.kex)} · <span class="warnt" title={t('st.dev.kex')}>{kexName(d.kex)}</span>{/if}</small></span></div>
+                {/if}
+              </td>
+              <td class="hide-m"><span class="two-l"><span class="mono">{versions(d)}</span><small>{t(platformKey(d.platform))}{d.label && d.model ? ` · ${d.model}` : ''}</small></span></td>
+              <td class="hide-l dim">{when(d.last_seen)}</td>
+              <td><span class="badge {d.status === 'approved' ? 'b-ok' : d.status === 'pending' ? 'b-warn' : 'b-crit'}"><Icon name={d.status === 'approved' ? 'circle-check' : d.status === 'pending' ? 'clock' : 'circle-x'} size={12} />{t(`st.dev.status.${d.status}`)}</span></td>
+              <td class="end">
+                <span class="dev-act">
+                  {#if d.status === 'pending'}
+                    <button class="btn sm icon primary" type="button" disabled={busy} title={t('st.dev.approve')} aria-label={t('st.dev.approve')} onclick={() => void approve(d)}><Icon name="check" size={14} /></button>
+                    <button class="btn sm icon danger" type="button" disabled={busy} title={t('st.dev.deny')} aria-label={t('st.dev.deny')} onclick={() => void deny(d)}><Icon name="x" size={14} /></button>
+                  {:else if d.status === 'denied'}
+                    <button class="btn sm icon" type="button" disabled={busy} title={t('st.dev.approve')} aria-label={t('st.dev.approve')} onclick={() => void approve(d)}><Icon name="check" size={14} /></button>
                   {/if}
-                  <span title={t('st.dev.col.seen')}>{when(d.last_seen)}</span>
-                </div>
-              {/if}
-            </div>
-            <div class="dev-act">
-              {#if d.status === 'pending'}
-                <button class="btn sm primary" type="button" disabled={busy} onclick={() => void approve(d)}><Icon name="check" size={14} />{t('st.dev.approve')}</button>
-                <button class="btn sm danger" type="button" disabled={busy} onclick={() => void deny(d)}><Icon name="x" size={14} />{t('st.dev.deny')}</button>
-              {:else if d.status === 'denied'}
-                <button class="btn sm" type="button" disabled={busy} onclick={() => void approve(d)}><Icon name="check" size={14} />{t('st.dev.approve')}</button>
-              {/if}
-              <button class="btn sm icon" type="button" title={t('st.dev.rename')} aria-label={t('st.dev.rename')} onclick={() => (renaming = { id: d.id, label: d.label })}><Icon name="pencil" size={14} /></button>
-              <button class="btn sm icon danger" type="button" disabled={busy} title={t('st.dev.remove')} aria-label={t('st.dev.remove')} onclick={() => void remove(d)}><Icon name="trash-2" size={14} /></button>
-            </div>
-          </li>
-        {/each}
-      </ul>
+                  <button class="btn sm icon" type="button" title={t('st.dev.rename')} aria-label={t('st.dev.rename')} onclick={() => (renaming = { id: d.id, label: d.label })}><Icon name="pencil" size={14} /></button>
+                  <button class="btn sm icon danger" type="button" disabled={busy} title={t('st.dev.remove')} aria-label={t('st.dev.remove')} onclick={() => void remove(d)}><Icon name="trash-2" size={14} /></button>
+                </span>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table></div>
     {/if}
+    </SetGroup>
   {/if}
 </div>

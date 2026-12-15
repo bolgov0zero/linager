@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { fmtBytes } from '../status';
   import Icon from '../Icon.svelte';
@@ -79,6 +80,7 @@
 </script>
 
 <div class="set-sec app">
+  <SetHead title={t('st.settings.section.app')} lead={t('st.settings.lead.app')} />
 <section>
   <h4 class="gr-t">{t('set.upd.title')}</h4>
   <div class="pf-list">

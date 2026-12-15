@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type Role, type UserRow } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -142,26 +143,25 @@
 </script>
 
 <div class="set-sec users">
-  <h3>{t('st.users.title')}</h3>
-  <p class="dim">{t('st.users.hint')}</p>
+  <SetHead title={t('st.settings.section.users')} lead={t('st.settings.lead.users')}>
+    <button class="btn primary" type="button" onclick={() => (adding = true)}><Icon name="user-plus" size={14} />{t('st.users.add')}</button>
+  </SetHead>
   <div class="row wrapr">
     <SearchField placeholder={t('st.users.search')} bind:value={q} />
     <div class="seg sm">{#each FILTERS as f (f)}<button type="button" aria-pressed={roleFilter === f} onclick={() => (roleFilter = f)}>{t(`st.users.filter.${f}`)}</button>{/each}</div>
-    <span class="grow"></span>
-    <button class="btn primary" type="button" onclick={() => (adding = true)}><Icon name="user-plus" size={14} />{t('st.users.add')}</button>
   </div>
 
   {#if failed}<div class="err" role="alert">{t('st.users.loadFailed')}</div>
   {:else if !loaded}<p class="dim">{t('dash.loading')}</p>
   {:else}
     <div class="panel flush"><table class="tbl rows tall">
-      <thead><tr><th>{t('st.users.col.user')}</th><th style="width:128px">{t('st.users.role')}</th><th style="width:26%">{t('st.users.col.access')}</th><th style="width:92px">{t('st.users.col.security')}</th><th class="col-date" style="width:100px">{t('st.users.col.created')}</th><th style="width:40px"></th></tr></thead>
+      <thead><tr><th>{t('st.users.col.user')}</th><th style="width:150px">{t('st.users.role')}</th><th style="width:26%">{t('st.users.col.access')}</th><th style="width:130px">{t('st.users.col.security')}</th><th class="col-date" style="width:100px">{t('st.users.col.created')}</th><th style="width:40px"></th></tr></thead>
       <tbody>
         {#each shown as u (u.id)}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
           <tr data-row class:off={u.disabled} tabindex="0" onclick={() => (openId = u.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (openId = u.id))}>
-            <td><span class="who"><span class="who-av" class:mute={u.disabled}>{initials(u)}</span><span class="two-l"><span><b>{u.name || u.login}</b>{#if u.current}<span class="badge b-info mini">{t('st.users.you')}</span>{/if}{#if u.disabled}<span class="badge b-warn mini">{t('st.users.disabled')}</span>{/if}</span><small class="mono">{u.login}</small></span></span></td>
-            <td><span class="badge {u.role === 'admin' ? 'b-info' : 'b-mute'}">{t(`st.users.role.${u.role}`)}</span></td>
+            <td><span class="who"><span class="who-av r-{u.role}" class:mute={u.disabled}>{initials(u)}</span><span class="two-l"><span><b>{u.name || u.login}</b>{#if u.current}<span class="badge b-info mini">{t('st.users.you')}</span>{/if}{#if u.disabled}<span class="badge b-warn mini">{t('st.users.disabled')}</span>{/if}</span><small class="mono">{u.login}</small></span></span></td>
+            <td><span class="badge {u.role === 'admin' ? 'b-info' : u.role === 'operator' ? 'b-teal' : 'b-vio'}">{t(`st.users.role.${u.role}`)}</span></td>
             <td><span class="two-l"><span>{scope(u)}</span><small>{rights(u)}</small></span></td>
             <td><span class="badge {u.totp_enabled ? 'b-ok' : 'b-mute'}">{u.totp_enabled ? t('st.users.2fa.on') : t('st.users.2fa.off')}</span></td>
             <td class="col-date dim">{day(u.created_at)}</td>

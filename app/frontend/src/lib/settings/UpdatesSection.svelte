@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount } from 'svelte';
   import { api, type RolloutMode, type UpdatesInfo } from '../api';
   import { t } from '../i18n.svelte';
@@ -30,7 +31,7 @@
 
   const needCount = $derived(info ? info.agents.filter((a) => APPLICABLE.has(a.status)).length : 0);
   const tabs = $derived<{ id: Tab; label: string; n?: number; warn?: boolean }[]>([
-    { id: 'agents', label: t('st.upd.agents.title'), n: info?.agents.length ?? 0, warn: needCount > 0 },
+    { id: 'agents', label: t('st.upd.tab.main'), n: info?.agents.length ?? 0, warn: needCount > 0 },
     { id: 'cache', label: t('st.upd.tab.cache'), n: info?.cache.length ?? 0 },
     { id: 'history', label: t('st.upd.tab.history'), n: info?.history.length ?? 0 },
     { id: 'cli', label: t('st.upd.tab.cli') },
@@ -158,15 +159,13 @@
   }
 </script>
 
-<div class="set-sec wide updtab sp-fill">
-  <h3>{t('st.upd.title')}</h3>
+<div class="set-sec wide updtab">
+  <SetHead title={t('st.settings.section.updates')} lead={t('st.settings.lead.updates')} />
 
   {#if !info}
     <p class="dim">{loadFailed ? t('st.upd.loadError') : t('st.upd.loading')}</p>
   {:else}
     {#if loadFailed}<div class="err" role="alert">{t('st.upd.loadError')}</div>{/if}
-    <UpdServerPanel {info} busy={serverBusy} {restarting} channelBusy={channelBusy || serverBusy} {checking} oncheck={check} onchannel={changeChannel} onupdate={startServerUpdate} />
-
     <div class="upd-tabs" role="tablist" aria-label={t('st.upd.title')}>
       {#each tabs as x (x.id)}
         <button type="button" role="tab" id="upd-tab-{x.id}" aria-selected={tab === x.id} aria-controls="upd-pane" class:on={tab === x.id} onclick={() => (tab = x.id)}>{x.label}{#if x.n !== undefined}<em class:warn={x.warn}>{x.n}</em>{/if}</button>
@@ -174,6 +173,7 @@
     </div>
     <div id="upd-pane" role="tabpanel" aria-labelledby="upd-tab-{tab}" class="upd-pane">
       {#if tab === 'agents'}
+        <UpdServerPanel {info} busy={serverBusy} {restarting} channelBusy={channelBusy || serverBusy} {checking} oncheck={check} onchannel={changeChannel} onupdate={startServerUpdate} />
         <UpdAgentsPanel {info} onrun={runAgents} />
       {:else if tab === 'cache'}
         <UpdCachePanel cache={info.cache} prunable={info.cache_prunable ?? 0} {pruning} {prefetching} onprefetch={prefetch} onprune={prune} />

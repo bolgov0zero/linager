@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
+  import SetGroup from './SetGroup.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type Session, type TotpSetup } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -194,9 +196,10 @@
 </script>
 
 <div class="set-sec prof">
-  <div class="pf-who"><span class="pf-av" aria-hidden="true">{[...session.login][0]?.toUpperCase() ?? '?'}</span><b>{session.login}</b>{#if session.role}<span class="badge b-mute">{t(`st.users.role.${session.role}`)}</span>{/if}</div>
+  <SetHead title={t('st.settings.section.profile')} lead={t('st.settings.lead.profile')} />
 
-  <div class="pf-list">
+  <SetGroup title={t('st.profile.group.account')}>
+    <div class="pfr pf-who"><span class="pf-av" aria-hidden="true">{[...session.login][0]?.toUpperCase() ?? '?'}</span><span class="gr-l"><b>{session.name || session.login}</b><small>{t('st.profile.you', { login: session.login })}</small></span><span class="grow"></span>{#if session.role}<span class="badge {session.role === 'admin' ? 'b-info' : session.role === 'operator' ? 'b-teal' : 'b-vio'}">{t(`st.users.role.${session.role}`)}</span>{/if}</div>
     {#if session.role === 'admin'}
       <form class="pfr" onsubmit={(e) => { e.preventDefault(); void saveName(); }}>
         <b>{t('st.profile.name')}</b>
@@ -211,8 +214,11 @@
         <label class="ck" style="margin:0"><input type="checkbox" checked={session.notify ?? false} disabled={noticeBusy} onchange={(e) => void setNotice(e.currentTarget.checked)} /><span>{session.notify ? t('st.profile.on') : t('st.profile.off')}</span></label>
       </div>
     {/if}
+  </SetGroup>
+
+  <SetGroup title={t('st.security.password')}>
     <div class="pfr">
-      <b>{t('st.security.password')}</b><span class="grow"></span>
+      <span class="gr-l"><b>{t('st.profile.password.title')}</b><small>{t('st.profile.password.hint')}</small></span><span class="grow"></span>
       <button class="btn sm" type="button" aria-expanded={pwOpen} onclick={() => { pwOpen = !pwOpen; pwError = ''; }}>{pwOpen ? t('common.cancel') : t('st.profile.change')}</button>
     </div>
     {#if pwOpen}
@@ -228,9 +234,11 @@
         {#if pwError}<div class="err" role="alert">{pwError}</div>{/if}
       </form>
     {/if}
+  </SetGroup>
 
+  <SetGroup title={t('st.profile.2fa.title')}>
     <div class="pfr">
-      <b>{t('st.profile.2fa.title')}</b>
+      <span class="gr-l"><b>{t('st.profile.2fa.app')}</b><small>{t('st.profile.2fa.hint')}</small></span>
       <span class="badge {session.totp_enabled ? 'b-ok' : 'b-mute'}">{session.totp_enabled ? t('st.profile.on') : t('st.profile.off')}</span>
       <span class="grow"></span>
       {#if session.totp_enabled}
@@ -267,7 +275,7 @@
 
     {#if session.totp_enabled || codes}
       <div class="pfr">
-        <b>{t('st.recovery.title')}</b>
+        <span class="gr-l"><b>{t('st.recovery.title')}</b><small>{t('st.recovery.hint')}</small></span>
         {#if codes}<span class="badge b-ok">{t('st.profile.newCodes')}</span>
         {:else}<span class="badge {recoveryLeft <= 2 ? 'b-warn' : 'b-ok'}" title={recoveryLeft <= 2 ? t('st.recovery.low') : ''}>{t('st.recovery.leftShort', { n: recoveryLeft })}</span>{/if}
         <span class="grow"></span>
@@ -295,5 +303,5 @@
         </form>
       {/if}
     {/if}
-  </div>
+  </SetGroup>
 </div>

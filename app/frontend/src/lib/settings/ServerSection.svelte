@@ -1,4 +1,8 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
+  import SetGroup from './SetGroup.svelte';
+  import SetBar from './SetBar.svelte';
+  import Stepper from './Stepper.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type Health, type HealthThresholds } from '../api';
   import { isUnauthorized } from '../errors';
@@ -119,6 +123,7 @@
     { key: 'cpu_minutes', unit: 'min' },
     { key: 'pool_waits', unit: 'times' },
   ] as const;
+  const RANGE: Record<(typeof LIMITS)[number]['key'], [number, number]> = { disk_free: [1, 50], memory: [50, 99], cpu: [50, 99], cpu_minutes: [1, 60], pool_waits: [1, 100] };
   const typed = (key: (typeof LIMITS)[number]['key']): string => draft?.[key] ?? String(h?.thresholds[key] ?? '');
   function type(key: (typeof LIMITS)[number]['key'], v: string): void {
     if (!h) return;
@@ -147,14 +152,15 @@
   };
 </script>
 
+{#snippet spark(pts: number[], color: string)}
+  {@const p = chartPath(pts, 100)}
+  {#if p.line}<svg class="mc-spk" viewBox="0 0 640 150" preserveAspectRatio="none" style="--sc:{color}" aria-hidden="true"><path class="sa" d={p.area} /><path class="sl" d={p.line} vector-effect="non-scaling-stroke" /></svg>{/if}
+{/snippet}
+
 <div class="set-sec hl">
-  <div class="hl-top">
-    <h3>{t('st.settings.section.server')}</h3>
-    {#if h}<span class="badge {h.level === 'ok' ? 'b-ok' : h.level === 'warn' ? 'b-warn' : 'b-crit'}">{t(`health.level.${h.level}`)}</span>{/if}
-    <span class="grow"></span>
-    {#if h}<span class="hl-upd"><span class="dot {h.level === 'ok' ? '' : h.level}"></span>{t('health.updated', { time: clock(h.updated) })}</span>{/if}
-  </div>
-  <p class="dim">{t('health.about')}</p>
+  <SetHead title={t('st.settings.section.server')} lead={t('st.settings.lead.server')}>
+    {#if h}<span class="badge {h.level === 'ok' ? 'b-ok' : h.level === 'warn' ? 'b-warn' : 'b-crit'}">{t(`health.level.${h.level}`)}</span><span class="hl-upd"><span class="dot {h.level === 'ok' ? '' : h.level}"></span>{t('health.updated', { time: clock(h.updated) })}</span>{/if}
+  </SetHead>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   {#if !h}
     {#if !error}<p class="dim">{t('dash.loading')}</p>{/if}
@@ -170,9 +176,11 @@
 
     <div class="hl-tiles">
       <div class="mc {cpuLevel}">
+        {@render spark(h.history.cpu, tone(cpuLevel))}
         <div class="mc-h">{t('health.cpu')}</div><div class="mc-v">{num(h.host.cpu)}%</div><div class="mc-s">{t('health.cpu.sub', { load: num(h.host.load1, 2), cores: h.host.cores })}</div>
       </div>
       <div class="mc {memLevel}">
+        {@render spark(h.history.mem, tone(memLevel))}
         <div class="mc-h">{t('health.memory')}</div><div class="mc-v">{num(h.host.mem_pct)}%</div><div class="mc-s">{t('health.of', { n: fmtBytes(h.host.mem_used), max: fmtBytes(h.host.mem_total) })}</div>
       </div>
       <div class="mc {dbDisk ? diskLevel(dbDisk) : ''}">
@@ -224,6 +232,23 @@
       {/each}
     </div>
 
+    {#if h.disks?.length}
+      <section class="panel">
+        <h4>{t('health.disks')}</h4>
+        <div class="hl-disks">
+          {#each h.disks as d (d.key)}
+            {@const used = 100 - freePct(d)}
+            <div class="hl-disk {diskLevel(d)}">
+              <div class="t"><b>{t(`health.disk.${d.key}`)}</b><span>{num(used)}%</span></div>
+              <div class="p" title={d.path}>{d.path}</div>
+              <span class="bar {diskLevel(d) || 'lv-ok'}"><i style="width:{used}%"></i></span>
+              <div class="f"><span>{t('health.disk.used', { size: fmtBytes(d.total - d.free) })}</span><b>{t('health.disk.left', { size: fmtBytes(d.free) })}</b></div>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <div class="hl-pair">
       <section class="panel">
         <h4>{t('health.database')} <small>PostgreSQL {h.database.version}</small></h4>
@@ -250,40 +275,26 @@
       </section>
     </div>
 
-    {#if h.disks?.length}
-      <section class="panel">
-        <h4>{t('health.disks')}</h4>
-        <div class="hl-disks">
-          {#each h.disks as d (d.key)}
-            {@const used = 100 - freePct(d)}
-            <div class="hl-disk {diskLevel(d)}">
-              <div class="t"><b>{t(`health.disk.${d.key}`)}</b><span>{num(used)}%</span></div>
-              <div class="p" title={d.path}>{d.path}</div>
-              <span class="bar {diskLevel(d) || 'lv-ok'}"><i style="width:{used}%"></i></span>
-              <div class="f"><span>{t('health.disk.used', { size: fmtBytes(d.total - d.free) })}</span><b>{t('health.disk.left', { size: fmtBytes(d.free) })}</b></div>
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/if}
 
-    <section class="panel cfg">
-      <h4 class="ph">{t('health.limits')}</h4>
+    <SetGroup title={t('health.limits')}>
       {#each LIMITS as l (l.key)}
         <div class="cfg-row">
           <span class="cfg-name"><b>{t(`health.limit.${l.key}`)}</b><small>{t(`health.limit.${l.key}.hint`)}</small></span>
-          <span class="field port"><input inputmode="numeric" maxlength="4" aria-label={t(`health.limit.${l.key}`)} value={typed(l.key)} oninput={(e) => type(l.key, e.currentTarget.value.replace(/\D/g, ''))} /><span>{l.unit === '%' ? '%' : t(`health.unit.${l.unit}`)}</span></span>
+          <Stepper value={Number(typed(l.key)) || RANGE[l.key][0]} min={RANGE[l.key][0]} max={RANGE[l.key][1]} unit={l.unit === '%' ? '%' : t(`health.unit.${l.unit}`)} label={t(`health.limit.${l.key}`)} onchange={(v) => type(l.key, String(v))} />
         </div>
       {/each}
       <div class="cfg-row"><span class="cfg-name"><b>{t('health.limit.problems')}</b><small>{t('health.limit.problems.hint')}</small></span><Switch checked={h.thresholds.problems} label={t('health.limit.problems')} disabled={busy} onflip={() => flip('problems')} /></div>
       <div class="cfg-row"><span class="cfg-name"><b>{t('health.limit.audit')}</b><small>{t('health.limit.audit.hint')}</small></span><Switch checked={h.thresholds.audit} label={t('health.limit.audit')} disabled={busy} onflip={() => flip('audit')} /></div>
-      <div class="cfg-foot">
-        <small>{t('health.history.note')}</small>
-        {#if draft}
+      <div class="cfg-foot"><small>{t('health.history.note')}</small></div>
+    </SetGroup>
+    {#if draft}
+      <SetBar>
+        {t('health.bar')}
+        {#snippet actions()}
           <button class="btn" type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
           <button class="btn primary" type="button" disabled={busy} onclick={saveLimits}>{t('common.save')}</button>
-        {/if}
-      </div>
-    </section>
+        {/snippet}
+      </SetBar>
+    {/if}
   {/if}
 </div>

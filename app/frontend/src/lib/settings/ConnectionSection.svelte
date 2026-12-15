@@ -1,4 +1,8 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
+  import SetGroup from './SetGroup.svelte';
+  import SetBar from './SetBar.svelte';
+  import Stepper from './Stepper.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type ConnectionLimits, type ConnectionState } from '../api';
   import CopyButton from '../CopyButton.svelte';
@@ -126,14 +130,12 @@
 </script>
 
 <div class="set-sec">
-  <h3>{t('st.conn.title')}</h3>
-  <p class="dim">{t('st.conn.lead')}</p>
+  <SetHead title={t('st.settings.section.connection')} lead={t('st.settings.lead.connection')} />
 
   {#if !loaded}
     <p class="dim">{t('dash.loading')}</p>
   {:else if st}
-    <section class="panel cfg">
-      <h4 class="ph">{t('st.conn.ports')}</h4>
+    <SetGroup title={t('st.conn.ports')}>
       <label class="cfg-row">
         <span class="cfg-name"><b>{t('st.conn.agent')}</b><small>{t('st.conn.agent.hint')}</small></span>
         <span class="field port"><input inputmode="numeric" maxlength="5" aria-label={t('st.conn.agent')} disabled={blocked || busy} bind:value={agentPort} oninput={() => (confirming = false)} /></span>
@@ -155,18 +157,11 @@
           {#if appChanged}{t('st.conn.confirm.app', { from: st.app_port || '—', to: appNum || '—' })}{/if}
         </p>
       {/if}
-      {#if dirty}
-        <div class="cfg-foot">
-          <small>{t('st.conn.firewall')}</small>
-          <button class="btn" type="button" disabled={busy} onclick={() => { if (st) fill(st); confirming = false; error = ''; }}>{t('common.cancel')}</button>
-          <button class="btn primary" type="button" disabled={busy || !valid} onclick={() => void apply()}>{confirming ? t('st.conn.confirm') : t('st.conn.apply')}</button>
-        </div>
-      {/if}
-    </section>
+    </SetGroup>
 
     {#if st.move}
+      <SetGroup title={t('st.conn.move.title')} bare>
       <section class="panel mdl-stack">
-        <h4 class="ph" style="margin:0">{t('st.conn.move.title')}</h4>
         <p>{t('st.conn.move.progress', { from: st.move.from, to: st.move.to, moved: st.move.moved, total: st.move.total })}</p>
         <span class="bar lv-ok"><i style="width:{Math.min(100, (st.move.moved / (st.move.total || 1)) * 100)}%"></i></span>
         {#if st.move.pending.length > 0}
@@ -184,29 +179,39 @@
           {#if confirmClose}<button class="btn" type="button" onclick={() => (confirmClose = false)}>{t('common.cancel')}</button>{/if}
         </div>
       </section>
+      </SetGroup>
     {/if}
   {/if}
 
-  <section class="panel cfg">
-    <h4 class="ph">{t('st.conn.lim.title')}</h4>
+  <SetGroup title={t('st.conn.lim.title')}>
     {#if limitsError}<div class="err" role="alert">{limitsError}</div>
     {:else if !limits}<p class="dim">{t('dash.loading')}</p>
     {:else}
       {#each KINDS as kind (kind)}
         <div class="cfg-row">
           <span class="cfg-name"><b>{t(`st.conn.lim.${kind}`)}</b><small>{t(`st.conn.lim.${kind}.note`)}</small></span>
-          <div class="seg" role="radiogroup" aria-label={t(`st.conn.lim.${kind}`)}>{#each Array.from({ length: limits.max }, (_, i) => i + 1) as n (n)}<button type="button" role="radio" aria-checked={limits[kind] === n} class:on={limits[kind] === n} disabled={limitsBusy} onclick={() => void setLimit(kind, n)}>{n}</button>{/each}</div>
+          <Stepper value={limits[kind]} min={1} max={limits.max} label={t(`st.conn.lim.${kind}`)} disabled={limitsBusy} onchange={(n) => void setLimit(kind, n)} />
         </div>
       {/each}
       <div class="cfg-foot"><small>{t('st.conn.lim.foot')}</small></div>
     {/if}
-  </section>
+  </SetGroup>
 
   {#if loaded && st}
-    <section class="panel cfg">
-      <h4 class="ph">{t('st.conn.fp')}</h4>
+    <SetGroup title={t('st.conn.fp')}>
       <div class="cfg-fp"><code class="mono">{st.fingerprint}</code><CopyButton text={st.fingerprint} /></div>
       <div class="cfg-foot"><small>{t('st.conn.fp.hint')}</small></div>
-    </section>
+    </SetGroup>
+  {/if}
+
+  {#if st && dirty}
+    <SetBar>
+      {#if agentChanged}{t('st.conn.bar.agent')} <b>{st.agent_port}</b> → <b>{agentNum}</b>{/if}{#if agentChanged && appChanged}<br />{/if}{#if appChanged}{t('st.conn.bar.app')} <b>{st.app_port || '—'}</b> → <b>{appNum || '—'}</b>{/if}
+      <small>{t('st.conn.firewall')}</small>
+      {#snippet actions()}
+        <button class="btn" type="button" disabled={busy} onclick={() => { if (st) fill(st); confirming = false; error = ''; }}>{t('common.cancel')}</button>
+        <button class="btn primary" type="button" disabled={busy || !valid} onclick={() => void apply()}>{confirming ? t('st.conn.confirm') : t('st.conn.apply')}</button>
+      {/snippet}
+    </SetBar>
   {/if}
 </div>

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
+  import SetGroup from './SetGroup.svelte';
+  import SetBar from './SetBar.svelte';
+  import Stepper from './Stepper.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type MetricsState, type MetricsValues } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -112,15 +116,14 @@
 </script>
 
 <div class="set-sec mx">
-  <h3>{t('st.metrics.title')}</h3>
-  <p class="dim">{t('st.metrics.lead')}</p>
+  <SetHead title={t('st.settings.section.metrics')} lead={t('st.settings.lead.metrics')} />
   {#if error}<div class="err" role="alert">{error}</div>{/if}
 
   {#if !st}
     {#if !error}<p class="dim">{t('dash.loading')}</p>{/if}
   {:else}
-    <section class="panel cfg">
-      <h4 class="ph">{t('st.metrics.disk')}</h4>
+    <SetGroup title={t('st.metrics.disk')}>
+      <div class="mx-body">
       <div class="mx-tri">
         <div class="mc"><div class="mc-h">{t('st.metrics.now')}</div><div class="mc-v">{fmtBytes(now)}</div><div class="mc-s">{t('st.metrics.now.note')}</div></div>
         <div class="mc"><div class="mc-h">{t('st.metrics.then')}</div><div class="mc-v">{bad.length > 0 ? '—' : fmtBytes(then)}</div><div class="mc-s">{t('st.metrics.then.note', { n: st.servers })}</div></div>
@@ -148,16 +151,16 @@
       {:else if low}
         <p class="warnbox warn" role="status">{t('st.metrics.low', { n: st.warn_pct })}</p>
       {/if}
-    </section>
+      </div>
+    </SetGroup>
 
-    <section class="panel cfg">
-      <div class="mx-head">
-        <h4 class="ph">{t('st.metrics.retention')}</h4>
+    <SetGroup title={t('st.metrics.retention')}>
+      {#snippet act()}
         <div class="seg sm" role="group" aria-label={t('st.metrics.preset')}>
           {#each ['eco', 'std', 'max'] as const as p (p)}<button type="button" aria-pressed={preset === p} disabled={busy} onclick={() => usePreset(p)}>{t(`st.metrics.preset.${p}`)}</button>{/each}
           <button type="button" aria-pressed={preset === 'own'} disabled>{t('st.metrics.preset.own')}</button>
         </div>
-      </div>
+      {/snippet}
       <div class="mx-layer">
         <span class="cfg-name"><b>{t('st.metrics.layer.raw')}</b><small>{t('st.metrics.hint.raw')}</small></span>
         <span class="mx-size">≈ {fmtBytes(tierBytes(tier('raw'), RAW_DAYS))}</span>
@@ -167,7 +170,7 @@
         <label class="mx-layer">
           <span class="cfg-name"><b>{t(`st.metrics.layer.${l.key}`)}</b><small>{t(`st.metrics.hint.${l.key}`, { min: st.limits[l.tier].min, max: st.limits[l.tier].max })}</small></span>
           <span class="mx-size">≈ {fmtBytes(tierBytes(tier(l.tier), days[i] || 0))}</span>
-          <span class="field" class:bad={bad.some((b) => b.index === i)}><input inputmode="numeric" maxlength="4" aria-label={t(`st.metrics.layer.${l.key}`)} disabled={busy} bind:value={draft[i]} /><span>{t('st.metrics.days')}</span></span>
+          <Stepper value={days[i] || 0} min={st.limits[l.tier].min} max={st.limits[l.tier].max} unit={t('st.metrics.days')} label={t(`st.metrics.layer.${l.key}`)} disabled={busy} onchange={(v) => (draft[i] = String(v))} />
         </label>
       {/each}
       {#if bad.length > 0}
@@ -181,15 +184,10 @@
       {/if}
       <div class="cfg-foot">
         <small>{t('st.metrics.foot')}</small>
-        {#if dirty}
-          <button class="btn" type="button" disabled={busy} onclick={() => { if (st) fill(st); error = ''; }}>{t('common.cancel')}</button>
-          <button class="btn primary" type="button" disabled={busy || bad.length > 0} onclick={() => void save()}>{t('common.save')}</button>
-        {/if}
       </div>
-    </section>
+    </SetGroup>
 
-    <section class="panel flush">
-      <h4 class="ph">{t('st.metrics.charts')}</h4>
+    <SetGroup title={t('st.metrics.charts')}>
       <table class="tbl compact">
         <thead><tr><th>{t('srv.policy.period')}</th><th>{t('st.metrics.point')}</th><th></th></tr></thead>
         <tbody>
@@ -203,19 +201,27 @@
           {/each}
         </tbody>
       </table>
-    </section>
+    </SetGroup>
 
-    <section class="panel cfg">
-      <h4 class="ph">{t('st.metrics.guard')}</h4>
+    <SetGroup title={t('st.metrics.guard')}>
       <label class="cfg-row">
         <span class="cfg-name"><b>{t('st.metrics.warn')}</b><small>{t('st.metrics.warn.note')}</small></span>
-        <span class="field port"><input inputmode="numeric" maxlength="2" aria-label={t('st.metrics.warn')} disabled={busy} bind:value={warn} onchange={() => void saveWarn()} /><span>%</span></span>
+        <Stepper value={Number(warn) || 15} min={8} max={50} unit="%" label={t('st.metrics.warn')} disabled={busy} onchange={(v) => { warn = String(v); void saveWarn(); }} />
       </label>
       <div class="cfg-row">
         <span class="cfg-name"><b>{t('st.metrics.drop')}</b><small>{t('st.metrics.drop.note')}</small></span>
         <Switch checked={st.drop_oldest} label={t('st.metrics.drop')} disabled={busy} onflip={() => void flipDrop()} />
       </div>
       <div class="cfg-foot"><small>{t('st.metrics.drop.foot')}</small></div>
-    </section>
+    </SetGroup>
+  {#if dirty}
+    <SetBar>
+      {t('st.metrics.bar')}
+      {#snippet actions()}
+        <button class="btn" type="button" disabled={busy} onclick={() => { if (st) fill(st); error = ''; }}>{t('common.cancel')}</button>
+        <button class="btn primary" type="button" disabled={busy || bad.length > 0} onclick={() => void save()}>{t('common.save')}</button>
+      {/snippet}
+    </SetBar>
+  {/if}
   {/if}
 </div>

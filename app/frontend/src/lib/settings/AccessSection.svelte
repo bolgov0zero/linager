@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
+  import SetBar from './SetBar.svelte';
+  import Icon from '../Icon.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError, type AccessHost, type AccessLogRow, type AccessMode, type AccessRule, type AppAccessCheck, type AppAccessConfig, type AppAccessState } from '../api';
   import { isUnauthorized } from '../errors';
@@ -303,30 +306,26 @@
 </script>
 
 <div class="set-sec access">
-  <h3>{t('aa.title')}</h3>
-  <p class="dim">{t('aa.lead')}</p>
+  <SetHead title={t('st.settings.section.access')} lead={t('st.settings.lead.access')} />
 
   {#if !loaded}
     <p class="dim">{t('dash.loading')}</p>
   {:else if srv && draft}
     {#if error}<div class="err" role="alert">{error}</div>{/if}
 
-    <Fold title={t('aa.restrict')} meta={listMeta} tone={srv.config.mode === 'off' ? 'muted' : 'ok'} bind:open={openList}>
-      <div class="radios" role="radiogroup" aria-label={t('aa.mode.label')}>
-        {#each MODES as m (m)}
-          <label class="opt" class:on={draft.mode === m}>
-            <input type="radio" name="app-access-mode" value={m} checked={draft.mode === m} onchange={() => setMode(m)} />
-            <span><b>{t(`aa.mode.${m}`)}</b><small class="dim">{t(`aa.mode.${m}.hint`)}</small></span>
-          </label>
-        {/each}
+    <Fold title={t('aa.restrict')} meta={listMeta} icon="shield-check" tone={srv.config.mode === 'off' ? 'warn' : 'ok'} bind:open={openList}>
+      <div class="acc-row">
+        <span class="gr-l"><b>{t('aa.mode.label')}</b><small>{t(`aa.mode.${draft.mode}.hint`)}</small></span>
+        <div class="seg" role="radiogroup" aria-label={t('aa.mode.label')}>
+          {#each MODES as m (m)}<button type="button" role="radio" aria-checked={draft.mode === m} class:on={draft.mode === m} onclick={() => setMode(m)}>{t(`aa.mode.${m}`)}</button>{/each}
+        </div>
       </div>
 
       {#if draft.mode !== 'off'}
         <div class="sec">
-          <h4 class="ph">{t(`aa.list.${listKey}`, { n: list.length })}</h4>
           {#if list.length}
-            <div class="panel flush"><table class="tbl compact">
-              <thead><tr><th>{t('aa.col.addr')}</th><th>{t('aa.col.now')}</th><th>{t('aa.col.note')}</th><th></th></tr></thead>
+            <div class="box8"><table class="tbl compact">
+              <thead><tr><th>{t(`aa.list.${listKey}`, { n: list.length })}</th><th>{t('aa.col.now')}</th><th>{t('aa.col.note')}</th><th></th></tr></thead>
               <tbody>
                 {#each list as rule, i (rule.cidr)}
                   {@const host = isHostRule(rule)}
@@ -369,9 +368,15 @@
           {#if addErr}<div class="err" role="alert">{addErr}</div>{/if}
         </div>
 
-        <div class="sec">
-          <h4 class="ph">{t('aa.test.title')}</h4>
+        {#if check?.you && problems.length === 0}
+          <div class="cl ok"><Icon name="circle-check" size={16} /><div class="grow">{t('aa.you.ok', { ip: check.you.ip, reason: reasonText(check.you.reason) })}</div></div>
+        {/if}
+
+        <div class="acc-row">
+          <span class="gr-l"><b>{t('aa.test.title')}</b><small>{t('aa.test.hint')}</small></span>
           <span class="field"><input placeholder="198.51.100.20" aria-label={t('aa.test.aria')} bind:value={testIp} /></span>
+        </div>
+        <div class="acc-res">
           <div aria-live="polite">
             {#if !testIp.trim()}
               <span class="dim">{t('aa.test.enter')}</span>
@@ -381,20 +386,16 @@
             {/if}
           </div>
         </div>
-
-        {#if check?.you && problems.length === 0}
-          <p class="okbox">{t('aa.you.ok', { ip: check.you.ip, reason: reasonText(check.you.reason) })}</p>
-        {/if}
       {/if}
     </Fold>
 
-    <Fold title={t('aa.log.title')} meta={srv.denied_24h ? t('aa.log.metaDenied', { n: srv.denied_24h }) : t('aa.log.metaNone')} tone={srv.denied_24h ? 'warn' : 'muted'} bind:open={openLog}>
-      <div class="row wrapr">
+    <Fold title={t('aa.log.title')} meta={srv.denied_24h ? t('aa.log.metaDenied', { n: srv.denied_24h }) : t('aa.log.metaNone')} icon="list-filter" tone={srv.denied_24h ? 'crit' : 'muted'} bind:open={openLog}>
+      <div class="seg" role="group">
         {#each FILTERS as f (f)}
-          <button class="chip" type="button" aria-pressed={filter === f} onclick={() => void setFilter(f)}>{t(`aa.log.f.${f}`)}</button>
+          <button type="button" aria-pressed={filter === f} onclick={() => void setFilter(f)}>{t(`aa.log.f.${f}`)}</button>
         {/each}
       </div>
-      <div class="panel flush"><table class="tbl compact">
+      <div class="box8"><table class="tbl compact">
         <thead><tr><th>{t('aa.log.col.time')}</th><th>{t('aa.log.col.client')}</th><th>{t('aa.log.col.event')}</th><th>{t('aa.log.col.login')}</th><th></th></tr></thead>
         <tbody>
           {#each rows as r (r.id)}
@@ -415,27 +416,26 @@
     </Fold>
 
     {#if dirty}
-      <div class="applybar" role="region" aria-live="polite">
+      <SetBar>
         {#if confirming}
-          <div class="msg">
-            <b>{t('aa.confirm.title')}</b>
-            {t('aa.confirm.text', { mode: t(`aa.mode.${draft.mode}`), n: modeCount })}
-            {#if check?.you && draft.mode !== 'off'}<br />{t('aa.confirm.you', { ip: check.you.ip })}{/if}
-            <br /><span class="dim">{t('aa.confirm.audit')}</span>
-          </div>
-          <button class="btn" type="button" disabled={busy} onclick={() => (confirming = false)}>{t('aa.cancel')}</button>
-          <button class="btn primary" type="button" disabled={busy} onclick={() => void apply()}>{t('aa.confirm.ok')}</button>
-        {:else}
-          <div class="msg">
-            {#if problems.length}
-              <span class="critt">{t('aa.cannotApply')}</span>
-              {#each problems as p (p.code + (p.host ?? ''))}<br />{problemText(p)}{/each}
-            {:else}{t('aa.dirty')}{/if}
-          </div>
-          <button class="btn" type="button" onclick={revert}>{t('aa.revert')}</button>
-          <button class="btn primary" type="button" disabled={busy || problems.length > 0 || !check} onclick={() => (confirming = true)}>{t('aa.apply')}</button>
-        {/if}
-      </div>
+          <b>{t('aa.confirm.title')}</b>
+          {t('aa.confirm.text', { mode: t(`aa.mode.${draft.mode}`), n: modeCount })}
+          {#if check?.you && draft.mode !== 'off'}<br />{t('aa.confirm.you', { ip: check.you.ip })}{/if}
+          <br /><span class="dim">{t('aa.confirm.audit')}</span>
+        {:else if problems.length}
+          <span class="critt">{t('aa.cannotApply')}</span>
+          {#each problems as p (p.code + (p.host ?? ''))}<br />{problemText(p)}{/each}
+        {:else}{t('aa.dirty')}{/if}
+        {#snippet actions()}
+          {#if confirming}
+            <button class="btn" type="button" disabled={busy} onclick={() => (confirming = false)}>{t('aa.cancel')}</button>
+            <button class="btn primary" type="button" disabled={busy} onclick={() => void apply()}>{t('aa.confirm.ok')}</button>
+          {:else}
+            <button class="btn" type="button" onclick={revert}>{t('aa.revert')}</button>
+            <button class="btn primary" type="button" disabled={busy || problems.length > 0 || !check} onclick={() => (confirming = true)}>{t('aa.apply')}</button>
+          {/if}
+        {/snippet}
+      </SetBar>
     {/if}
   {/if}
 </div>

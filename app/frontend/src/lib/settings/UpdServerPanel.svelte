@@ -107,7 +107,7 @@
       <span class="gr-l">
         <span class="mono gr-ver">{srv.current}{#if available}<span class="dim"> → </span><span class="gr-new">{available}</span>{/if}</span>
         {#if srv.check_error}<small class="gr-bad" role="alert">{srv.check_error}</small>
-        {:else}<small>{#if available}{t('st.upd.srv.newVersion')} · {/if}{t('st.upd.srv.checked')}: {fmtDateTime(srv.checked_at)}</small>{/if}
+        {:else}<small>{#if available}{t('st.upd.srv.newVersion')} · {/if}{t('st.upd.srv.checked')}: {fmtDateTime(srv.checked_at)} · {srv.source}</small>{/if}
       </span>
       <span class="grow"></span>
       {#if !available && !srv.check_error}<span class="badge b-ok">{t('st.upd.srv.current')}</span>{/if}
@@ -116,23 +116,23 @@
       {#if canUpdate}<button class="btn sm primary" type="button" disabled={busy} title={t('st.upd.srv.update', { version: available ?? '' })} onclick={() => (confirmOpen = true)}>{t('st.upd.srv.updateShort')}</button>{/if}
     </div>
     {#if noUpdater}<div class="gr-more"><p class="dim">{t('st.upd.srv.noUpdater')}</p></div>{/if}
-    <div class="pfr gr">
-      <span class="gr-l"><b>{t('st.upd.srv.channel')}</b><small>{t('set.upd.channelSub')}</small></span>
-      <span class="grow"></span>
+    <div class="kvg">
+    <div>
+      <small>{t('st.upd.srv.channel')}</small>
       <span class="seg" role="radiogroup" aria-label={t('st.upd.srv.channelAria')}>
         {#each channels as c (c.v)}<button type="button" role="radio" aria-checked={info.channel === c.v} class:on={info.channel === c.v} disabled={busy || channelBusy} onclick={() => info.channel !== c.v && onchannel(c.v as 'stable' | 'beta')}>{c.t}</button>{/each}
       </span>
     </div>
-    <div class="pfr gr">
-      <span class="gr-l"><b>{t('st.upd.srv.migrationsTitle')}</b></span>
-      <span class="grow"></span>
-      <span class="badge {srv.db_migrations.pending > 0 ? 'b-warn' : 'b-ok'}">{srv.db_migrations.pending > 0 ? t('st.upd.srv.migrationsPending') : t('st.upd.srv.migrationsOk')}</span>
+    <div>
+      <small>{t('st.upd.srv.migrationsTitle')}</small>
+      <span><span class="badge {srv.db_migrations.pending > 0 ? 'b-warn' : 'b-ok'}"><Icon name={srv.db_migrations.pending > 0 ? 'clock' : 'check'} size={12} />{srv.db_migrations.pending > 0 ? t('st.upd.srv.migrationsPending') : t('st.upd.srv.migrationsOk')}</span></span>
     </div>
-    <div class="pfr gr">
-      <span class="gr-l"><b>{t('st.upd.srv.source')}</b></span>
-      <span class="grow"></span>
-      <span class="mono dim">{srv.source}</span>
+    <div>
+      <small>{t('st.upd.srv.backup')}</small>
+      <b>{t('st.upd.srv.backupNext')}</b>
     </div>
+    </div>
+    <div class="pfr gr"><ol class="stps" aria-label={t('st.upd.srv.progressAria')}>{#each SERVER_STEPS as id, i (id)}<li><i>{i + 1}</i>{t(`st.upd.srvstep.${id}`)}</li>{/each}</ol></div>
   </div>
 </section>
 

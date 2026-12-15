@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetHead from './SetHead.svelte';
   import { onMount, tick } from 'svelte';
   import { api, ApiError, type AccessChange, type Group, type UserRow, type WebResource } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
@@ -625,10 +626,10 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && drag && onCancel()} />
 
 <div class="set-sec ft-sec">
-  <h3>{t('fld.title')}</h3>
-  <p class="dim">{t('fld.hint', { n: MAX_FOLDER_DEPTH })}</p>
-  <div class="ft-bar">
+  <SetHead title={t('st.settings.section.folders')} lead={t('fld.hint', { n: MAX_FOLDER_DEPTH })}>
     <button class="btn primary" type="button" disabled={busy} onclick={() => startDraft(null)}><Icon name="folder-plus" size={15} />{t('fld.add')}</button>
+  </SetHead>
+  <div class="ft-bar">
     <SearchField placeholder={t('fld.search')} bind:value={filter} spellcheck={false} />
     <button class="btn ft-tgl" type="button" aria-pressed={showServers} onclick={() => (showServers = !showServers)}><Icon name={showServers ? 'check' : 'minus'} size={14} />{t('fld.showServers')}</button>
     <button class="btn icon" type="button" title={t('fld.expandAll')} aria-label={t('fld.expandAll')} onclick={() => { closed = {}; saveClosed(); }}><Icon name="chevrons-up-down" size={15} /></button>
@@ -665,7 +666,7 @@
               {@const [a, m, b] = parts(f.name)}
               <span class="ft-nm">{a}{#if m}<mark>{m}</mark>{b}{/if}</span>
               <span class="ft-sp"></span>
-              {#if gs.length}<span class="ft-pill acc" title={t('fld.grants', { users: gs.join(', ') })}><Icon name="user" size={12} />{gs.length}</span>{/if}
+              {#if gs.length}<span class="ft-av" title={t('fld.grants', { users: gs.join(', ') })}>{#each gs.slice(0, 3) as u (u)}<i>{(u[0] ?? '?').toUpperCase()}{(u.split(/[._\s-]/)[1]?.[0] ?? '').toUpperCase()}</i>{/each}{#if gs.length > 3}<em>+{gs.length - 3}</em>{/if}</span>{/if}
               <span class="ft-pill" title={t('fld.countTitle')}><Icon name="computer" size={12} />{counts.get(f.id) ?? 0}</span>
               <span class="ft-ra">
                 <button class="btn xs" type="button" data-a="add" title={t('fld.menu.add')} aria-label={t('fld.menu.add')}><Icon name="folder-plus" size={15} /></button>
