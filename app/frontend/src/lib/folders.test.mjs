@@ -56,3 +56,42 @@ test('the folders of a list of devices are the ones with a device under them, an
   assert.deepEqual(foldersWith(L, [{ group_id: 3 }, { group_id: null }]).map((x) => x.id), [1, 2, 3]);
   assert.deepEqual(foldersWith(L, []), []);
 });
+
+// ---- several Linager servers in one list
+import { cardId, isOf, mapNum, plainNum, splitId } from './fleet.ts';
+import { sectionsOfServers, serverNode } from './folders.ts';
+
+test('the ids of the lists carry their server and come apart again', () => {
+  const a = '0123456789abcdef';
+  const b = 'fedcba9876543210';
+  assert.equal(cardId(a, 'dev-1'), '0123456789abcdef~dev-1');
+  assert.equal(cardId('', 'dev-1'), 'dev-1');
+  assert.deepEqual(splitId('0123456789abcdef~dev-1'), { server: a, id: 'dev-1' });
+  assert.deepEqual(splitId('dev-1'), { server: '', id: 'dev-1' });
+  assert.notEqual(mapNum(a, 7), mapNum(b, 7), 'folder 7 of two servers is two folders');
+  assert.equal(plainNum(mapNum(a, 7)), 7);
+  assert.ok(isOf(a, mapNum(a, 7)) && !isOf(b, mapNum(a, 7)));
+});
+
+test('with several servers each one is a header with its folders and devices under it', () => {
+  const a = '0123456789abcdef';
+  const b = 'fedcba9876543210';
+  const heads = [{ sid: a, title: 'Office' }, { sid: b, title: 'Home' }];
+  const groups = [
+    { id: mapNum(a, 1), name: 'Prod', parent_id: null, sid: a },
+    { id: mapNum(a, 2), name: 'Web', parent_id: mapNum(a, 1), sid: a },
+    { id: mapNum(b, 1), name: 'Lab', parent_id: null, sid: b },
+  ];
+  const card = (sid, id, g) => ({ id: cardId(sid, id), name: id, group_id: g === null ? null : mapNum(sid, g), sid });
+  const cards = [card(a, 'w1', 2), card(a, 'w2', null), card(b, 'n1', 1), card(b, 'n2', null)];
+  const secs = sectionsOfServers(heads, groups, cards, 'all', new Set(), 'No folder');
+  const shape = secs.map((s) => (s.server ? `#${s.server.title}(${s.server.count})` : s.folder ? `${' '.repeat(s.folder.depth)}${s.folder.name}` : `.${s.cards.map((c) => c.name).join(',')}@${s.indent}`));
+  assert.deepEqual(shape, ['#Office(2)', ' Prod', '  Web', '.w1@3', ' No folder', '#Home(2)', ' Lab', '.n1@2', ' No folder']);
+  // a folder of one server leaves the other server out; a server node shows that server only
+  assert.deepEqual(sectionsOfServers(heads, groups, cards, String(mapNum(b, 1)), new Set(), 'No folder').map((s) => s.server?.title ?? '-'), ['Home', '-']);
+  assert.deepEqual(sectionsOfServers(heads, groups, cards, serverNode(a), new Set(), 'No folder').filter((s) => s.server).map((s) => s.server.title), ['Office']);
+  // a folded server shows its header only
+  const shut = sectionsOfServers(heads, groups, cards, 'all', new Set([`srv:${a}`]), 'No folder');
+  assert.deepEqual(shut.filter((s) => s.sid === undefined && s.server).map((s) => s.server.title), ['Office', 'Home']);
+  assert.equal(shut.filter((s) => s.key.startsWith(`${a}|`)).length, 0);
+});

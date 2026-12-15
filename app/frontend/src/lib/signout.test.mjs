@@ -14,7 +14,10 @@ test('a request that the server answers with 401 (or a refused device) while the
   const app = src('../App.svelte');
   assert.match(app, /function signedOut\(text: string\)/);
   assert.match(app, /stage = 'login'/);
-  assert.match(app, /onAuthLost\(\(code\) => signedOut\(/);
+  assert.match(app, /onAuthLost\(\(code, server\) => \{/);
+  assert.match(app, /signedOut\(code === 'device_denied'/);
+  // a server that is not on the screen only gets its state changed
+  assert.match(app, /server !== getActiveServer\(\)\) return setServerState\(server, 'login'\)/);
 });
 
 test('a device that is removed or refused is told on the live stream and leaves at once', () => {

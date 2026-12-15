@@ -18,22 +18,23 @@ func TestWebCloseWaitsForTheLastTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &Server{}
-	s.web.open = map[int64]*webEntry{7: {address: "http://127.0.0.1:1/", inst: inst, tabs: map[string]bool{"1": true, "2": true}}}
+	k7 := webKey{id: 7}
+	s.web.open = map[webKey]*webEntry{k7: {address: "http://127.0.0.1:1/", inst: inst, tabs: map[string]bool{"1": true, "2": true}}}
 	post := func(h http.HandlerFunc, body string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		h(rec, httptest.NewRequest("POST", "/", strings.NewReader(body)))
 		return rec
 	}
 	post(s.webClose, `{"id":7,"tab":"1"}`)
-	if s.web.open[7] == nil {
+	if s.web.open[k7] == nil {
 		t.Fatal("a tab is still open: the proxy stays")
 	}
 	post(s.webClose, `{"id":7,"tab":"1"}`) // twice does not count twice
-	if s.web.open[7] == nil {
+	if s.web.open[k7] == nil {
 		t.Fatal("closing the same tab twice must not stop the proxy")
 	}
 	post(s.webClose, `{"id":7,"tab":"2"}`)
-	if s.web.open[7] != nil {
+	if s.web.open[k7] != nil {
 		t.Fatal("the last tab is closed: the proxy stops")
 	}
 	if rec := post(s.webOpen, `{"id":7,"address":"http://127.0.0.1:1/","path":"//evil.example/"}`); rec.Code != http.StatusBadRequest {

@@ -2,9 +2,11 @@
   import { onMount, tick, untrack } from 'svelte';
   import SideGrip from '../SideGrip.svelte';
   import { side } from '../side-width.svelte';
-  import { api, subscribeLive, type Group, type ServerCard, type TagItem, type WebResource } from '../api';
-  import { applyMetrics } from '../live-cards';
+  import { api, forServer, subscribeLive, type ServerCard, type TagItem } from '../api';
   import { visibleInterval } from '../live';
+  import { cardId, splitId } from '../fleet';
+  import { fleet, listedServers, useFleet, type FleetCard } from '../fleet.svelte';
+  import { serverTitle, servers as sv, type ServerState } from '../servers.svelte';
   import { confirmAsk } from '../dialogs.svelte';
   import { errorText } from '../errors';
   import { buildTree, chainOf, type FolderNode } from '../folders';
@@ -12,7 +14,7 @@
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
   import { native } from '../native';
-  import { canAssistant, canControlAssistant, canManage, canWatchAssistant, hasDevices, hasModule, isAdmin } from '../me.svelte';
+  import { canAssistantFor, canManage, hasDevices, hasModuleFor, isAdminOn } from '../me.svelte';
   import { nav, openServer, route as page } from '../route.svelte';
   import SearchField from '../SearchField.svelte';
   import TagBadges from '../TagBadges.svelte';
@@ -26,9 +28,9 @@
   import { activeCount, countOf, emptyFilter, osOf, passes, passesQS, pruneTags, toggled, type ConFilter, type FilterOs, type FilterStatus, type Subject } from './filter';
   import Terminal from '../Terminal.svelte';
   import { MAX_SHELLS, type Shell } from '../terminal-layout';
-  import { activate, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
+  import { activate, adoptServerOnTabs, broadcasting, closeShell, closeTab, con, dropGoneQS, duplicateTab, favKey, holds, mergeTabs, moveTab, setBroadcast, setRatio, splitApart, swapShells, openQSTab, openTab, openWebTab, openWebTabAt, setFilter, setMode, syncNames, syncWeb, toggleGroup, type ConMode, type ConTab, type RailMode, type TabMode } from './store.svelte';
   import { showToast } from '../toast';
-  import { dropWeb, loadWeb, putWeb, resource, web } from '../web/store.svelte';
+  import { dropWeb, loadWeb, putWeb, resource, web, webOf, type WebRes } from '../web/store.svelte';
   import { canOpen, levelOf as webLevel, matches as webMatches } from '../web/web';
   import WebForm from '../web/WebForm.svelte';
   import WebPane from '../web/WebPane.svelte';
@@ -38,15 +40,22 @@
   import { markQSSeen, qs, qsMatches, unseenQS, watchQS } from '../quicksupport/store.svelte';
   import QSRow from '../quicksupport/QSRow.svelte';
 
-  let { nativeWindows }: { nativeWindows: boolean } = $props();
+  let { nativeWindows, onserver }: {
+    nativeWindows: boolean;
+    /** The action of a server that is not signed in: sign in, retry, check its certificate. */
+    onserver?: (sid: string, state: ServerState) => void;
+  } = $props();
 
-  let cards = $state<ServerCard[]>([]);
-  let groups = $state<Group[]>([]);
+  // the devices and folders of every Linager server that is open (fleet.svelte.ts); one server looks as it always did
+  const cards = $derived(fleet.cards);
+  const groups = $derived(fleet.groups);
+  const many = $derived(sv.list.length > 1);
+  const anyAdmin = $derived(sv.list.some((s) => s.state === 'ok' && isAdminOn(s.id)));
   // the records the user marked (a server in a mode), kept on the server: every client of the user shows the same ones
   let favs = $state<Set<string>>(new Set());
   let tip = $state<{ x: number; y: number; mode: RailMode } | null>(null);
-  let loaded = $state(false);
-  let failed = $state(false);
+  const loaded = $derived(fleet.loaded);
+  const failed = $derived(fleet.failed);
   let q = $state('');
   let filtersOpen = $state(false);
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
@@ -75,9 +84,10 @@
 
   /** The server has the mode: a terminal everywhere, the remote desktop on Windows, the Assistant on Windows. */
   function has(c: ServerCard, mode: ConMode): boolean {
-    if (mode === 'term') return hasModule('terminal');
-    if (mode === 'asst') return canAssistant() && assistantOffered(c.os, c.sample);
-    return hasModule('desktop') && isWindows(c.os) && c.sample?.desktop_off !== true;
+    const sid = (c as FleetCard).sid;
+    if (mode === 'term') return hasModuleFor(sid, 'terminal');
+    if (mode === 'asst') return canAssistantFor(sid) && assistantOffered(c.os, c.sample);
+    return hasModuleFor(sid, 'desktop') && isWindows(c.os) && c.sample?.desktop_off !== true;
   }
   // the servers that have a session open (not a web resource, not Quick Support), and the mode the mark of the row takes its colour
   // from: the session that is on the screen, else the first one
@@ -114,45 +124,71 @@
   }
   /** The web resources of a rail mode: all of them in the mode "Web", the marked ones in the favourites. */
   const webShown = $derived(web.list.filter((r) => webMatches(r, q)));
-  const webOf = (rail: RailMode): WebResource[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
+  const webRecs = (rail: RailMode): WebRes[] => (rail === 'web' ? webShown : rail === 'fav' ? webShown.filter((r) => r.favorite) : []);
   // the computers of Quick Support stand on top of the mode "Assistant" and of the favourites (all that are connected, nothing to
   // mark: a program started again is another computer); they are Windows, and connected as long as they are listed
   const qsShown = $derived(qs.computers.filter((c) => qsMatches(c, q) && passesQS(flt, !c.os.startsWith('Android'), qsOpen.has(c.id))));
-  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webOf(m.id).length + (m.id === 'asst' || m.id === 'fav' ? qsShown.length : 0)])) as Record<RailMode, number>);
+  const counts = $derived(Object.fromEntries(RAIL.map((m) => [m.id, recsOf(m.id).length + webRecs(m.id).length + (m.id === 'asst' || m.id === 'fav' ? qsShown.length : 0)])) as Record<RailMode, number>);
   const qsOnTop = $derived(con.mode === 'asst' || con.mode === 'fav' ? qsShown : []);
   // the sidebar is the tree of the folders: a folder shows how many servers are under it (the subfolders included) and folds
   // as a whole; a folder with nothing to show under it is left out
-  type Entry = { k: 'f'; key: string; name: string; depth: number; count: number } | { k: 'u'; key: string; name: string; depth: number; count: number } | { k: 's'; key: string; card: ServerCard; mode: ConMode; depth: number } | { k: 'w'; key: string; res: WebResource; depth: number };
+  type Entry =
+    | { k: 'f'; key: string; name: string; depth: number; count: number }
+    | { k: 'u'; key: string; name: string; depth: number; count: number }
+    | { k: 's'; key: string; card: ServerCard; mode: ConMode; depth: number }
+    | { k: 'w'; key: string; res: WebRes; depth: number }
+    /** A Linager server (several are open): its node, with its state when it is not signed in. */
+    | { k: 'v'; key: string; sid: string; title: string; state: ServerState; count: number };
   const entries = $derived.by(() => {
     const visible = recsOf(con.mode);
-    const known = new Set(groups.map((g) => g.id));
-    const wv = webOf(con.mode);
-    const under = new Map<number, number>();
-    for (const r of visible) for (const id of chainOf(groups, r.card.group_id)) under.set(id, (under.get(id) ?? 0) + 1);
-    for (const r of wv) for (const id of chainOf(groups, r.group_id)) under.set(id, (under.get(id) ?? 0) + 1);
+    const wv = webRecs(con.mode);
     const out: Entry[] = [];
-    const walk = (nodes: FolderNode[]): void => {
-      for (const n of nodes) {
-        const total = under.get(n.id) ?? 0;
-        if (total === 0) continue;
-        const key = String(n.id);
-        out.push({ k: 'f', key, name: n.name, depth: n.depth, count: total });
-        if (!con.collapsed[key]) {
-          walk(n.children);
-          for (const r of visible) if (r.card.group_id === n.id) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: n.depth + 1 });
-          for (const r of wv) if (r.group_id === n.id) out.push({ k: 'w', key: 'w' + r.id, res: r, depth: n.depth + 1 });
+    /** The tree of one server (`sid` undefined: the only one), its devices standing `base` levels in. */
+    const tree = (sid: string | undefined, base: number): void => {
+      const gs = groups.filter((g) => !sid || g.sid === sid);
+      const vs = visible.filter((r) => !sid || (r.card as FleetCard).sid === sid);
+      const ws = wv.filter((r) => !sid || r.sid === sid);
+      const knownIds = new Set(gs.map((g) => g.id));
+      const under = new Map<number, number>();
+      for (const r of vs) for (const id of chainOf(gs, r.card.group_id)) under.set(id, (under.get(id) ?? 0) + 1);
+      for (const r of ws) for (const id of chainOf(gs, r.group_id)) under.set(id, (under.get(id) ?? 0) + 1);
+      const walk = (nodes: FolderNode[]): void => {
+        for (const n of nodes) {
+          const total = under.get(n.id) ?? 0;
+          if (total === 0) continue;
+          const key = String(n.id);
+          out.push({ k: 'f', key, name: n.name, depth: n.depth + base, count: total });
+          if (!con.collapsed[key]) {
+            walk(n.children);
+            for (const r of vs) if (r.card.group_id === n.id) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: n.depth + base + 1 });
+            for (const r of ws) if (r.group_id === n.id) out.push({ k: 'w', key: 'w' + r.id, res: r, depth: n.depth + base + 1 });
+          }
+        }
+      };
+      walk(buildTree(gs));
+      const free = vs.filter((r) => r.card.group_id === null);
+      const wfree = ws.filter((r) => r.group_id === null || !knownIds.has(r.group_id));
+      if (free.length + wfree.length > 0) {
+        // a server without folders has no header "no folder": its devices stand right under its node
+        const head = !sid || gs.length > 0;
+        const nk = sid ? `none:${sid}` : 'none';
+        if (head) out.push({ k: 'u', key: nk, name: t('pult.noGroup'), depth: base, count: free.length + wfree.length });
+        if (!head || !con.collapsed[nk]) {
+          for (const r of free) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: head ? base + 1 : base });
+          for (const r of wfree) out.push({ k: 'w', key: 'w' + r.id, res: r, depth: head ? base + 1 : base });
         }
       }
     };
-    walk(buildTree(groups));
-    const free = visible.filter((r) => r.card.group_id === null);
-    const wfree = wv.filter((r) => r.group_id === null || !known.has(r.group_id));
-    if (free.length + wfree.length > 0) {
-      out.push({ k: 'u', key: 'none', name: t('pult.noGroup'), depth: 0, count: free.length + wfree.length });
-      if (!con.collapsed.none) {
-        for (const r of free) out.push({ k: 's', key: favKey(r.card.id, r.mode), card: r.card, mode: r.mode, depth: 1 });
-        for (const r of wfree) out.push({ k: 'w', key: 'w' + r.id, res: r, depth: 1 });
-      }
+    if (!many) {
+      tree(undefined, 0);
+      return out;
+    }
+    for (const h of sv.list) {
+      const mine = visible.filter((r) => (r.card as FleetCard).sid === h.id).length + wv.filter((r) => r.sid === h.id).length;
+      // a server with nothing to show for what is asked (a filter, another mode) is left out; one that is not signed in stays, with its state
+      if (h.state === 'ok' && mine === 0 && (q.trim() !== '' || activeCount(flt) > 0)) continue;
+      out.push({ k: 'v', key: `srv:${h.id}`, sid: h.id, title: h.title, state: h.state, count: mine });
+      if (h.state === 'ok' && !con.collapsed[`srv:${h.id}`]) tree(h.id, 1);
     }
     return out;
   });
@@ -165,51 +201,52 @@
   const setList = (key: 'os' | 'status' | 'tags', v: FilterOs | FilterStatus | number): void => setFilter({ [key]: toggled(flt[key] as (FilterOs | FilterStatus | number)[], v) } as Partial<ConFilter>);
   const byId = $derived(new Map(cards.map((c) => [c.id, c])));
 
-  async function load(): Promise<void> {
-    try {
-      const [d, g, f] = await Promise.all([api.dashboard(), api.groups(), api.favorites()]);
-      cards = d.items;
-      groups = g;
-      favs = new Set(f.map((x) => favKey(x.server_id, x.mode)));
-      failed = false;
-      syncNames(new Map(d.items.map((c) => [c.id, c.name])));
-    } catch {
-      failed = true;
-    } finally {
-      loaded = true;
-    }
+  /** The records the person marked, of every server (a server keeps its own). */
+  async function loadFavs(): Promise<void> {
+    const next = new Set<string>();
+    await Promise.all(listedServers().map(async (sid) => {
+      try {
+        for (const x of await forServer(sid, api).favorites()) next.add(favKey(cardId(sid, x.server_id), x.mode));
+      } catch {
+        // a server that does not answer has no marks in the list for now
+      }
+    }));
+    favs = next;
   }
   onMount(() => {
-    void load();
+    const stopFleet = useFleet();
     void loadWeb();
     const stopQS = watchQS();
-    // a resource given or taken away shows at once, not at the next poll
-    const stopAccess = subscribeLive(() => {
-      void load();
-      void loadWeb();
-    }, ['access', 'reconnect']);
-    // a resource was added, changed (its operators too) or deleted by somebody
-    const stopWeb = subscribeLive(() => void loadWeb(), ['web']);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // a measurement goes into the card of its server by itself; the list is read again only when a server came, went or changed
-    const stop = subscribeLive((data) => {
-      if (data?.sample !== undefined && applyMetrics(cards, data)) return;
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        void load();
-      }, 800);
-    }, ['metrics', 'status', 'dashboard']);
     const poll = visibleInterval(() => {
-      void load();
+      void loadFavs();
       void loadWeb();
     }, 60_000);
     return () => {
+      stopFleet();
       stopQS();
-      stopAccess();
-      stopWeb();
-      stop();
       clearInterval(poll);
     };
+  });
+  // the marks and the resources are read again when the servers that are listed change; a resource given or taken away shows at once
+  // (the stream of each server says so), not at the next poll
+  $effect(() => {
+    const ids = listedServers();
+    void loadFavs();
+    void loadWeb();
+    const stops = ids.flatMap((sid) => [
+      subscribeLive(() => { void loadFavs(); void loadWeb(); }, ['access', 'reconnect'], sid),
+      // a resource was added, changed (its operators too) or deleted by somebody
+      subscribeLive(() => void loadWeb(), ['web'], sid),
+    ]);
+    return () => stops.forEach((stop) => stop());
+  });
+  // the names of the tabs follow the names of the devices
+  $effect(() => {
+    if (loaded && !failed) syncNames(new Map(cards.map((c) => [c.id, c.name])));
+  });
+  // tabs kept before the application knew several servers are of the server it was on
+  $effect(() => {
+    if (loaded && sv.current) untrack(() => adoptServerOnTabs(sv.current));
   });
 
   // a resource was renamed or removed: its tab follows (only once the list is really there)
@@ -283,18 +320,19 @@
     else next.delete(k);
     favs = next;
     try {
-      await api.setFavorite(serverId, mode, on);
+      const at = splitId(serverId);
+      await forServer(at.server, api).setFavorite(at.id, mode, on);
     } catch {
-      void load();
+      void loadFavs();
     }
   }
   function rowMenu(c: ServerCard, mode: ConMode, ev: MouseEvent): void {
     ev.preventDefault();
     menu = { x: ev.clientX, y: ev.clientY, items: [
       { key: 'fav', label: t('pult.favorite'), icon: 'star', selected: favs.has(favKey(c.id, mode)), onselect: () => void toggleFav(c.id, mode) },
-      ...(mode === 'asst' && canControlAssistant() && canWatchAssistant() ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => openTab(c.id, c.name, 'asst', true) }] : []),
-      ...(hasModule('files') ? [{ key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) }] : []),
-      ...(canManage() ? [{ key: 'mgr', label: t('term.manager'), icon: 'activity', separated: !hasModule('files'), disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) }] : []),
+      ...(mode === 'asst' && hasModuleFor((c as FleetCard).sid, 'assistant') && hasModuleFor((c as FleetCard).sid, 'assistant_view') ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => openTab(c.id, c.name, 'asst', true) }] : []),
+      ...(hasModuleFor((c as FleetCard).sid, 'files') ? [{ key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) }] : []),
+      ...(canManage() ? [{ key: 'mgr', label: t('term.manager'), icon: 'activity', separated: !hasModuleFor((c as FleetCard).sid, 'files'), disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) }] : []),
       ...(hasDevices() ? [{ key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) }] : []),
     ] };
   }
@@ -313,11 +351,20 @@
   }
   /** The name on a tab: the later terminals of a server are numbered, a tab of several tiles says how many more it has. */
   function labelOf(tab: ConTab): string {
-    if (tab.mode !== 'term') return tab.name;
-    if ((tab.shells?.length ?? 1) > 1) return `${tab.name} +${tab.shells!.length - 1}`;
+    // with several Linager servers the tab says which one the device is on ("Office · web-01")
+    const where = many && !tab.qs ? serverMark(tab.serverId) : '';
+    const name = where ? `${where} · ${tab.name}` : tab.name;
+    if (tab.mode !== 'term') return name;
+    if ((tab.shells?.length ?? 1) > 1) return `${name} +${tab.shells!.length - 1}`;
     const n = con.tabs.filter((x) => x.mode === 'term' && x.serverId === tab.serverId && (x.shells?.length ?? 1) === 1 && x.id < tab.id).length;
-    return n > 0 ? `${tab.name} (${n + 1})` : tab.name;
+    return n > 0 ? `${name} (${n + 1})` : name;
   }
+  /** The name of the Linager server of a device of the lists ("" for a plain id). */
+  const serverMark = (cid: string): string => {
+    const sid = splitId(cid).server;
+    const e = sv.list.find((x) => x.id === sid);
+    return e ? serverTitle(e) : '';
+  };
   function tabMenu(tab: ConTab, ev: MouseEvent): void {
     ev.preventDefault();
     if (tab.mode !== 'term') return;
@@ -351,8 +398,8 @@
   const iconOfTab = (tab: { mode: TabMode; icon?: string; watch?: boolean; tcp?: boolean }): string => (tab.mode === 'web' ? (tab.icon ?? (tab.tcp ? 'cable' : 'globe')) : tab.watch ? 'eye' : tabIcon(tab.mode));
 
   // ---- the web resources ----
-  let webForm = $state<WebResource | null>(null);
-  const openRes = (r: WebResource): void => openWebTab(r.id, r.name, r.server_id, r.icon, r.kind === 'tcp');
+  let webForm = $state<WebRes | null>(null);
+  const openRes = (r: WebRes): void => openWebTab(r.id, r.name, r.server_id, r.icon, r.kind === 'tcp');
   /** Closing a tunnel that has connections cuts them: it is asked first. */
   async function askClose(tab: ConTab): Promise<void> {
     const n = tab.tcp ? (tcpLive[tab.id] ?? 0) : 0;
@@ -361,31 +408,31 @@
     closeTab(tab.id);
   }
   /** Marks or unmarks a resource; the list changes at once and goes back if the server did not take it. */
-  async function toggleWebFav(r: WebResource): Promise<void> {
+  async function toggleWebFav(r: WebRes): Promise<void> {
     putWeb({ ...r, favorite: !r.favorite });
     try {
-      await api.webFavorite(r.id, !r.favorite);
+      await forServer(r.sid, api).webFavorite(r.rid, !r.favorite);
     } catch {
       void loadWeb();
     }
   }
-  async function removeRes(r: WebResource): Promise<void> {
+  async function removeRes(r: WebRes): Promise<void> {
     if (!(await confirmAsk({ title: t('web.del.title', { name: r.name }), text: t('web.del.text'), ok: t('web.delete'), danger: true }))) return;
     try {
-      await api.webDelete(r.id);
+      await forServer(r.sid, api).webDelete(r.rid);
       dropWeb(r.id);
       showToast(t('web.deleted', { name: r.name }));
     } catch (e) {
       showToast(errorText(e));
     }
   }
-  function webMenu(r: WebResource, ev: MouseEvent): void {
+  function webMenu(r: WebRes, ev: MouseEvent): void {
     ev.preventDefault();
     const items: CtxItem[] = [
       { key: 'fav', label: t('pult.favorite'), icon: 'star', selected: r.favorite, onselect: () => void toggleWebFav(r) },
-      { key: 'check', label: t('web.check.one'), icon: 'refresh-cw', separated: true, disabled: !canOpen(r), onselect: () => void api.webCheckOne(r.id).then(putWeb).catch(() => undefined) },
+      { key: 'check', label: t('web.check.one'), icon: 'refresh-cw', separated: true, disabled: !canOpen(r), onselect: () => void forServer(r.sid, api).webCheckOne(r.rid).then((x) => putWeb(webOf(r.sid, x))).catch(() => undefined) },
     ];
-    if (isAdmin()) {
+    if (isAdminOn(r.sid)) {
       items.push({ key: 'edit', label: t('web.edit'), icon: 'pencil', separated: true, onselect: () => (webForm = r) });
       items.push({ key: 'del', label: t('web.delete'), icon: 'trash-2', onselect: () => void removeRes(r) });
     }
@@ -410,7 +457,7 @@
     <div class="con-list">
       {#if !loaded}<p class="dim pad">{t('dash.loading')}</p>
       {:else if failed && cards.length === 0}<p class="dim pad">{t('pult.loadFailed')}</p>
-      {:else if entries.length === 0 && qsOnTop.length === 0}<p class="dim pad">{con.mode === 'web' ? (web.list.length > 0 ? t('pult.emptyFiltered') : isAdmin() ? t('web.con.empty') : t('web.con.emptyOp')) : filterCount > 0 || q ? t('pult.emptyFiltered') : con.mode === 'fav' ? t('pult.favEmpty') : t('pult.empty')}</p>
+      {:else if entries.length === 0 && qsOnTop.length === 0}<p class="dim pad">{con.mode === 'web' ? (web.list.length > 0 ? t('pult.emptyFiltered') : anyAdmin ? t('web.con.empty') : t('web.con.emptyOp')) : filterCount > 0 || q ? t('pult.emptyFiltered') : con.mode === 'fav' ? t('pult.favEmpty') : t('pult.empty')}</p>
       {:else}
         {#if qsOnTop.length > 0}
           <button class="con-gh qs-gh" style="--d:0" type="button" aria-expanded={!con.collapsed.qs} onclick={() => toggleGroup('qs')}><Icon name={con.collapsed.qs ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="life-buoy" size={13} /><span>Quick Support</span><em>{qsOnTop.length}</em></button>
@@ -433,6 +480,19 @@
             <button class="con-srv" data-mode="web" data-om={wo ? 'web' : undefined} style="--d:{e.depth}" class:mo={wo} class:off={!canOpen(r)} class:on={con.tabs.some((x) => x.mode === 'web' && x.resId === r.id && x.id === con.active)} type="button" title="{r.address} · {r.server_name}" onclick={() => openRes(r)} oncontextmenu={(ev) => webMenu(r, ev)}>
               <span class="dot {webLevel(r)}"></span><span class="ri"><Icon name={r.icon} size={14} /></span><span class="nm">{r.name}</span>{#if con.mode === 'fav'}<span class="mk"><Icon name={r.kind === 'tcp' ? 'cable' : 'globe'} size={13} /></span>{:else if r.favorite}<span class="fav"><Icon name="star" size={12} /></span>{/if}
             </button>
+          {:else if e.k === 'v'}
+            {#if e.state === 'ok'}
+              <div class="sv-node">
+                <button class="cv" type="button" aria-label={t('web.fold')} aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /></button>
+                <button class="nm" type="button" onclick={() => toggleGroup(e.key)}><Icon name="server" size={14} /><span>{e.title}</span><em>{e.count}</em></button>
+              </div>
+            {:else}
+              <div class="sv-node bad t-{e.state === 'down' || e.state === 'pin' ? 'crit' : 'warn'}">
+                <span class="cv"></span>
+                <button class="nm" type="button" title={t(`srv.state.${e.state}`)}><Icon name="server" size={14} /><span>{e.title}</span><span class="stic" title={t(`srv.state.${e.state}`)}><Icon name={e.state === 'login' ? 'lock' : e.state === 'down' ? 'wifi-off' : e.state === 'wait' ? 'clock' : 'triangle-alert'} size={14} /></span></button>
+                {#if e.state !== 'wait'}<button class="btn icon ghost sv-ab" type="button" title={t(e.state === 'login' ? 'srv.signin' : e.state === 'down' ? 'srv.retry' : 'srv.check')} aria-label={t(e.state === 'login' ? 'srv.signin' : e.state === 'down' ? 'srv.retry' : 'srv.check')} onclick={() => onserver?.(e.sid, e.state)}><Icon name={e.state === 'login' ? 'log-in' : e.state === 'down' ? 'refresh-cw' : 'shield-check'} size={15} /></button>{/if}
+              </div>
+            {/if}
           {:else}
             <button class="con-gh" style="--d:{e.depth}" type="button" aria-expanded={!con.collapsed[e.key]} onclick={() => toggleGroup(e.key)}><Icon name={con.collapsed[e.key] ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={13} /><span>{e.name}</span><em>{e.count}</em></button>
           {/if}
@@ -508,8 +568,8 @@
             {#if tab.mode === 'rdp'}<DesktopPane bind:this={panes[tab.id]} serverId={tab.serverId} name={tab.name} address={byId.get(tab.serverId)?.address ?? ''} online={byId.get(tab.serverId)?.online ?? false} {nativeWindows} onwindow={() => inWindow(tab, 'rdp')} />
             {:else if tab.qs}<AssistantPane bind:this={panes[tab.id]} serverId={tab.serverId} name={tab.name} online={qs.computers.some((c) => c.id === tab.serverId)} paused={tab.id !== con.active} {nativeWindows} quickSupport onwindow={() => inWindow(tab, 'asst')} />
             {:else if tab.mode === 'asst'}<AssistantPane bind:this={panes[tab.id]} serverId={tab.serverId} name={tab.name} online={byId.get(tab.serverId)?.online ?? false} paused={tab.id !== con.active} {nativeWindows} watch={tab.watch === true} onwindow={tab.watch ? undefined : () => inWindow(tab, 'asst')} />
-            {:else if tab.mode === 'web' && tab.tcp}<TcpPane resId={tab.resId ?? 0} tabId={tab.id} onclose={() => void askClose(tab)} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
-            {:else if tab.mode === 'web'}<WebPane bind:this={panes[tab.id]} resId={tab.resId ?? 0} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
+            {:else if tab.mode === 'web' && tab.tcp}<TcpPane resId={tab.resId ?? 0} linager={splitId(tab.serverId).server || undefined} tabId={tab.id} onclose={() => void askClose(tab)} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
+            {:else if tab.mode === 'web'}<WebPane bind:this={panes[tab.id]} resId={tab.resId ?? 0} linager={splitId(tab.serverId).server || undefined} tabId={tab.id} path={tab.path ?? ''} onlink={(path) => { const r = resource(tab.resId ?? 0); if (r) openWebTabAt(r.id, r.name, r.server_id, r.icon, path); }} onedit={() => (webForm = resource(tab.resId ?? 0) ?? null)} />
             {:else}<div class="empty big"><Icon name="terminal" size={28} /><h3>{modeLabel(tab.mode)}</h3><p>{t('pult.soon')}</p></div>{/if}
           {/if}
         </div>

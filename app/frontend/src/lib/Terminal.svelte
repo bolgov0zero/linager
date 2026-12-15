@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { serverApi2, type Snippet } from './api';
+  import { callAt } from './fleet';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import CustomSelect from './CustomSelect.svelte';
   import Icon from './Icon.svelte';
@@ -77,7 +78,7 @@
     const server = current?.serverId;
     if (!server || asked.has(server)) return;
     asked.add(server);
-    serverApi2.hostUsers(server).then((r) => (people[server] = r.users.filter((u) => u.human || u.name === 'root').map((u) => u.name))).catch(() => asked.delete(server));
+    callAt(server, (dev) => serverApi2.hostUsers(dev)).then((r) => (people[server] = r.users.filter((u) => u.human || u.name === 'root').map((u) => u.name))).catch(() => asked.delete(server));
   });
   let snippets = $state<Snippet[]>([]);
   onMount(() => {
@@ -96,7 +97,7 @@
       const server = all.find((s) => s.sid === sid)?.serverId;
       if (!refs[sid] || !server) continue;
       refs[sid]!.send(sn.command + (paste ? '' : '\r'));
-      void serverApi2.snippetRan(sn.id, server).catch(() => undefined);
+      void callAt(server, (dev) => serverApi2.snippetRan(sn.id, dev)).catch(() => undefined);
     }
     refs[active]?.focus();
   }

@@ -214,3 +214,40 @@ func TestSummarizeFollowsTheProblemsOfTheServer(t *testing.T) {
 		t.Fatalf("offline: %+v", st.Offline)
 	}
 }
+
+// With several Linager servers each one is a submenu with its own rows, and the rows say which server they are of.
+func TestMenuWithSeveralServers(t *testing.T) {
+	office := Block{Profile: "p1", Title: "Office", Status: &Status{Online: 3, Total: 4, Attention: 1}, Entries: []Entry{{ServerID: "a", Name: "web", Modes: []string{"terminal"}}}}
+	home := Block{Profile: "p2", Title: "Home", Down: true}
+	items := MenuServers("en", []Block{office, home, {Profile: "p3", Title: "Lab", Status: &Status{Online: 1, Total: 1}}})
+	kinds := ""
+	for _, it := range items {
+		kinds += it.Kind + ","
+	}
+	if kinds != "open,sep,linager,linager,linager,sep,quit," {
+		t.Fatalf("the shape: %s", kinds)
+	}
+	o := items[2]
+	if o.Profile != "p1" || !strings.Contains(o.Label, "Office") || !strings.Contains(o.Label, "3 of 4") || !strings.Contains(o.Label, "!1") {
+		t.Fatalf("the label of a server: %+v", o)
+	}
+	var conn *Item
+	for i := range o.Children {
+		if o.Children[i].Kind == "conn" {
+			conn = &o.Children[i]
+		}
+	}
+	if conn == nil || conn.Profile != "p1" || conn.ServerID != "a" {
+		t.Fatalf("a connection knows its server: %+v", o.Children)
+	}
+	if last := o.Children[len(o.Children)-1]; last.Kind == "sep" {
+		t.Fatal("no separator at the end of a submenu")
+	}
+	if d := items[3]; !d.Disabled || d.Children != nil || !strings.Contains(d.Label, "Home") || !strings.Contains(d.Label, "Offline") {
+		t.Fatalf("a server that does not answer: %+v", d)
+	}
+	// one server keeps the menu it always had
+	if one := Menu("en", office.Status, office.Entries, nil); one[2].Kind != "status" {
+		t.Fatalf("the menu of one server: %+v", one)
+	}
+}

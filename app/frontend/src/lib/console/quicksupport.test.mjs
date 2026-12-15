@@ -47,7 +47,7 @@ test('moving the Assistant to a window is told apart from closing it', () => {
 test('a lost connection to a Quick Support computer comes back by itself with the mark of its window', () => {
   const session = read('../assistant/AssistantSession.svelte');
   assert.match(session, /const resume = crypto\.randomUUID\(\)/);
-  assert.match(session, /assistantSocketUrl\(serverId, session, watch, resume\)/);
+  assert.match(session, /assistantSocketUrl\(dev, session, watch, resume\)/);
   assert.match(session, /beating && ev\.code !== 1000/);
   assert.match(session, /ws\.close\(ASSIST_LOST_CODE\)/);
   const protocol = read('../assistant/protocol.ts');

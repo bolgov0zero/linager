@@ -10,7 +10,8 @@
   import { MAX_FOLDER_DEPTH, MAX_FOLDER_NAME, buildTree, moveProblem, subtreeIds, type FolderNode } from '../folders';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
-  import { getPref, setPref } from '../prefs';
+  import { getServerPref, setServerPref } from '../prefs';
+import { getActiveServer } from '../server-ctx';
   import SearchField from '../SearchField.svelte';
   import OsIcon from '../OsIcon.svelte';
   import { showToast } from '../toast';
@@ -63,13 +64,13 @@
 
   function readClosed(): Record<string, boolean> {
     try {
-      const v = JSON.parse(getPref(KEY) ?? '{}') as unknown;
+      const v = JSON.parse(getServerPref(getActiveServer(), KEY) ?? '{}') as unknown;
       return v && typeof v === 'object' ? (v as Record<string, boolean>) : {};
     } catch {
       return {};
     }
   }
-  const saveClosed = (): void => setPref(KEY, JSON.stringify(closed));
+  const saveClosed = (): void => setServerPref(getActiveServer(), KEY, JSON.stringify(closed));
 
   // ---- data ----
   async function load(): Promise<void> {

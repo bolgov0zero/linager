@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { serverApi2 } from '../api';
+  import { forServer, getActiveServer, getCsrf, serverApi2 } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import Icon from '../Icon.svelte';
   import { t } from '../i18n.svelte';
@@ -19,6 +19,8 @@
   // always the server the window was opened for). Files go from one panel to the other when they are dragged, or with "Copy" and
   // "Move" of the bar; the application moves them, and a bar shows the progress.
   let { id, title, nativeWindows, start = '/root', win = false }: { id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean } = $props();
+  /** The Linager server the window was opened for: the right panel is its machine. */
+  const linager = getActiveServer();
 
   const KEY = 'linager.files.dual';
   const LOOK = 'linager.files.view';
@@ -27,7 +29,7 @@
   let main = $state<FilesView | null>(null);
   let peer = $state<FilesPane2 | null>(null);
   let mainPath = $state('');
-  let peerAt = $state<{ kind: 'local' | 'server'; id: string; path: string }>({ kind: 'local', id: '', path: '' });
+  let peerAt = $state<{ kind: 'local' | 'server'; id: string; path: string; server: string }>({ kind: 'local', id: '', path: '', server: '' });
   // the panel the bar works on, and how each stands
   let active = $state<'main' | 'peer'>('main');
   let mainState = $state<PaneState | null>(null);
@@ -48,20 +50,21 @@
   }
 
   // what is moved (copied, and then removed at the source): the job and what to remove when it ends well
-  const moving = new Map<number, { serverId: string; dir: string; names: string[] }>();
+  const moving = new Map<number, { linager: string; serverId: string; dir: string; names: string[] }>();
 
   /** Sends the names of one panel into the folder of the other one. */
   async function move(from: 'main' | 'peer', names: string[], remove = false): Promise<void> {
     if (names.length === 0 || (from === 'main' ? !peerAt.path : !mainPath)) return;
-    const here = { kind: 'server' as const, id };
-    const there = { kind: peerAt.kind, id: peerAt.kind === 'server' ? peerAt.id : undefined };
+    // each side names its Linager server and carries the token of the sign-in to it; between machines of two servers the file passes this computer
+    const here = { kind: 'server' as const, id, server: linager, csrf: getCsrf(linager) };
+    const there = peerAt.kind === 'server' ? { kind: 'server' as const, id: peerAt.id, server: peerAt.server, csrf: getCsrf(peerAt.server) } : { kind: 'local' as const };
     const fromDir = from === 'main' ? mainPath : peerAt.path;
     const toDir = from === 'main' ? peerAt.path : mainPath;
     try {
       const job = await startMove(from === 'main'
         ? { from: here, fromDir, to: there, toDir, names }
         : { from: there, fromDir, to: here, toDir, names });
-      if (remove) moving.set(job.id, { serverId: from === 'main' ? id : peerAt.id, dir: fromDir, names });
+      if (remove) moving.set(job.id, { linager: from === 'main' ? linager : peerAt.server, serverId: from === 'main' ? id : peerAt.id, dir: fromDir, names });
     } catch (e) {
       showToast(e instanceof Error && e.message ? e.message : t('files.xfer.failed'));
     }
@@ -89,7 +92,7 @@
     let failed = 0;
     for (const name of m.names) {
       try {
-        await serverApi2.fileDelete(m.serverId, m.dir + sep + name);
+        await forServer(m.linager, serverApi2).fileDelete(m.serverId, m.dir + sep + name);
       } catch {
         failed++;
       }
@@ -112,7 +115,7 @@
       <!-- the left panel: this computer, or another server -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="fm-side" class:fm-act={active === 'peer'} onpointerdowncapture={() => (active = 'peer')} onfocusin={() => (active = 'peer')}>
-        <FilesPane2 bind:this={peer} thisServer={id} {nativeWindows} {win} ready={!!mainPath} {look} onstate={(s) => (peerAt = s)} onpane={(s) => (peerState = s)}
+        <FilesPane2 bind:this={peer} thisServer={id} thisLinager={linager} {nativeWindows} {win} ready={!!mainPath} {look} onstate={(s) => (peerAt = s)} onpane={(s) => (peerState = s)}
           ontransfer={(names) => void move('peer', names)} ondropped={(p) => dropped('peer', p)} onchange={() => void main?.reload()} />
       </div>
       <div class="fm-mid">
@@ -122,7 +125,7 @@
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="fm-main" class:fm-act={two && active === 'main'} onpointerdowncapture={() => (active = 'main')} onfocusin={() => (active = 'main')}>
-      <FilesView bind:this={main} {id} {title} {nativeWindows} {start} {win} view={look} dual={{ on: two, peerReady: two && !!peerAt.path }} onstate={(s) => (mainState = s)}
+      <FilesView bind:this={main} {id} {linager} {title} {nativeWindows} {start} {win} view={look} dual={{ on: two, peerReady: two && !!peerAt.path }} onstate={(s) => (mainState = s)}
         onpath={(p) => (mainPath = p)} ontransfer={(names) => void move('main', names)} ondropped={(p) => dropped('main', p)}
         onchange={() => void peer?.reload()} />
     </div>

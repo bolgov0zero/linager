@@ -25,7 +25,7 @@ test('the rail has no numbers: they are in the tip with the name', () => {
 test('the menu of a record starts with the favourite, a chosen one is highlighted, and the click marks or unmarks it', () => {
   const c = read('./Console.svelte');
   assert.match(c, /items: \[\s*\{ key: 'fav', label: t\('pult\.favorite'\), icon: 'star', selected: favs\.has\(favKey\(c\.id, mode\)\), onselect: \(\) => void toggleFav\(c\.id, mode\) \}/);
-  assert.match(c, /api\.setFavorite\(serverId, mode, on\)/);
+  assert.match(c, /\.setFavorite\(at\.id, mode, on\)/);
 });
 
 test('a record is a server in a mode: a row opens in its own mode, and the favourites list shows the mode of each', () => {

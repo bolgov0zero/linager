@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ServersBlock from './ServersBlock.svelte';
   import SetHead from './SetHead.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { fmtBytes } from '../status';
@@ -171,4 +172,6 @@
     </div>
   </section>
 {/if}
+
+<ServersBlock />
 </div>

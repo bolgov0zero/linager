@@ -54,7 +54,7 @@ test('the list of a binding says what it shows, in both languages', () => {
   const edit = readFileSync(new URL('./KeyForm.svelte', import.meta.url), 'utf8');
   assert.match(edit, /<KeyBindList \{dir\} \{kind\}/);
   assert.match(edit, /onclick=\{\(\) => toggleUse\(u\)\}/);
-  assert.match(readFileSync(new URL('../web/WebPane.svelte', import.meta.url), 'utf8'), /<KeyPanel serverId=\{r\?\.server_id \?\? ''\} resourceId=\{resId\}/);
+  assert.match(readFileSync(new URL('../web/WebPane.svelte', import.meta.url), 'utf8'), /<KeyPanel serverId=\{r\?\.server_id \?\? ''\} resourceId=\{rid\}/);
   assert.match(readFileSync(new URL('./KeyPanel.svelte', import.meta.url), 'utf8'), /sectionsFor\(\$vault\.entries, target, known, use\)/);
 });
 

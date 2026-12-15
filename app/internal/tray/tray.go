@@ -333,8 +333,11 @@ func Folders(servers, groups []byte) map[string][]string {
 
 // Item is a row of the menu.
 type Item struct {
-	Kind     string // open, status, sep, header, conn, server, offline, agent, health, more, quit
-	Label    string
+	Kind  string // open, status, sep, header, conn, server, offline, agent, health, more, quit, linager
+	Label string
+	// Profile is the Linager server (the profile of the application) a row belongs to; "" is the current one. With several servers each has
+	// its own submenu ("linager"), and the rows under it say which one they are of.
+	Profile  string
 	Mode     string // conn: terminal, rdp, asst (the icon and the window)
 	ServerID string
 	Name     string
@@ -467,12 +470,9 @@ func connections(w map[string]string, entries []Entry, folders map[string][]stri
 
 // Menu builds the menu: "Open" first, then the state, the connections and "Quit" last. status is nil when it is not known
 // (not signed in); folders (may be nil) are the folders of the servers, see Folders.
-func Menu(lang string, status *Status, entries []Entry, folders map[string][]string) []Item {
-	w := words[lang]
-	if w == nil {
-		w = words["en"]
-	}
-	items := []Item{{Kind: "open", Label: w["open"]}, {Kind: "sep"}}
+// serverRows are the rows of one Linager server: the state of its servers and the connections chosen for it.
+func serverRows(w map[string]string, status *Status, entries []Entry, folders map[string][]string) []Item {
+	var items []Item
 	if status != nil {
 		label := sprintf(w["status"], status.Online, status.Total)
 		if status.Attention > 0 {
@@ -488,5 +488,66 @@ func Menu(lang string, status *Status, entries []Entry, folders map[string][]str
 	if conns := connections(w, entries, folders); len(conns) > 0 {
 		items = append(append(items, conns...), Item{Kind: "sep"})
 	}
+	return items
+}
+
+func wordsOf(lang string) map[string]string {
+	if w := words[lang]; w != nil {
+		return w
+	}
+	return words["en"]
+}
+
+// Menu is the menu of the tray for one Linager server.
+func Menu(lang string, status *Status, entries []Entry, folders map[string][]string) []Item {
+	w := wordsOf(lang)
+	items := []Item{{Kind: "open", Label: w["open"]}, {Kind: "sep"}}
+	items = append(items, serverRows(w, status, entries, folders)...)
 	return append(items, Item{Kind: "quit", Label: w["quit"]})
+}
+
+// Block is what the menu shows of one Linager server when several are open.
+type Block struct {
+	Profile string
+	Title   string
+	Status  *Status
+	Entries []Entry
+	Folders map[string][]string
+	// Down: the server did not answer; its entry says so and has nothing under it.
+	Down bool
+}
+
+func tag(items []Item, profile string) []Item {
+	for i := range items {
+		items[i].Profile = profile
+		items[i].Children = tag(items[i].Children, profile)
+	}
+	return items
+}
+
+// MenuServers is the menu with several Linager servers open: each one is a submenu with what the menu of one server has, and the rows
+// under it say which server they are of.
+func MenuServers(lang string, blocks []Block) []Item {
+	w := wordsOf(lang)
+	items := []Item{{Kind: "open", Label: w["open"]}, {Kind: "sep"}}
+	for _, b := range blocks {
+		label := b.Title
+		if b.Down {
+			items = append(items, Item{Kind: "linager", Label: label + ": " + w["offline"], Profile: b.Profile, Disabled: true})
+			continue
+		}
+		if b.Status != nil {
+			label += " · " + sprintf(w["status"], b.Status.Online, b.Status.Total)
+			if b.Status.Attention+b.Status.Waiting > 0 {
+				label += sprintf(", !%d", b.Status.Attention+b.Status.Waiting)
+			}
+		}
+		rows := tag(serverRows(w, b.Status, b.Entries, b.Folders), b.Profile)
+		// a trailing separator ends nothing
+		for len(rows) > 0 && rows[len(rows)-1].Kind == "sep" {
+			rows = rows[:len(rows)-1]
+		}
+		items = append(items, Item{Kind: "linager", Label: label, Profile: b.Profile, Disabled: len(rows) == 0, Children: rows})
+	}
+	return append(items, Item{Kind: "sep"}, Item{Kind: "quit", Label: w["quit"]})
 }

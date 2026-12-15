@@ -14,7 +14,16 @@
   import { devs, hasModule, isAdmin, sections } from './me.svelte';
   import { currentTheme, setTheme } from './theme';
 
-  let { server, onlogout, flush = false, nativeWindows = false, children }: { server: string; onlogout: () => void; flush?: boolean; nativeWindows?: boolean; children: Snippet } = $props();
+  import ServersMenu from './ServersMenu.svelte';
+  import type { ServerEntry } from './servers.svelte';
+
+  let { menu, flush = false, nativeWindows = false, children }: {
+    /** What the button "Servers" does: open another server, sign in, sign out, add one. */
+    menu: { onswitch: (id: string) => void; onsignin: (id: string) => void; onsignout: (id: string) => void; onsignoutall: () => void; onadd: () => void; onretry: (id: string) => void; oncheck: (e: ServerEntry) => void };
+    flush?: boolean;
+    nativeWindows?: boolean;
+    children: Snippet;
+  } = $props();
 
   /** Settings are a window of their own. */
   const openSettings = (): void => void native.openWindow('settings', devs.pending > 0 ? 'devices' : 'app', `${t('st.settings.window')} · Linager`, nativeWindows);
@@ -80,14 +89,12 @@
     </nav>
     <span class="grow"></span>
     <div class="top-actions">
-      {#if server}<span class="badge b-ok mono" title={server}>{server}</span><i class="mb-sepi"></i>{/if}
+      <ServersMenu {...menu} /><i class="mb-sepi"></i>
       <button class="btn ghost" type="button" onclick={() => setLocale(i18n.locale === 'ru' ? 'en' : 'ru')} title="Language">{i18n.locale === 'ru' ? 'RU' : 'EN'}</button>
       <button class="btn icon ghost" type="button" onclick={flipTheme} title={t('nav.theme')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} /></button>
       <i class="mb-sepi"></i>
       <button class="btn icon ghost" type="button" data-keys={$keyState} title={keyTitle(t('keys.app.menu'), $keyState)} aria-label={keyTitle(t('keys.app.menu'), $keyState)} onclick={() => keysOpen.set(true)}><Icon name="key-round" size={16} /></button>
       <button class="btn icon ghost" class:has-mark={upd.info?.newer || serverNew || devs.pending > 0} type="button" title={devs.pending > 0 ? t('st.dev.mark', { n: devs.pending }) : upd.info?.newer ? t('set.upd.mark') : serverNew ? t('set.serverUpdate') : t('nav.settings')} aria-label={t('nav.settings')} onclick={openSettings}><Icon name="sliders-horizontal" size={16} /></button>
-      <i class="mb-sepi"></i>
-      <button class="btn icon ghost logout" type="button" title={t('nav.logout')} aria-label={t('nav.logout')} onclick={onlogout}><Icon name="log-out" size={16} /></button>
     </div>
   </header>
   <main class="view" class:has-sp={flush}>{@render children()}</main>

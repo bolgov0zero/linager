@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { splitId } from '../fleet';
+  import { getActiveServer } from '../server-ctx';
   import { onMount } from 'svelte';
   import { chainOf, pathOf } from '../folders';
   import Icon from '../Icon.svelte';
@@ -50,9 +52,11 @@
     shown = {};
     touch();
     try {
-      const dir = await loadDirectory();
-      const here = dir.servers.find((s) => s.id === serverId);
-      target = { serverId, resourceId, groupId: here?.group_id ?? null, groupChain: chainOf(dir.groups, here?.group_id ?? null) };
+      // a device of the lists carries its Linager server: its keys are looked up there, by its plain id
+      const at = splitId(serverId);
+      const dir = await loadDirectory(false, at.server || getActiveServer());
+      const here = dir.servers.find((s) => s.id === at.id);
+      target = { serverId: at.id, resourceId, groupId: here?.group_id ?? null, groupChain: chainOf(dir.groups, here?.group_id ?? null) };
       serverName = here?.name ?? '';
       groupName = pathOf(dir.groups, target.groupId);
       known = { servers: new Set([...dir.servers.map((s) => s.id), ...dir.resources.map((r) => r.id)]), groups: new Set(dir.groups.map((g) => String(g.id))) };
@@ -130,7 +134,7 @@
         {#if current}
           {@const e = current}
           <h4>{e.name}</h4>
-          <p class="sub">{e.servers.some((s) => s.id === serverId || (resourceId !== undefined && s.id === `web:${resourceId}`)) ? (serverName ? t('keys.pick.here', { name: serverName }) : t('keys.pick.thisServer')) : (sections.group.includes(e) ? t('keys.pick.group', { name: groupName }) : sections.all.includes(e) ? t('keys.pick.all') : t('keys.pick.other'))}</p>
+          <p class="sub">{e.servers.some((s) => s.id === splitId(serverId).id || (resourceId !== undefined && s.id === `web:${resourceId}`)) ? (serverName ? t('keys.pick.here', { name: serverName }) : t('keys.pick.thisServer')) : (sections.group.includes(e) ? t('keys.pick.group', { name: groupName }) : sections.all.includes(e) ? t('keys.pick.all') : t('keys.pick.other'))}</p>
           <dl class="f"><dt>{t('keys.web.login')}</dt><dd class="mono" title={accountOf(e)}>{accountOf(e)}</dd>
             <span class="wkp-b"><button class="ib" class:ok={left(e, 'l') !== null} type="button" title={t('keys.web.copyLogin')} aria-label={t('keys.web.copyLogin')} onclick={() => void copy(e, 'l')}><Icon name={left(e, 'l') !== null ? 'check' : 'copy'} size={14} /></button></span></dl>
           <dl class="f"><dt>{t('keys.web.password')}</dt><dd class="mono pw">{shown[e.id] ? e.password : '••••••••••'}</dd>

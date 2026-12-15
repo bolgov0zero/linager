@@ -24,9 +24,10 @@ test('the receive row of the network chart is named like the transmit row', () =
 
 test('the folder chosen on the Servers page is kept and forgotten when the folder is gone', () => {
   const d = read('./Dashboard.svelte');
-  assert.match(d, /let group = \$state\(getPref\(GKEY\) \|\| 'all'\)/);
-  assert.match(d, /setPref\(GKEY, v\)/);
-  assert.match(d, /!g\.some\(\(x\) => String\(x\.id\) === group\)\) setGroup\('all'\)/);
+  // the folder belongs to its Linager server: the choice is kept under the id of the server
+  assert.match(d, /let group = \$state\(getServerPref\(getActiveServer\(\), GKEY\) \|\| 'all'\)/);
+  assert.match(d, /setServerPref\(getActiveServer\(\), GKEY, v\)/);
+  assert.match(d, /const g = groups\.find\(\(x\) => String\(x\.id\) === group\);\s*if \(!g \|\|[^\n]*setGroup\('all'\)/);
   assert.match(d, /onselect=\{setGroup\}/);
 });
 

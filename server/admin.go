@@ -247,6 +247,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
 	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant|assistant_view", a.assistantSettingsGet)
 	a.route(mux, "PUT /api/servers/{id}/assistant/settings", "srv:assistant", a.assistantSettingsSet)
+	a.route(mux, "GET /api/server/identity", "admin", a.identityGet)
+	a.route(mux, "PUT /api/server/name", "admin", a.identitySetName)
 	a.route(mux, "GET /api/connection/limits", "admin", a.connectionLimitsGet)
 	a.route(mux, "PUT /api/connection/limits", "admin", a.connectionLimitsSet)
 	a.route(mux, "GET /api/assistant/operators", "admin", a.assistantOperatorsGet)
@@ -551,7 +553,13 @@ func (a *Admin) sessionBody(r *http.Request, u *store.User, csrf string) map[str
 		}
 	}
 	return map[string]any{"csrf": csrf, "login": u.Login, "id": u.ID, "name": a.DB.UserName(r.Context(), u.ID), "notify": u.NotifyConnect, "totp_enabled": u.TOTPEnabled, "recovery_left": left,
-		"totp_required": a.Cfg.Admin.RequireTOTP && !u.TOTPEnabled, "role": u.Role, "modules": modules, "devices": devices}
+		"totp_required": a.Cfg.Admin.RequireTOTP && !u.TOTPEnabled, "role": u.Role, "modules": modules, "devices": devices, "server": a.serverBrief(r)}
+}
+
+// serverBrief is the id and the name of this server, as /api/me tells them to every client.
+func (a *Admin) serverBrief(r *http.Request) map[string]any {
+	id, name := a.DB.ServerIdentity(r.Context())
+	return map[string]any{"id": id, "name": name}
 }
 
 func (a *Admin) logout(w http.ResponseWriter, r *http.Request, u *store.User) {

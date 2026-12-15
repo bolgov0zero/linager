@@ -3928,6 +3928,23 @@
         }
       }
     },
+    "audit.action.connection.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection: server name changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение: имя сервера изменено"
+          }
+        }
+      }
+    },
     "audit.action.connection.update": {
       "extractionState": "manual",
       "localizations": {

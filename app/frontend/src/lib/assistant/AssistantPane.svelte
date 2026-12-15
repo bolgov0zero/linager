@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { callAt } from '../fleet';
   import { untrack } from 'svelte';
   import { ApiError, assistantApi, qsApi, type AssistSession } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
@@ -124,7 +125,7 @@
   async function load(): Promise<void> {
     if (quickSupport) return; // only the session of the person who started the program is there
     try {
-      list = (await assistantApi.sessions(serverId)).sessions;
+      list = (await callAt(serverId, (dev) => assistantApi.sessions(dev))).sessions;
     } catch {
       // the list stays as it was
     }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { api, ApiError, type Group, type SSHState } from '../api';
+  import { api as rawApi, ApiError, forServer, getActiveServer, type Group, type SSHState } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
   import Icon from '../Icon.svelte';
   import Hint from './Hint.svelte';
@@ -12,14 +12,18 @@
   import StageList, { type Stage } from './StageList.svelte';
   import { CHECK_IDS, failureCode, failureText, gateList, gateStr, isBlockedHost, pluralKey, sshStages } from './ssh';
 
-  let { groups, onopen, onadded, onauthlost }: {
+  let { groups, onopen, onadded, onauthlost, linager = getActiveServer() }: {
     groups: Group[];
+    /** The Linager server the machine is installed for. */
+    linager?: string;
     /** Open the page of the new server (the dialog closes). */
     onopen: (name: string) => void;
     /** A server was installed: the dashboard may have changed. */
     onadded: () => void;
     onauthlost: () => void;
   } = $props();
+  // svelte-ignore state_referenced_locally
+  const api = forServer(linager, rawApi);
 
   const FAST_MS = 700;
   const SLOW_MS = 2000;

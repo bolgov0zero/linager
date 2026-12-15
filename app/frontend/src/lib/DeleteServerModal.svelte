@@ -1,16 +1,20 @@
 <script lang="ts">
-  import { serverApi } from './api';
+  import { forServer, getActiveServer, serverApi as rawServerApi } from './api';
   import { errorText } from './errors';
   import { t } from './i18n.svelte';
   import Modal from './Modal.svelte';
 
   // Delete a server: the agent can be uninstalled from the server at the same time (on by default; an offline server keeps
   // the choice on but locked: the agent is removed when it comes back), and the name is typed to confirm.
-  let { server, onclose, ondeleted }: {
+  let { server, onclose, ondeleted, linager = getActiveServer() }: {
+    /** The Linager server the device is on. */
+    linager?: string;
     server: { id: string; name: string; online: boolean };
     onclose: () => void;
     ondeleted: () => void;
   } = $props();
+  // svelte-ignore state_referenced_locally
+  const serverApi = forServer(linager, rawServerApi);
 
   let uninstall = $state(true);
   let typed = $state('');

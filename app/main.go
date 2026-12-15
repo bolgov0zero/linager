@@ -243,22 +243,22 @@ var winSpecs = map[string]winSpec{
 	"note":     {"Note", 440, 320, 320, 220, true},
 }
 
-// show opens the window of a kind for a server, or raises the one that is open.
-func (w *windows) show(kind, id, title, arg string) error {
-	return w.place(kind, id, title, arg, false)
+// show opens the window of a kind for a machine of a Linager server (the profile), or raises the one that is open.
+func (w *windows) show(kind, server, id, title, arg string) error {
+	return w.place(kind, server, id, title, arg, false)
 }
 
 // showNew opens one more window, whatever is open already.
-func (w *windows) showNew(kind, id, title, arg string) error {
-	return w.place(kind, id, title, arg, true)
+func (w *windows) showNew(kind, server, id, title, arg string) error {
+	return w.place(kind, server, id, title, arg, true)
 }
 
-func (w *windows) place(kind, id, title, arg string, fresh bool) error {
+func (w *windows) place(kind, server, id, title, arg string, fresh bool) error {
 	sp, ok := winSpecs[kind]
 	if !ok {
 		return fmt.Errorf("unknown window %q", kind)
 	}
-	key := kind + ":" + id + ":" + arg
+	key := kind + ":" + server + ":" + id + ":" + arg // the ids of machines are only unique on their own Linager server
 	if kind == "settings" {
 		key = "settings" // one window of the settings; a later request only raises it
 	}
@@ -285,7 +285,7 @@ func (w *windows) place(kind, id, title, arg string, fresh bool) error {
 		Height:    sp.h,
 		MinWidth:  sp.mw,
 		MinHeight: sp.mh,
-		URL:       w.base + "#/w/" + kind + "/" + url.PathEscape(id) + "?title=" + queryEscape(title) + "&arg=" + queryEscape(arg),
+		URL:       w.base + "#/w/" + kind + "/" + url.PathEscape(id) + "?title=" + queryEscape(title) + "&arg=" + queryEscape(arg) + "&srv=" + queryEscape(server),
 	}
 	if sp.noMaximise {
 		o.MaximiseButtonState = application.ButtonDisabled

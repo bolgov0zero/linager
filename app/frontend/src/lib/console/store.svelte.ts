@@ -1,5 +1,6 @@
 // The state of the Console: the mode of the side list, the open sessions (tabs), the folded groups and the filters.
 // It is kept by the application (prefs), so that after a restart the work comes back.
+import { cardId, mapNum, splitId } from '../fleet';
 import { getPref, setPref } from '../prefs';
 import { MAX_SHELLS, type Shell } from '../terminal-layout';
 import { emptyFilter, readFilter, type ConFilter } from './filter';
@@ -321,3 +322,27 @@ export function syncNames(names: Map<string, string>): void {
 
 /** A record is a server in a mode: the key of the favourites. */
 export const favKey = (serverId: string, mode: ConMode): string => `${serverId}|${mode}`;
+
+/**
+ * Tabs that were kept before the application knew several servers hold plain ids: they are of the server the application was on, and
+ * from now on their ids carry it (the lists name a device by its server too).
+ */
+export function adoptServerOnTabs(sid: string): void {
+  if (!sid) return;
+  let changed = false;
+  const own = (id: string): string => {
+    if (splitId(id).server) return id;
+    changed = true;
+    return cardId(sid, id);
+  };
+  for (const tab of con.tabs) {
+    if (tab.qs) continue; // a computer of Quick Support is of the current server and is not kept
+    tab.serverId = own(tab.serverId);
+    for (const sh of tab.shells ?? []) sh.serverId = own(sh.serverId);
+    if (tab.mode === 'web' && tab.resId !== undefined && tab.resId < 10_000_000) {
+      tab.resId = mapNum(sid, tab.resId);
+      changed = true;
+    }
+  }
+  if (changed) save();
+}

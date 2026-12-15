@@ -42,7 +42,7 @@ func start(t *testing.T) (*Server, *calls, *httptest.Server) {
 	s, err := New(Options{
 		Assets:   fstest.MapFS{"index.html": {Data: []byte("<html>linager</html>")}},
 		Profiles: store,
-		OpenWindow: func(kind, id, title, arg string) error {
+		OpenWindow: func(kind, _, id, title, arg string) error {
 			c.kind, c.id, c.title, c.arg = kind, id, title, arg
 			return nil
 		},
@@ -849,14 +849,15 @@ func TestOpenVaultIsSharedBetweenWindows(t *testing.T) {
 // What the application may save to the disk by a download: the files and the metrics of a server and a Quick Support program.
 func TestDownloadPaths(t *testing.T) {
 	for path, want := range map[string]bool{
-		"api/servers/abc-1/files/download?path=%2Fetc":             true,
-		"api/quicksupport/files/12/download":                       true,
-		"api/quicksupport/files/12/download/../x":                  false,
-		"api/quicksupport/files/12/download?platform=android":      true,
-		"api/quicksupport/files/12/download?platform=android-view": true,
-		"api/quicksupport/files/12/download?platform=android&x":    false,
-		"api/quicksupport/files/12/revoke":                         false,
-		"api/users":                                                false,
+		"api/servers/abc-1/files/download?path=%2Fetc":                    true,
+		"api/quicksupport/files/12/download":                              true,
+		"api/quicksupport/files/12/download/../x":                         false,
+		"api/quicksupport/files/12/download?platform=android":             true,
+		"api/quicksupport/files/12/download?platform=android-view":        true,
+		"api/quicksupport/files/12/download?platform=android&x":           false,
+		"api/quicksupport/files/12/revoke":                                false,
+		"api/users":                                                       false,
+		"s/0123456789abcdef/api/servers/abc-1/files/download?path=%2Fetc": false, // the prefix is taken off before the check
 	} {
 		if got := downloadPath.MatchString(path); got != want {
 			t.Errorf("%s: %v, want %v", path, got, want)

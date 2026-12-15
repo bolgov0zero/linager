@@ -2,32 +2,73 @@
 // interface does not offer what would be refused (the buttons of an administrator, the tabs of modules that were not given).
 import type { Role, Session } from './api';
 import { subscribeLive } from './live.ts';
+import { getActiveServer, withServer } from './server-ctx.ts';
 
-export const me = $state<{ role: Role; modules: string[]; devices: boolean }>({ role: 'admin', modules: [], devices: true });
+interface Rights { role: Role; modules: string[]; devices: boolean }
 
-export function setMe(s: Session | null): void {
-  me.role = s?.role ?? 'admin';
-  me.modules = s?.modules ?? [];
-  me.devices = s?.devices ?? true; // an older server has no sections to take away
+/** The rights on the server this window shows (the active one). The rights on every server that was looked at are in `rightsOn`. */
+export const me = $state<Rights>({ role: 'admin', modules: [], devices: true });
+
+/** The rights of the person on each server, by profile id: an administrator on one, an operator on another. */
+const byServer = $state<Record<string, Rights>>({});
+
+const rightsOf = (s: Session | null): Rights => ({
+  role: s?.role ?? 'admin',
+  modules: s?.modules ?? [],
+  devices: s?.devices ?? true, // an older server has no sections to take away
+});
+
+/** Keeps the rights a server gave. They are the ones shown (`me`) when the server is the active one of this window. */
+export function setMe(s: Session | null, server = getActiveServer()): void {
+  const r = rightsOf(s);
+  if (s) byServer[server] = r;
+  else delete byServer[server];
+  if (server === getActiveServer()) showMe(server, r);
 }
+
+function showMe(server: string, r?: Rights): void {
+  const v = r ?? byServer[server] ?? rightsOf(null);
+  me.role = v.role;
+  me.modules = v.modules;
+  me.devices = v.devices;
+}
+
+/** The window now shows another server: `me` becomes what that server gave (what is known of it). */
+export function focusMe(server: string): void {
+  showMe(server);
+}
+
+/** The rights on a server that was looked at; undefined before the first answer of that server. */
+export const rightsOn = (server: string): Rights | undefined => byServer[server];
+/** The person is an administrator on this server (known from its last answer). */
+export const isAdminOn = (server: string): boolean => byServer[server]?.role === 'admin';
+/** A module for the device of a list: the rights on its server when the list has several (`sid` is the profile), else on the one server. */
+export const hasModuleFor = (sid: string | undefined, m: string): boolean => (sid ? hasModuleOn(sid, m) : hasModule(m));
+export const canAssistantFor = (sid: string | undefined): boolean => hasModuleFor(sid, 'assistant') || hasModuleFor(sid, 'assistant_view');
+
+/** The person has the module on this server (an administrator has all of them, an operator the ones given). */
+export const hasModuleOn = (server: string, m: string): boolean => {
+  const r = byServer[server];
+  return !!r && (r.role === 'admin' || (r.role === 'operator' && r.modules.includes(m)));
+};
 
 /**
  * Keeps `me` as the server has it while the interface is open: an administrator may change the role and the access of the person who
  * is signed in. The server says so on the stream of events; what the stream missed is asked for when it comes back, and when the
  * window is looked at again. `ask` is the call "who am I"; `changed` gets its answer.
  */
-export function watchMe(ask: () => Promise<Session>, changed: (s: Session) => void): () => void {
+export function watchMe(ask: () => Promise<Session>, changed: (s: Session) => void, server = getActiveServer()): () => void {
   let stopped = false;
   const read = (): void =>
-    void ask().then(
+    void withServer(server, ask).then(
       (s) => {
         if (stopped) return;
-        setMe(s);
+        setMe(s, server);
         changed(s);
       },
       () => undefined, // a session that ended is told by the next call that needs it
     );
-  const stopLive = subscribeLive(read, ['access', 'reconnect']);
+  const stopLive = subscribeLive(read, ['access', 'reconnect'], server);
   window.addEventListener('focus', read);
   return () => {
     stopped = true;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type Group, type JoinCommand, type JoinLink, type JoinLinkCreated } from '../api';
+  import { api as rawApi, ApiError, forServer, getActiveServer, type Group, type JoinCommand, type JoinLink, type JoinLinkCreated } from '../api';
   import CustomSelect from '../CustomSelect.svelte';
   import Icon from '../Icon.svelte';
   import Hint from './Hint.svelte';
@@ -13,7 +13,9 @@
   import { fmtClock } from './clock';
   import { fmtIn } from './link';
 
-  let { active, groups, onauthlost }: { active: boolean; groups: Group[]; onauthlost: () => void } = $props();
+  let { active, groups, onauthlost, linager = getActiveServer() }: { active: boolean; groups: Group[]; onauthlost: () => void; /** The Linager server the link is for. */ linager?: string } = $props();
+  // svelte-ignore state_referenced_locally
+  const api = forServer(linager, rawApi);
 
   const POLL_MS = 5000;
   const TTLS = [900, 3600, 86400, 604800];

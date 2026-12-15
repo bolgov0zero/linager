@@ -16,7 +16,13 @@ import (
 
 type webSet struct {
 	mu   sync.Mutex
-	open map[int64]*webEntry
+	open map[webKey]*webEntry
+}
+
+// webKey names a resource of a server: the ids of resources are only unique on their own server.
+type webKey struct {
+	server string // the id of the profile
+	id     int64
 }
 
 type webEntry struct {
@@ -26,20 +32,27 @@ type webEntry struct {
 	tabs    map[string]bool // the tabs that show this resource: the proxy stops with the last of them
 }
 
-// closeWeb stops every proxy: the connection to the server they go through is gone (or another one takes its place).
-func (s *Server) closeWeb() {
-	s.closeTCP() // the ports of the TCP resources go through the same connection
+// closeWeb stops every proxy of every server (the application ends).
+func (s *Server) closeWeb() { s.closeWebFor("") }
+
+// closeWebFor stops the proxies and the ports of one server: the connection they go through is gone (or another one takes its place).
+// The proxies of the other servers go on. An empty id is every server.
+func (s *Server) closeWebFor(server string) {
+	s.closeTCPFor(server) // the ports of the TCP resources go through the same connection
 	s.web.mu.Lock()
 	defer s.web.mu.Unlock()
-	for id, e := range s.web.open {
-		e.inst.Close()
-		delete(s.web.open, id)
+	for k, e := range s.web.open {
+		if server == "" || k.server == server {
+			e.inst.Close()
+			delete(s.web.open, k)
+		}
 	}
 }
 
 // webOpen starts (or finds) the proxy of a resource and returns the address of its page; reload asks for the page that was open last.
 func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
+		Server  string `json:"server"` // the profile the resource is on ("": the current server)
 		ID      int64  `json:"id"`
 		Address string `json:"address"`
 		// TLSMode and TLSPin are how the certificate of an https address is judged, as the server keeps them for the resource.
@@ -62,23 +75,23 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	s.mu.Lock()
-	sess := s.sess
-	s.mu.Unlock()
-	if sess == nil {
+	pid, ok := s.resolve(req.Server)
+	sess := s.sessOf(pid)
+	if !ok || sess == nil {
 		fail(w, http.StatusServiceUnavailable, "not_connected")
 		return
 	}
 	s.web.mu.Lock()
 	defer s.web.mu.Unlock()
 	if s.web.open == nil {
-		s.web.open = map[int64]*webEntry{}
+		s.web.open = map[webKey]*webEntry{}
 	}
-	e := s.web.open[req.ID]
+	key := webKey{pid, req.ID}
+	e := s.web.open[key]
 	policy := webproxy.TLSPolicy{Mode: req.TLSMode, Pin: req.TLSPin}
 	if e != nil && (e.address != req.Address || e.policy != policy) { // the resource was changed on the server
 		e.inst.Close()
-		delete(s.web.open, req.ID)
+		delete(s.web.open, key)
 		e = nil
 	}
 	if e == nil {
@@ -89,7 +102,7 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		e = &webEntry{address: req.Address, policy: policy, inst: inst, tabs: map[string]bool{}}
-		s.web.open[id] = e
+		s.web.open[key] = e
 	}
 	e.tabs[req.Tab] = true
 	if req.Path != "" {
@@ -104,18 +117,21 @@ func (s *Server) webOpen(w http.ResponseWriter, r *http.Request) {
 // webClose says that a tab of a resource was closed; the proxy of the resource stops when no tab is left.
 func (s *Server) webClose(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID  int64  `json:"id"`
-		Tab string `json:"tab"`
+		Server string `json:"server"`
+		ID     int64  `json:"id"`
+		Tab    string `json:"tab"`
 	}
 	if !decode(w, r, &req) {
 		return
 	}
+	pid, _ := s.resolve(req.Server)
+	key := webKey{pid, req.ID}
 	s.web.mu.Lock()
-	if e := s.web.open[req.ID]; e != nil {
+	if e := s.web.open[key]; e != nil {
 		delete(e.tabs, req.Tab)
 		if len(e.tabs) == 0 {
 			e.inst.Close()
-			delete(s.web.open, req.ID)
+			delete(s.web.open, key)
 		}
 	}
 	s.web.mu.Unlock()
@@ -125,13 +141,15 @@ func (s *Server) webClose(w http.ResponseWriter, r *http.Request) {
 // webBrowser opens the page of a resource, whose proxy is running, in the browser of the system.
 func (s *Server) webBrowser(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID int64 `json:"id"`
+		Server string `json:"server"`
+		ID     int64  `json:"id"`
 	}
 	if !decode(w, r, &req) {
 		return
 	}
+	pid, _ := s.resolve(req.Server)
 	s.web.mu.Lock()
-	e := s.web.open[req.ID]
+	e := s.web.open[webKey{pid, req.ID}]
 	s.web.mu.Unlock()
 	if e == nil {
 		fail(w, http.StatusNotFound, "not_open")

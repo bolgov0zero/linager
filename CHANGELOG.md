@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.23.0
+
+**Update the server and the computer application.** Several Linager servers in one application are for the computer application; a server gets a name and an id for it. The phones and the agents do not change.
+
+- New (computer): **the application is connected to several servers at once.** Every server keeps its own sign-in, certificate pin and device; the servers know nothing of each other. The button "Servers" of the top bar (instead of the name badge and the red "Sign out") lists them with their state, signs out of one or of all, and adds one. A server that is not signed in, does not answer or has another certificate shows its state in its own row and does not stop the others. The application opens at start every server whose sign-in is kept.
+- New (computer): **a server is the top of the tree in the Devices, the Console and the Resources.** Its folders and devices stand under it, the tiles of the Devices count all of them, the list is split by server, and the tabs and the windows of a device say which server it is of ("Office · web-01"). With one server nothing changes. The page of a device, its terminals, remote desktops, the Assistant, web resources and TCP ports, the file manager and the favourites belong to the server of the device. A local port of a TCP resource that is held by a resource of another server says so. The choice of a folder and the folded folders that were kept before are made anew once.
+- New (computer): **the window "Add device" and the Settings choose their server.** In "Add device" the server is named in the head; the servers where you are not an administrator are not offered at all, one that is not signed in is dimmed. In the Settings "This computer: Application" stands apart, and the button at the right of the head of a page chooses the server of the sections below, which are the ones your role on it has. The last block of "Application" is "Servers": the order (drag a row), sign out, forget.
+- New (computer): **files between machines of different servers.** The left panel of the file manager offers the machines of every open server under the name of their server; a file between two servers passes this computer and uses the sign-in of each side. Inside one server the relay of the server works as before.
+- New (computer): **the tray has a menu of each server** when several are open, with its state and the connections chosen for it.
+- New (server): **the name of the server.** An administrator gives it in Settings, Connection (up to 40 characters); every client shows it in its lists. The server also has a stable id that never changes: the application knows by it a server that it already has under another address and offers to replace the address instead of making a second entry. `GET /api/me` carries both (`server`: `{id, name}`), `GET /api/server/identity` and `PUT /api/server/name` are for administrators; a change is written to the journal ("Connection: server name changed"). No migration of the database.
+
 ## 1.22.3
 
 **Update the computer application.**

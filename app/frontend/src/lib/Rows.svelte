@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { canAssistant, hasModule } from './me.svelte';
+  import { canAssistantFor, hasModuleFor } from './me.svelte';
   import { t } from './i18n.svelte';
   import TagBadges from './TagBadges.svelte';
   import { openServer } from './route.svelte';
@@ -29,7 +29,13 @@
   </tr></thead>
   <tbody>
     {#each sections as sec (sec.key)}
-      {#if sec.folder}
+      {#if sec.server}
+        <tr class="dl-fold dl-srv">
+          <td colspan={COLS.length + 1}>
+            <button type="button" aria-expanded={!sec.server.closed} onclick={() => onfold(sec.key)}><Icon name={sec.server.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="server" size={14} /><span>{sec.server.title}</span><em>{sec.server.count}</em></button>
+          </td>
+        </tr>
+      {:else if sec.folder}
         <tr class="dl-fold">
           <td colspan={COLS.length + 1} style="--d:{sec.folder.depth}">
             <button type="button" aria-expanded={!sec.folder.closed} onclick={() => onfold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>
@@ -37,6 +43,7 @@
         </tr>
       {/if}
       {#each sec.cards as c (c.id)}
+        {@const sidOf = (c as { sid?: string }).sid}
         {@const lv = levelOf(c)}
         {@const s = c.sample}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -63,11 +70,11 @@
         <td class="c-up mono dim">{c.online ? (s ? fmtUptime(s.uptime, units) : '—') : fmtAgo(c.last_seen_at, now, units)}</td>
         <!-- a column of places in one order: a server without the desktop or the Assistant leaves its place empty -->
         <td class="c-acts"><span class="dl-btns">
-          {#if hasModule('terminal')}<button class="btn icon sm" type="button" title={t('card.terminal')} disabled={!c.online} onclick={() => onopen(c, 'terminal')}><Icon name="terminal" size={14} /></button>{/if}
-          {#if hasModule('desktop')}
+          {#if hasModuleFor(sidOf, 'terminal')}<button class="btn icon sm" type="button" title={t('card.terminal')} disabled={!c.online} onclick={() => onopen(c, 'terminal')}><Icon name="terminal" size={14} /></button>{/if}
+          {#if hasModuleFor(sidOf, 'desktop')}
             {#if rdpOffered(c)}<button class="btn icon sm" type="button" title={t('card.rdp')} disabled={!c.online} onclick={() => onopen(c, 'rdp')}><Icon name="monitor" size={14} /></button>{:else}<span></span>{/if}
           {/if}
-          {#if canAssistant()}
+          {#if canAssistantFor(sidOf)}
             {#if assistantOffered(c.os, c.sample)}<button class="btn icon sm" type="button" title={t('card.asst')} disabled={!c.online} onclick={() => onopen(c, 'asst')}><Icon name="life-buoy" size={14} /></button>{:else}<span></span>{/if}
           {/if}
         </span></td>

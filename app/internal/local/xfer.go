@@ -16,13 +16,14 @@ import (
 // The two panels of the file manager: the disk of this computer is listed here (a page cannot read it), and the files are moved by the
 // engine of internal/xfer, which the page only starts, watches and answers.
 
-// sessionDoer sends the requests of a transfer with the sign-in that is open now.
-type sessionDoer struct{ s *Server }
+// sessionDoer sends the requests of a transfer with the sign-in to one Linager server (the profile; "" is the current one).
+type sessionDoer struct {
+	s      *Server
+	server string
+}
 
 func (d sessionDoer) Do(ctx context.Context, method, pathQuery string, body io.Reader, size int64, header http.Header) (*http.Response, error) {
-	d.s.mu.Lock()
-	sess := d.s.sess
-	d.s.mu.Unlock()
+	sess := d.s.sessOf(d.server)
 	if sess == nil {
 		return nil, errors.New("not connected")
 	}
@@ -34,11 +35,13 @@ func (s *Server) engine() *xfer.Engine {
 	s.xfMu.Lock()
 	defer s.xfMu.Unlock()
 	if s.xf == nil {
-		d := sessionDoer{s}
 		s.xf = xfer.New(xfer.Env{
-			Local:  xfer.Local{},
-			Server: func(id, csrf string) xfer.FS { return xfer.Server{D: d, ID: id, CSRF: csrf} },
-			Relay: func(ctx context.Context, csrf, fromID, from, toID, to string, size int64) error {
+			Local: xfer.Local{},
+			Server: func(server, id, csrf string) xfer.FS {
+				return xfer.Server{D: sessionDoer{s, server}, ID: id, CSRF: csrf}
+			},
+			Relay: func(ctx context.Context, server, csrf, fromID, from, toID, to string, size int64) error {
+				d := sessionDoer{s, server}
 				b, _ := json.Marshal(map[string]any{"from_id": fromID, "from_path": from, "to_id": toID, "to_path": to, "size": size})
 				h := http.Header{"Content-Type": {"application/json"}, "X-Csrf-Token": {csrf}}
 				resp, err := d.Do(ctx, http.MethodPost, "/api/files/relay", strings.NewReader(string(b)), int64(len(b)), h)
@@ -136,14 +139,17 @@ func (s *Server) xferStart(w http.ResponseWriter, r *http.Request) {
 		}
 		req.ToDir = p
 	}
-	if req.From.Kind == "server" || req.To.Kind == "server" {
-		s.mu.Lock()
-		connected := s.sess != nil
-		s.mu.Unlock()
-		if !connected {
+	// a side on a Linager server needs that server open; a side that names none is the current one, and from here on says so
+	for _, ep := range []*xfer.Endpoint{&req.From, &req.To} {
+		if ep.Kind != "server" {
+			continue
+		}
+		pid, ok := s.resolve(ep.Server)
+		if !ok {
 			fail(w, http.StatusServiceUnavailable, "not_connected")
 			return
 		}
+		ep.Server = pid
 	}
 	snap, err := s.engine().Start(req)
 	if err != nil {

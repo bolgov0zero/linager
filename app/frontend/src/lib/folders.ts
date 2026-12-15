@@ -1,6 +1,7 @@
 // The folders of the servers: a flat list from the server (with parent_id) is turned into a tree here. Every place that shows
 // folders (the filter of the dashboard, the Console, the access of a user, the keys) goes through these helpers.
 import type { Group, ServerCard } from './api';
+import { isOf } from './fleet.ts';
 
 export const MAX_FOLDER_DEPTH = 8;
 export const MAX_FOLDER_NAME = 40;
@@ -118,6 +119,8 @@ export function folderOptions(list: readonly Group[], none: string, noneValue = 
 /** One piece of the list: the header of a folder (null: no header) and the devices that stand directly under it. */
 export interface DashSection {
   key: string;
+  /** The header of a Linager server (several are open): its name, how many devices are listed and whether it is folded. The server has no cards of its own here. */
+  server?: { sid: string; title: string; count: number; closed: boolean };
   folder: { name: string; depth: number; count: number; closed: boolean } | null;
   /** How deep the devices stand: 0 in a plain list, one level inside their folder otherwise. */
   indent: number;
@@ -178,6 +181,44 @@ export function sectionsOf(groups: readonly Group[], cards: ServerCard[], select
   if (selected === 'all' && loose.length > 0) {
     const shut = closed.has(LOOSE_KEY);
     out.push({ key: LOOSE_KEY, folder: { name: noFolder, depth: 0, count: loose.length, closed: shut }, indent: 1, cards: shut ? [] : loose });
+  }
+  return out;
+}
+
+/** Where the devices of the Linager servers are chosen in the sidebar: a server node is "s:<profile>", a folder is its number in the lists. */
+export const serverNode = (sid: string): string => `s:${sid}`;
+/** The devices of a server that stand in no folder. */
+export const looseOf = (sid: string): string => `n:${sid}`;
+
+/**
+ * The sections of the list when several Linager servers are open: each server is a header, and under it come its folders and devices as
+ * they are for one server. `selected` is 'all', 'none' (outside any folder), a folder (a number of the lists) or the node of a server;
+ * a server that the choice does not reach is left out. A folded server shows only its header.
+ */
+export function sectionsOfServers(
+  heads: readonly { sid: string; title: string }[],
+  groups: readonly (Group & { sid: string })[],
+  cards: readonly (ServerCard & { sid: string })[],
+  selected: string,
+  closed: ReadonlySet<string>,
+  noFolder: string,
+): DashSection[] {
+  const out: DashSection[] = [];
+  for (const h of heads) {
+    const mine = cards.filter((c) => c.sid === h.sid);
+    let sel: string | null;
+    if (selected === 'all' || selected === 'none') sel = selected;
+    else if (selected === serverNode(h.sid)) sel = 'all';
+    else if (selected === looseOf(h.sid)) sel = 'none';
+    else sel = /^\d+$/.test(selected) && isOf(h.sid, Number(selected)) ? selected : null;
+    if (sel === null || mine.length === 0) continue;
+    const key = `srv:${h.sid}`;
+    const shut = closed.has(key);
+    out.push({ key, server: { sid: h.sid, title: h.title, count: mine.length, closed: shut }, folder: null, indent: 0, cards: [] });
+    if (shut) continue;
+    for (const sec of sectionsOf(groups.filter((g) => g.sid === h.sid), mine, sel, closed, noFolder)) {
+      out.push({ ...sec, key: `${h.sid}|${sec.key}`, indent: sec.indent + 1, folder: sec.folder ? { ...sec.folder, depth: sec.folder.depth + 1 } : null });
+    }
   }
   return out;
 }

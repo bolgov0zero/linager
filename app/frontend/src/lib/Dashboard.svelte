@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, subscribeLive, type Group, type ServerCard } from './api';
-  import { applyMetrics } from './live-cards';
+  import { api, forServer, type Group, type ServerCard } from './api';
   import { visibleInterval } from './live';
   import DashFolders from './DashFolders.svelte';
   import Icon from './Icon.svelte';
-  import { getPref, setPref } from './prefs';
+  import { getServerPref, setServerPref } from './prefs';
+  import { getActiveServer } from './server-ctx';
   import { t } from './i18n.svelte';
   import Mini from './Mini.svelte';
   import { native } from './native';
@@ -16,48 +16,61 @@
   import DeleteServerModal from './DeleteServerModal.svelte';
   import FolderPickModal from './FolderPickModal.svelte';
   import { impactLines } from './folder-impact';
-  import { foldersWith, sectionsOf, subtreeIds } from './folders';
+  import { fleet, loadServer, useFleet, type FleetCard } from './fleet.svelte';
+  import { plainNum, splitId } from './fleet';
+  import { foldersWith, sectionsOf, sectionsOfServers, subtreeIds } from './folders';
   import { isUnauthorized } from './errors';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
-  import { canAssistant, canControlAssistant, canWatchAssistant, hasModule, isAdmin } from './me.svelte';
+  import { canAssistantFor, hasModuleFor, isAdmin, isAdminOn } from './me.svelte';
   import { showToast } from './toast';
   import { openServer, setSection, trayAsk } from './route.svelte';
   import { issueText } from './settings/health-util';
-  import type { HealthIssue } from './api';
   import { openTab } from './console/store.svelte';
+  import { servers, type ServerState } from './servers.svelte';
   import { assistantOffered, isProblem, levelOf, rdpOffered, sparkPath, summarize, type AgentFlag } from './status';
 
-  let { nativeWindows, host = '' }: { nativeWindows: boolean; /** The address of the Linager server (without the port): the agents connect to it. */ host?: string } = $props();
+  let { nativeWindows, host = '', onserver }: {
+    nativeWindows: boolean;
+    /** The address of the Linager server (without the port): the agents connect to it. */
+    host?: string;
+    /** The action of a server that is not signed in: sign in, retry, check its certificate. */
+    onserver?: (sid: string, state: ServerState) => void;
+  } = $props();
 
   type Layout = 'mini' | 'rows';
   const LKEY = 'linager.layout';
   const GKEY = 'linager.dashboard.group';
   const CKEY = 'linager.dashboard.closed';
 
-  let cards = $state<ServerCard[]>([]);
-  let groups = $state<Group[]>([]);
-  let loaded = $state(false);
+  // the devices of every Linager server that is open, each with its server (fleet.svelte.ts); one server looks as it always did
+  const cards = $derived(fleet.cards);
+  const groups = $derived(fleet.groups);
+  const loaded = $derived(fleet.loaded);
+  const failed = $derived(fleet.failed);
+  const many = $derived(servers.list.length > 1);
+  const heads = $derived(many ? servers.list.map((s) => ({ sid: s.id, title: s.title, state: s.state })) : []);
+  const showSide = $derived(groups.length > 0 || many);
+  const notOk = $derived(many ? servers.list.filter((s) => s.state !== 'ok') : []);
   let addOpen = $state(false);
-  let pickFolderFor = $state<ServerCard | null>(null);
-  // the agents that are older than the Linager server (an administrator): a tag on the card
+  let pickFolderFor = $state<FleetCard | null>(null);
+  // the agents that are older than the Linager server (an administrator): a tag on the card (by the id of the lists)
   let agentFlags = $state<Record<string, AgentFlag>>({});
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   /** Agents that ask to be approved: the badge of the button. */
   let waiting = $state(0);
-  let failed = $state(false);
   let now = $state(Date.now());
   let filter = $state<'all' | 'bad' | 'off'>('all');
   // the folder that is shown is kept, so that the page comes back to it after a visit to the Console (and after a restart)
-  let group = $state(getPref(GKEY) || 'all');
+  let group = $state(getServerPref(getActiveServer(), GKEY) || 'all');
   function setGroup(v: string): void {
     group = v;
-    setPref(GKEY, v);
+    setServerPref(getActiveServer(), GKEY, v);
   }
   let q = $state('');
   // the folders that are closed in the list (the key of a section of dash-groups)
   let closed = $state(new Set<string>(((): string[] => {
     try {
-      const v: unknown = JSON.parse(getPref(CKEY) || '[]');
+      const v: unknown = JSON.parse(getServerPref(getActiveServer(), CKEY) || '[]');
       return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
     } catch {
       return [];
@@ -67,14 +80,14 @@
     const next = new Set(closed);
     if (!next.delete(key)) next.add(key);
     closed = next;
-    setPref(CKEY, JSON.stringify([...next]));
+    setServerPref(getActiveServer(), CKEY, JSON.stringify([...next]));
   }
-  // what is wrong with the Linager server itself (only an administrator is told)
-  let serverHealth = $state<{ level: 'warn' | 'crit'; issues: HealthIssue[] } | null>(null);
-  const openHealth = (): void => void native.openWindow('settings', 'server', `${t('st.settings.window')} · Linager`, nativeWindows);
+  // what is wrong with a Linager server itself (only an administrator of it is told)
+  const healthOf = $derived(Object.entries(fleet.health).flatMap(([sid, h]) => (h ? [{ sid, title: servers.list.find((s) => s.id === sid)?.title ?? '', ...h }] : [])));
+  const openHealth = (sid = ''): void => void native.openWindow('settings', 'server', `${t('st.settings.window')} · Linager`, nativeWindows, '', false, sid || getActiveServer());
   let layout = $state<Layout>(((): Layout => {
     try {
-      const v = getPref(LKEY);
+      const v = getServerPref(getActiveServer(), LKEY);
       if (v === 'mini' || v === 'rows') return v;
     } catch {
       // no storage
@@ -84,124 +97,125 @@
 
   function setLayout(l: Layout): void {
     layout = l;
-    setPref(LKEY, l);
+    setServerPref(getActiveServer(), LKEY, l);
   }
 
-  async function load(): Promise<void> {
-    try {
-      const [d, g] = await Promise.all([api.dashboard(), api.groups()]);
-      serverHealth = d.server_health ?? null;
-      cards = d.items;
-      groups = g;
-      if (group !== 'all' && group !== 'none' && !g.some((x) => String(x.id) === group)) setGroup('all'); // the folder was deleted
-      // a folder the sidebar does not show any more (nothing of theirs is left in it) is not kept chosen
-      if (!isAdmin() && group !== 'all' && group !== 'none' && !foldersWith(g, d.items).some((x) => String(x.id) === group)) setGroup('all');
-      failed = false;
-    } catch {
-      failed = true;
-    } finally {
-      loaded = true;
+  // a choice that does not exist any more (a folder that was deleted, a server that was forgotten, a folder the person no longer sees) is not kept
+  $effect(() => {
+    if (!loaded || group === 'all' || group === 'none') return;
+    if (group.startsWith('s:') || group.startsWith('n:')) {
+      if (!servers.list.some((s) => s.id === group.slice(2))) setGroup('all');
+      return;
     }
-  }
+    const g = groups.find((x) => String(x.id) === group);
+    if (!g || (!isAdminOn(g.sid) && !foldersWith(groups.filter((x) => x.sid === g.sid), cards.filter((c) => c.sid === g.sid)).some((x) => String(x.id) === group))) setGroup('all');
+  });
 
   async function loadAgentFlags(): Promise<void> {
-    if (!isAdmin()) return;
-    try {
-      const info = await api.updates();
-      const next: Record<string, AgentFlag> = {};
-      for (const a of info.agents) if (a.status === 'available' || a.status === 'unsupported') next[a.id] = a.status;
-      agentFlags = next;
-    } catch {
-      // the tags are optional: keep what was there
-    }
+    const next: Record<string, AgentFlag> = {};
+    await Promise.all(servers.list.filter((s) => s.state === 'ok' && isAdminOn(s.id)).map(async (s) => {
+      try {
+        const info = await forServer(s.id, api).updates();
+        for (const a of info.agents) if (a.status === 'available' || a.status === 'unsupported') next[`${s.id}~${a.id}`] = a.status;
+      } catch {
+        // the tags are optional
+      }
+    }));
+    agentFlags = next;
   }
 
-  /** The right click on a server: the sessions, the page, the folder and the deletion. */
-  function showMenu(e: MouseEvent, card: ServerCard): void {
+  /** The right click on a device: the sessions, the page, the folder and the deletion. */
+  function showMenu(e: MouseEvent, c: ServerCard): void {
     e.preventDefault();
+    const card = c as FleetCard;
     const items: CtxItem[] = [];
-    if (hasModule('terminal')) items.push({ key: 'term', label: t('dash.menu.terminal'), icon: 'terminal', disabled: !card.online, onselect: () => openIn(card, 'terminal') });
-    if (hasModule('desktop') && rdpOffered(card)) items.push({ key: 'rdp', label: t('dash.menu.rdp'), icon: 'monitor', disabled: !card.online, onselect: () => openIn(card, 'rdp') });
-    if (canAssistant() && assistantOffered(card.os, card.sample)) {
+    if (hasModuleFor(card.sid, 'terminal')) items.push({ key: 'term', label: t('dash.menu.terminal'), icon: 'terminal', disabled: !card.online, onselect: () => openIn(card, 'terminal') });
+    if (hasModuleFor(card.sid, 'desktop') && rdpOffered(card)) items.push({ key: 'rdp', label: t('dash.menu.rdp'), icon: 'monitor', disabled: !card.online, onselect: () => openIn(card, 'rdp') });
+    if (canAssistantFor(card.sid) && assistantOffered(card.os, card.sample)) {
       items.push({ key: 'asst', label: t('dash.menu.asst'), icon: 'life-buoy', disabled: !card.online, onselect: () => openIn(card, 'asst') });
       // whoever may both control and watch gets the second as an item of its own: the window that only shows the picture
-      if (canControlAssistant() && canWatchAssistant()) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => { openTab(card.id, card.name, 'asst', true); setSection('console'); } });
+      if (hasModuleFor(card.sid, 'assistant') && hasModuleFor(card.sid, 'assistant_view')) items.push({ key: 'asst-watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !card.online, onselect: () => { openTab(card.id, card.name, 'asst', true); setSection('console'); } });
     }
     items.push({ key: 'open', label: t('dash.menu.open'), icon: 'computer', separated: items.length > 0, onselect: () => openServer(card.id) });
-    if (isAdmin() && groups.length > 0) {
+    if (isAdminOn(card.sid) && groups.some((g) => g.sid === card.sid)) {
       items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', separated: true, onselect: () => (pickFolderFor = card) });
     }
-    if (isAdmin()) items.push({ key: 'del', label: t('dash.deleteServer'), icon: 'trash-2', danger: true, separated: true, onselect: () => deleteCard(card) });
+    if (isAdminOn(card.sid)) items.push({ key: 'del', label: t('dash.deleteServer'), icon: 'trash-2', danger: true, separated: true, onselect: () => deleteCard(card) });
     menu = { x: e.clientX, y: e.clientY, items };
   }
 
+  // the Linager servers where this person may add devices, and the one the window "Add device" is for: the server of the chosen node, else the current one
+  const adminServers = $derived(servers.list.filter((s) => s.state === 'ok' && isAdminOn(s.id)));
+  const addTarget = $derived.by((): string => {
+    const sid = group.startsWith('s:') || group.startsWith('n:') ? group.slice(2) : /^\d+$/.test(group) ? (groups.find((g) => String(g.id) === group)?.sid ?? '') : '';
+    if (addFor && adminServers.some((s) => s.id === addFor)) return addFor;
+    if (sid && adminServers.some((s) => s.id === sid)) return sid;
+    return adminServers.find((s) => s.id === servers.current)?.id ?? adminServers[0]?.id ?? '';
+  });
+  const hostOf = (sid: string): string => (servers.list.find((s) => s.id === sid)?.address ?? '').replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1') || host;
+
   async function loadWaiting(): Promise<void> {
-    try {
-      waiting = (await api.enrollments()).length;
-    } catch (e) {
-      if (!isUnauthorized(e)) waiting = 0;
-    }
+    let n = 0;
+    await Promise.all(adminServers.map(async (s) => {
+      try {
+        n += (await forServer(s.id, api).enrollments()).length;
+      } catch (e) {
+        if (!isUnauthorized(e)) n += 0;
+      }
+    }));
+    waiting = n;
   }
-  /** The page of a server by its name (the new server of an install over SSH). */
-  function openByName(name: string): void {
-    const c = cards.find((x) => x.name === name);
+  /** The page of a device by its name (the new device of an install over SSH). */
+  function openByName(name: string, sid: string): void {
+    const c = cards.find((x) => x.sid === sid && x.name === name);
     if (c) openServer(c.id);
   }
 
   // the row of an agent that waits, chosen in the tray menu
+  // the server a row of the tray menu was of is the one the window "Add device" is for
+  let addFor = $state('');
   $effect(() => {
     if (!trayAsk.add) return;
     trayAsk.add = false;
-    if (isAdmin()) addOpen = true;
+    addFor = adminServers.some((s) => s.id === trayAsk.srv) ? trayAsk.srv : '';
+    if (addTarget) addOpen = true;
   });
   $effect(() => {
     if (!trayAsk.health) return;
     trayAsk.health = false;
-    if (isAdmin()) openHealth();
+    if (isAdmin()) openHealth(trayAsk.srv);
   });
 
   onMount(() => {
-    void load();
-    if (isAdmin()) void loadWaiting();
+    const stopFleet = useFleet();
+    void loadWaiting();
     void loadAgentFlags();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // the live stream says that something changed: the list is read again (at most once a second). A measurement of a server is
-    // put into its card by itself: reading the whole list for every measurement of every server was most of the traffic.
-    const stop = subscribeLive((data) => {
-      if (data?.sample !== undefined && applyMetrics(cards, data)) return;
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        void load();
-      }, 1000);
-    }, ['metrics', 'status', 'dashboard', 'reconnect']);
     const tick = visibleInterval(() => (now = Date.now()), 30_000);
-    const poll = visibleInterval(() => {
-      void load();
-      void loadAgentFlags();
-    }, 30_000);
-    const waitTimer = visibleInterval(() => isAdmin() && void loadWaiting(), 10_000);
+    const poll = visibleInterval(() => void loadAgentFlags(), 30_000);
+    const waitTimer = visibleInterval(() => void loadWaiting(), 10_000);
     return () => {
-      stop();
+      stopFleet();
       clearInterval(tick);
       clearInterval(poll);
       clearInterval(waitTimer);
     };
   });
 
-  /** Puts the server into a folder. A folder carries access, so the server first says whose access it would change and asks. */
-  async function setCardGroup(card: ServerCard, value: string): Promise<void> {
-    const groupId = value === '0' ? null : Number(value);
+  /** Puts the device into a folder (a number of the lists). A folder carries access, so the server first says whose access it would change and asks. */
+  async function setCardGroup(card: FleetCard, value: string): Promise<void> {
+    const groupId = value === '0' ? null : plainNum(Number(value));
+    const s = forServer(card.sid, api);
     try {
-      const plan = await api.serverSetGroup(card.id, groupId, true);
+      const plan = await s.serverSetGroup(card.dev, groupId, true);
       if (plan.impact.length > 0 && !(await confirmAsk({ title: t('fld.impact.title'), text: `${t('fld.impact.server', { name: card.name })}\n${impactLines(plan.impact).join('\n')}`, ok: t('fld.move') }))) return;
-      await api.serverSetGroup(card.id, groupId);
-      cards = cards.map((c) => (c.id === card.id ? { ...c, group_id: groupId } : c));
+      await s.serverSetGroup(card.dev, groupId);
+      await loadServer(card.sid);
     } catch (e) {
       if (!isUnauthorized(e)) showToast(t('dash.group.setFailed'));
     }
   }
-  let deleting = $state<ServerCard | null>(null);
-  const deleteCard = (card: ServerCard): void => {
+  let deleting = $state<FleetCard | null>(null);
+  const deleteCard = (card: FleetCard): void => {
     deleting = card;
   };
   function openIn(c: ServerCard, kind: 'terminal' | 'rdp' | 'asst', arg = ''): void {
@@ -214,32 +228,40 @@
     cards.filter((c) => {
       if (filter === 'bad' && !isProblem(c)) return false;
       if (filter === 'off' && c.online) return false;
-      if (group === 'none' ? c.group_id !== null && knownGroups.has(c.group_id) : inGroup && !(c.group_id !== null && inGroup.has(c.group_id))) return false;
+      if (group.startsWith('s:')) {
+        if (c.sid !== group.slice(2)) return false;
+      } else if (group.startsWith('n:')) {
+        if (c.sid !== group.slice(2) || (c.group_id !== null && knownGroups.has(c.group_id))) return false;
+      } else if (group === 'none' ? c.group_id !== null && knownGroups.has(c.group_id) : inGroup && !(c.group_id !== null && inGroup.has(c.group_id))) return false;
       const needle = q.trim().toLowerCase();
       return !needle || `${c.name} ${c.hostname ?? ''} ${c.address}`.toLowerCase().includes(needle);
     }),
   );
   // the filter by a folder includes everything under it
-  const inGroup = $derived(group === 'all' || group === 'none' ? null : subtreeIds(groups, Number(group)));
+  const inGroup = $derived(group === 'all' || group === 'none' || group.startsWith('s:') || group.startsWith('n:') ? null : subtreeIds(groups, Number(group)));
   const knownGroups = $derived(new Set(groups.map((g) => g.id)));
   // while something is searched for or filtered, every folder is open: nothing that was found stays hidden
-  const sections = $derived(sectionsOf(groups, shown, group, filter === 'all' && !q.trim() ? closed : new Set<string>(), t('dash.group.none')));
+  const sections = $derived.by(() => {
+    const shut = filter === 'all' && !q.trim() ? closed : new Set<string>();
+    return many ? sectionsOfServers(heads.filter((h) => h.state === 'ok'), groups, shown as FleetCard[], group, shut, t('dash.group.none')) : sectionsOf(groups, shown, group, shut, t('dash.group.none'));
+  });
   const cpuSpark = $derived.by(() => {
     const online = cards.filter((c) => c.online && c.spark.length > 0);
     if (online.length === 0) return null;
     const n = Math.min(...online.map((c) => c.spark.length));
     return sparkPath(Array.from({ length: n }, (_, i) => online.reduce((a, c) => a + c.spark[c.spark.length - n + i], 0) / online.length), 120, 36);
   });
+  const stateIcon = (st: ServerState): string => (st === 'login' ? 'lock' : st === 'down' ? 'wifi-off' : st === 'wait' ? 'clock' : 'triangle-alert');
 </script>
 
-<div class="dash" class:with-side={groups.length > 0}>
-{#if groups.length > 0}<DashFolders {groups} {cards} value={group} onselect={setGroup} />{/if}
+<div class="dash" class:with-side={showSide}>
+{#if showSide}<DashFolders {groups} {cards} value={group} onselect={setGroup} {heads} onstate={(sid, st) => onserver?.(sid, st)} />{/if}
 <div class="dash-main">
-{#if serverHealth}
-  <button class="banner dash-health" class:crit={serverHealth.level === 'crit'} type="button" onclick={openHealth}>
-    <Icon name="triangle-alert" size={14} /><span>{t('health.dash', { n: serverHealth.issues.length })}: {serverHealth.issues.map((i) => issueText(i, t).title).join(' · ')}</span>
+{#each healthOf as h (h.sid)}
+  <button class="banner dash-health" class:crit={h.level === 'crit'} type="button" onclick={() => openHealth(h.sid)}>
+    <Icon name="triangle-alert" size={14} /><span>{#if many}{h.title}: {/if}{t('health.dash', { n: h.issues.length })}: {h.issues.map((i) => issueText(i, t).title).join(' · ')}</span>
   </button>
-{/if}
+{/each}
 <section class="tiles" aria-label="Summary">
   <div class="tile tone-{totals.offline > 0 ? 'crit' : 'ok'}">
     <div class="tile-h"><span>{t('dash.tile.online')}</span><Icon name="computer" size={14} /></div>
@@ -273,19 +295,23 @@
   </nav>
   <span class="grow"></span>
   <SearchField id="q" placeholder={t('dash.search')} bind:value={q} />
-  {#if isAdmin()}<button class="btn sm primary" type="button" title={t('asv.openDash')} onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('dash.add')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
+  {#if addTarget}<button class="btn sm primary" type="button" title={t('asv.openDash')} onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('dash.add')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
   <div class="seg">
     <button type="button" aria-pressed={layout === 'mini'} title={t('dash.layout.mini')} onclick={() => setLayout('mini')}><Icon name="layers" size={14} /></button>
     <button type="button" aria-pressed={layout === 'rows'} title={t('dash.layout.rows')} onclick={() => setLayout('rows')}><Icon name="rows-3" size={14} /></button>
   </div>
 </div>
 
+{#each notOk as s (s.id)}
+  <div class="sv-line t-{s.state === 'down' || s.state === 'pin' ? 'crit' : 'warn'}"><Icon name={stateIcon(s.state)} size={14} /><b>{s.title}</b><span>{t(`srv.state.${s.state}`)}</span>{#if s.state !== 'wait'}<button class="btn sm" type="button" onclick={() => onserver?.(s.id, s.state)}>{t(s.state === 'login' ? 'srv.signin' : s.state === 'down' ? 'srv.retry' : 'srv.check')}</button>{/if}</div>
+{/each}
+
 {#if !loaded}
   <div class="empty"><p>{t('dash.loading')}</p></div>
 {:else if failed && cards.length === 0}
   <div class="empty"><Icon name="wifi-off" size={26} /><p>{t('dash.err')}</p></div>
 {:else if cards.length === 0}
-  <div class="empty"><Icon name="computer" size={26} /><p>{t('dash.empty')}</p>{#if isAdmin()}<button class="btn primary" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}</button>{/if}</div>
+  <div class="empty"><Icon name="computer" size={26} /><p>{t('dash.empty')}</p>{#if addTarget}<button class="btn primary" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}</button>{/if}</div>
 {:else if shown.length === 0}
   <div class="empty"><Icon name="search" size={26} /><p>{t('dash.nothing')}</p></div>
 {:else if layout === 'rows'}
@@ -293,7 +319,7 @@
 {:else}
   <div class="dash-scroll">
     {#each sections as sec (sec.key)}
-      {#if sec.folder}<button class="dash-fold" style="--d:{sec.folder.depth}" type="button" aria-expanded={!sec.folder.closed} onclick={() => fold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>{/if}
+ {#if sec.server}<button class="dash-fold dash-srv" type="button" aria-expanded={!sec.server.closed} onclick={() => fold(sec.key)}><Icon name={sec.server.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="server" size={14} /><span>{sec.server.title}</span><em>{sec.server.count}</em></button>{:else if sec.folder}<button class="dash-fold" style="--d:{sec.folder.depth}" type="button" aria-expanded={!sec.folder.closed} onclick={() => fold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>{/if}
       {#if sec.cards.length > 0}<div class="grid mini-grid" style="--d:{Math.max(0, sec.indent - 1)}">{#each sec.cards as c (c.id)}
         <div class="slot" role="presentation" oncontextmenu={(e) => showMenu(e, c)}><Mini card={c} agent={agentFlags[c.id] ?? null} onopen={openIn} /></div>
       {/each}</div>{/if}
@@ -305,15 +331,15 @@
 
 {#if pickFolderFor}
   {@const c = pickFolderFor}
-  <FolderPickModal title={t('dash.menu.folderTitle', { name: c.name })} folders={groups} current={c.group_id} noneLabel={t('dash.group.none')} onpick={(id) => { pickFolderFor = null; void setCardGroup(c, id === null ? '0' : String(id)); }} onclose={() => (pickFolderFor = null)} />
+  <FolderPickModal title={t('dash.menu.folderTitle', { name: c.name })} folders={groups.filter((g) => g.sid === c.sid)} current={c.group_id} noneLabel={t('dash.group.none')} onpick={(id) => { pickFolderFor = null; void setCardGroup(c, id === null ? '0' : String(id)); }} onclose={() => (pickFolderFor = null)} />
 {/if}
 
 {#if addOpen}
-  <AddServerModal {host} onclose={() => { addOpen = false; void loadWaiting(); }} onadded={() => { void load(); void loadWaiting(); }} onopen={openByName} onauthlost={() => (addOpen = false)} />
+  <AddServerModal host={hostOf(addTarget)} linager={addTarget} onclose={() => { addOpen = false; addFor = ''; void loadWaiting(); }} onadded={(sid) => { void loadServer(sid); void loadWaiting(); }} onopen={openByName} onauthlost={() => (addOpen = false)} />
 {/if}
 
 {#if deleting}
-  <DeleteServerModal server={deleting} onclose={() => (deleting = null)} ondeleted={() => { const gone = deleting; deleting = null; if (gone) cards = cards.filter((c) => c.id !== gone.id); void load(); }} />
+  <DeleteServerModal server={{ id: deleting.dev, name: deleting.name, online: deleting.online }} linager={deleting.sid} onclose={() => (deleting = null)} ondeleted={() => { const gone = deleting; deleting = null; if (gone) { fleet.cards = fleet.cards.filter((c) => c.id !== gone.id); void loadServer(gone.sid); } }} />
 {/if}
 
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

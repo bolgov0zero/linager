@@ -47,10 +47,13 @@ export function leftServerGone(id: string): boolean {
 // What the tray menu of the application asks the main window for besides a server (it uses "#/s/…" for that):
 // "#/tray/dash" is the dashboard, "#/tray/add" the dashboard with the window "Add server", "#/tray/health" the
 // dashboard with Settings, Server.
-export const trayAsk = $state({ add: false, health: false });
+// srv: the Linager server the row of the menu was of (the profile; "" when it did not say).
+export const trayAsk = $state({ add: false, health: false, srv: '' });
 
 window.addEventListener('hashchange', () => {
-  const ask = /^#\/tray\/(dash|add|health)$/.exec(location.hash)?.[1];
+  const m = /^#\/tray\/(dash|add|health)(?:\?srv=([0-9a-f]*))?$/.exec(location.hash);
+  const ask = m?.[1];
+  trayAsk.srv = m?.[2] ?? '';
   if (!ask) {
     Object.assign(route, parse());
     return;

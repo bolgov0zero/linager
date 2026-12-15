@@ -1,5 +1,6 @@
 // The API of the Linager server, reached through the proxy of the application.
 // Paths are relative: the page lives under a random token path.
+import { at, forServer, getActiveServer, setActiveServer, withServer } from './server-ctx.ts';
 import { subscribeLive } from './live';
 import { takeLines, type ArchiveLine } from './server/archive';
 
@@ -20,7 +21,13 @@ export interface Session {
   recovery_left?: number;
   /** The device of this application on the server: whether devices are confirmed, and what became of this one. */
   device?: { confirm: boolean; id?: number; status?: DeviceStatus };
+  /** The server itself: a stable id and the name an administrator gave it ("" when none; an older server sends neither). */
+  server?: ServerBrief;
 }
+
+export interface ServerBrief { id: string; name: string }
+/** Settings, Connection: the identity of the server; max is the longest name. */
+export interface ServerIdentity extends ServerBrief { max: number }
 
 export type DeviceStatus = 'pending' | 'approved' | 'denied';
 export interface DeviceRow {
@@ -370,13 +377,18 @@ export class ApiError extends Error {
   }
 }
 
-let csrf = '';
+// ---- which Linager server a call goes to: server-ctx.ts ----
+export { at, forServer, getActiveServer, setActiveServer, withServer };
+
+/** The token of each sign-in ("" is the current server), for the calls that change something. */
+const csrfs = new Map<string, string>();
+const csrfOf = (server: string): string => csrfs.get(server) ?? '';
 /** The token of this sign-in, for the calls that the application itself makes on the server (the transfers of files). */
-export const getCsrf = (): string => csrf;
+export const getCsrf = (server = getActiveServer()): string => csrfOf(server);
 
 /** Called when the server no longer knows this client while the application is open (the session ended, the device was removed or refused). Set by the application. */
-let authLost: ((code: string) => void) | null = null;
-export function onAuthLost(fn: ((code: string) => void) | null): void {
+let authLost: ((code: string, server: string) => void) | null = null;
+export function onAuthLost(fn: ((code: string, server: string) => void) | null): void {
   authLost = fn;
 }
 /** The paths whose 401 is an answer of their own (a wrong password, "who am I" at the start), not a lost session. */
@@ -413,23 +425,24 @@ export interface VirtSnapshot { id: string; name: string; parent?: string; time:
 export interface VirtInfo { state: VirtState; addresses: string[]; system?: string; generation?: number; guest_agent?: 'ok' | 'none'; autostart: boolean; description?: string; tags: string[]; networks: string[]; storage?: string; disk: number; can_snapshot: boolean; snapshots: VirtSnapshot[]; current?: string }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const server = getActiveServer();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET') headers['X-CSRF-Token'] = csrf;
+  if (method !== 'GET') headers['X-CSRF-Token'] = csrfOf(server);
   let res: Response;
   try {
-    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(at(path, server), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, 'network');
   }
   if (!res.ok) {
-    throw await failure(res, path);
+    throw await failure(res, path, server);
   }
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-async function failure(res: Response, path: string): Promise<ApiError> {
+async function failure(res: Response, path: string, server: string): Promise<ApiError> {
   let code: string | undefined;
   let body: unknown;
   try {
@@ -439,20 +452,21 @@ async function failure(res: Response, path: string): Promise<ApiError> {
   } catch {
     // no JSON body
   }
-  if (authLost && !ownAuth(path) && (res.status === 401 || (res.status === 403 && code === 'device_denied'))) authLost(code ?? 'unauthorized');
+  if (authLost && !ownAuth(path) && (res.status === 401 || (res.status === 403 && code === 'device_denied'))) authLost(code ?? 'unauthorized', server);
   return new ApiError(res.status, code, body);
 }
 
 /** A long action whose answer comes line by line; `signal` stops it. Returns the last line. */
 async function stream(path: string, body: unknown, onLine: (l: ArchiveLine) => void, signal: AbortSignal): Promise<ArchiveLine> {
+  const server = getActiveServer();
   const lost = (): ApiError => new ApiError(0, signal.aborted ? 'cancelled' : 'network');
   let res: Response;
   try {
-    res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body), signal });
+    res = await fetch(at(path, server), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfOf(server) }, body: JSON.stringify(body), signal });
   } catch {
     throw lost();
   }
-  if (!res.ok || !res.body) throw await failure(res, path);
+  if (!res.ok || !res.body) throw await failure(res, path, server);
   const reader = res.body.getReader();
   const text = new TextDecoder();
   let rest = '';
@@ -475,20 +489,23 @@ async function stream(path: string, body: unknown, onLine: (l: ArchiveLine) => v
 
 export const api = {
   async me(): Promise<Session> {
+    const server = getActiveServer();
     const s = await request<Session>('GET', 'api/me');
-    csrf = s.csrf;
+    csrfs.set(server, s.csrf);
     return s;
   },
   async login(login: string, password: string, totp?: string): Promise<Session> {
+    const server = getActiveServer();
     const s = await request<Session>('POST', 'api/login', { login, password, totp });
-    csrf = s.csrf;
+    csrfs.set(server, s.csrf);
     return s;
   },
   async logout(): Promise<void> {
+    const server = getActiveServer();
     try {
       await request<void>('POST', 'api/logout', {});
     } finally {
-      csrf = '';
+      csrfs.delete(server);
     }
   },
   devices: () => request<DevicesState>('GET', 'api/devices'),
@@ -580,6 +597,8 @@ export const api = {
   connectionSave: (agentPort: number, appPort: number) => request<ConnectionState>('PUT', 'api/connection', { agent_port: agentPort, app_port: appPort }),
   connectionCloseOld: () => request<ConnectionState>('POST', 'api/connection/close-old'),
   /** An administrator: how many connections of each kind may be open at once (Settings, Connection). */
+  serverIdentity: () => request<ServerIdentity>('GET', 'api/server/identity'),
+  setServerName: (name: string) => request<ServerIdentity>('PUT', 'api/server/name', { name }),
   connectionLimits: () => request<ConnectionLimits>('GET', 'api/connection/limits'),
   setConnectionLimits: (l: Omit<ConnectionLimits, 'max'>) => request<ConnectionLimits>('PUT', 'api/connection/limits', l),
   warnings: () => request<WarningsState>('GET', 'api/warnings'),
@@ -627,7 +646,7 @@ export { subscribeLive };
 
 /** The WebSocket of a terminal of a server. */
 export function openTerminal(id: string, cols: number, rows: number, user = ''): WebSocket {
-  const url = new URL(`api/servers/${encodeURIComponent(id)}/stream`, location.href);
+  const url = new URL(at(`api/servers/${encodeURIComponent(id)}/stream`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('kind', 'terminal');
   url.searchParams.set('cols', String(cols));
@@ -753,7 +772,7 @@ export const serverApi = {
 /** The log stream of a server (journal): text lines over a WebSocket. */
 /** The apt stream: a check (`update`), or an install of everything, of the security fixes or of the chosen packages. */
 export function openApt(id: string, mode: 'update' | 'upgrade' | 'security' | 'packages', names: string[] = []): WebSocket {
-  const url = new URL(`api/servers/${enc(id)}/stream`, location.href);
+  const url = new URL(at(`api/servers/${enc(id)}/stream`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('kind', 'apt');
   url.searchParams.set('mode', mode);
@@ -765,7 +784,7 @@ export function openApt(id: string, mode: 'update' | 'upgrade' | 'security' | 'p
 
 /** A stream of the server (a job with output: an install, a pull). Text frames are JSON `{closed}` or `{error}`; binary ones are text. */
 export function openStream(id: string, kind: string, params: Record<string, string | number> = {}): WebSocket {
-  const url = new URL(`api/servers/${enc(id)}/stream`, location.href);
+  const url = new URL(at(`api/servers/${enc(id)}/stream`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('kind', kind);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
@@ -775,7 +794,7 @@ export function openStream(id: string, kind: string, params: Record<string, stri
 }
 
 export function openLogs(id: string, params: { unit?: string; priority?: number; kernel?: boolean; lines?: number }): WebSocket {
-  const url = new URL(`api/servers/${enc(id)}/stream`, location.href);
+  const url = new URL(at(`api/servers/${enc(id)}/stream`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('kind', 'logs');
   url.searchParams.set('lines', String(params.lines ?? 200));
@@ -949,7 +968,7 @@ export interface DesktopState {
 
 /** The WebSocket of the remote desktop client (RDCleanPath over binary messages). login is only written to the audit log. */
 export function desktopSocketUrl(id: string, login: string): string {
-  const url = new URL(`api/servers/${enc(id)}/desktop`, location.href);
+  const url = new URL(at(`api/servers/${enc(id)}/desktop`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   if (login) url.searchParams.set('login', login.slice(0, 64));
   return url.toString();
@@ -974,7 +993,7 @@ export interface AssistSas { policy: number; enabled: boolean }
 
 /** The WebSocket of the Assistant: `session` is 'console' or the number of a Windows session. Binary frames both ways. */
 export function assistantSocketUrl(id: string, session: string, watch = false, resume = ''): string {
-  const url = new URL(`api/servers/${enc(id)}/assistant`, location.href);
+  const url = new URL(at(`api/servers/${enc(id)}/assistant`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('session', session);
   if (watch) url.searchParams.set('mode', 'watch');
@@ -1035,8 +1054,8 @@ export const serverApi2 = {
     request<{ ok: boolean }>('POST', `api/servers/${enc(id)}/files/chmod`, { path, mode, recursive, confirm }),
   fileChown: (id: string, path: string, owner: string, group: string, recursive: boolean) =>
     request<{ ok: boolean }>('POST', `api/servers/${enc(id)}/files/chown`, { path, owner, group, recursive, confirm: true }),
-  fileDownloadUrl: (id: string, path: string) => `api/servers/${enc(id)}/files/download?path=${enc(path)}`,
-  fileZipUrl: (id: string, dir: string, names: string[]) => `api/servers/${enc(id)}/files/zip?dir=${enc(dir)}${names.map((n) => `&name=${enc(n)}`).join('')}`,
+  fileDownloadUrl: (id: string, path: string) => at(`api/servers/${enc(id)}/files/download?path=${enc(path)}`),
+  fileZipUrl: (id: string, dir: string, names: string[]) => at(`api/servers/${enc(id)}/files/zip?dir=${enc(dir)}${names.map((n) => `&name=${enc(n)}`).join('')}`),
   fileCompress: (id: string, dir: string, names: string[], name: string, onLine: (l: ArchiveLine) => void, signal: AbortSignal) =>
     stream(`api/servers/${enc(id)}/files/compress`, { dir, names, name }, onLine, signal),
   fileExtract: (id: string, path: string, into: 'here' | 'folder', mode: ExtractMode, onLine: (l: ArchiveLine) => void, signal: AbortSignal) =>
@@ -1044,8 +1063,8 @@ export const serverApi2 = {
   uploadFile: (id: string, path: string, file: File, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `api/servers/${enc(id)}/files/upload?path=${enc(path)}`);
-      xhr.setRequestHeader('X-CSRF-Token', csrf);
+      xhr.open('POST', at(`api/servers/${enc(id)}/files/upload?path=${enc(path)}`));
+      xhr.setRequestHeader('X-CSRF-Token', csrfOf(getActiveServer()));
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) return resolve();
@@ -1128,7 +1147,7 @@ export const qsApi = {
   fileRevoke: (id: number) => request<{ ok: boolean; disconnected: number }>('POST', `api/quicksupport/files/${id}/revoke`, { confirm: true }),
   /** Takes a revoked file out of the list. */
   fileDelete: (id: number) => request<{ ok: boolean }>('DELETE', `api/quicksupport/files/${id}`, { confirm: true }),
-  fileDownloadPath: (id: number, platform: QSPlatform = 'windows') => `api/quicksupport/files/${id}/download${platform === 'windows' ? '' : `?platform=${platform}`}`,
+  fileDownloadPath: (id: number, platform: QSPlatform = 'windows') => at(`api/quicksupport/files/${id}/download${platform === 'windows' ? '' : `?platform=${platform}`}`),
   fileLog: (id: number) => request<{ entries: QSLogEntry[] }>('GET', `api/quicksupport/files/${id}/log`),
   /** Asks the person at the computer for the terminal and the files; answers when the person has (or at once, if allowed already). */
   access: (computer: string) => request<{ allowed: boolean }>('POST', `api/servers/${enc(computer)}/qs/access`, {}),

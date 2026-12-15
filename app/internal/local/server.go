@@ -56,10 +56,11 @@ type Options struct {
 	SetClipboardFiles func(paths []string) error
 	// ReadClipboardFiles reads the files that the clipboard of the system holds (nil: clipfiles.ReadFiles); tests set their own.
 	ReadClipboardFiles func() ([]string, error)
-	// OpenWindow opens (or raises) a native window of a kind ("terminal") for a server; nil in the headless run.
-	OpenWindow func(kind, id, title, arg string) error
+	// OpenWindow opens (or raises) a native window of a kind ("terminal") for a machine (id) of a Linager server (the profile id, "" is the
+	// current one); nil in the headless run.
+	OpenWindow func(kind, server, id, title, arg string) error
 	// OpenNewWindow is OpenWindow that never raises an open one: a server may have several terminal windows.
-	OpenNewWindow func(kind, id, title, arg string) error
+	OpenNewWindow func(kind, server, id, title, arg string) error
 	// OpenBrowser opens an address in the browser of the system (a web resource that does not work in a frame); nil in the headless run.
 	OpenBrowser func(url string) error
 	// Update checks for and installs a new version of the application; nil in the headless run (nothing to replace).
@@ -91,9 +92,9 @@ type Server struct {
 	ln     net.Listener
 	srv    *http.Server
 
-	mu   sync.Mutex
-	sess *remote.Session
-	prof profiles.Profile
+	mu    sync.Mutex
+	conns map[string]*conn // the open connections by profile id (conns.go)
+	cur   string           // the profile that a call naming no server means: the one opened last
 
 	web webSet // the proxies of the web resources that are open (web.go)
 	tcp tcpSet // the ports of the TCP resources that are open (tcp.go)
@@ -118,7 +119,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{o: o, token: hex.EncodeToString(b), ln: ln, vault: newVaultMemo(o.VaultMemo), client: clientHeader(o.Version)}
+	s := &Server{o: o, conns: map[string]*conn{}, token: hex.EncodeToString(b), ln: ln, vault: newVaultMemo(o.VaultMemo), client: clientHeader(o.Version)}
 	if o.Update != nil {
 		// the checks use the GitHub token of the person when there is one
 		o.Update.Token = func() string {
@@ -151,8 +152,9 @@ func (s *Server) Close() {
 	}
 	s.clipMu.Unlock()
 	s.mu.Lock()
-	if s.sess != nil {
-		s.sess.Close()
+	for id, c := range s.conns {
+		c.sess.Close()
+		delete(s.conns, id)
 	}
 	s.mu.Unlock()
 }
@@ -168,6 +170,9 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("POST /app/use", s.use)
 	inner.HandleFunc("POST /app/disconnect", s.disconnect)
 	inner.HandleFunc("POST /app/forget", s.forget)
+	inner.HandleFunc("POST /app/identity", s.identity)
+	inner.HandleFunc("POST /app/order", s.order)
+	inner.HandleFunc("POST /app/merge", s.merge)
 	inner.HandleFunc("POST /app/login", s.rememberLogin)
 	inner.HandleFunc("GET /app/secret", s.secretGet)
 	inner.HandleFunc("PUT /app/secret", s.secretPut)
@@ -219,6 +224,7 @@ func (s *Server) handler() http.Handler {
 	inner.HandleFunc("POST /app/web/browser", s.webBrowser)
 	inner.HandleFunc("POST /app/web/external", s.webExternal)
 	inner.HandleFunc("/api/", s.api)
+	inner.HandleFunc("/s/{pid}/api/", s.apiFor)
 	if s.o.Assets != nil {
 		inner.Handle("/", http.FileServerFS(s.o.Assets))
 	}
@@ -268,27 +274,41 @@ type profileView struct {
 	Address     string `json:"address"`
 	Fingerprint string `json:"fingerprint"`
 	Login       string `json:"login"`
-	Saved       bool   `json:"saved"`   // a password is in the keychain
-	Session     bool   `json:"session"` // a session of an earlier run is kept: the application can open without asking
+	Saved       bool   `json:"saved"`       // a password is in the keychain
+	Session     bool   `json:"session"`     // a session of an earlier run is kept: the application can open without asking
+	ServerID    string `json:"server_id"`   // what the Linager server says about itself, kept at the sign-in
+	ServerName  string `json:"server_name"` // the name an administrator gave it
+	Open        bool   `json:"open"`        // a connection to this server is open now
+	Current     bool   `json:"current"`     // it is the one that a call naming no server means
 }
 
 func (s *Server) view(p profiles.Profile) profileView {
 	_, err := s.o.Secrets.Get(p.ID)
 	_, serr := s.o.Secrets.Get(sessionKey(p))
-	return profileView{ID: p.ID, Name: p.Name, Address: p.Address, Fingerprint: p.Fingerprint, Login: p.Login, Saved: err == nil, Session: serr == nil}
+	return profileView{ID: p.ID, Name: p.Name, Address: p.Address, Fingerprint: p.Fingerprint, Login: p.Login, Saved: err == nil, Session: serr == nil, ServerID: p.ServerID, ServerName: p.ServerName}
 }
 
 func (s *Server) stateBody() map[string]any {
 	s.mu.Lock()
-	connected, cur := s.sess != nil, s.prof
+	cc := s.conns[s.cur]
+	open := make(map[string]bool, len(s.conns))
+	for id := range s.conns {
+		open[id] = true
+	}
+	cur := s.cur
 	s.mu.Unlock()
 	list := make([]profileView, 0)
-	for _, p := range s.o.Profiles.List() {
-		list = append(list, s.view(p))
+	// the order the person gave (Settings, Application); "last" says which one was used last
+	for _, p := range s.o.Profiles.Ordered() {
+		v := s.view(p)
+		v.Open, v.Current = open[p.ID], p.ID == cur && cc != nil
+		list = append(list, v)
 	}
-	st := map[string]any{"version": s.o.Version, "connected": connected, "profiles": list, "native": s.o.OpenWindow != nil}
-	if connected {
-		st["profile"] = s.view(cur)
+	st := map[string]any{"version": s.o.Version, "connected": cc != nil, "profiles": list, "last": s.o.Profiles.LastID(), "native": s.o.OpenWindow != nil}
+	if cc != nil {
+		v := s.view(cc.prof)
+		v.Open, v.Current = true, true
+		st["profile"] = v
 	}
 	return st
 }
@@ -302,19 +322,20 @@ func (s *Server) changed() {
 
 // Profile is the profile of the connection ("" when there is none).
 func (s *Server) Profile() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.sess == nil {
-		return ""
+	if c := s.connOf(""); c != nil {
+		return c.prof.ID
 	}
-	return s.prof.ID
+	return ""
 }
 
 // Get reads a path of the Linager server with the session of the person (the tray reads the dashboard this way).
 func (s *Server) Get(ctx context.Context, path string) ([]byte, error) {
-	s.mu.Lock()
-	sess := s.sess
-	s.mu.Unlock()
+	return s.GetFrom(ctx, "", path)
+}
+
+// GetFrom is Get from the server of a profile ("" is the current one).
+func (s *Server) GetFrom(ctx context.Context, profile, path string) ([]byte, error) {
+	sess := s.sessOf(profile)
 	if sess == nil {
 		return nil, errors.New("not connected")
 	}
@@ -353,7 +374,8 @@ func (s *Server) probe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) configDir() string { return s.o.ConfigDir }
 
 // open pins a session to a profile and checks that the server answers over the pin.
-func (s *Server) open(r *http.Request, p profiles.Profile) error {
+// open connects to the server of a profile; with current the connection becomes the one that a call naming no server means.
+func (s *Server) open(r *http.Request, p profiles.Profile, current bool) error {
 	sess, err := remote.NewSession(remote.Target{Addr: p.Address, Fingerprint: p.Fingerprint})
 	if err != nil {
 		return err
@@ -370,8 +392,8 @@ func (s *Server) open(r *http.Request, p profiles.Profile) error {
 	sess.OnPin(func(fp string) {
 		_ = s.o.Profiles.SetFingerprint(p.ID, fp)
 		s.mu.Lock()
-		if s.prof.ID == p.ID {
-			s.prof.Fingerprint = fp
+		if c := s.conns[p.ID]; c != nil {
+			c.prof.Fingerprint = fp
 		}
 		s.mu.Unlock()
 	})
@@ -384,19 +406,17 @@ func (s *Server) open(r *http.Request, p profiles.Profile) error {
 		return err
 	}
 	_ = resp.Body.Close()
-	s.closeWeb() // the proxies go through the old connection
+	s.closeWebFor(p.ID) // the proxies of this server go through the old connection; the other servers keep theirs
 	s.mu.Lock()
-	if s.sess != nil {
-		s.sess.Close()
+	if old := s.conns[p.ID]; old != nil {
+		old.sess.Close()
 	}
-	s.sess, s.prof = sess, p
+	s.conns[p.ID] = &conn{sess: sess, prof: p}
+	if current || s.cur == "" {
+		s.cur = p.ID
+	}
 	s.mu.Unlock()
-	sess.OnSession = func(v string) {
-		s.mu.Lock()
-		cur := s.prof
-		s.mu.Unlock()
-		s.keepSession(cur, v)
-	}
+	sess.OnSession = func(v string) { s.keepSession(p, v) }
 	return nil
 }
 
@@ -445,7 +465,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 			p.ID = old.ID
 		}
 	}
-	if err := s.open(r, p); err != nil {
+	if err := s.open(r, p, true); err != nil {
 		s.openError(w, err)
 		return
 	}
@@ -455,7 +475,9 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	s.prof = saved
+	if c := s.conns[saved.ID]; c != nil {
+		c.prof = saved
+	}
 	s.mu.Unlock()
 	s.changed()
 	writeJSON(w, http.StatusOK, s.stateBody())
@@ -464,6 +486,8 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 func (s *Server) use(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
+		// Background opens the connection without making it the current one: the application looks at the other servers too.
+		Background bool `json:"background"`
 	}
 	if !decode(w, r, &req) {
 		return
@@ -473,24 +497,60 @@ func (s *Server) use(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "not_found")
 		return
 	}
-	if err := s.open(r, p); err != nil {
+	// a server that is open already stays as it is (its sign-in and its proxies go on); the call only makes it the current one
+	if c := s.connOf(p.ID); c != nil && c.prof.Fingerprint == p.Fingerprint && c.prof.Address == p.Address {
+		if !req.Background {
+			s.mu.Lock()
+			s.cur = p.ID
+			s.mu.Unlock()
+			_ = s.o.Profiles.SetLast(p.ID)
+		}
+		s.changed()
+		writeJSON(w, http.StatusOK, s.stateBody())
+		return
+	}
+	if err := s.open(r, p, !req.Background); err != nil {
 		s.openError(w, err)
 		return
+	}
+	if !req.Background {
+		_ = s.o.Profiles.SetLast(p.ID)
 	}
 	s.changed()
 	writeJSON(w, http.StatusOK, s.stateBody())
 }
 
-func (s *Server) disconnect(w http.ResponseWriter, _ *http.Request) {
-	s.closeWeb()
-	s.mu.Lock()
-	if s.sess != nil {
-		s.sess.Close()
+// disconnect closes the connection of the server named in the body ("id"), or the current one. The other servers stay open.
+func (s *Server) disconnect(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID string `json:"id"`
 	}
-	s.sess = nil
-	s.mu.Unlock()
+	// the page of one server sends no body: that means the current one
+	if body, _ := io.ReadAll(io.LimitReader(r.Body, 4096)); len(body) > 0 && json.Unmarshal(body, &req) != nil {
+		fail(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	s.closeConn(req.ID)
 	s.changed()
 	writeJSON(w, http.StatusOK, s.stateBody())
+}
+
+// closeConn closes the connection of a profile ("" is the current one) with the proxies and the ports that go through it.
+func (s *Server) closeConn(id string) {
+	s.mu.Lock()
+	if id == "" {
+		id = s.cur
+	}
+	c := s.conns[id]
+	delete(s.conns, id)
+	if s.cur == id {
+		s.cur = ""
+	}
+	s.mu.Unlock()
+	s.closeWebFor(id)
+	if c != nil {
+		c.sess.Close()
+	}
 }
 
 func (s *Server) forget(w http.ResponseWriter, r *http.Request) {
@@ -500,6 +560,7 @@ func (s *Server) forget(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	s.closeConn(req.ID)
 	_ = s.o.Secrets.Delete(req.ID)
 	_ = s.o.Secrets.Delete("session:" + req.ID)
 	profiles.ForgetDeviceToken(s.o.Secrets, s.configDir(), req.ID)
@@ -510,6 +571,78 @@ func (s *Server) forget(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.stateBody())
 }
 
+// identity keeps what a Linager server says about itself (its id and its name, from /api/me) in the profile that is open. When the same
+// server (by its id) is already in the profiles under another address, the answer names that profile: the page asks whether to take the
+// new address for it.
+func (s *Server) identity(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	c := s.connOf(serverParam(r))
+	if c == nil || len(req.ID) > 64 || len(req.Name) > 200 {
+		fail(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	dup, err := s.o.Profiles.SetIdentity(c.prof.ID, req.ID, req.Name)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "profiles")
+		return
+	}
+	s.mu.Lock()
+	c.prof.ServerID, c.prof.ServerName = req.ID, req.Name
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"duplicate_of": dup, "state": s.stateBody()})
+}
+
+// order keeps the order of the servers that the person gave (the order of the lists).
+func (s *Server) order(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDs []string `json:"ids"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if err := s.o.Profiles.Reorder(req.IDs); err != nil {
+		fail(w, http.StatusInternalServerError, "profiles")
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, s.stateBody())
+}
+
+// merge takes the address and the pinned certificate of the profile "drop" (the new one) for the profile "keep" (the same server, known
+// already) and removes "drop". "keep" is opened again at the new address and becomes the current one; its device, name, saved password and
+// session stay (the session is the server's, not the address's), so the administrator is not asked again for this application.
+func (s *Server) merge(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Keep string `json:"keep"`
+		Drop string `json:"drop"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	s.closeConn(req.Drop)
+	s.closeConn(req.Keep)
+	kept, err := s.o.Profiles.Merge(req.Keep, req.Drop)
+	if err != nil {
+		fail(w, http.StatusNotFound, "not_found")
+		return
+	}
+	_ = s.o.Secrets.Delete(req.Drop)
+	_ = s.o.Secrets.Delete("session:" + req.Drop)
+	profiles.ForgetDeviceToken(s.o.Secrets, s.configDir(), req.Drop)
+	if err := s.open(r, kept, true); err != nil {
+		s.openError(w, err)
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, s.stateBody())
+}
+
 func (s *Server) rememberLogin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Login string `json:"login"`
@@ -517,20 +650,15 @@ func (s *Server) rememberLogin(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	s.mu.Lock()
-	id := s.prof.ID
-	s.mu.Unlock()
-	if id != "" {
-		_ = s.o.Profiles.SetLogin(id, req.Login)
+	if c := s.connOf(serverParam(r)); c != nil {
+		_ = s.o.Profiles.SetLogin(c.prof.ID, req.Login)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// A saved password is handed to the page only for the profile that is connected: the page fills the sign-in form with it.
+// A saved password is handed to the page only for a profile that is open: the page fills the sign-in form with it.
 func (s *Server) secretProfile(r *http.Request) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if id := r.URL.Query().Get("profile"); id != "" && id == s.prof.ID {
+	if id := r.URL.Query().Get("profile"); id != "" && s.connOf(id) != nil {
 		return id
 	}
 	return ""
@@ -688,12 +816,16 @@ func (s *Server) vaultWrite(w http.ResponseWriter, r *http.Request) {
 // a Quick Support program (for Windows, or for Android).
 var downloadPath = regexp.MustCompile(`^api/(servers/[A-Za-z0-9-]+/(files/(download|zip)|metrics\.csv)\?|quicksupport/files/[0-9]+/download(\?platform=android(-view)?)?$)`)
 
+// serverPrefix is the start of a path that names its server: s/<profile id>/ (the id is what profiles.NewID makes).
+var serverPrefix = regexp.MustCompile(`^s/([0-9a-f]{16})/`)
+
 // download saves a file of the server to the disk: the web view of the application does not handle a download by
 // itself, so the application asks where (a native dialog) and writes the file.
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Path string `json:"path"`
-		Name string `json:"name"`
+		Path   string `json:"path"`
+		Name   string `json:"name"`
+		Server string `json:"server"` // the profile the file is on ("": the current server)
 	}
 	if !decode(w, r, &req) {
 		return
@@ -702,13 +834,15 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotImplemented, "no_native_dialog")
 		return
 	}
+	// the page names the server in the path, like it does for every call: s/<profile id>/api/...
+	if m := serverPrefix.FindStringSubmatch(req.Path); m != nil {
+		req.Server, req.Path = m[1], strings.TrimPrefix(req.Path, m[0])
+	}
 	if !downloadPath.MatchString(req.Path) {
 		fail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	s.mu.Lock()
-	sess := s.sess
-	s.mu.Unlock()
+	sess := s.sessOf(req.Server)
 	if sess == nil {
 		fail(w, http.StatusServiceUnavailable, "not_connected")
 		return
@@ -778,9 +912,9 @@ func (s *Server) prefsPut(w http.ResponseWriter, r *http.Request) {
 }
 
 // trayGet lists the connections of the tray for the profile that is open.
-func (s *Server) trayGet(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) trayGet(w http.ResponseWriter, r *http.Request) {
 	list := []tray.Entry{}
-	if p := s.Profile(); p != "" && s.o.Tray != nil {
+	if p, ok := s.resolve(serverParam(r)); ok && s.o.Tray != nil {
 		list = s.o.Tray.List(p)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"entries": list, "native": s.o.OnTray != nil})
@@ -788,16 +922,19 @@ func (s *Server) trayGet(w http.ResponseWriter, _ *http.Request) {
 
 // trayPut puts the connections of a server in the tray (an empty list takes it out).
 func (s *Server) trayPut(w http.ResponseWriter, r *http.Request) {
-	var e tray.Entry
+	var e struct {
+		tray.Entry
+		Server string `json:"server"` // the Linager server (profile) the machine is on; "" is the current one
+	}
 	if !decode(w, r, &e) {
 		return
 	}
-	p := s.Profile()
-	if p == "" || s.o.Tray == nil {
+	p, ok := s.resolve(e.Server)
+	if !ok || s.o.Tray == nil {
 		fail(w, http.StatusConflict, "not_connected")
 		return
 	}
-	if err := s.o.Tray.Set(p, e); err != nil {
+	if err := s.o.Tray.Set(p, e.Entry); err != nil {
 		fail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
@@ -1062,9 +1199,7 @@ func (s *Server) secretPut(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	s.mu.Lock()
-	ok := req.Profile != "" && req.Profile == s.prof.ID && req.Password != ""
-	s.mu.Unlock()
+	ok := req.Profile != "" && s.connOf(req.Profile) != nil && req.Password != ""
 	if !ok {
 		fail(w, http.StatusBadRequest, "bad_request")
 		return
@@ -1090,6 +1225,8 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		Title string `json:"title"`
 		Arg   string `json:"arg"` // a path for the editor, the user of a terminal
 		Fresh bool   `json:"fresh"`
+		// Server is the profile of the Linager server the machine is on; the window is tied to it for good ("" is the current one).
+		Server string `json:"server"`
 	}
 	if !decode(w, r, &req) {
 		return
@@ -1106,33 +1243,48 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 	if req.Fresh && s.o.OpenNewWindow != nil {
 		open = s.o.OpenNewWindow
 	}
-	if err := open(req.Kind, req.ID, req.Title, req.Arg); err != nil {
+	pid, ok := s.resolve(req.Server)
+	if !ok && req.Server != "" {
+		fail(w, http.StatusServiceUnavailable, "not_connected")
+		return
+	}
+	if err := open(req.Kind, pid, req.ID, req.Title, req.Arg); err != nil {
 		fail(w, http.StatusInternalServerError, "window")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func (s *Server) api(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	sess := s.sess
-	s.mu.Unlock()
-	if sess == nil {
+// api is the call of a page that names no server: it goes to the current one.
+func (s *Server) api(w http.ResponseWriter, r *http.Request) { s.serveAPI(w, r, s.connOf("")) }
+
+// apiFor is the call of a page that names the server in the path: /s/<profile id>/api/...
+func (s *Server) apiFor(w http.ResponseWriter, r *http.Request) {
+	pid := r.PathValue("pid")
+	http.StripPrefix("/s/"+pid, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.serveAPI(w, r, s.connOf(pid))
+	})).ServeHTTP(w, r)
+}
+
+// serveAPI carries a call to the server of a connection; the path is the path on the server (/api/...).
+func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, c *conn) {
+	if c == nil {
 		fail(w, http.StatusServiceUnavailable, "not_connected")
 		return
 	}
 	rec := &statusWriter{ResponseWriter: w}
-	sess.Handler().ServeHTTP(rec, r)
+	// the server no longer knows the kept session (it was idle for seven days, or it was ended): forget it, before the page hears the answer
+	if r.URL.Path == "/api/me" {
+		rec.before = func(code int) {
+			if code == http.StatusUnauthorized {
+				s.keepSession(c.prof, "")
+			}
+		}
+	}
+	c.sess.Handler().ServeHTTP(rec, r)
 	// a server was deleted: its connections leave the tray at once, not at the next reading
 	if id, ok := strings.CutPrefix(r.URL.Path, "/api/servers/"); ok && r.Method == http.MethodDelete && !strings.Contains(id, "/") && rec.status < http.StatusMultipleChoices {
 		s.changed()
-	}
-	// the server no longer knows the kept session (it was idle for seven days, or it was ended): forget it
-	if rec.status == http.StatusUnauthorized && r.URL.Path == "/api/me" {
-		s.mu.Lock()
-		cur := s.prof
-		s.mu.Unlock()
-		s.keepSession(cur, "")
 	}
 }
 
@@ -1141,11 +1293,15 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 type statusWriter struct {
 	http.ResponseWriter
 	status int
+	before func(code int) // called once, with the status, before the answer goes out
 }
 
 func (w *statusWriter) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code
+		if w.before != nil {
+			w.before(code)
+		}
 	}
 	w.ResponseWriter.WriteHeader(code)
 }

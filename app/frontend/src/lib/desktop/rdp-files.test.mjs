@@ -57,8 +57,8 @@ test('the remote desktop moves files: the client of the session, the paste event
   assert.match(s, /ev\.clipboardData\.files\.length === 0[\s\S]*void sendFiles\(ev\.clipboardData\)/);
   assert.match(s, /files\.on\('files-available'/);
   assert.match(s, /native\.clipFilesStart\(\)[\s\S]*native\.clipFilesCommit\(token\)/);
-  assert.match(s, /desktopApi\.filesReport\(serverId, 'up'/);
-  assert.match(s, /desktopApi\.filesReport\(serverId, 'down'/);
+  assert.match(s, /desktopApi\.filesReport\(dev, 'up'/);
+  assert.match(s, /desktopApi\.filesReport\(dev, 'down'/);
   assert.match(s, /onUploadStarted: \(\) => ui\?\.setEnableAutoClipboard\(false\)/);
   const n = read('../native.ts');
   assert.match(n, /app\/clipfiles\/\$\{token\}\?path=/);

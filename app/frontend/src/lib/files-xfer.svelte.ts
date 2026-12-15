@@ -50,7 +50,7 @@ export interface Move {
 
 /** Starts a job; a name that is already at the destination is asked about while it goes. */
 export async function startMove(m: Move): Promise<XferJob> {
-  const job = await native.xferStart({ from: m.from, from_dir: m.fromDir, to: m.to, to_dir: m.toDir, names: m.names, csrf: getCsrf(), policy: 'ask' });
+  const job = await native.xferStart({ from: m.from, from_dir: m.fromDir, to: m.to, to_dir: m.toDir, names: m.names, csrf: m.from.csrf ?? m.to.csrf ?? getCsrf(), policy: 'ask' });
   known.set(job.id, job.state);
   watchXfer();
   return job;

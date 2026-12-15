@@ -13,6 +13,14 @@ The server really has two certificates with one name: Ed25519 and ECDSA P-256. A
 
 The server certificate can be replaced in the application without pairing the devices again: [certificates](certificates.md).
 
+## Server name
+
+At the top of "Connection" an administrator gives the **name of the server** (up to 40 characters, for example "Office"). The server keeps it, so every application that connects to it shows the same name: in lists, windows and menus. An empty name removes it and the address is shown instead. Extra spaces and line breaks inside the name become one space; control characters are refused.
+
+The server also has a **stable id** (32 characters, made on the first request and never changed). An application knows by it a server that it already has under another address and does not make a copy. The name and the id come in the answer of `GET /api/me` (the field `server`: `{"id": "…", "name": "…"}`) to every signed-in person, not only to an administrator. An older server does not send them: the application shows the name of the profile.
+
+A change of the name goes to the journal (`connection.name`).
+
 ## Application port
 
 A separate port: a direct TLS connection without a reverse proxy. The installation wizard always asks for it (`--app-port` without questions). The port cannot be switched off: there is no other way to the interface. If a server has no port (it was installed before the application), switch it on on the server: `sudo linager server app-port <port>`, then restart the service (`systemctl restart linager-server`); the same command without an argument shows the port and the fingerprint of the certificate. After changing the port in the application connect at the new address.
@@ -61,5 +69,7 @@ The block **"Connection limits"** of the same section: how many connections of e
 ## API
 
 `GET /api/connection`, `PUT /api/connection` (`{"agent_port": N, "app_port": N}`, the application port is required), `POST /api/connection/close-old`. Administrator only.
+
+Name: `GET /api/server/identity` (`{"id", "name", "max"}`), `PUT /api/server/name` (`{"name": "…"}`; 422 for more than 40 characters or control characters). Administrator only.
 
 Limits: `GET /api/connection/limits`, `PUT /api/connection/limits` (`{"terminal": 1..4, "desktop": 1..4, "assistant": 1..4}`).

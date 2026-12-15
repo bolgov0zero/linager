@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type ConnectInfo, type Enrollment } from '../api';
+  import { api as rawApi, ApiError, forServer, getActiveServer, type ConnectInfo, type Enrollment } from '../api';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
@@ -9,15 +9,19 @@
   import KeyBoxes from './KeyBoxes.svelte';
   import OsMark from './OsMark.svelte';
 
-  let { host, count = $bindable(0), onadded, onauthlost }: {
+  let { host, count = $bindable(0), onadded, onauthlost, linager = getActiveServer() }: {
     /** The address of the Linager server the application is connected to (without the port). */
     host: string;
+    /** The Linager server the requests are on. */
+    linager?: string;
     /** How many requests wait (the badge of the tab). */
     count?: number;
     /** A server was approved. */
     onadded: () => void;
     onauthlost: () => void;
   } = $props();
+  // svelte-ignore state_referenced_locally
+  const api = forServer(linager, rawApi);
 
   const POLL_MS = 5000;
   const KEY_LENGTH = 9; // XXXX-XXXX

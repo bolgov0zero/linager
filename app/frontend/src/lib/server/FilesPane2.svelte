@@ -1,7 +1,9 @@
 <script lang="ts">
   import { filesStart } from '../status';
   import { onMount } from 'svelte';
-  import { api } from '../api';
+  import { api, forServer } from '../api';
+  import { hasModuleOn, setMe } from '../me.svelte';
+  import { checkServer, servers as known } from '../servers.svelte';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { promptAsk } from '../dialogs.svelte';
   import Icon from '../Icon.svelte';
@@ -23,9 +25,11 @@
   // The second panel of the file manager: the disk of this computer, or the files of another server (the same view as the first panel,
   // with all its actions). Files are dragged out of it (or sent with "Transfer") into the first panel, and dragged into it from there;
   // the application moves them (internal/xfer).
-  let { thisServer, nativeWindows, win = false, ready, look = 'details', ontransfer, ondropped, onstate, onpane, onchange }: {
-    /** The server of the first panel (offered too: copying inside one server goes through the panel as well). */
+  let { thisServer, thisLinager, nativeWindows, win = false, ready, look = 'details', ontransfer, ondropped, onstate, onpane, onchange }: {
+    /** The machine of the first panel (offered too: copying inside one server goes through the panel as well). */
     thisServer: string;
+    /** The Linager server (profile) that machine is on. */
+    thisLinager: string;
     nativeWindows: boolean;
     win?: boolean;
     /** The first panel has a folder to send files to. */
@@ -35,7 +39,7 @@
     ontransfer: (names: string[]) => void;
     ondropped: (p: DragPayload) => void;
     /** Where the panel is now: the side and its folder (the first panel needs it to start a transfer). */
-    onstate: (s: { kind: 'local' | 'server'; id: string; path: string }) => void;
+    onstate: (s: { kind: 'local' | 'server'; id: string; path: string; server: string }) => void;
     /** How the panel stands (the common bar enables its buttons by it). */
     onpane: (s: PaneState) => void;
     /** Files of a server were made, changed or removed here. */
@@ -45,6 +49,9 @@
   const KEY = 'linager.files.peer';
   let kind = $state<'local' | 'server'>('local');
   let serverId = $state('');
+  // the Linager server of the machine this panel shows (the window's own at first)
+  // svelte-ignore state_referenced_locally
+  let linager = $state(thisLinager);
   let path = $state('');
   let sep = $state('/');
   let parent = $state('');
@@ -52,7 +59,7 @@
   // the first folder of the chosen server ('' while another one is being chosen)
   let first = $state('');
   let entries = $state<FsEntry[]>([]);
-  let servers = $state<{ id: string; name: string; os: string; online: boolean }[]>([]);
+  let servers = $state<{ sid: string; id: string; name: string; os: string; online: boolean }[]>([]);
   let error = $state('');
   let loading = $state(false);
   let sel = $state<Record<string, boolean>>({});
@@ -81,15 +88,29 @@
   const bandPick = (names: string[]): void => {
     sel = { ...banded, ...Object.fromEntries(names.map((n) => [n, true])) };
   };
-  const value = $derived(kind === 'local' ? 'local' : `s:${serverId}`);
-  const sources = $derived({
-    items: [
+  const value = $derived(kind === 'local' ? 'local' : `s:${linager}:${serverId}`);
+  // the machines of every Linager server that is open: one server lists them flat, several are grouped under the name of the server
+  const sources = $derived.by(() => {
+    const items: { id: string; label: string; icon: string; checked: boolean; header?: boolean; hint?: string }[] = [
       { id: 'local', label: t('files.peer.local'), icon: 'laptop', checked: value === 'local' },
-      ...servers.filter((s) => s.online).map((s) => ({ id: `s:${s.id}`, label: s.id === thisServer ? `${s.name} (${t('files.peer.same')})` : s.name, icon: 'server', checked: value === `s:${s.id}` })),
-    ],
-    onpick: (v: string) => void choose(v),
+    ];
+    const open = known.list.filter((p) => p.open || p.id === thisLinager);
+    const many = open.length > 1;
+    for (const p of open) {
+      const mine = servers.filter((s) => s.sid === p.id && s.online);
+      const usable = p.id === thisLinager || (p.state === 'ok' && hasModuleOn(p.id, 'files'));
+      // a server that cannot be used yet (a sign-in is needed, no answer) is named with its state; one without the files for this person is left out
+      if (!usable && p.state === 'ok') continue;
+      if (many) items.push({ id: `h:${p.id}`, label: p.title, icon: 'server', checked: false, header: true, hint: usable ? undefined : t(`srv.state.${p.state}`) });
+      if (!usable) continue;
+      for (const s of mine) {
+        const same = s.sid === thisLinager && s.id === thisServer;
+        items.push({ id: `s:${s.sid}:${s.id}`, label: s.name, icon: 'server', checked: value === `s:${s.sid}:${s.id}`, hint: same ? t('files.peer.same') : undefined });
+      }
+    }
+    return { items, onpick: (v: string) => void choose(v) };
   });
-  const serverName = $derived(servers.find((s) => s.id === serverId)?.name ?? '');
+  const serverName = $derived(servers.find((s) => s.sid === linager && s.id === serverId)?.name ?? '');
 
   async function load(p: string, how: 'new' | 'walk' = 'new'): Promise<boolean> {
     loading = true;
@@ -105,7 +126,7 @@
       entries = r.entries.slice().sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
       sel = {};
       syncWalk();
-      onstate({ kind, id: serverId, path });
+      onstate({ kind, id: serverId, path, server: linager });
       return true;
     } catch {
       error = t('files.err');
@@ -123,27 +144,40 @@
     if (v === 'local') {
       kind = 'local';
       serverId = '';
-      onstate({ kind: 'local', id: '', path: '' });
+      onstate({ kind: 'local', id: '', path: '', server: '' });
       const h = await native.fsHome();
       sep = h.sep;
       await load(h.home);
       return;
     }
     kind = 'server';
-    serverId = v.slice(2);
-    onstate({ kind: 'server', id: serverId, path: '' });
-    const s = servers.find((x) => x.id === serverId);
+    // "s:<linager>:<machine>"; a choice kept before there were several servers is "s:<machine>" on the window's own server
+    const m = /^s:([0-9a-f]{16}):(.+)$/.exec(v);
+    linager = m ? m[1] : thisLinager;
+    serverId = m ? m[2] : v.slice(2);
+    onstate({ kind: 'server', id: serverId, path: '', server: linager });
+    const s = servers.find((x) => x.sid === linager && x.id === serverId);
     first = s ? filesStart(s.os) : '/root';
   }
 
-  onMount(async () => {
+  /** The machines of one Linager server, asked for with its own sign-in. */
+  async function machinesOf(sid: string): Promise<typeof servers> {
     try {
-      servers = await api.serversAll();
+      return (await forServer(sid, api).serversAll()).map((x) => ({ sid, id: x.id, name: x.name, os: x.os, online: x.online }));
     } catch {
-      servers = [];
+      return [];
     }
+  }
+
+  onMount(async () => {
+    // the other Linager servers that are open: their state and the rights on them (a machine is offered where the person has the files)
+    const others = known.list.filter((p) => p.open && p.id !== thisLinager);
+    await Promise.allSettled(others.map((p) => checkServer(p.id, (x) => setMe(x, p.id))));
+    const all = await Promise.all([thisLinager, ...others.filter((p) => p.state === 'ok' && hasModuleOn(p.id, 'files')).map((p) => p.id)].map(machinesOf));
+    servers = all.flat();
     const saved = getPref(KEY) ?? 'local';
-    const ok = saved === 'local' || servers.some((s) => `s:${s.id}` === saved && s.online);
+    const key = /^s:[0-9a-f]{16}:/.test(saved) ? saved : saved.startsWith('s:') ? `s:${thisLinager}:${saved.slice(2)}` : saved;
+    const ok = saved === 'local' || servers.some((s) => `s:${s.sid}:${s.id}` === key && s.online);
     await choose(ok ? saved : 'local');
   });
 
@@ -262,9 +296,9 @@
 {/snippet}
 
 {#if kind === 'server'}
-  {#key serverId}
-    <FilesView bind:this={inner} id={serverId} title={serverName} {nativeWindows} {win} start={first} side="peer" source={sources} view={look}
-      dual={{ on: true, peerReady: ready }} onstate={onpane} onpath={(p) => onstate({ kind: 'server', id: serverId, path: p })} {ontransfer} {ondropped} {onchange} />
+  {#key `${linager}:${serverId}`}
+    <FilesView bind:this={inner} id={serverId} {linager} title={serverName} {nativeWindows} {win} start={first} side="peer" source={sources} view={look}
+      dual={{ on: true, peerReady: ready }} onstate={onpane} onpath={(p) => onstate({ kind: 'server', id: serverId, path: p, server: linager })} {ontransfer} {ondropped} {onchange} />
   {/key}
 {:else}
 <div class="fmv">

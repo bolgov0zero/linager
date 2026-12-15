@@ -34,7 +34,7 @@ test('the file manager has a second panel: the disk of this computer or another 
 
 test('a server in the left panel has the view of the right one: the same buttons, menu and path line', () => {
   const pane = read('./FilesPane2.svelte');
-  assert.match(pane, /\{#key serverId\}\s*<FilesView [\s\S]*side="peer" source=\{sources\}/, 'the left panel offers other places from the address');
+  assert.match(pane, /\{#key `\$\{linager\}:\$\{serverId\}`\}\s*<FilesView [\s\S]*side="peer" source=\{sources\}/, 'the left panel offers other places from the address');
   assert.match(pane, /dual=\{\{ on: true, peerReady: ready \}\}/, 'no tree and fewer columns with two panels');
   const view = read('./FilesView.svelte');
   assert.match(view, /\{#if !dual\?\.on\}<div class="fm-tree">/, 'the tree is there with one panel only');
@@ -52,7 +52,7 @@ test('the path line of the disk of this computer', () => {
 
 test('a transfer is a job of the application: started with the token of the sign-in, watched by polling, a name that is there is asked about', () => {
   const store = read('../files-xfer.svelte.ts');
-  assert.match(store, /csrf: getCsrf\(\)/);
+  assert.match(store, /csrf: m\.from\.csrf \?\? m\.to\.csrf \?\? getCsrf\(\)/, 'each side may carry the token of its own server');
   assert.match(store, /policy: 'ask'/);
   assert.match(store, /setTimeout\(\(\) => void poll\(\), 600\)/);
   const bar = read('./TransferBar.svelte');
@@ -104,7 +104,7 @@ test('the right panel is always the server of the window, the left one chooses i
   assert.doesNotMatch(read('./FilesView.svelte'), /CustomSelect/);
   const pane = read('./FilesPane2.svelte');
   assert.match(pane, /<FilesAddress \{root\}[\s\S]*sources=\{sources\}/);
-  assert.match(pane, /label: s\.id === thisServer \? `\$\{s\.name\} \(\$\{t\('files\.peer\.same'\)\}\)`/, 'the server of the window is offered too, marked');
+  assert.match(pane, /hint: same \? t\('files\.peer\.same'\) : undefined/, 'the machine of the window is offered too, marked');
   const address = read('./FilesAddress.svelte');
   assert.match(address, /\{#if sources\}<button[^>]*fa-dd/, 'the arrow of the source is only where there are sources');
   assert.match(address, /foldCrumbs\(crumbs, keep\)/);

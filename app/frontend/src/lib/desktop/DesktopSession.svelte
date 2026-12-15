@@ -14,6 +14,7 @@
   import type { Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
   import { desktopApi, desktopSocketUrl, type DesktopState } from '../api';
+  import { callAt } from '../fleet';
   import { confirmAsk } from '../dialogs.svelte';
   import { hasModule } from '../me.svelte';
   import { native } from '../native';
@@ -167,7 +168,7 @@
       await up.completion;
       quietUpload = false;
       showToast(t('desk.files.sent', { n: sum.files }));
-      if (sum.files > 0) void desktopApi.filesReport(serverId, 'up', sum.files, sum.bytes, sum.first).catch(() => undefined);
+      if (sum.files > 0) void callAt(serverId, (dev) => desktopApi.filesReport(dev, 'up', sum.files, sum.bytes, sum.first)).catch(() => undefined);
     } catch (err) {
       if (paste || !quietUpload) showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
       if (!paste) announcedSig = ''; // they waited in vain: offered again at the next look
@@ -234,7 +235,7 @@
       if (batch !== remoteBatch) return;
       await native.clipFilesCommit(token);
       showToast(t('desk.files.copied', { n: sum.files }));
-      if (sum.files > 0) void desktopApi.filesReport(serverId, 'down', sum.files, sum.bytes, sum.first).catch(() => undefined);
+      if (sum.files > 0) void callAt(serverId, (dev) => desktopApi.filesReport(dev, 'down', sum.files, sum.bytes, sum.first)).catch(() => undefined);
     } catch (err) {
       showToast(t('desk.files.failed', { why: err instanceof Error ? err.message : String(err) }));
     }
@@ -362,13 +363,13 @@
 
   $effect(() => {
     if (phase !== 'form') return;
-    void desktopApi.state(serverId).then((s) => (hostState = s)).catch(() => (hostState = null));
+    void callAt(serverId, (dev) => desktopApi.state(dev)).then((s) => (hostState = s)).catch(() => (hostState = null));
   });
 
   async function enable(): Promise<void> {
     enabling = true;
     try {
-      hostState = await desktopApi.enable(serverId);
+      hostState = await callAt(serverId, (dev) => desktopApi.enable(dev));
       showToast(t('desk.enabled'));
     } catch (e) {
       message = e instanceof Error ? e.message : t('common.genericError');
@@ -489,7 +490,7 @@
         .withPassword(password)
         .withServerDomain(domain.trim())
         .withDestination(`${address}:${hostState?.port ?? 3389}`)
-        .withProxyAddress(desktopSocketUrl(serverId, login.trim()))
+        .withProxyAddress(callAt(serverId, (dev) => desktopSocketUrl(dev, login.trim())))
         .withAuthToken('linager') // the panel signs the person in by the session cookie of the same page
         .withDesktopSize(size())
         .withExtension(rdp.displayControl(true))

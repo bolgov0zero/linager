@@ -22,7 +22,7 @@
     onopen: (path: string) => void;
     onrefresh: () => void;
     /** Other places the panel may show (this computer, a server): the arrow beside the root opens them. */
-    sources?: { items: { id: string; label: string; icon: string; checked: boolean }[]; onpick: (id: string) => void };
+    sources?: { items: { id: string; label: string; icon: string; checked: boolean; header?: boolean; hint?: string }[]; onpick: (id: string) => void };
     /** The search box (one panel): its text, and the change of it. Without `onquery` there is no box. */
     query?: string;
     onquery?: (q: string) => void;
@@ -39,7 +39,7 @@
     menu = { x: r.left, y: r.bottom + 4, items };
   }
   const openSources = (e: MouseEvent): void => {
-    if (sources) below(e, sources.items.map((s) => ({ key: s.id, label: s.label, icon: s.icon, selected: s.checked, onselect: () => sources.onpick(s.id) })));
+    if (sources) below(e, sources.items.map((s, i) => ({ key: s.id, label: s.label, icon: s.icon, selected: s.checked, disabled: s.header, separated: !!s.header && i > 0, hint: s.hint, onselect: () => sources.onpick(s.id) })));
   };
   const openHidden = (e: MouseEvent): void => below(e, fold.hidden.map((c) => ({ key: c.path, label: c.name, icon: 'folder', onselect: () => onopen(c.path) })));
 </script>

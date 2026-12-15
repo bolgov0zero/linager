@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { api, ApiError } from '../api';
+  import { api as rawApi, ApiError, forServer, getActiveServer, withServer } from '../api';
+  import { plainNum } from '../fleet';
+  import { NativeError } from '../native';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import CopyButton from '../CopyButton.svelte';
   import Icon from '../Icon.svelte';
@@ -9,17 +11,31 @@
   import { i18n, t } from '../i18n.svelte';
   import { native, type TcpStats } from '../native';
   import { fmtBytes } from '../status';
-  import { loadWeb, putWeb, resource, web } from './store.svelte';
+  import { loadWeb, putWeb, resource, web, webOf } from './store.svelte';
   import { tcpLive } from './tcp-live.svelte';
   import { isOwnHost, splitHostPort } from './web';
 
   // A TCP resource in a tab of the Console: the application listens on a port of this computer, and every connection to it goes through the
   // server and the agent of a device to the target. The tab shows the way, whether it works, the address to point a program at, and what
   // goes through. The port closes with the tab (and by itself after an hour without a connection).
-  let { resId, tabId = 0, onclose, onedit }: { resId: number; tabId?: number; onclose: () => void; onedit: () => void } = $props();
+  let { resId, tabId = 0, onclose, onedit, linager = getActiveServer() }: {
+    /** The number of the resource in the lists. */
+    resId: number;
+    tabId?: number;
+    onclose: () => void;
+    onedit: () => void;
+    /** The Linager server the resource is on (the profile). */
+    linager?: string;
+  } = $props();
+  // svelte-ignore state_referenced_locally
+  const api = forServer(linager, rawApi);
+  // svelte-ignore state_referenced_locally
+  const rid = plainNum(resId);
+  // the port of this computer is asked of the application for the server of the resource
+  const onServer = <T,>(fn: () => T): T => withServer(linager, fn);
 
   /** Why there is no port: the intermediary of the device is off, its agent is offline, the resource is gone, something else. */
-  type Fail = '' | 'proxy_off' | 'offline' | 'gone' | 'failed';
+  type Fail = '' | 'proxy_off' | 'offline' | 'gone' | 'failed' | 'busy';
   const HISTORY = 60;
 
   const r = $derived(resource(resId));
@@ -52,24 +68,26 @@
     stats = null;
     last = null;
     try {
-      const cur = await api.webOpen(resId);
+      const cur = webOf(linager, await api.webOpen(rid));
       putWeb(cur);
       if (!cur.proxy_on) return void (fail = 'proxy_off');
       if (!cur.online) return void (fail = 'offline');
-      const s = await native.tcpOpen(resId, cur.local_port);
-      if (!alive) return void native.tcpClose(resId).catch(() => undefined);
+      const s = await onServer(() => native.tcpOpen(rid, cur.local_port));
+      if (!alive) return void onServer(() => native.tcpClose(rid)).catch(() => undefined);
       opened = true;
       take(s);
-      void api.webCheckOne(resId).then(putWeb).catch(() => undefined);
+      void api.webCheckOne(rid).then((x) => putWeb(webOf(linager, x))).catch(() => undefined);
     } catch (e) {
-      fail = e instanceof ApiError && e.status === 404 ? 'gone' : 'failed';
+      // the port of this computer is taken by a resource of another server
+      if (e instanceof NativeError && e.code === 'port_busy') fail = 'busy';
+      else fail = e instanceof ApiError && e.status === 404 ? 'gone' : 'failed';
     }
   }
 
   async function poll(): Promise<void> {
     if (!opened || stats?.closed) return;
     try {
-      take(await native.tcpStats(resId));
+      take(await onServer(() => native.tcpStats(rid)));
     } catch {
       // the application closed the ports (another server, signed out): the tab goes with it
     }
@@ -85,8 +103,8 @@
     alive = false;
     delete tcpLive[tabId];
     if (!opened) return;
-    void native.tcpClose(resId).catch(() => undefined);
-    void api.webCloseResource(resId).catch(() => undefined);
+    void onServer(() => native.tcpClose(rid)).catch(() => undefined);
+    void api.webCloseResource(rid).catch(() => undefined);
   });
 
   const target = $derived(splitHostPort(r?.address ?? ''));

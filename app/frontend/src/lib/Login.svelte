@@ -4,7 +4,14 @@
   import { native, type AppState, type ProfileView } from './native';
   import { t } from './i18n.svelte';
 
-  let { profile, onsignedin, onchange, notice = '' }: { profile: ProfileView; onsignedin: (s: Session) => void; onchange: (s: AppState) => void; notice?: string } = $props();
+  let { profile, onsignedin, onchange, notice = '', elsewhere = null }: {
+    profile: ProfileView;
+    onsignedin: (s: Session) => void;
+    onchange: (s: AppState) => void;
+    notice?: string;
+    /** Another server that is open: the way back to it, when this one is not signed in to now. */
+    elsewhere?: { name: string; onback: () => void } | null;
+  } = $props();
 
   type Step = 'password' | 'totp';
 
@@ -114,7 +121,7 @@
   <form class="panel-card" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
     <div class="brand"><img class="logo" src="icon.svg" alt="" /><b>Linager</b></div>
     <h1>{step === 'totp' ? t('login.2fa.title') : t('login.title')}</h1>
-    <p class="muted" style="font-size:12.5px">{#if profile.name !== profile.address}{profile.name} · {/if}<span class="mono">{profile.address}</span></p>
+    <p class="muted" style="font-size:12.5px">{#if (profile.server_name || profile.name) !== profile.address}{profile.server_name || profile.name} · {/if}<span class="mono">{profile.address}</span></p>
 
     <div class="stack" hidden={step === 'totp'}>
       <label class="fl"><span>{t('login.login')}</span><span class="field"><input bind:value={login} autocomplete="username" spellcheck="false" /></span></label>
@@ -150,6 +157,7 @@
       {#if step === 'totp'}
         <button class="btn" type="button" disabled={busy} onclick={back}>{t('conn.back')}</button>
       {:else}
+        {#if elsewhere}<button class="btn sm" type="button" onclick={elsewhere.onback}>{t('srv.back', { name: elsewhere.name })}</button>{/if}
         <button class="btn ghost sm" type="button" onclick={other}>{t('login.other')}</button>
         <button class="btn ghost sm" type="button" onclick={forget}>{t('login.forget')}</button>
       {/if}

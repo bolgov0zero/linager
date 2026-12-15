@@ -1,7 +1,7 @@
 <script lang="ts">
   import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
-  import { serverApi, type History, type MetricKey, type Period, type ServerDetail } from '../api';
+  import { at, serverApi, type History, type MetricKey, type Period, type ServerDetail } from '../api';
   import Icon from '../Icon.svelte';
   import { i18n, t } from '../i18n.svelte';
   import { startDownload } from '../files-clip.svelte';
@@ -38,7 +38,7 @@
 
   async function exportCsv(): Promise<void> {
     try {
-      await startDownload(`api/servers/${encodeURIComponent(s.id)}/metrics.csv?period=${period}`, `${s.name}-${period}.csv`);
+      await startDownload(at(`api/servers/${encodeURIComponent(s.id)}/metrics.csv?period=${period}`), `${s.name}-${period}.csv`);
     } catch {
       showToast(t('common.genericError'));
     }

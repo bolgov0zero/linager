@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { api, ApiError, type WebCert } from '../api';
+  import { api as rawApi, ApiError, forServer, withServer, type WebCert } from '../api';
+  import { plainNum, splitId } from '../fleet';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import CopyButton from '../CopyButton.svelte';
   import Icon from '../Icon.svelte';
@@ -11,8 +12,9 @@
   import { showToast } from '../toast';
   import KeyPanel from '../keys/KeyPanel.svelte';
   import { accountOf, type Entry } from '../keys/vault';
-  import { getPref, setPref } from '../prefs';
-  import { putWeb, resource } from './store.svelte';
+  import { getServerPref, setServerPref } from '../prefs';
+  import { getActiveServer } from '../server-ctx';
+  import { putWeb, resource, webOf } from './store.svelte';
   import { linkTarget } from './link';
   import { fitZoom, whyText, ZOOMS, zoomStep } from './web';
 
@@ -20,7 +22,13 @@
   // opened through, the resource (the dashes move while it connects and while the page reloads, and break where the way is closed),
   // and the button "Refresh" at the right edge. The page itself is a frame on a loopback address: the proxy of the application behind it
   // carries every connection through the server and its agent.
-  let { resId, tabId = 0, path: startPath = '', onlink, onedit }: { resId: number; /** The tab: a resource may be open in several, and its proxy stops with the last. */ tabId?: number; /** The page the tab opens first (a link that asked for a new tab). */ path?: string; /** A page of this resource asked for a new tab. */ onlink?: (path: string) => void; onedit: () => void } = $props();
+  let { resId, tabId = 0, path: startPath = '', onlink, onedit, linager = getActiveServer() }: { resId: number; /** The Linager server the resource is on (the profile). */ linager?: string; /** The tab: a resource may be open in several, and its proxy stops with the last. */ tabId?: number; /** The page the tab opens first (a link that asked for a new tab). */ path?: string; /** A page of this resource asked for a new tab. */ onlink?: (path: string) => void; onedit: () => void } = $props();
+  // svelte-ignore state_referenced_locally
+  const api = forServer(linager, rawApi);
+  // svelte-ignore state_referenced_locally
+  const rid = plainNum(resId);
+  /** The calls to the application about the proxy name the server of the resource. */
+  const onServer = <T,>(fn: () => T): T => withServer(linager, fn);
 
   type Phase = 'conn' | 'ready' | 'reload';
   /** Why there is no page: the intermediary of the server is off, its agent is offline, the resource does not answer, it is gone. */
@@ -34,10 +42,10 @@
   let key = $state(0);
   // the scale of the page, kept for each resource (a page of a small interface is easier to read larger)
   // svelte-ignore state_referenced_locally
-  let zoom = $state(Number(getPref(`linager.webzoom.${resId}`)) || 1);
+  let zoom = $state(Number(getServerPref(getActiveServer(), `linager.webzoom.${resId}`)) || 1);
   function setZoom(z: number): void {
     zoom = z;
-    setPref(`linager.webzoom.${resId}`, String(z));
+    setServerPref(getActiveServer(), `linager.webzoom.${resId}`, String(z));
   }
   // the script that the proxy puts into the page says whether a login form is there; a key is then picked for it
   let frame = $state<HTMLIFrameElement | null>(null);
@@ -76,10 +84,10 @@
   // "fit to width" is on by default: while it is on, a page that scrolls sideways is made smaller until it does not, whenever it says so. A
   // scale chosen by hand turns it off; the button turns it on again.
   // svelte-ignore state_referenced_locally
-  let fitOn = $state(getPref(`linager.webfit.${resId}`) !== '0');
+  let fitOn = $state(getServerPref(getActiveServer(), `linager.webfit.${resId}`) !== '0');
   function setFit(on: boolean): void {
     fitOn = on;
-    setPref(`linager.webfit.${resId}`, on ? '1' : '0');
+    setServerPref(getActiveServer(), `linager.webfit.${resId}`, on ? '1' : '0');
   }
   function autoFit(): void {
     if (!fitOn || !box || size.sw <= size.cw + 1) return;
@@ -131,7 +139,7 @@
     if (!certOpen || !secure || !r) return;
     certState = 'busy';
     try {
-      cert = (await api.webProbe(r.server_id, r.address)).cert;
+      cert = (await api.webProbe(splitId(r.server_id).id, r.address)).cert;
       certState = cert ? 'idle' : 'none';
     } catch {
       cert = null;
@@ -171,17 +179,17 @@
     try {
       let cur = r;
       if (!reload || !cur) {
-        cur = await api.webOpen(resId);
+        cur = webOf(linager, await api.webOpen(rid));
         putWeb(cur);
       }
       if (!cur.proxy_on) return void (fail = 'proxy_off');
       if (!cur.online) return void (fail = 'offline');
-      cur = await api.webCheckOne(resId); // a fresh answer: the one of the last minute may be old
+      cur = webOf(linager, await api.webCheckOne(rid)); // a fresh answer: the one of the last minute may be old
       putWeb(cur);
       if (!alive) return;
       if (cur.state === 'crit') return void (fail = cur.text === 'cert_changed' || cur.text === 'cert_untrusted' ? 'cert' : 'down');
       if (!cur.online) return void (fail = 'offline');
-      const o = await native.webOpen(resId, cur.address, reload, String(tabId), reload ? curPath : startPath, { mode: cur.tls_mode, pin: cur.tls_pin });
+      const o = await onServer(() => native.webOpen(rid, cur.address, reload, String(tabId), reload ? curPath : startPath, { mode: cur.tls_mode, pin: cur.tls_pin }));
       url = o.url;
       key++; // a new frame: the same address would not reload the page
     } catch (e) {
@@ -195,7 +203,7 @@
   });
   onDestroy(() => {
     alive = false;
-    if (opened) void native.webClose(resId, String(tabId)).catch(() => undefined);
+    if (opened) void onServer(() => native.webClose(rid, String(tabId))).catch(() => undefined);
   });
 
   function loaded(): void {
@@ -242,9 +250,9 @@
   {#if busy}<span class="pbar" aria-hidden="true"></span>{/if}
 {/snippet}
 {#snippet sessionTools()}
-  {#if url && !fail}<KeyPanel serverId={r?.server_id ?? ''} resourceId={resId} use="web" canFill={form.found} onact={fillKey} />{/if}
+  {#if url && !fail}<KeyPanel serverId={r?.server_id ?? ''} resourceId={rid} use="web" canFill={form.found} onact={fillKey} />{/if}
   <button class="btn icon sm" type="button" title={t('web.refresh')} aria-label={t('web.refresh')} onclick={() => void start(!!url && !fail)}><Icon name="refresh-cw" size={14} /></button>
-  {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void native.webBrowser(resId).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
+  {#if url && !fail}<button class="btn sm icon" type="button" title={t('web.browser')} aria-label={t('web.browser')} onclick={() => void onServer(() => native.webBrowser(rid)).catch(() => showToast(t('web.browser.failed')))}><Icon name="external-link" size={14} /></button>{/if}
   <span class="mb-sepi"></span>
   <div class="wzoom" role="group" aria-label={t('web.zoom')}>
     <button class="btn icon sm" type="button" title={t('web.zoom.out')} aria-label={t('web.zoom.out')} disabled={zoom <= ZOOMS[0]} onclick={() => manual(zoomStep(zoom, -1))}><Icon name="minus" size={14} /></button>

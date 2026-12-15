@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { ApiError, serverApi2, type FileStat } from './api';
+  import { ApiError, forServer, getActiveServer, serverApi2, type FileStat } from './api';
   import { confirmAsk } from './dialogs.svelte';
   import Icon from './Icon.svelte';
   import { t } from './i18n.svelte';
   import { fmtBytes } from './status';
   import { showToast } from './toast';
 
-  let { id, path, offline = false, onclose, ondone }: { id: string; path: string; offline?: boolean; onclose: () => void; ondone: () => void } = $props();
+  let { id, path, offline = false, onclose, ondone, linager = getActiveServer() }: { id: string; path: string; offline?: boolean; onclose: () => void; ondone: () => void; /** The Linager server of the machine. */ linager?: string } = $props();
+  // svelte-ignore state_referenced_locally
+  const sapi = forServer(linager, serverApi2);
 
   let st = $state<FileStat | null>(null);
   let error = $state('');
@@ -54,7 +56,7 @@
 
   async function load(): Promise<void> {
     try {
-      st = await serverApi2.fileStat(id, path);
+      st = await sapi.fileStat(id, path);
       fromMode(st.mode);
       owner = st.owner;
       group = st.group;
@@ -72,7 +74,7 @@
 
   async function calc(): Promise<void> {
     try {
-      du = await serverApi2.fileDu(id, path);
+      du = await sapi.fileDu(id, path);
     } catch {
       error = t('files.props.loadFailed');
     }
@@ -106,11 +108,11 @@
     try {
       // the owner first: a change of the owner takes the setuid and setgid bits off, so the rights go after it
       if (setOwner) {
-        await serverApi2.fileChown(id, path, who, grp, recursive);
+        await sapi.fileChown(id, path, who, grp, recursive);
         written = true;
       }
       if (setPerms) {
-        await serverApi2.fileChmod(id, path, mode, recursive, recursive || sp);
+        await sapi.fileChmod(id, path, mode, recursive, recursive || sp);
         written = true;
       }
       notice = t('files.props.applied');

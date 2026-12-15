@@ -21,7 +21,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'dashboard.add', 'dashboard.remove', 'dashboard.reorder',
   'group.create', 'group.rename', 'group.delete', 'group.assign', 'group.move',
   'access.update', 'access.retention', 'access.reset',
-  'connection.update', 'connection.close_old',
+  'connection.update', 'connection.close_old', 'connection.name',
   'cert.server.replace', 'cert.ca.replace', 'cert.ca.remove', 'cert.agent.reissue',
   'device.request', 'device.approve', 'device.deny', 'device.remove', 'device.label', 'device.gate.on', 'device.gate.off',
   'assistant.type', 'assistant.message', 'assistant.reply', 'disk.scan', 'disk.clean', 'docker.check', 'group.reorder', 'join.create', 'join.revoke', 'network.dns', 'server.note', 'server.tags', 'tag.create', 'tag.rename', 'tag.color', 'tag.delete', 'appaccess.update', 'user.access', 'user.role.restored', 'user.password_reset', 'security.fail2ban.ban', 'security.fail2ban.unban', 'security.fail2ban.settings', 'security.key.remove', 'ssh.check', 'ssh.install', 'enroll.join', 'win.users.add', 'win.users.update', 'win.users.passwd', 'win.users.delete', 'win.users.logoff', 'win.network.apply', 'win.network.rollback',

@@ -1,3 +1,7 @@
+import { splitId } from './fleet.ts';
+import { windowTitle } from './server-names.ts';
+import { getActiveServer } from './server-ctx.ts';
+
 // What only the application can do. The calls go to the local server of the application (internal/local), under the
 // same random path as the page itself, so they are relative.
 
@@ -11,11 +15,20 @@ export interface ProfileView {
   saved: boolean;
   /** A session of an earlier run is kept (the server renews it for seven days of use): open without asking. */
   session: boolean;
+  /** What the Linager server says about itself, kept at the sign-in: its stable id and the name an administrator gave it. */
+  server_id: string;
+  server_name: string;
+  /** A connection to this server is open now (the application may keep several open). */
+  open: boolean;
+  /** It is the server that a call naming none means: the one opened last. */
+  current: boolean;
 }
 
 export interface AppState {
   version: string;
   connected: boolean;
+  /** The profile used last. The servers are in the order the person gave them, not by use. */
+  last?: string;
   profile?: ProfileView;
   profiles: ProfileView[];
   /** The page runs inside the application window (false: in a browser during development). */
@@ -45,7 +58,8 @@ export type WindowKind = 'terminal' | 'note' | 'files' | 'manager' | 'editor' | 
 
 /** A file or a folder of the disk of this computer, or of a server, as the two panels of the file manager list it. */
 export interface FsEntry { name: string; dir: boolean; size: number; mtime: number }
-export interface XferEndpoint { kind: 'local' | 'server'; id?: string }
+/** A side of a transfer: this computer, or a machine (id) of a Linager server (server: its profile, csrf: the token of the sign-in to it). */
+export interface XferEndpoint { kind: 'local' | 'server'; id?: string; server?: string; csrf?: string }
 export interface XferRequest { from: XferEndpoint; from_dir: string; to: XferEndpoint; to_dir: string; names: string[]; csrf: string; policy?: 'ask' | 'replace' | 'skip' | 'both' }
 export interface XferSide { size: number; mtime: number }
 export interface XferJob {
@@ -116,23 +130,32 @@ export const native = {
   xferCancel: (id: number) => call<{ ok: boolean }>('DELETE', `xfer/${id}`),
   /** The loopback address that shows a web resource (a proxy through the server and its agent); reload: the page that was open last. */
   webOpen: (id: number, address: string, reload = false, tab = '', path = '', tls: { mode: string; pin: string } = { mode: 'off', pin: '' }) =>
-    call<{ url: string }>('POST', 'web/open', { id, address, tls_mode: tls.mode, tls_pin: tls.pin, reload, tab, path }),
+    call<{ url: string }>('POST', 'web/open', { server: getActiveServer(), id, address, tls_mode: tls.mode, tls_pin: tls.pin, reload, tab, path }),
   /** Opens an address of another site (a link of a page of a resource that asked for a new tab) in the browser of the system. */
   webExternal: (url: string) => call<{ ok: boolean }>('POST', 'web/external', { url }),
   /** Opens the page of a resource (its proxy is running) in the browser of the system. */
-  webBrowser: (id: number) => call<{ ok: boolean }>('POST', 'web/browser', { id }),
+  webBrowser: (id: number) => call<{ ok: boolean }>('POST', 'web/browser', { server: getActiveServer(), id }),
   /** Opens the port of a TCP resource on this computer (only the computer itself can reach it). */
-  tcpOpen: (id: number, port: number) => call<TcpStats>('POST', 'tcp/open', { id, port }),
-  tcpStats: (id: number) => call<TcpStats>('GET', `tcp/${id}`),
-  tcpClose: (id: number) => call<{ ok: boolean }>('POST', 'tcp/close', { id }),
+  tcpOpen: (id: number, port: number) => call<TcpStats>('POST', 'tcp/open', { server: getActiveServer(), id, port }),
+  tcpStats: (id: number) => call<TcpStats>('GET', `tcp/${id}?server=${encodeURIComponent(getActiveServer())}`),
+  tcpClose: (id: number) => call<{ ok: boolean }>('POST', 'tcp/close', { server: getActiveServer(), id }),
   /** A tab of the resource was closed; the proxy of the resource stops with its last tab. */
-  webClose: (id: number, tab = '') => call<{ ok: boolean }>('POST', 'web/close', { id, tab }),
+  webClose: (id: number, tab = '') => call<{ ok: boolean }>('POST', 'web/close', { server: getActiveServer(), id, tab }),
   probe: (address: string) => call<{ fingerprint: string }>('POST', 'probe', { address }),
   connect: (address: string, fingerprint: string, name = '') => call<AppState>('POST', 'connect', { address, fingerprint, name }),
-  use: (id: string) => call<AppState>('POST', 'use', { id }),
-  disconnect: () => call<AppState>('POST', 'disconnect', {}),
+  /** Opens the connection of a saved server and makes it the current one; background: opens it without changing the current one. */
+  use: (id: string, background = false) => call<AppState>('POST', 'use', background ? { id, background } : { id }),
+  /** Keeps the id and the name that the Linager server told about itself; duplicate_of names a profile of the same server under another address. */
+  identity: (serverId: string, name: string, profile = '') =>
+    call<{ duplicate_of: string; state: AppState }>('POST', `identity${profile ? `?server=${encodeURIComponent(profile)}` : ''}`, { id: serverId, name }),
+  /** The profile `drop` is the same server as `keep` under a new address: `keep` takes the address and is opened there; `drop` goes. */
+  merge: (keep: string, drop: string) => call<AppState>('POST', 'merge', { keep, drop }),
+  /** Closes the connection of a server (no id: the current one); the other servers stay open. */
+  disconnect: (id = '') => call<AppState>('POST', 'disconnect', id ? { id } : {}),
   forget: (id: string) => call<AppState>('POST', 'forget', { id }),
-  rememberLogin: (login: string) => call<{ ok: boolean }>('POST', 'login', { login }),
+  /** The order of the servers, as the person arranged them (the order of the lists). */
+  order: (ids: string[]) => call<AppState>('POST', 'order', { ids }),
+  rememberLogin: (login: string) => call<{ ok: boolean }>('POST', `login?server=${encodeURIComponent(getActiveServer())}`, { login }),
   secret: (profile: string) => call<{ password: string }>('GET', `secret?profile=${encodeURIComponent(profile)}`),
   saveSecret: (profile: string, password: string) => call<{ ok: boolean }>('PUT', 'secret', { profile, password }),
   forgetSecret: (profile: string) => call<{ ok: boolean }>('DELETE', `secret?profile=${encodeURIComponent(profile)}`),
@@ -152,9 +175,9 @@ export const native = {
   /** Writes the vault into the file that is open, with no dialog. `base` is the fingerprint of the file as it was last seen: 409 when the file changed since. */
   vaultWrite: (data: string, base: string, force = false) => call<{ name: string; sum: string }>('PUT', 'vault/write', { data, base, force }),
   /** The connections of the tray (kept by the application, per Linager server): the entries and whether the tray exists. */
-  trayGet: () => call<{ entries: TrayEntry[]; native: boolean }>('GET', 'tray'),
+  trayGet: () => call<{ entries: TrayEntry[]; native: boolean }>('GET', `tray?server=${encodeURIComponent(getActiveServer())}`),
   /** Sets the modes (terminal, rdp, asst) of a server in the tray; no modes removes it. */
-  traySet: (serverId: string, name: string, modes: TrayMode[]) => call<{ ok: boolean }>('PUT', 'tray', { server_id: serverId, name, modes }),
+  traySet: (serverId: string, name: string, modes: TrayMode[]) => call<{ ok: boolean }>('PUT', 'tray', { server_id: serverId, name, modes, server: getActiveServer() }),
   /** The start at login (the application starts hidden in the tray). */
   autostartGet: () => call<{ supported: boolean; enabled: boolean }>('GET', 'autostart'),
   autostartSet: (enabled: boolean) => call<{ supported: boolean; enabled: boolean }>('PUT', 'autostart', { enabled }),
@@ -164,12 +187,17 @@ export const native = {
   /** The window in focus grows or shrinks by dw, dh (the Assistant fits the window to the picture). */
   fitWindow: (dw: number, dh: number) => call<{ ok: boolean }>('PUT', 'window-fit', { dw, dh }),
   /** Opens a native window; in a browser (development) the same page opens in a new tab. */
-  openWindow: async (kind: WindowKind, id: string, title: string, native: boolean, arg = '', fresh = false): Promise<void> => {
+  /** server: the Linager server (profile) the machine is on; the window is tied to it. By default the one this window talks to. */
+  openWindow: async (kind: WindowKind, id: string, title: string, native: boolean, arg = '', fresh = false, server = getActiveServer()): Promise<void> => {
+    // the id of a device in the lists carries its server: the window is opened for that one
+    const at = splitId(id);
+    if (at.server) [id, server] = [at.id, at.server];
+    if (kind !== 'settings') title = windowTitle(server, title);
     if (native) {
       // fresh: a window of its own even when one of this kind is open for the server
-      await call<{ ok: boolean }>('POST', 'window', { kind, id, title, arg, fresh });
+      await call<{ ok: boolean }>('POST', 'window', { kind, id, title, arg, fresh, server });
       return;
     }
-    window.open(`#/w/${kind}/${encodeURIComponent(id)}?title=${encodeURIComponent(title)}&arg=${encodeURIComponent(arg)}`, '_blank', 'popup,width=900,height=560');
+    window.open(`#/w/${kind}/${encodeURIComponent(id)}?title=${encodeURIComponent(title)}&arg=${encodeURIComponent(arg)}&srv=${encodeURIComponent(server)}`, '_blank', 'popup,width=900,height=560');
   },
 };

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type Group, type ResourceKind, type TlsMode, type WebProbe, type WebResource } from '../api';
+  import { api as rawApi, ApiError, forServer, getActiveServer, type Group, type ResourceKind, type TlsMode, type WebProbe } from '../api';
+  import { plainNum, splitId } from '../fleet';
+  import { webOf, type WebRes } from './store.svelte';
   import CustomSelect from '../CustomSelect.svelte';
   import { errorText } from '../errors';
   import { flatten, folderOptions } from '../folders';
@@ -12,7 +14,9 @@
   // The dialog of a resource (administrators): the kind (a web page or a TCP port), the name, the icon, the device it is opened through and
   // the address. The address is used from that device: 127.0.0.1 there is that device, not this computer, and any other host is one that the
   // device can reach. Who may open a resource is chosen in the window of a user.
-  let { resource = null, onclose, onsaved, ondelete }: { resource?: WebResource | null; onclose: () => void; onsaved: (r: WebResource) => void; ondelete?: (r: WebResource) => void } = $props();
+  let { resource = null, onclose, onsaved, ondelete, linager = resource?.sid ?? getActiveServer() }: { resource?: WebRes | null; onclose: () => void; onsaved: (r: WebRes) => void; ondelete?: (r: WebRes) => void; /** The Linager server the resource is made on or is of (the profile). */ linager?: string } = $props();
+  // svelte-ignore state_referenced_locally
+  const api = forServer(linager, rawApi);
 
   const MAX_NAME = 40;
   // svelte-ignore state_referenced_locally
@@ -35,12 +39,12 @@
     touched = false;
   }
   // svelte-ignore state_referenced_locally
-  let serverId = $state(resource?.server_id ?? '');
+  let serverId = $state(resource ? splitId(resource.server_id).id : '');
   // svelte-ignore state_referenced_locally
   let address = $state(resource?.address ?? '');
   // the folder: '' is the folder of the server (the default), else the id of a folder
   // svelte-ignore state_referenced_locally
-  let folder = $state(resource?.own_group_id != null ? String(resource.own_group_id) : '');
+  let folder = $state(resource?.own_group_id != null ? String(plainNum(resource.own_group_id)) : '');
   let servers = $state<{ id: string; name: string; os: string; group_id: number | null; online: boolean; proxy_enabled: boolean }[]>([]);
   let groups = $state<Group[]>([]);
   let loaded = $state(false);
@@ -56,7 +60,7 @@
   /** What the agent read from the address in the last check of this dialog (https only). */
   const cert = $derived(probe && probe !== 'busy' ? probe.cert : null);
   /** The fingerprint that was pinned when the resource was saved last, while the address and the server are still the same. */
-  const savedPin = $derived(resource && resource.tls_mode === 'pin' && resource.address === address.trim() && resource.server_id === serverId ? resource.tls_pin : '');
+  const savedPin = $derived(resource && resource.tls_mode === 'pin' && resource.address === address.trim() && splitId(resource.server_id).id === serverId ? resource.tls_pin : '');
   /** The fingerprint that is sent: the certificate of the last check, else the one that was pinned (else the server reads it itself). */
   const pin = $derived(tls === 'pin' ? (cert?.pin ?? savedPin) : '');
   const tlsOptions = $derived([
@@ -128,7 +132,7 @@
     error = '';
     const body = { name: name.trim(), kind, icon, server_id: serverId, folder: folder === '' ? null : Number(folder), address: target, ...(kind === 'tcp' ? { local_port: Number(localPort || 0) } : isHttps ? { tls_mode: tls, ...(pin ? { tls_pin: pin } : {}) } : {}) };
     try {
-      onsaved(resource ? await api.webUpdate(resource.id, body) : await api.webCreate(body));
+      onsaved(webOf(linager, resource ? await api.webUpdate(resource.rid, body) : await api.webCreate(body)));
     } catch (e) {
       error = e instanceof ApiError && e.code === 'proxy_off' ? t('web.form.proxyOff') : e instanceof ApiError && e.code === 'invalid address' ? t(kind === 'tcp' ? 'web.form.tcp.bad' : 'web.form.addressBad') : e instanceof ApiError && e.code === 'cert_unreadable' ? t('web.form.tls.unreadable') : errorText(e);
     } finally {

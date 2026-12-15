@@ -249,24 +249,17 @@ type dashItem struct {
 	Name string `json:"name"`
 }
 
-// update reads the dashboard and the waiting agents of the Linager server and draws the menu.
-func (c *trayCtl) update() {
-	profile := c.srv.Profile()
-	if profile == "" {
-		c.render(nil, nil, nil)
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	body, err := c.srv.Get(ctx, "api/dashboard")
+// read asks one Linager server (a profile) for what the menu shows of it: the state of its servers, what is chosen in the tray for it and
+// the folders. ok is false when it does not answer.
+func (c *trayCtl) read(ctx context.Context, profile string) (st tray.Status, entries []tray.Entry, folders map[string][]string, ok bool) {
+	entries = c.store.List(profile)
+	body, err := c.srv.GetFrom(ctx, profile, "api/dashboard")
 	if err != nil {
-		c.render(nil, c.store.List(profile), nil)
-		return
+		return st, entries, nil, false
 	}
-	st, err := tray.Summarize(body)
+	st, err = tray.Summarize(body)
 	if err != nil {
-		c.render(nil, c.store.List(profile), nil)
-		return
+		return st, entries, nil, false
 	}
 	var d struct {
 		Items []dashItem `json:"items"`
@@ -276,23 +269,52 @@ func (c *trayCtl) update() {
 			c.store.Rename(profile, it.ID, it.Name)
 		}
 	}
-	// the full list, not the dashboard: a server may be taken off a dashboard and stay. The profile is asked again: the
-	// answer of another Linager server must not empty this one's tray.
-	var folders map[string][]string
-	if raw, err := c.srv.Get(ctx, "api/servers"); err == nil && c.srv.Profile() == profile {
+	// the full list, not the dashboard: a server may be taken off a dashboard and stay
+	if raw, err := c.srv.GetFrom(ctx, profile, "api/servers"); err == nil {
 		c.store.Prune(profile, raw)
-		if groups, err := c.srv.Get(ctx, "api/groups"); err == nil {
+		if groups, err := c.srv.GetFrom(ctx, profile, "api/groups"); err == nil {
 			folders = tray.Folders(raw, groups)
 		}
 	}
 	// only an administrator may read the list of the agents that wait; for others it is an error and zero
-	if raw, err := c.srv.Get(ctx, "api/enrollments"); err == nil {
+	if raw, err := c.srv.GetFrom(ctx, profile, "api/enrollments"); err == nil {
 		var list []tray.Agent
 		if json.Unmarshal(raw, &list) == nil {
 			st.Waiting, st.Agents = len(list), list
 		}
 	}
-	c.render(&st, c.store.List(profile), folders)
+	return st, c.store.List(profile), folders, true
+}
+
+// update reads every Linager server that is open and draws the menu: one server as it always was, several as a submenu each.
+func (c *trayCtl) update() {
+	open := c.srv.OpenProfiles()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	switch len(open) {
+	case 0:
+		c.render(nil, nil, nil)
+	case 1:
+		st, entries, folders, ok := c.read(ctx, open[0])
+		if !ok {
+			c.render(nil, entries, nil)
+			return
+		}
+		c.render(&st, entries, folders)
+	default:
+		var blocks []tray.Block
+		attention := 0
+		for _, profile := range open {
+			st, entries, folders, ok := c.read(ctx, profile)
+			b := tray.Block{Profile: profile, Title: c.srv.ProfileTitle(profile), Entries: entries, Folders: folders, Down: !ok}
+			if ok {
+				b.Status = &st
+				attention += st.Attention + st.Waiting
+			}
+			blocks = append(blocks, b)
+		}
+		c.show(tray.MenuServers(c.lang(), blocks), attention)
+	}
 }
 
 // modeIcon is the picture of a row of the menu (a connection or a dot of the details): on macOS 32 pixels at 144 dpi (16 points, sharp), elsewhere 16 pixels.
@@ -324,11 +346,15 @@ func modeIcon(mode string) []byte {
 // render sets the menu and the mark on the icon. A menu is rebuilt only when what it shows changes, so that it does not
 // flicker under the hand of the person.
 func (c *trayCtl) render(st *tray.Status, entries []tray.Entry, folders map[string][]string) {
-	items := tray.Menu(c.lang(), st, entries, folders)
 	attention := 0
 	if st != nil {
 		attention = st.Attention + st.Waiting
 	}
+	c.show(tray.Menu(c.lang(), st, entries, folders), attention)
+}
+
+// show draws a menu and the mark on the icon.
+func (c *trayCtl) show(items []tray.Item, attention int) {
 	var key strings.Builder
 	key.WriteString(strconv.Itoa(attention))
 	menuKey(&key, items)
@@ -364,7 +390,7 @@ func (c *trayCtl) render(st *tray.Status, entries []tray.Entry, folders map[stri
 // menuKey writes down everything the menu shows, submenus included.
 func menuKey(key *strings.Builder, items []tray.Item) {
 	for _, it := range items {
-		key.WriteString("|" + it.Kind + ":" + it.Label + ":" + it.Mode + ":" + it.ServerID)
+		key.WriteString("|" + it.Kind + ":" + it.Label + ":" + it.Mode + ":" + it.ServerID + ":" + it.Profile)
 		if len(it.Children) > 0 {
 			key.WriteString("[")
 			menuKey(key, it.Children)
@@ -404,22 +430,38 @@ func (c *trayCtl) fill(menu *application.Menu, items []tray.Item) {
 			} else {
 				menu.Add(it.Label).SetEnabled(false)
 			}
+		case "linager":
+			// a Linager server when several are open: a submenu of its own
+			if it.Disabled || len(it.Children) == 0 {
+				menu.Add(it.Label).SetEnabled(false)
+				continue
+			}
+			c.fill(menu.AddSubmenu(it.Label), it.Children)
 		case "conn":
-			add(it.Label, modeIcon(it.Mode), func() { _ = c.wins.show(it.Mode, it.ServerID, it.Name, "") })
+			add(it.Label, modeIcon(it.Mode), func() { _ = c.wins.show(it.Mode, c.profileOf(it), it.ServerID, it.Name, "") })
 		case "server", "offline":
 			icon := "warn"
 			if it.Kind == "offline" {
 				icon = "off"
 			}
-			add(it.Label, modeIcon(icon), func() { c.openMain("#/s/" + url.PathEscape(it.ServerID) + "/overview") })
+			// the id of a device in the lists of the page carries its Linager server: "<profile>~<id>"
+			add(it.Label, modeIcon(icon), func() { c.openMain("#/s/" + url.PathEscape(c.profileOf(it)+"~"+it.ServerID) + "/overview") })
 		case "agent":
-			add(it.Label, modeIcon("new"), func() { c.openMain("#/tray/add") })
+			add(it.Label, modeIcon("new"), func() { c.openMain("#/tray/add?srv=" + url.QueryEscape(c.profileOf(it))) })
 		case "health":
-			add(it.Label, modeIcon("warn"), func() { c.openMain("#/tray/health") })
+			add(it.Label, modeIcon("warn"), func() { c.openMain("#/tray/health?srv=" + url.QueryEscape(c.profileOf(it))) })
 		case "more":
 			add(it.Label, nil, func() { c.openMain("#/tray/dash") })
 		}
 	}
+}
+
+// profileOf is the Linager server of a row of the menu (the current one when the row does not say).
+func (c *trayCtl) profileOf(it tray.Item) string {
+	if it.Profile != "" {
+		return it.Profile
+	}
+	return c.srv.Profile()
 }
 
 // openMain shows the main window at a page of the interface. Only the fragment of the address changes, so the page is not

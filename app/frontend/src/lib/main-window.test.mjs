@@ -8,13 +8,15 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const css = read('../app.css');
 
-test('the top bar: sign out is a red icon with no frame, the language stays a word at any width, and the groups have lines between them', () => {
+test('the top bar: the servers are one button with a menu (sign out is there), the language stays a word at any width, and the groups have lines between them', () => {
   const s = read('./Shell.svelte');
-  assert.match(s, /<button class="btn icon ghost logout"[^\n]*aria-label=\{t\('nav\.logout'\)\}[^\n]*><Icon name="log-out" size=\{16\} \/><\/button>/);
-  assert.doesNotMatch(s, /<span>\{t\('nav\.logout'\)\}<\/span>/);
+  assert.match(s, /<ServersMenu \{\.\.\.menu\} \/>/);
+  assert.doesNotMatch(s, /logout/, 'the red sign-out button of the bar moved into the menu of the servers');
+  const menu = read('./ServersMenu.svelte');
+  assert.match(menu, /<button class="btn icon ghost sm" type="button" title=\{t\('srv\.signout'\)\}[^\n]*><Icon name="log-out" size=\{14\} \/><\/button>/, 'a flat icon, no frame');
   // the word of the language button is not in a span, which the narrow-window rule of the top bar hides
   assert.match(s, /title="Language">\{i18n\.locale === 'ru' \? 'RU' : 'EN'\}<\/button>/);
-  assert.equal((s.match(/<i class="mb-sepi"><\/i>/g) ?? []).length, 3);
+  assert.equal((s.match(/<i class="mb-sepi"><\/i>/g) ?? []).length, 2);
   assert.match(css, /\.btn\.logout\{color:var\(--crit-t\);border-color:transparent\}\.btn\.logout:hover\{background:var\(--crit-s\);border-color:transparent/);
 });
 

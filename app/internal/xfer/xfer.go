@@ -33,18 +33,23 @@ type FS interface {
 	Join(dir, name string) string
 }
 
-// Endpoint names a side: "local" or a server by its id.
+// Endpoint names a side: "local", or a machine (ID) of a Linager server. Server is the profile of that Linager server (the
+// application may be connected to several; empty is the current one) and CSRF the token of the sign-in to it (empty: the one of
+// the request).
 type Endpoint struct {
-	Kind string `json:"kind"` // "local" or "server"
-	ID   string `json:"id,omitempty"`
+	Kind   string `json:"kind"` // "local" or "server"
+	ID     string `json:"id,omitempty"`
+	Server string `json:"server,omitempty"`
+	CSRF   string `json:"csrf,omitempty"`
 }
 
 // Env builds the sides, and may carry a file from a server to another one without passing it through this computer.
 type Env struct {
 	Local  FS
-	Server func(id, csrf string) FS
-	// Relay moves one file from a server to another one (nil: the file goes through this computer).
-	Relay func(ctx context.Context, csrf, fromID, from, toID, to string, size int64) error
+	Server func(server, id, csrf string) FS
+	// Relay moves one file from a machine to another one of the same Linager server (nil: the file goes through this computer).
+	// Between machines of different Linager servers the file always goes through this computer.
+	Relay func(ctx context.Context, server, csrf, fromID, from, toID, to string, size int64) error
 }
 
 // Policies for a name that is already at the destination.
@@ -166,7 +171,10 @@ func (e *Engine) side(ep Endpoint, csrf string) (FS, error) {
 		if ep.ID == "" || e.env.Server == nil {
 			return nil, errors.New("no server")
 		}
-		return e.env.Server(ep.ID, csrf), nil
+		if ep.CSRF != "" {
+			csrf = ep.CSRF
+		}
+		return e.env.Server(ep.Server, ep.ID, csrf), nil
 	}
 	return nil, errors.New("unknown side")
 }
@@ -547,8 +555,12 @@ func (c *countReader) Read(p []byte) (int, error) {
 }
 
 func copyOne(ctx context.Context, env Env, req Request, src, dst FS, o op, target string, add func(int64)) error {
-	if req.From.Kind == "server" && req.To.Kind == "server" && env.Relay != nil {
-		if err := env.Relay(ctx, req.CSRF, req.From.ID, o.src, req.To.ID, target, o.size); err != nil {
+	if req.From.Kind == "server" && req.To.Kind == "server" && req.From.Server == req.To.Server && env.Relay != nil {
+		csrf := req.From.CSRF
+		if csrf == "" {
+			csrf = req.CSRF
+		}
+		if err := env.Relay(ctx, req.From.Server, csrf, req.From.ID, o.src, req.To.ID, target, o.size); err != nil {
 			return fmt.Errorf("%s: %w", o.rel, err)
 		}
 		add(o.size)

@@ -1,7 +1,7 @@
 // The open vault of the window. The decrypted entries live here, in memory, and nowhere else: not in the preferences, not
 // on the server. A closed window, a restart or the auto-lock forgets them; the file is the only copy.
 import { derived, get, writable } from 'svelte/store';
-import { api, type Group } from '../api';
+import { api, forServer, getActiveServer, type Group } from '../api';
 import { getPref, setPref } from '../prefs';
 import { keyStateOf } from './state';
 import { confirmAsk } from '../dialogs.svelte';
@@ -345,21 +345,23 @@ export function removeEntry(id: string): void {
 }
 
 // ---- the servers and the groups of the panel (what a key can be bound to) ----
-let cached: { at: number; value: Directory } | null = null;
+const cached = new Map<string, { at: number; value: Directory }>();
 
 /** The servers and the groups of the panel. Kept for half a minute, so that a form and a window do not both ask. */
-export async function loadDirectory(force = false): Promise<Directory> {
-  if (!force && cached && Date.now() - cached.at < 30_000) return cached.value;
-  const [d, groups, web] = await Promise.all([api.dashboard(), api.groups(), api.webList().catch(() => [])]);
-  cached = {
+export async function loadDirectory(force = false, server = getActiveServer()): Promise<Directory> {
+  const hit = cached.get(server);
+  if (!force && hit && Date.now() - hit.at < 30_000) return hit.value;
+  const a = forServer(server, api);
+  const [d, groups, web] = await Promise.all([a.dashboard(), a.groups(), a.webList().catch(() => [])]);
+  cached.set(server, {
     at: Date.now(),
     value: {
       servers: d.items.map((c) => ({ id: c.id, name: c.name, group_id: c.group_id, rdp: rdpOffered(c), asst: assistantOffered(c.os, c.sample) })),
       resources: web.filter((r) => r.kind !== 'tcp').map((r) => ({ id: WEB_REF + r.id, name: r.name, group_id: r.group_id, server_id: r.server_id })),
       groups,
     },
-  };
-  return cached.value;
+  });
+  return cached.get(server)!.value;
 }
 
 export { VaultError };

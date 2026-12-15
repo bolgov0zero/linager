@@ -133,7 +133,7 @@ func (m *memFS) names() []string {
 func engineOf(a, b *memFS) *Engine {
 	return New(Env{
 		Local: a,
-		Server: func(id, _ string) FS {
+		Server: func(_, id, _ string) FS {
 			if id == "b" {
 				return b
 			}
@@ -313,13 +313,13 @@ func TestServerToServerUsesTheRelay(t *testing.T) {
 	a.put("/src/f.txt", "payload")
 	var calls []string
 	e := New(Env{
-		Server: func(id, _ string) FS {
+		Server: func(_, id, _ string) FS {
 			if id == "b" {
 				return b
 			}
 			return a
 		},
-		Relay: func(_ context.Context, csrf, fromID, from, toID, to string, size int64) error {
+		Relay: func(_ context.Context, _, csrf, fromID, from, toID, to string, size int64) error {
 			calls = append(calls, fmt.Sprintf("%s %s:%s>%s:%s %d", csrf, fromID, from, toID, to, size))
 			return nil
 		},
@@ -337,6 +337,44 @@ func TestServerToServerUsesTheRelay(t *testing.T) {
 	}
 	if len(b.names()) != 0 {
 		t.Fatal("the file did not pass through this computer")
+	}
+}
+
+// Machines of different Linager servers: the file passes through this computer (no relay), and each side uses the sign-in of its own server.
+func TestBetweenTwoLinagerServersTheFileGoesThroughThisComputer(t *testing.T) {
+	a, b := newMem(), newMem()
+	a.put("/src/f.txt", "payload")
+	var asked []string
+	relayed := false
+	e := New(Env{
+		Server: func(server, id, csrf string) FS {
+			asked = append(asked, server+"/"+id+"/"+csrf)
+			if server == "two" {
+				return b
+			}
+			return a
+		},
+		Relay: func(context.Context, string, string, string, string, string, string, int64) error {
+			relayed = true
+			return nil
+		},
+	})
+	r := Request{From: Endpoint{Kind: "server", Server: "one", ID: "m1", CSRF: "tok1"}, FromDir: "/src", To: Endpoint{Kind: "server", Server: "two", ID: "m2", CSRF: "tok2"}, ToDir: "/dst", Names: []string{"f.txt"}}
+	s, err := e.Start(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := e.Wait(s.ID); got.State != StateDone || got.Done != 7 {
+		t.Fatalf("%+v", got)
+	}
+	if relayed {
+		t.Fatal("a relay between two Linager servers does not exist")
+	}
+	if len(b.names()) != 1 {
+		t.Fatalf("the file did not arrive: %v", b.names())
+	}
+	if len(asked) < 2 || asked[0] != "one/m1/tok1" || asked[1] != "two/m2/tok2" {
+		t.Fatalf("the sides: %v", asked)
 	}
 }
 

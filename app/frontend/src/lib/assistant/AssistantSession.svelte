@@ -29,6 +29,7 @@
   import { attachEdgeScroll } from '../edge-scroll';
   import { untrack } from 'svelte';
   import { assistantSocketUrl } from '../api';
+  import { callAt } from '../fleet';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import {
@@ -188,7 +189,7 @@
     phase = 'connecting';
     beating = false;
     heard = Date.now();
-    const ws = new WebSocket(assistantSocketUrl(serverId, session, watch, resume));
+    const ws = new WebSocket(callAt(serverId, (dev) => assistantSocketUrl(dev, session, watch, resume)));
     ws.binaryType = 'arraybuffer';
     socket = ws;
     ws.onopen = () => {

@@ -5,6 +5,7 @@
   import '@xterm/xterm/css/xterm.css';
   import { untrack } from 'svelte';
   import { openTerminal } from './api';
+  import { callAt } from './fleet';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { t } from './i18n.svelte';
   import { native } from './native';
@@ -160,7 +161,7 @@
     };
     host.addEventListener('contextmenu', onMenu, true);
     const enc = new TextEncoder();
-    const ws = openTerminal(id, term.cols, term.rows, as);
+    const ws = callAt(id, (dev) => openTerminal(dev, term.cols, term.rows, as));
     setPhase('connecting');
     note = '';
     ws.onopen = () => {

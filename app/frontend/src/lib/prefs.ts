@@ -31,3 +31,26 @@ export function setPref(key: string, value: string): void {
   }
   void fetch('app/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: value }) }).catch(() => undefined);
 }
+
+/**
+ * A choice that belongs to one Linager server (the ids of its folders, tags and resources mean something only there): it is kept under
+ * the id of the server before the key. A choice made before the application knew several servers has no id before its key: it is
+ * read when the server has none of its own, and the next change writes it under the server.
+ */
+export const serverKey = (server: string, key: string): string => (server ? `${server}:${key}` : key);
+
+export function getServerPref(server: string, key: string): string | null {
+  const own = serverKey(server, key);
+  if (own in cache) return cache[own];
+  try {
+    const v = localStorage.getItem(own);
+    if (v !== null) return v;
+  } catch {
+    // no storage
+  }
+  return getPref(key);
+}
+
+export function setServerPref(server: string, key: string, value: string): void {
+  setPref(serverKey(server, key), value);
+}

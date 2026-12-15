@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: несколько серверов в приложении</title>
+<!-- Mockup (not wired to anything). Build: python3 docs/design/multi-server/build.py. The plan: docs/design/multi-server/plan.md -->
+<style>/*CSS*/
+/*SHARED*/
+/*ADD*/
+/* ================= the mockup "several servers" ================= */
+h2.sh{font:650 17px var(--sans);letter-spacing:-.01em;margin:38px 0 4px}
+.cap{color:var(--text2);max-width:900px;font-size:13px;margin:0 0 12px;line-height:1.55}
+.win.main{--h:660px}
+.win .app{height:100%}
+.win .topbar{backdrop-filter:none}
+.win .view{display:flex;padding:0;overflow:hidden}
+.win .grow{flex:1}
+.mt0{margin-top:0}
+.pair{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:1000px){.pair{grid-template-columns:1fr}}
+.stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+.box{border:1px solid var(--border);border-radius:12px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow);position:relative}
+.box>h4{margin:0;padding:10px 14px;border-bottom:1px solid var(--border);font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text3);background:var(--bg2)}
+
+/* the button of the servers in the top bar and its menu */
+.msw{position:relative}
+.msp{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 9px 0 10px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:500;max-width:240px}
+.msp:hover,.msp[aria-expanded=true]{background:var(--hover)}
+.msp .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msp .ic{color:var(--text3);flex:none}
+.msp .dot{box-shadow:none;width:7px;height:7px}
+.msp .bad{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--warn-s,color-mix(in srgb,var(--warn) 18%,transparent));color:var(--warn-t);font:600 10.5px var(--mono)}
+.msm{position:absolute;top:36px;right:0;z-index:30;width:340px;border:1px solid var(--border-h);border-radius:12px;background:var(--pop-bg);box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column;gap:2px}
+.msm h4{margin:6px 10px 4px;font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.msr{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 8px 6px 10px;border-radius:8px}
+.msr:hover{background:var(--hover)}
+.msr .dot{box-shadow:none}
+.msr .t1{flex:1;min-width:0;display:flex;flex-direction:column}
+.msr .t1 b{font-weight:550;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msr .t1 small{color:var(--text3);font:11.5px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msr .st{font-size:11.5px;color:var(--text3);white-space:nowrap}
+.msr .st.warn{color:var(--warn-t)}.msr .st.crit{color:var(--crit-t)}
+.msr .btn{height:26px;padding:0 9px;font-size:12px}
+.msm hr{border:0;border-top:1px solid var(--border);margin:4px 0}
+.msf{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13px;text-align:left}
+.msf:hover{background:var(--hover)}.msf .ic{color:var(--text3)}.msf.d{color:var(--crit-t)}.msf.d .ic{color:var(--crit-t)}
+.role{font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--bg2);border:1px solid var(--border);color:var(--text3);white-space:nowrap}
+
+/* the server as the top folder of a tree */
+.ms-blk+.ms-blk{border-top:1px solid var(--border);margin-top:6px;padding-top:6px}
+.ms-sv{display:flex;align-items:center;gap:2px;height:32px;padding-left:2px;border-radius:var(--radius-sm)}
+.ms-sv:hover{background:var(--hover)}.ms-sv.on{background:var(--accent-soft)}
+.ms-sv .cv{width:18px;height:30px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--text3);border-radius:4px}
+.ms-sv .nm{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:30px;padding:0 8px 0 2px;border:0;background:none;color:var(--text);font:600 13px var(--sans);text-align:left}
+.ms-sv .nm span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-sv .nm .ic{color:var(--text2);flex:none}
+.ms-sv .nm em{font:400 11.5px var(--mono);font-style:normal;color:var(--text3)}
+.ms-sv .dot{box-shadow:none;width:7px;height:7px}
+.ms-in{display:flex;align-items:center;gap:7px;height:26px;margin:0 6px 4px 28px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden}
+.ms-in.flat{margin:0}
+.ms-in>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ms-in.warn{color:var(--warn-t)}.ms-in.crit{color:var(--crit-t)}
+.ms-in .ic{flex:none}
+.ms-in .lnk{flex:none;border:0;background:none;padding:0 4px;color:var(--accent-t);font:500 12px var(--sans)}
+.ms-in .lnk:hover{text-decoration:underline}
+.ms-sv.dim{position:relative;--tc:var(--warn);--tt:var(--warn-t)}
+.ms-sv.dim.t-crit{--tc:var(--crit);--tt:var(--crit-t)}
+.ms-sv.dim .cv{width:10px}
+.ms-sv.dim .nm .ic{color:var(--text3)}
+.ms-sv .stic{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;margin-left:auto;border-radius:50%;color:var(--tt)}
+.ms-sv .nm>span:not(.stic){flex:0 1 auto}
+.ms-sv .nm>span.stic{flex:none;width:22px;min-width:22px}
+.ms-ab{width:26px;height:26px;min-width:26px;margin-right:3px;flex:none}
+/* the row has a very soft tint of the tone, the mark is coloured (chosen by the owner) */
+.ms-sv.dim{background:color-mix(in srgb,var(--tc) 7%,transparent)}
+.ms-sv.dim:hover{background:color-mix(in srgb,var(--tc) 11%,transparent)}
+.ms-st{display:flex;align-items:center;gap:8px;margin:2px 4px 4px 26px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:12px;line-height:1.4;color:var(--text2)}
+.ms-st>.ic{flex:none}.ms-st>span{flex:1;min-width:0}
+.ms-st.warn{border-color:color-mix(in srgb,var(--warn) 40%,var(--border));background:color-mix(in srgb,var(--warn) 8%,var(--surface))}.ms-st.warn>.ic{color:var(--warn-t)}
+.ms-st.crit{border-color:color-mix(in srgb,var(--crit) 40%,var(--border));background:color-mix(in srgb,var(--crit) 8%,var(--surface))}.ms-st.crit>.ic{color:var(--crit-t)}
+.ms-st.mute>.ic{color:var(--text3)}
+.ms-st .btn{height:24px;padding:0 9px;font-size:12px;flex:none}
+.ms-tag{display:inline-flex;align-items:center;gap:4px;font:500 11px var(--sans);color:var(--text3);padding:1px 6px;border-radius:5px;border:1px solid var(--border);white-space:nowrap}
+
+.mc{display:flex;flex:1;min-width:0;min-height:0}
+.mc .con-side{width:250px}
+.tb2{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tb2 h3{margin:0;font:650 15px var(--sans);letter-spacing:-.01em}
+.tb2 .field{width:220px;height:30px}
+.pane{flex:1;min-width:0;display:flex;flex-direction:column}
+.pane .scroll{flex:1;min-height:0;overflow:auto}
+.pane .tbl th,.pane .tbl td{white-space:nowrap}
+.pane td.c-name{display:flex;align-items:center;gap:8px;font-weight:550}
+.mini{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--bg2);overflow:hidden;vertical-align:middle;margin-right:6px}
+.mini i{display:block;height:100%;background:var(--accent)}
+.pg-note{margin:10px 14px;color:var(--text3);font-size:12px;display:flex;gap:8px;align-items:flex-start;line-height:1.45}
+
+/* windows */
+.dlg{width:100%;padding:18px;display:flex;flex-direction:column;gap:12px}
+.dlg h3{margin:0;font:650 16px var(--sans);display:flex;align-items:center;gap:8px}
+.dlg .sub{color:var(--text3);font:12px var(--mono)}
+.fp1{font:12px/1.5 var(--mono);padding:8px 10px;border-radius:8px;background:var(--input-bg);border:1px solid var(--border);word-break:break-all;color:var(--text2)}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.ssel{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:1px solid var(--border-h);border-radius:10px;background:var(--surface);color:var(--text);text-align:left;margin:2px 0 6px}
+.ssel:hover,.ssel[aria-expanded=true]{background:var(--hover)}
+.ssel .t1{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ssel .t1 b{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ssel .t1 small{color:var(--text3);font:11px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ssel .dot{box-shadow:none}
+.va .menu .mn-cap{margin:10px 10px 4px;font:600 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:6px}
+.pop2{position:absolute;z-index:40;width:calc(100% - 4px);left:2px;border:1px solid var(--border-h);border-radius:12px;background:var(--pop-bg);box-shadow:var(--shadow-pop);padding:6px}
+.pop2 .msr{cursor:default}.pop2 .msr.off{opacity:.55}.pop2 .msr.cur{background:var(--accent-soft)}
+.pop2 .msr .t1 small{font-family:var(--sans)}
+.hc{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--bg2)}
+.hc .dot{width:6px;height:6px;box-shadow:none}
+.srv-r{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px}
+.srv-r+.srv-r{border-top:1px solid var(--border)}
+.srv-r .gr{color:var(--text3);cursor:grab;flex:none}
+.srv-r .t1{flex:1;min-width:0;display:flex;flex-direction:column}
+.srv-r .t1 b{font-weight:550;display:flex;gap:8px;align-items:center}
+.srv-r .t1 small{color:var(--text3);font:12px var(--mono)}
+.srv-r .dot{box-shadow:none}
+.empty2{display:flex;flex-direction:column;align-items:center;gap:10px;padding:48px 24px;text-align:center;color:var(--text3)}
+.empty2 h3{margin:0;color:var(--text);font:600 15px var(--sans)}
+.empty2 p{margin:0;max-width:44ch;line-height:1.5}
+.msm .msr.cur{background:var(--accent-soft)}
+.fsw{display:grid;grid-template-columns:1fr 1fr;min-height:440px}
+.fsp{border-right:1px solid var(--border);min-width:0}.fsp:last-child{border:0}
+.fsb{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--bg2);font-size:12.5px;white-space:nowrap;overflow:hidden}
+.fsb .mono{color:var(--text3);font-size:12px}
+.fsr{display:flex;align-items:center;gap:9px;height:30px;padding:0 14px;font-size:12.5px}.fsr .ic{color:var(--warn)}
+.fsr:hover{background:var(--hover)}
+.fsm{top:42px;left:10px;right:auto;width:290px}
+.fsi{display:flex;align-items:center;gap:9px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--text);font-size:13px;text-align:left;width:100%}
+.fsi:hover{background:var(--hover)}.fsi em{margin-left:auto;font:400 11.5px var(--sans);color:var(--text3);font-style:normal}.fsi .ic:last-child{margin-left:auto;color:var(--accent-t)}
+.fsg{display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;margin-top:4px;font:600 11px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
+.fsg.dim{opacity:.6}.fsg em{margin-left:auto;font:400 11.5px var(--sans);text-transform:none;letter-spacing:0;color:var(--warn-t);font-style:normal}
+.fsx{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-top:1px solid var(--border);background:var(--bg2);font-size:12.5px;color:var(--text2)}.fsx em{font-style:normal;font-size:11.5px;color:var(--text3)}
+.notes{grid-template-columns:repeat(2,minmax(0,1fr))}
+</style>
+</head>
+<body>
+<div class="mk">
+  <div class="g">Тема <span class="seg"><button data-theme-v="light">Молоко</button><button data-theme-v="dark">Графит</button></span></div>
+  <div class="g">Серверов <span class="seg" id="sn"><button data-n="1">1</button><button data-n="3">3</button></span></div>
+  <label>Ширина окон <input type="range" id="w" min="620" max="1240" step="10" value="1100"><output id="wo">1100 px</output></label>
+</div>
+<div class="mk" style="top:41px;z-index:79">
+  <div class="g">Состояние третьего сервера «ООО «Ромашка»» <span class="seg wrapseg" id="th"></span></div>
+</div>
+
+<div class="wrap">
+  <h1 class="pg">Несколько серверов в настольном приложении: макет</h1>
+  <p class="lead">Переключатель «Серверов: 1 / 3» вверху показывает, что при одном сервере ничего не меняется (уровня «сервер» в дереве нет, выбора в окнах нет). Переключатель состояния третьего сервера показывает, как узел сервера выглядит, когда он не в сети, ждёт вход, подтверждение или сертификат изменился. План и вопросы: <span class="mono">docs/design/multi-server/plan.md</span>.</p>
+  <div class="std" id="std"></div>
+
+  <h2 class="sh">1. Главное окно: Консоль, Устройства, Ресурсы</h2>
+  <p class="cap">Сервер это папка верхнего уровня во всех трёх списках. Название берётся с сервера (Настройки → Подключение). В верхней панели вместо значка с именем и кнопки «Выйти» кнопка «Серверы» с меню (нажмите на неё). Дерево сворачивается по шеврону; разделы переключаются сверху. На «Устройствах» узел выбирается и фильтрует список, кнопка «Добавить устройство» подставляет выбранный сервер.</p>
+  <div class="win main" id="w1"></div>
+
+  <h2 class="sh">2. Состояния сервера и подключение нового</h2>
+  <p class="cap">Один сервер без входа или без связи не блокирует остальные. В дереве его состояние видно в самой строке сервера: значок состояния (замок, нет связи, часы, предупреждение) и плоская кнопка действия без рамки, как остальные кнопки приложения; полный текст в подсказке. Строка слегка подсвечена цветом состояния: жёлтым (нужен вход, ждёт подтверждения) или красным (нет связи, сертификат другой). «Войти» открывает вход именно на этот сервер. При добавлении сервер сверяется по постоянному идентификатору, чтобы не завести его дважды под другим адресом.</p>
+  <div class="pair" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+    <div class="box"><h4>Узел сервера в дереве: пять состояний, ширина боковой панели 250 px</h4><div id="states" style="padding:14px;display:flex;justify-content:center"></div></div>
+    <div class="stack" id="dlgs"></div>
+  </div>
+
+  <h2 class="sh">3. Окно «Добавить устройство»</h2>
+  <p class="cap">Сверху в заголовке выбор сервера (при одном сервере его нет). Серверы, где у вас нет прав администратора, в списке не показываются совсем; сервер, на который ещё нужно войти, виден приглушённым с причиной. Если остался один подходящий сервер, выбора нет. Папки, число ожидающих запросов и адрес в команде установки относятся к выбранному серверу.</p>
+  <div class="win" id="w3"></div>
+
+  <h2 class="sh">4. Настройки</h2>
+  <p class="cap">«Приложение» относится к этому компьютеру и от сервера не зависит; в нём новый блок «Серверы». Сам блок «Серверы» внизу этой страницы. Сервер выбирается справа в шапке страницы (по вашему выбору). Разделы сервера зависят от вашей роли на нём (на «Доме» вы оператор, поэтому там только «Профиль»). Имя сервера задаётся в «Подключение».</p>
+  <div class="win" id="w4"></div>
+
+  <h2 class="sh">5. Окно «Файлы»: передача между устройствами разных серверов</h2>
+  <p class="cap">Правая панель привязана к устройству, из которого окно открыто (и к его серверу). Список источников левой панели (стрелка у адреса) при нескольких серверах группируется по серверам; при одном сервере он плоский, как сейчас. Сервер, на который нужно войти, виден приглушённым, закрытый для вас (нет модуля «Файлы») не показывается. Копирование между разными серверами идёт через этот компьютер, поэтому скорость ограничена его сетью.</p>
+  <div class="box" id="w5"></div>
+
+  <div class="notes">
+    <div><h4>Что видно в макете</h4><ul><li>Один сервер: окна как сейчас, кроме кнопки «Серверы» вместо значка и «Выйти»</li><li>Несколько: узел сервера в деревьях, группировка в списках, выбор в двух окнах</li><li>Порт TCP-ресурса занят другим сервером: бейдж у ресурса (раздел «Ресурсы»)</li></ul></div>
+    <div><h4>Что остаётся на обсуждение</h4><ul><li>Псевдоним сервера на клиенте (кроме серверного имени)</li><li>«Выйти со всех» только в меню или ещё и кнопкой на панели</li><li>Цвет сервера на вкладках и окнах или только текст</li></ul></div>
+  </div>
+</div>
+
+<script>/*ICONS*/
+const LOGO = '/*LOGO*/';
+const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+/*ATOMS*/
+const glyph = (os, s = 14) => `<svg class="g" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${OSG[os] || ''}</svg>`;
+const csel = (t) => `<button class="csel" type="button"><span>${t}</span>${ic('chevron-down', 14)}</button>`;
+const fld = (label, inner) => `<label class="fld"><span>${label}</span>${inner}</label>`;
+
+/* ---------------- data ---------------- */
+const SV = [
+  { id: 'o', name: 'Офис', addr: 'linager.office.lan:8443', role: 'admin', ver: '1.22.3', folders: ['Продакшен', 'Офис', 'Без папки'], pend: 2 },
+  { id: 'h', name: 'Дом', addr: 'home.example.org:8443', role: 'operator', ver: '1.22.3', folders: ['Домашняя сеть'], pend: 0 },
+  { id: 'r', name: 'ООО «Ромашка»', addr: '10.20.0.5:8443', role: 'admin', ver: '1.21.2', folders: ['Склад', 'Без папки'], pend: 0 },
+];
+const D = (n, os, on, f, lvl) => ({ n, os, on, f, lvl });
+const DEV = {
+  o: [D('web-01', 'linux', 1, 'Продакшен'), D('web-02', 'linux', 0, 'Продакшен'), D('db-main', 'linux', 1, 'Продакшен', 'warn'), D('office-dc', 'windows', 1, 'Офис'), D('buh-pc', 'windows', 1, 'Офис'), D('designer-mac', 'mac', 1, 'Офис'), D('pi-gate', 'linux', 1, null)],
+  h: [D('nas', 'linux', 1, 'Домашняя сеть'), D('pi-hole', 'linux', 1, 'Домашняя сеть'), D('htpc', 'windows', 0, 'Домашняя сеть')],
+  r: [D('wh-pc1', 'windows', 1, 'Склад'), D('wh-pc2', 'windows', 1, 'Склад'), D('srv-1c', 'linux', 1, null)],
+};
+const RES = {
+  o: [['Proxmox', 'web', 'web-01', 'web-01:8006', 1], ['Роутер', 'web', 'pi-gate', 'pi-gate:80', 1], ['PostgreSQL', 'tcp', 'db-main', 'db-main:5432', 1, 5432]],
+  h: [['Nextcloud', 'web', 'nas', 'nas:443', 1], ['PostgreSQL', 'tcp', 'nas', 'nas:5432', 1, 5432, 'порт занят: Офис']],
+  r: [['1С веб', 'web', 'srv-1c', 'srv-1c:80', 1]],
+};
+const S = { n: 3, third: 'ok', tab: 'console', fold: {}, sel: 'all', menu: false, w: 1100, addSrv: 'o', addMenu: false, addTab: 'link', set: { sec: 'app', srv: 'o', pop: false } };
+const shown = () => SV.slice(0, S.n);
+const stOf = (v) => (v.id === 'r' ? S.third : 'ok');
+const ST = { ok: ['В сети', ''], login: ['Нужен вход', 'warn'], down: ['Нет связи', 'crit'], wait: ['Ждёт подтверждения', 'warn'], pin: ['Сертификат изменился', 'crit'] };
+const dotc = (st) => ({ ok: '', login: 'warn', down: 'off', wait: 'warn', pin: 'crit' }[st]);
+const ROLE = { admin: 'админ', operator: 'оператор' };
+
+/* ---------------- the server in a tree ---------------- */
+const BAD = {
+  login: ['warn', 'lock', 'Нужен вход', 'Войти', 'log-in', 'Нужен вход на этот сервер'],
+  down: ['crit', 'wifi-off', 'Нет связи, 12 мин', 'Повторить', 'refresh-cw', 'Сервер не отвечает. Повторить подключение'],
+  wait: ['warn', 'clock', 'Ждёт подтверждения', '', '', 'Администратор сервера ещё не подтвердил это устройство'],
+  pin: ['crit', 'triangle-alert', 'Сертификат другой', 'Проверить', 'shield-check', 'Сертификат сервера другой. Это может быть подмена'],
+};
+/* variant 1, and the rows of the tables: one quiet line, no frame, the action is a link */
+function stateRow(v, st, flat) {
+  const R = BAD[st];
+  return `<div class="ms-in ${R[0]} ${flat ? 'flat' : ''}" title="${R[5]}">${ic(R[1], 14)}<span>${R[2]}</span>${R[3] ? `<button class="lnk" type="button">${R[3]}</button>` : ''}</div>`;
+}
+/* the server itself carries the state: a tinted row, a round mark of the state, a tinted action button; nothing is added under it */
+function badHead(v, st) {
+  const R = BAD[st];
+  const act = R[3] ? `<button class="btn icon ghost ms-ab" type="button" aria-label="${R[3]}" title="${R[3]}">${ic(R[4], 15)}</button>` : '';
+  return `<div class="ms-sv dim t-${R[0]}"><span class="cv"></span><button class="nm" type="button" title="${R[5]}: ${R[2]}">${ic('server', 14)}<span>${v.name}</span><span class="stic" title="${R[2]}">${ic(R[1], 14)}</span></button>${act}</div>`;
+}
+const devRow = (x, d) => `<button class="con-srv ${x.on ? '' : 'off'}" style="--d:${d}" type="button">${glyph(x.os)}<span class="nm">${x.n}</span><i class="dot ${x.lvl || (x.on ? '' : 'off')}"></i></button>`;
+function folders(v, d, mk) {
+  const list = DEV[v.id];
+  let h = '';
+  [...new Set(list.filter((x) => x.f).map((x) => x.f))].forEach((f) => {
+    const key = v.id + ':' + f, items = list.filter((x) => x.f === f), open = !S.fold[key];
+    h += `<div class="con-fo ${S.sel === 'f:' + key ? 'on' : ''}" style="--d:${d}"><button class="cv" type="button" data-fold="${key}">${ic(open ? 'chevron-down' : 'chevron-right', 12)}</button><button class="nm" type="button" ${mk ? `data-sel="f:${key}"` : ''}>${ic('folder', 13)}<span>${f}</span><em>${items.length}</em></button></div>`;
+    if (open) h += items.map((x) => devRow(x, d + 1)).join('');
+  });
+  return h + list.filter((x) => !x.f).map((x) => devRow(x, d)).join('');
+}
+/* a server with what is under it; force: show a given state in the figure of the states */
+function srvBlock(v, o = {}) {
+  const st = o.force || stOf(v), key = 's:' + v.id, open = !S.fold[v.id];
+  if (st !== 'ok') return `<div class="ms-blk">${badHead(v, st, o)}</div>`;
+  const cnt = st === 'ok' ? DEV[v.id].length : '';
+  const head = `<div class="ms-sv ${S.sel === key ? 'on' : ''}"><button class="cv" type="button" ${o.force ? '' : `data-fold="${v.id}"`}>${ic(open ? 'chevron-down' : 'chevron-right', 12)}</button><button class="nm" type="button" ${o.sel ? `data-sel="${key}"` : ''}>${ic('server', 14)}<span>${v.name}</span><i class="dot ${dotc(st)}"></i><em>${cnt}</em></button></div>`;
+  const body = st !== 'ok' ? stateRow(v, st) : open && !o.bare ? folders(v, 1, o.sel) : '';
+  return `<div class="ms-blk">${head}${body}</div>`;
+}
+/* the tree of the left side: one server has no top level */
+function tree(o = {}) {
+  if (S.n === 1) return folders(SV[0], 0, o.sel);
+  return shown().map((v) => srvBlock(v, o)).join('');
+}
+
+/* ---------------- the top bar and the menu of the servers ---------------- */
+function msMenu() {
+  const rows = shown().map((v) => {
+    const st = stOf(v), t = ST[st];
+    return `<div class="msr"><i class="dot ${dotc(st)}"></i><div class="t1"><b>${v.name}</b><small>${v.addr}</small></div>${st === 'login' ? '<button class="btn sm" type="button">Войти</button>' : `<span class="st ${t[1]}">${t[0]}</span><button class="icb" type="button" title="Выйти с этого сервера" aria-label="Выйти с этого сервера">${ic('log-out', 14)}</button>`}</div>`;
+  }).join('');
+  return `<div class="msm"><h4>${S.n > 1 ? 'Серверы' : 'Сервер'}</h4>${rows}<hr><button class="msf" type="button">${ic('plus', 15)}Добавить сервер…</button>${S.n > 1 ? `<button class="msf d" type="button">${ic('log-out', 15)}Выйти со всех серверов</button>` : ''}</div>`;
+}
+function pill() {
+  const bad = shown().filter((v) => stOf(v) !== 'ok').length;
+  const inner = S.n === 1 ? `${ic('server', 14)}<span class="nm">${SV[0].name}</span>` : `${ic('server', 14)}<span class="nm">${S.n} сервера</span>${bad ? `<span class="bad">${bad}</span>` : ''}`;
+  return `<div class="msw"><button class="msp" type="button" data-menu aria-expanded="${S.menu}" title="Серверы">${inner}${ic('chevron-down', 13)}</button>${S.menu ? msMenu() : ''}</div>`;
+}
+function topbar() {
+  const tabs = [['console', 'Консоль', 'terminal'], ['dash', 'Устройства', 'computer'], ['web', 'Ресурсы', 'waypoints']];
+  return `<header class="topbar"><div class="brand"><img class="logo" src="${LOGO}" alt=""><b>Linager</b></div>
+    <nav class="seg nav-tabs">${tabs.map(([id, t, i]) => `<button type="button" class="${S.tab === id ? 'on' : ''}" data-tab="${id}">${ic(i, 15)}${t}</button>`).join('')}</nav>
+    <span class="grow"></span><div class="top-actions">${pill()}<i class="mb-sepi"></i>
+    <button class="btn ghost" type="button">RU</button><button class="btn icon ghost" type="button" aria-label="Тема">${ic('moon', 16)}</button><i class="mb-sepi"></i>
+    <button class="btn icon ghost" type="button" aria-label="Ключи">${ic('key-round', 16)}</button>
+    <button class="btn icon ghost has-mark" type="button" aria-label="Настройки" data-goto="w4">${ic('sliders-horizontal', 16)}</button></div></header>`;
+}
+
+/* ---------------- the three sections ---------------- */
+function consoleView() {
+  const rail = [['star', 'fav'], null, ['terminal', 'term'], ['monitor', 'rdp'], ['bot', 'asst'], ['globe', 'web']]
+    .map((r) => (r ? `<button type="button" data-mode="${r[1]}" aria-pressed="${r[1] === 'term'}">${ic(r[0], 17)}</button>` : '<hr>')).join('');
+  return `<div class="mc"><nav class="con-rail">${rail}</nav>
+    <aside class="con-side"><div class="con-head" data-mode="term">${ic('terminal', 14)}Терминал</div>
+    <div class="con-search"><label class="field sf">${ic('search', 14)}<input placeholder="Поиск по всем серверам" spellcheck="false"></label></div>
+    <div class="con-list">${tree()}</div></aside>
+    <section class="con-main"><div class="con-tabs"><div class="strip"></div></div>
+    <div class="empty big" data-mode="term">${ic('terminal', 28)}<h3>Терминал</h3><p>Выберите устройство в списке слева</p></div></section></div>`;
+}
+function matchSel(v, f) {
+  const s = S.sel;
+  if (s === 'all') return true;
+  if (s.startsWith('s:')) return s === 's:' + v.id;
+  const [, sid, fol] = s.split(':');
+  return sid === v.id && fol === f;
+}
+function side(title, o = {}) {
+  const n = shown().filter((v) => stOf(v) === 'ok').reduce((a, v) => a + (o.res ? RES[v.id].length : DEV[v.id].length), 0);
+  return `<aside class="con-side dash-side"><div class="con-head">${ic('folders', 14)}${title}</div><div class="con-list">
+    <button class="con-srv ${S.sel === 'all' ? 'on' : ''}" type="button" data-sel="all">${ic('computer', 14)}<span class="nm">${o.res ? 'Все ресурсы' : 'Все устройства'}</span><em>${n}</em></button>${tree({ sel: true })}</div></aside>`;
+}
+function groupRow(icon, name, n, d) { return `<tr class="dl-fold"><td colspan="${o_cols}"><button type="button" style="--d:${d}">${ic(icon, 13)}<span>${name}</span><em>${n}</em></button></td></tr>`; }
+let o_cols = 6;
+const canAdd = (sid) => (sid ? SV.find((v) => v.id === sid).role === 'admin' : shown().some((v) => v.role === 'admin'));
+function dashView() {
+  o_cols = 6;
+  const multi = S.n > 1;
+  let rows = '';
+  shown().forEach((v) => {
+    const st = stOf(v), list = DEV[v.id];
+    if (S.sel !== 'all' && !matchSel(v, null) && !S.sel.startsWith('f:' + v.id)) {
+      if (!(S.sel.startsWith('f:') && S.sel.split(':')[1] === v.id)) return;
+    }
+    const part = list.filter((x) => S.sel === 'all' || S.sel === 's:' + v.id || S.sel === 'f:' + v.id + ':' + x.f);
+    if (st !== 'ok') { if (S.sel === 'all' || S.sel === 's:' + v.id) rows += `${multi ? groupRow('server', v.name, '', 0) : ''}<tr><td colspan="6" style="padding:6px 14px">${stateRow(v, st, true)}</td></tr>`; return; }
+    if (multi) rows += groupRow('server', v.name, part.length, 0);
+    const byF = [...new Set(part.map((x) => x.f))];
+    byF.forEach((f) => {
+      if (f) rows += groupRow('folder', f, part.filter((x) => x.f === f).length, multi ? 1 : 0);
+      part.filter((x) => x.f === f).forEach((x, i) => {
+        const cpu = 8 + ((i * 17 + v.id.charCodeAt(0)) % 60), mem = 20 + ((i * 23 + 7) % 55);
+        rows += `<tr><td class="c-name">${glyph(x.os)}${x.n}</td><td><span class="badge ${x.on ? (x.lvl ? 'b-warn' : 'b-ok') : 'b-mute'}">${x.on ? (x.lvl ? 'Предупреждение' : 'В сети') : 'Не в сети'}</span></td><td>${x.on ? `<span class="mini"><i style="width:${cpu}%"></i></span>${cpu}%` : '–'}</td><td>${x.on ? `<span class="mini"><i style="width:${mem}%"></i></span>${mem}%` : '–'}</td><td class="mono">${x.on ? (i + 2) + ' дн.' : '–'}</td><td></td></tr>`;
+      });
+    });
+  });
+  const addTo = S.sel.startsWith('s:') ? S.sel.slice(2) : S.sel.startsWith('f:') ? S.sel.split(':')[1] : '';
+  return `<div class="mc">${side('Папки')}<div class="pane"><div class="tb2"><h3>Устройства</h3><span class="grow"></span><label class="field">${ic('search', 14)}<input placeholder="Поиск" spellcheck="false"></label><span class="seg"><button type="button">${ic('layout-grid', 14)}</button><button type="button" class="on">${ic('rows-3', 14)}</button></span>${canAdd(addTo) ? `<button class="btn primary" type="button" data-add="${addTo}">${ic('plus', 14)}Добавить устройство</button>` : ''}</div>
+    <div class="scroll"><table class="tbl dlist"><thead><tr><th class="c-name">Устройство</th><th>Состояние</th><th>CPU</th><th>Память</th><th>Обновления</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
+}
+function webView() {
+  o_cols = 5;
+  const multi = S.n > 1;
+  const claimed = new Set();
+  let rows = '';
+  shown().forEach((v) => {
+    const st = stOf(v);
+    if (S.sel !== 'all' && S.sel !== 's:' + v.id && !(S.sel.startsWith('f:') && S.sel.split(':')[1] === v.id)) return;
+    if (st !== 'ok') { rows += `${multi ? groupRow('server', v.name, '', 0) : ''}<tr><td colspan="5" style="padding:6px 14px">${stateRow(v, st, true)}</td></tr>`; return; }
+    if (multi) rows += groupRow('server', v.name, RES[v.id].length, 0);
+    RES[v.id].forEach((r) => {
+      const busy = r[5] && claimed.has(r[5]);
+      if (r[5]) claimed.add(r[5]);
+      rows += `<tr class="wr"><td><b>${r[0]}</b><br><small class="mono" style="color:var(--text3)">${r[3]}</small></td><td><span class="badge ${r[1] === 'tcp' ? 'b-info' : 'b-mute'}">${r[1] === 'tcp' ? 'TCP :' + r[5] : 'Веб'}</span></td><td>${r[2]}</td><td>${busy ? `<span class="badge b-warn">${ic('triangle-alert', 12)}порт занят: «Офис»</span>` : `<span class="badge b-ok">Доступен</span>`}</td><td></td></tr>`;
+    });
+  });
+  return `<div class="mc">${side('Серверы с ресурсами', { res: true })}<div class="pane"><div class="tb2"><h3>Ресурсы</h3><span class="grow"></span><label class="field">${ic('search', 14)}<input placeholder="Поиск" spellcheck="false"></label></div>
+    <div class="scroll"><table class="tbl web-tbl"><thead><tr><th>Ресурс</th><th>Тип</th><th>Устройство</th><th>Доступность</th><th></th></tr></thead><tbody>${rows}</tbody></table>${S.n > 1 ? `<p class="pg-note">${ic('info', 13)}<span>Локальный порт TCP-ресурса занимает один сервер. Второй получает отметку и не открывает порт, пока он занят.</span></p>` : ''}</div></div></div>`;
+}
+function renderMain() {
+  const v = S.tab === 'console' ? consoleView() : S.tab === 'dash' ? dashView() : webView();
+  document.getElementById('w1').innerHTML = `<div class="app">${topbar()}<main class="view">${v}</main></div>`;
+}
+
+/* ---------------- the states and the dialogs ---------------- */
+function renderStates() {
+  const s3 = SV[2];
+  const rows = [['Офис', 'ok'], ['Дом', 'login'], ['Дом', 'down'], ['Дом', 'wait'], ['Дом', 'pin']];
+  const list = [['ok', SV[0]], ['login', s3], ['down', { ...s3, name: 'Офис (филиал)' }], ['wait', { ...s3, name: 'Склад' }], ['pin', { ...s3, name: 'Дача' }]];
+  const col = list.map(([st, v]) => (v.id === 'o' ? srvBlock(v, { force: 'ok', bare: true }) : srvBlock({ ...v, id: 'r' }, { force: st }))).join('');
+  document.getElementById('states').innerHTML = `<div class="con-side" style="width:250px;border:1px solid var(--border);border-radius:10px"><div class="con-list" style="padding:6px">${col}</div></div>`;
+  document.getElementById('dlgs').innerHTML = `
+    <div class="box"><h4>Вход на сервер (кнопка «Войти»)</h4><div class="dlg"><h3>${ic('server', 16)} ООО «Ромашка»</h3><span class="sub">10.20.0.5:8443 · сертификат закреплён</span>${fld('Логин', '<span class="field"><input value="bolgov"></span>')}${fld('Пароль', '<span class="field"><input type="password" value="••••••••••"></span>')}<div class="acts">${btn('Отмена')}${btn('Войти', { cls: 'primary' })}</div></div></div>
+    <div class="box"><h4>Добавить сервер: адрес уже известен</h4><div class="dlg"><h3>Подключение к серверу</h3>${fld('Адрес сервера и порт приложения', '<span class="field"><input class="mono" value="office.example.org:8443"></span>')}
+      <div class="ms-st warn" style="margin:0">${ic('info', 15)}<span>Это сервер «Офис» (он уже добавлен под адресом <span class="mono">linager.office.lan:8443</span>). Заменить адрес на новый, вторую копию не создаём.</span></div>
+      <div class="fp1">SHA256:3F9AC1075BE284D61CA07F33B948E52D6A910CF758B3D24E86</div><div class="acts">${btn('Отмена')}${btn('Заменить адрес', { cls: 'primary' })}</div></div></div>`;
+}
+
+/* ---------------- the window "Add device" ---------------- */
+/* only the servers where this person is an administrator; one that is not reachable yet stays, dimmed, with the reason */
+function addCandidates() {
+  return shown().filter((v) => v.role === 'admin').map((v) => {
+    const st = stOf(v);
+    return { v, why: st !== 'ok' ? ST[st][0] : '' };
+  });
+}
+function renderAdd() {
+  const w = document.getElementById('w3');
+  if (S.n === 1) S.addSrv = 'o';
+  const cands = addCandidates();
+  let cur = SV.find((v) => v.id === S.addSrv);
+  if (!cur || !cands.some((c) => c.v === cur && !c.why)) cur = (cands.find((c) => !c.why) || cands[0]).v;
+  const pop = S.addMenu ? `<div class="msm" style="top:44px;right:auto;left:182px;width:360px">${cands.map(({ v, why }) => `<div class="msr ${why ? '' : ''}" style="${why ? 'opacity:.55' : 'cursor:pointer'}" ${why ? '' : `data-add-srv="${v.id}"`}><i class="dot ${dotc(stOf(v))}"></i><div class="t1"><b>${v.name}</b><small>${why || v.addr}</small></div>${v.id === cur.id ? ic('check', 15) : ''}</div>`).join('')}</div>` : '';
+  const sel = cands.length > 1 ? `<span style="color:var(--text3);font-size:12px">Сервер</span><div class="msw"><button class="msp" type="button" data-add-menu aria-expanded="${S.addMenu}">${ic('server', 14)}<span class="nm">${cur.name}</span>${ic('chevron-down', 13)}</button></div>` : `<small>${S.n > 1 ? 'сервер ' + cur.name : 'сервер'}</small>`;
+  const nav = [['confirm', 'Подтверждения', 'circle-check'], ['link', 'По ссылке', 'link'], ['ssh', 'По SSH', 'terminal']]
+    .map(([id, n, i]) => `<button class="sn" type="button" data-addtab="${id}" aria-current="${S.addTab === id}"><span class="tl">${ic(i, 16)}</span><span class="t">${n}</span>${id === 'confirm' && cur.pend ? `<i class="cnt">${cur.pend}</i>` : ''}</button>`).join('');
+  const fl = cur.folders.map((f) => `<option>${f}</option>`).join('');
+  const body = S.addTab === 'link'
+    ? `<div class="pg2"><div>${sec('Ссылка установки', `<div class="sbd" style="border:0"><div class="fgrid">${fld('Срок действия', csel('1 час'))}${fld('Сколько раз можно использовать', csel('1'))}${fld('Папка на сервере «' + cur.name + '»', csel(cur.folders[0]))}</div><div class="cf">${btn('Создать ссылку', { cls: 'primary wide', ic: 'link' })}</div></div>`)}</div>
+      <div>${sec('Что получится', `<dl class="dl2"><dt>Сервер</dt><dd><b>${cur.name}</b> <span class="mono dim2">${cur.addr}</span></dd><dt>Команда</dt><dd class="mono">wget -nv -O- --no-check-certificate --pinnedpubkey 'sha256//…' 'https://${cur.addr}/v1/join/lk_…' | sh</dd><dt>Затем</dt><dd>устройство появится в «Подтверждениях» сервера «${cur.name}»</dd></dl>`)}</div></div>`
+    : `<div class="sbd"><div class="r"><div class="l"><b>${S.addTab === 'confirm' ? (cur.pend ? 'Ждут подтверждения: ' + cur.pend : 'Запросов нет') : 'Установка по SSH'}</b><small>Страница та же, что сейчас; меняется только сервер, к которому она относится.</small></div></div></div>`;
+  w.innerHTML = `<div class="mdl"><div class="mt"><b>Добавить устройство</b>${sel}<span class="grow"></span>${icb('x', 'Закрыть')}</div>${pop}
+    <div class="va"><nav><div class="menu"><h2>Способы</h2>${nav}</div></nav>
+    <main><header class="head"><div><h1>${{ confirm: 'Подтверждения', link: 'По ссылке', ssh: 'По SSH' }[S.addTab]}</h1><p>${cands.length > 1 || S.n > 1 ? 'Устройство попадёт на сервер «' + cur.name + '».' : 'Устройство попадёт на сервер.'}</p></div></header><div class="body"><div class="inner">${body}</div></div></main></div></div>`;
+}
+
+/* ---------------- the Settings window ---------------- */
+const SECT = [
+  ['profile', 'Профиль', 'circle-user-round', 'personal', 0], ['users', 'Пользователи', 'users', 'security', 1], ['devices', 'Клиенты', 'smartphone', 'security', 1], ['access', 'Доступ к серверу', 'shield-check', 'security', 1],
+  ['certificates', 'Сертификаты', 'key-round', 'security', 1], ['audit', 'Журнал', 'scroll-text', 'security', 1], ['folders', 'Папки', 'folders', 'devices', 1], ['tags', 'Теги', 'tag', 'devices', 1],
+  ['snippets', 'Сниппеты', 'code', 'devices', 1], ['quicksupport', 'Quick Support', 'life-buoy', 'devices', 1], ['warnings', 'Предупреждения', 'triangle-alert', 'devices', 1],
+  ['server', 'Сервер', 'server-cog', 'system', 1], ['connection', 'Подключение', 'network', 'system', 1], ['metrics', 'Метрики', 'chart-line', 'system', 1], ['updates', 'Обновления', 'download', 'system', 1],
+];
+const GN = { personal: 'Личное', security: 'Безопасность', devices: 'Устройства', system: 'Система' };
+function setSrv() { return S.n === 1 ? SV[0] : SV.find((v) => v.id === S.set.srv && shown().includes(v)) || SV[0]; }
+function renderSettings() {
+  const w = document.getElementById('w4'), cur = setSrv(), st = stOf(cur), admin = cur.role === 'admin', one = S.n === 1;
+  let sec0 = S.set.sec;
+  if (sec0 !== 'app' && sec0 !== 'about') {
+    const ok = SECT.find((s) => s[0] === sec0 && (admin || !s[4]));
+    if (!ok || st !== 'ok') sec0 = st !== 'ok' ? sec0 : 'profile';
+  }
+  S.set.sec = sec0;
+  const client = sec0 === 'app' || sec0 === 'about';
+  const item = (id, name, icon, extra) => `<button class="sn" type="button" data-sec="${id}" aria-current="${sec0 === id}"><span class="tl">${ic(icon, 15)}</span><span class="t">${name}</span>${extra || ''}</button>`;
+  const visible = SECT.filter((s) => admin || !s[4]);
+  const groups = {};
+  visible.forEach((s) => { (groups[s[3]] = groups[s[3]] || []).push(s); });
+  const cntOf = (s) => (s[0] === 'devices' && cur.pend ? `<i class="cnt info">${cur.pend}</i>` : '');
+  const list = (head) => (st === 'ok' ? Object.keys(groups).map((g, i) => `${head || i ? `<h2>${GN[g]}</h2>` : ''}${groups[g].map((s) => item(s[0], s[1], s[2], cntOf(s))).join('')}`).join('') : '');
+  const cap = (icon, t, mt) => `<div class="mn-cap" ${mt ? 'style="margin-top:16px"' : ''}>${ic(icon, 12)}${t}</div>`;
+  const srvPop = (style) => `<div class="msm" style="${style}">${shown().map((v) => `<div class="msr ${v.id === cur.id ? 'cur' : ''}" style="cursor:pointer" data-setsrv="${v.id}"><i class="dot ${dotc(stOf(v))}"></i><div class="t1"><b>${v.name}</b><small>${ST[stOf(v)][0]} · ${ROLE[v.role]}</small></div>${v.id === cur.id && !client ? ic('check', 15) : ''}</div>`).join('')}</div>`;
+  let menu = '', chip = '';
+  if (one) {
+    menu = `<h2>${admin ? 'Личное' : 'Настройки'}</h2>${item('app', 'Приложение', 'sliders-horizontal')}` + Object.keys(groups).map((g, i) => `${i ? `<h2>${GN[g]}</h2>` : ''}${groups[g].map((s) => item(s[0], s[1], s[2], cntOf(s))).join('')}`).join('');
+  } else {
+    menu = cap('laptop', 'Этот компьютер') + item('app', 'Приложение', 'sliders-horizontal') + (client ? '' : cap('server', 'Сервер', 1) + list(true));
+    if (!client) chip = `<div class="acts2" style="position:relative"><button class="msp" type="button" data-setpop aria-expanded="${S.set.pop}"><i class="dot ${dotc(st)}"></i><span class="nm">${cur.name}</span>${ic('chevrons-up-down', 13)}</button>${S.set.pop ? srvPop('top:36px;right:0') : ''}</div>`;
+  }
+  const title = sec0 === 'app' ? 'Приложение' : sec0 === 'about' ? 'О приложении' : (SECT.find((s) => s[0] === sec0) || [0, ''])[1];
+  const lead = client ? 'Относится к этому компьютеру и не зависит от сервера.' : S.n > 1 ? `Сервер «${cur.name}». Вы здесь ${ROLE[cur.role] === 'админ' ? 'администратор' : 'оператор'}.` : '';
+  const va = `<div class="va"><nav><span class="field qf">${ic('search', 14)}<input placeholder="Найти настройку"></span><div class="menu">${menu}</div><div class="foot">${item('about', 'О приложении', 'info')}</div></nav>
+    <main><header class="head"><div><h1>${title}</h1>${lead ? `<p>${lead}</p>` : ''}</div>${chip}</header><div class="body"><div class="inner">${st !== 'ok' && !client ? offlinePage(cur, st) : sPage(sec0, cur)}</div></div></main></div>`;
+  w.innerHTML = va;
+}
+function offlinePage(v, st) {
+  const R = { login: ['lock', 'Нужен вход на сервер «' + v.name + '»', 'Войдите, чтобы изменять его настройки.', 'Войти'], down: ['wifi-off', 'Сервер «' + v.name + '» не отвечает', 'Настройки недоступны, пока нет связи.', 'Повторить'], wait: ['clock', 'Ждём подтверждения администратором', 'Это устройство ещё не подтверждено на сервере «' + v.name + '».', ''], pin: ['triangle-alert', 'Сертификат сервера «' + v.name + '» изменился', 'Сверьте отпечаток, прежде чем продолжать.', 'Проверить'] }[st];
+  return `<div class="sbd"><div class="empty2">${ic(R[0], 30)}<h3>${R[1]}</h3><p>${R[2]}</p>${R[3] ? btn(R[3], { cls: 'primary' }) : ''}</div></div>`;
+}
+function sPage(id, v) {
+  if (id === 'app') {
+    const rows = shown().map((s) => { const st = stOf(s); return `<div class="srv-r"><span class="gr">${ic('grip-vertical', 16)}</span><i class="dot ${dotc(st)}"></i><div class="t1"><b>${s.name}<span class="role">${ROLE[s.role]}</span></b><small>${s.addr}</small></div><span style="font-size:12px;color:var(--text3)">${ST[st][0]}</span>${st === 'login' ? btn('Войти', { cls: 'sm' }) : icb('log-out', 'Выйти с сервера')}${icb('trash-2', 'Забыть сервер', 1)}</div>`; }).join('');
+    return sec('Внешний вид', row('Тема', 'Молоко или Графит', seg([['l', 'Молоко'], ['d', 'Графит']], 'd')) + row('Язык', '', seg([['ru', 'RU'], ['en', 'EN']], 'ru')))
+      + sec('Обновления приложения', row('Версия 1.22.3', 'Канал: стабильный', btn('Проверить', { ic: 'refresh-cw' })))
+      + sec('Серверы', rows + `<div class="cf">${btn('Добавить сервер…', { ic: 'plus' })}<span class="grow"></span><small style="color:var(--text3)">Порядок здесь это порядок в списках. Серверов: ${S.n}</small></div>`);
+  }
+  if (id === 'connection') {
+    return sec('Имя сервера', `<div class="sbd" style="border:0"><div class="fgrid">${fld('Как сервер называется для всех, кто к нему подключается', `<span class="field"><input value="${v.name}" maxlength="40"></span>`)}<small style="color:var(--text3);font-size:12px;line-height:1.45">Показывается в списках Консоли, Устройств и Ресурсов, в окнах, в меню в трее и в приложениях на телефонах. До 40 символов. Изменение пишется в журнал.</small></div><div class="cf">${btn('Сохранить', { cls: 'primary' })}</div></div>`)
+      + sec('Адрес и сертификат', row('Адрес приложения', 'Порт, который вводят при подключении', `<span class="mono">${v.addr}</span>`) + row('Отпечаток сертификата', 'Сверяйте его при первом подключении', `<span class="mono" style="font-size:12px">SHA256:3F9AC107…B3D24E86</span>`) + row('Версия сервера', '', `<span class="mono">${v.ver}</span>`));
+  }
+  if (id === 'users') {
+    const U = v.id === 'o' ? [['bolgov', 'Администратор', 'admin'], ['elena', 'Оператор', 'operator'], ['audit', 'Аудитор', 'auditor']] : [['bolgov', 'Администратор', 'admin'], ['olga', 'Оператор', 'operator']];
+    return sec('Пользователи сервера «' + v.name + '»', U.map(([n, r]) => row(`<span style="display:inline-flex;align-items:center;gap:10px"><span class="os" style="width:28px;height:28px;font:600 11px var(--sans)">${n.slice(0, 2).toUpperCase()}</span>${n}</span>`, r, icb('pencil', 'Изменить'))).join(''), { act: btn('Добавить', { cls: 'sm', ic: 'plus' }) });
+  }
+  if (id === 'profile') return sec('Учётная запись на сервере «' + v.name + '»', row('Логин', '', `<span class="mono">${v.role === 'admin' ? 'bolgov' : 'ivan'}</span>`) + row('Пароль', 'Свой на каждом сервере', btn('Изменить')) + row('Двухфакторный вход', '', bdg('b-ok', 'включён', 'shield-check')));
+  if (id === 'about') return sec('Linager', row('Версия приложения', '', '<span class="mono">1.22.3</span>') + row('Шрифт Ubuntu', 'Ubuntu Font Licence 1.0', ''));
+  return sec((SECT.find((s) => s[0] === id) || [0, id])[1], row('Раздел остаётся как сейчас', 'Меняется только сервер, к которому он относится: «' + v.name + '»', ''));
+}
+
+/* ---------------- the window "Files": two panels, the source list of the right one ---------------- */
+function renderFiles() {
+  const box = document.getElementById('w5');
+  const left = S.n > 1 ? SV[0] : SV[0];
+  const devs = (v) => DEV[v.id].filter((x) => x.on);
+  const flat = S.n === 1;
+  const group = (v) => {
+    const st = stOf(v);
+    if (st !== 'ok') return `<div class="fsg dim">${ic('server', 13)}<span>${v.name}</span><em>${ST[st][0]}</em></div>`;
+    return `<div class="fsg">${ic('server', 13)}<span>${v.name}</span></div>` + devs(v).map((x) => `<button class="fsi" type="button">${glyph(x.os, 14)}<span>${x.n}</span>${v.id === 'o' && x.n === 'web-01' ? '<em>то же устройство</em>' : v.id === 'h' && x.n === 'nas' ? ic('check', 14) : ''}</button>`).join('');
+  };
+  const menu = `<div class="msm fsm"><button class="fsi" type="button">${ic('laptop', 14)}<span>Этот компьютер</span></button><hr>${flat ? devs(SV[0]).map((x) => `<button class="fsi" type="button">${glyph(x.os, 14)}<span>${x.n}</span>${x.n === 'web-01' ? '<em>то же устройство</em>' : ''}</button>`).join('') : shown().map(group).join('')}</div>`;
+  const pathbar = (tag, who, path) => `<div class="fsb">${tag ? `<span class="ms-tag">${ic('server', 11)}${tag}</span>` : ''}<b>${who}</b><span class="mono">${path}</span><span class="grow"></span>${ic('chevron-down', 13)}</div>`;
+  const rows = (names) => names.map((n) => `<div class="fsr">${ic(n.endsWith('/') ? 'folder' : 'file', 14)}<span>${n}</span></div>`).join('');
+  const right = flat ? ['', 'nas', '/srv/backup'] : ['Дом', 'nas', '/srv/backup'];
+  box.innerHTML = `<h4>Две панели, источник левой открыт</h4><div class="fsw"><div class="fsp" style="position:relative">${pathbar(...right)}${rows(['2026-12/', '2026-11/', 'db.sql.gz'])}${menu}</div>
+    <div class="fsp">${pathbar(flat ? '' : left.name, 'web-01', '/var/www')}${rows(['releases/', 'shared/', 'index.php', 'site.conf'])}</div></div>
+    <div class="fsx">${ic('arrow-left-right', 14)}<span>${flat ? 'Копирование: 1 файл, 14,2 МБ' : 'Дом · nas → Офис · web-01: 1 файл, 14,2 МБ'}</span>${flat ? '' : '<em>через этот компьютер</em>'}<span class="grow"></span><span class="mini"><i style="width:62%"></i></span><b class="mono">62%</b></div>`;
+}
+
+/* ---------------- chrome of the page ---------------- */
+function renderAll() { renderFiles(); renderMain(); renderStates(); renderAdd(); renderSettings(); document.querySelectorAll('#sn button').forEach((b) => b.classList.toggle('on', +b.dataset.n === S.n)); document.querySelectorAll('#th button').forEach((b) => b.classList.toggle('on', b.dataset.st === S.third)); }
+const theme = (v) => { document.documentElement.dataset.theme = v; document.querySelectorAll('[data-theme-v]').forEach((b) => b.classList.toggle('on', b.dataset.themeV === v)); };
+function setW(v) { S.w = +v; document.documentElement.style.setProperty('--w', v + 'px'); document.getElementById('w').value = v; document.getElementById('wo').textContent = v + ' px'; }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, [data-add-srv], [data-setsrv]');
+  if (!t) { if (S.menu || S.addMenu || S.set.pop) { S.menu = S.addMenu = S.set.pop = false; renderAll(); } return; }
+  const d = t.dataset;
+  if (d.themeV) return theme(d.themeV);
+  if (d.n) { S.n = +d.n; S.sel = 'all'; return renderAll(); }
+  if (d.st) { S.third = d.st; return renderAll(); }
+  if (d.menu !== undefined) { S.menu = !S.menu; return renderAll(); }
+  if (d.tab) { S.tab = d.tab; S.sel = 'all'; S.menu = false; return renderAll(); }
+  if (d.fold) { S.fold[d.fold] = !S.fold[d.fold]; return renderAll(); }
+  if (d.sel) { S.sel = d.sel; return renderAll(); }
+  if (d.add !== undefined) { if (d.add) S.addSrv = d.add; S.addMenu = false; renderAll(); return document.getElementById('w3').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (d.goto) return document.getElementById(d.goto).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (d.addMenu !== undefined) { S.addMenu = !S.addMenu; return renderAll(); }
+  if (d.addSrv) { S.addSrv = d.addSrv; S.addMenu = false; return renderAll(); }
+  if (d.addtab) { S.addTab = d.addtab; return renderAll(); }
+  if (d.sec) { S.set.sec = d.sec; S.set.pop = false; return renderAll(); }
+  if (d.setpop !== undefined) { S.set.pop = !S.set.pop; return renderAll(); }
+  if (d.setsrv) { S.set.srv = d.setsrv; S.set.pop = false; if (S.set.sec === 'app') S.set.sec = 'profile'; return renderAll(); }
+  if (t.closest('.seg') && !t.closest('#sn,#th') && !t.closest('.win')) t.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === t));
+});
+document.getElementById('w').addEventListener('input', (e) => setW(e.target.value));
+document.getElementById('th').innerHTML = [['ok', 'В сети'], ['login', 'Нужен вход'], ['down', 'Нет связи'], ['wait', 'Ждёт подтверждения'], ['pin', 'Сертификат изменился']].map(([k, t]) => `<button type="button" data-st="${k}">${t}</button>`).join('');
+document.getElementById('std').innerHTML = ['Один сервер: <b>как сейчас</b>', 'Сервер в дереве: <b>папка верхнего уровня</b>', 'Окно сервера: <b>привязано навсегда</b>', 'Права: <b>по серверу</b>'].map((x) => `<span>${x}</span>`).join('');
+const q = new URLSearchParams(location.hash.slice(1).replace(/,/g, '&'));
+if (q.get('n')) S.n = +q.get('n');
+if (q.get('third')) S.third = q.get('third');
+if (q.get('tab')) S.tab = q.get('tab');
+if (q.has('menu')) S.menu = true;
+if (q.has('addmenu')) S.addMenu = true;
+if (q.get('sec')) S.set.sec = q.get('sec');
+if (q.get('setsrv')) S.set.srv = q.get('setsrv');
+if (q.has('setpop')) S.set.pop = true;
+theme(q.has('light') ? 'light' : 'dark');
+setW(q.get('w') || 1100);
+renderAll();
+</script>
+</body>
+</html>

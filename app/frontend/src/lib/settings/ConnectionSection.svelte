@@ -4,7 +4,7 @@
   import SetBar from './SetBar.svelte';
   import Stepper from './Stepper.svelte';
   import { onMount } from 'svelte';
-  import { api, ApiError, type ConnectionLimits, type ConnectionState } from '../api';
+  import { api, ApiError, type ConnectionLimits, type ConnectionState, type ServerIdentity } from '../api';
   import CopyButton from '../CopyButton.svelte';
   import { isUnauthorized } from '../errors';
   import { t } from '../i18n.svelte';
@@ -118,7 +118,38 @@
       limitsBusy = false;
     }
   }
+  // ---- the name of the server: what the clients show for it in their lists ----
+  let ident = $state<ServerIdentity | null>(null);
+  let nameDraft = $state('');
+  let nameBusy = $state(false);
+  let nameError = $state('');
+  const nameChanged = $derived(!!ident && nameDraft.trim().replace(/\s+/g, ' ') !== ident.name);
+  async function loadName(): Promise<void> {
+    try {
+      ident = await api.serverIdentity();
+      nameDraft = ident.name;
+    } catch (e) {
+      if (isUnauthorized(e)) return onauthlost();
+      nameError = t('common.genericError');
+    }
+  }
+  async function saveName(): Promise<void> {
+    if (!ident || nameBusy || !nameChanged) return;
+    nameBusy = true;
+    nameError = '';
+    try {
+      ident = await api.setServerName(nameDraft);
+      nameDraft = ident.name;
+      showToast(t('st.conn.name.saved'));
+    } catch (e) {
+      if (isUnauthorized(e)) return onauthlost();
+      nameError = e instanceof ApiError && e.status === 422 ? t('st.conn.name.err') : t('common.genericError');
+    } finally {
+      nameBusy = false;
+    }
+  }
   onMount(() => {
+    void loadName();
     void load(true);
     void loadLimits();
     // while agents move, the progress is refreshed
@@ -131,6 +162,20 @@
 
 <div class="set-sec">
   <SetHead title={t('st.settings.section.connection')} lead={t('st.settings.lead.connection')} />
+
+  <SetGroup title={t('st.conn.name.title')}>
+    <label class="cfg-row">
+      <span class="cfg-name"><b>{t('st.conn.name')}</b><small>{t('st.conn.name.hint')}</small></span>
+      <span class="field"><input aria-label={t('st.conn.name')} maxlength={ident?.max ?? 40} placeholder={t('st.conn.name.ph')} disabled={!ident || nameBusy} bind:value={nameDraft} oninput={() => (nameError = '')} onkeydown={(e) => { if (e.key === 'Enter') void saveName(); }} /></span>
+    </label>
+    {#if nameError}<div class="cfg-foot"><div class="err" role="alert">{nameError}</div></div>{/if}
+    {#if nameChanged}
+      <div class="cfg-foot" style="justify-content:flex-end">
+        <button class="btn" type="button" disabled={nameBusy} onclick={() => { nameDraft = ident?.name ?? ''; nameError = ''; }}>{t('common.cancel')}</button>
+        <button class="btn primary" type="button" disabled={nameBusy} onclick={() => void saveName()}>{t('common.save')}</button>
+      </div>
+    {/if}
+  </SetGroup>
 
   {#if !loaded}
     <p class="dim">{t('dash.loading')}</p>

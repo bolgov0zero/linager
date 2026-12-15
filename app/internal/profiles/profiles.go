@@ -19,6 +19,11 @@ type Profile struct {
 	Address     string `json:"address"` // host:port of the application port
 	Fingerprint string `json:"fingerprint"`
 	Login       string `json:"login,omitempty"` // the last login, to fill the form
+	// ServerID and ServerName are what the Linager server says about itself (GET /api/me, "server"): its stable id, and the name an
+	// administrator gave it. They let the application know a server it already has under another address, and show the name before
+	// the person signs in.
+	ServerID   string `json:"server_id,omitempty"`
+	ServerName string `json:"server_name,omitempty"`
 }
 
 type file struct {
@@ -88,6 +93,45 @@ func (s *Store) List() []Profile {
 	return out
 }
 
+// Ordered returns the profiles in the order the person gave them (the order of the file): the order of the servers in the lists.
+func (s *Store) Ordered() []Profile {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Profile(nil), s.f.Profiles...)
+}
+
+// LastID is the profile used last ("" when none).
+func (s *Store) LastID() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.f.Last
+}
+
+// Reorder puts the profiles in the order of ids; a profile that is not named keeps its place after the named ones, an id that is not a
+// profile is ignored.
+func (s *Store) Reorder(ids []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	byID := make(map[string]Profile, len(s.f.Profiles))
+	for _, p := range s.f.Profiles {
+		byID[p.ID] = p
+	}
+	out := make([]Profile, 0, len(s.f.Profiles))
+	for _, id := range ids {
+		if p, ok := byID[id]; ok {
+			out = append(out, p)
+			delete(byID, id)
+		}
+	}
+	for _, p := range s.f.Profiles {
+		if _, left := byID[p.ID]; left {
+			out = append(out, p)
+		}
+	}
+	s.f.Profiles = out
+	return s.save()
+}
+
 // Get returns a profile.
 func (s *Store) Get(id string) (Profile, error) {
 	s.mu.Lock()
@@ -113,6 +157,9 @@ func (s *Store) Put(p Profile) (Profile, error) {
 			if p.Login == "" {
 				p.Login = old.Login
 			}
+			if p.ServerID == "" {
+				p.ServerID, p.ServerName = old.ServerID, old.ServerName
+			}
 			s.f.Profiles[i] = p
 			s.f.Last = p.ID
 			return p, s.save()
@@ -124,6 +171,67 @@ func (s *Store) Put(p Profile) (Profile, error) {
 	s.f.Profiles = append(s.f.Profiles, p)
 	s.f.Last = p.ID
 	return p, s.save()
+}
+
+// SetLast makes a profile the last used (it comes first in the list).
+func (s *Store) SetLast(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.f.Profiles {
+		if p.ID == id {
+			s.f.Last = id
+			return s.save()
+		}
+	}
+	return ErrNotFound
+}
+
+// SetIdentity keeps what a server says about itself. dup is the id of another profile whose server has the same id (the same
+// server added under another address), "" when there is none.
+func (s *Store) SetIdentity(id, serverID, name string) (dup string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := -1
+	for i, p := range s.f.Profiles {
+		switch {
+		case p.ID == id:
+			at = i
+		case serverID != "" && p.ServerID == serverID:
+			dup = p.ID
+		}
+	}
+	if at < 0 {
+		return "", ErrNotFound
+	}
+	if s.f.Profiles[at].ServerID == serverID && s.f.Profiles[at].ServerName == name {
+		return dup, nil
+	}
+	s.f.Profiles[at].ServerID, s.f.Profiles[at].ServerName = serverID, name
+	return dup, s.save()
+}
+
+// Merge makes the profile keep the address and the pinned certificate of the profile drop (the same server, found under a new address)
+// and removes drop. The profile keep stays the person's: its name, login, device and saved password are theirs already.
+func (s *Store) Merge(keep, drop string) (Profile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var k, d = -1, -1
+	for i, p := range s.f.Profiles {
+		switch p.ID {
+		case keep:
+			k = i
+		case drop:
+			d = i
+		}
+	}
+	if k < 0 || d < 0 || k == d {
+		return Profile{}, ErrNotFound
+	}
+	s.f.Profiles[k].Address, s.f.Profiles[k].Fingerprint = s.f.Profiles[d].Address, s.f.Profiles[d].Fingerprint
+	kept := s.f.Profiles[k]
+	s.f.Profiles = append(s.f.Profiles[:d], s.f.Profiles[d+1:]...)
+	s.f.Last = keep
+	return kept, s.save()
 }
 
 // NewID makes the id of a profile.

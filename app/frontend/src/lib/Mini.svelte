@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { canAssistant, hasModule } from './me.svelte';
+  import { canAssistantFor, hasModuleFor } from './me.svelte';
   import { t } from './i18n.svelte';
   import { openServer } from './route.svelte';
   import type { ServerCard } from './api';
@@ -8,7 +8,10 @@
   import { assistantOffered, CHIP_ICON, chipsOf, levelOf, meter, rdpOffered, visibleChips, worstTone, type AgentFlag, type Chip } from './status';
   import OsIcon from './OsIcon.svelte';
 
-  let { card, agent = null, onopen }: { card: ServerCard; agent?: AgentFlag; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
+  let { card, agent = null, onopen }: { card: ServerCard & { sid?: string }; agent?: AgentFlag; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
+  /** The Linager server of the device (several are open): its rights are the ones that count for the buttons. */
+  // svelte-ignore state_referenced_locally
+  const sidOf = card.sid;
 
   const level = $derived(levelOf(card));
   const s = $derived(card.sample);
@@ -60,9 +63,9 @@
         {#if chips.rest.length > 0}<span class="mchip t-{worstTone(chips.rest)} more" title={chips.rest.map(chipTitle).join('; ')}>+{chips.rest.length}</span>{/if}
       </div>
       <div class="acts">
-        {#if hasModule('terminal')}      <button class="btn icon xs" type="button" title={t('card.terminal')} disabled={!card.online} onclick={() => onopen(card, 'terminal')}><Icon name="terminal" size={14} /></button>{/if}
-        {#if hasModule('desktop') && rdpOffered(card)}<button class="btn icon xs" type="button" title={t('card.rdp')} disabled={!card.online} onclick={() => onopen(card, 'rdp')}><Icon name="monitor" size={14} /></button>{/if}
-        {#if canAssistant() && assistantOffered(card.os, card.sample)}<button class="btn icon xs" type="button" title={t('card.asst')} disabled={!card.online} onclick={() => onopen(card, 'asst')}><Icon name="life-buoy" size={14} /></button>{/if}
+        {#if hasModuleFor(sidOf, 'terminal')}      <button class="btn icon xs" type="button" title={t('card.terminal')} disabled={!card.online} onclick={() => onopen(card, 'terminal')}><Icon name="terminal" size={14} /></button>{/if}
+        {#if hasModuleFor(sidOf, 'desktop') && rdpOffered(card)}<button class="btn icon xs" type="button" title={t('card.rdp')} disabled={!card.online} onclick={() => onopen(card, 'rdp')}><Icon name="monitor" size={14} /></button>{/if}
+        {#if canAssistantFor(sidOf) && assistantOffered(card.os, card.sample)}<button class="btn icon xs" type="button" title={t('card.asst')} disabled={!card.online} onclick={() => onopen(card, 'asst')}><Icon name="life-buoy" size={14} /></button>{/if}
       </div>
     </div>
   </div>

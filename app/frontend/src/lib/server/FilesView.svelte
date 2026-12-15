@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, serverApi2, type ExtractMode, type FileConflictMode, type FileEntry } from '../api';
+  import { ApiError, forServer, getActiveServer, serverApi2, type ExtractMode, type FileConflictMode, type FileEntry } from '../api';
   import ContextMenu, { type CtxItem } from '../ContextMenu.svelte';
   import { confirmAsk, promptAsk } from '../dialogs.svelte';
   import FileProps from '../FileProps.svelte';
@@ -20,14 +20,16 @@
   import { band } from '../files-band';
   import { plainFiles, readDrop, topFolders, type Dropped } from './upload-tree';
 
-  let { id, title, nativeWindows, start = '/root', win = false, dual = null, side = 'main', source, view = 'details', onstate, onpath, ontransfer, ondropped, onchange }: {
+  let { id, title, nativeWindows, start = '/root', win = false, dual = null, side = 'main', source, view = 'details', onstate, onpath, ontransfer, ondropped, onchange, linager = getActiveServer() }: {
     id: string; title: string; nativeWindows: boolean; start?: string; win?: boolean;
+    /** The Linager server (profile) the machine is on: the panel talks to it (the left panel may show a machine of another server). */
+    linager?: string;
     /** The two panels: whether both are there (then no tree, fewer columns), and whether the other one has a folder to send files to. */
     dual?: { on: boolean; peerReady: boolean } | null;
     /** Which of the two this is: "peer" is the left one. */
     side?: DragPayload['side'];
     /** The left panel: the places it may show (the arrow beside the root of the address offers them). */
-    source?: { items: { id: string; label: string; icon: string; checked: boolean }[]; onpick: (id: string) => void };
+    source?: { items: { id: string; label: string; icon: string; checked: boolean; header?: boolean; hint?: string }[]; onpick: (id: string) => void };
     /** All the columns, or the names alone. */
     view?: ListView;
     /** How the panel stands (the common bar enables its buttons by it). */
@@ -41,6 +43,10 @@
     /** Files were made, changed or removed here (the other panel may show the same folder). */
     onchange?: () => void;
   } = $props();
+
+  /** The calls of this panel go to the Linager server of its machine. */
+  // svelte-ignore state_referenced_locally
+  const sapi = forServer(linager, serverApi2);
 
   // svelte-ignore state_referenced_locally
   let path = $state(start);
@@ -102,7 +108,7 @@
   const why = (e: unknown): string => (e instanceof ApiError && e.code ? e.code : t('sp.err.action'));
 
   async function list(p: string): Promise<FileEntry[]> {
-    return (await serverApi2.files(id, p)).entries;
+    return (await sapi.files(id, p)).entries;
   }
 
   async function go(p: string, keepSel = false, how: 'new' | 'walk' = 'new'): Promise<boolean> {
@@ -175,7 +181,7 @@
 
   function openEntry(e: FileEntry): void {
     if (e.type === 'dir') void go(join(path, e.name));
-    else if (e.type === 'file') void native.openWindow('editor', id, e.name, nativeWindows, join(path, e.name));
+    else if (e.type === 'file') void native.openWindow('editor', id, e.name, nativeWindows, join(path, e.name), false, linager);
   }
   const fmtDate = (s: number): string => new Date(s * 1000).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -201,8 +207,8 @@
     const name = await promptAsk({ title: kind === 'dir' ? t('files.promptDir') : t('files.promptFile'), label: `${t('files.nameLabel')} · ${t('files.inDir', { path })}`, ok: t('files.create'), check: checkName });
     if (name === null) return;
     try {
-      if (kind === 'dir') await serverApi2.fileMkdir(id, join(path, name));
-      else await serverApi2.fileCreate(id, join(path, name));
+      if (kind === 'dir') await sapi.fileMkdir(id, join(path, name));
+      else await sapi.fileCreate(id, join(path, name));
       say(t('files.created', { name }));
       await go(path, true);
       if (kind === 'dir') kids[path] = entries.filter((x) => x.type === 'dir').map((x) => x.name).sort();
@@ -216,7 +222,7 @@
     const name = await promptAsk({ title: t('files.promptRename'), label: t('files.nameLabel'), value: e.name, ok: t('files.rename.submit'), check: (v) => checkName(v) || (v === e.name ? t('files.err.nameEmpty') : '') });
     if (name === null) return;
     try {
-      await serverApi2.fileRename(id, join(path, e.name), name);
+      await sapi.fileRename(id, join(path, e.name), name);
       say(t('files.renamed', { name }));
       await go(path);
       onchange?.();
@@ -235,7 +241,7 @@
     let done = 0;
     for (const e of list) {
       try {
-        await serverApi2.fileDelete(id, join(path, e.name));
+        await sapi.fileDelete(id, join(path, e.name));
         done++;
       } catch (er) {
         say(`${e.name}: ${why(er)}`, true);
@@ -269,8 +275,8 @@
       let mode: FileConflictMode = 'fail';
       for (;;) {
         try {
-          if (how === 'cut') await serverApi2.fileMove(id, src, target, mode);
-          else await serverApi2.fileCopy(id, src, target, mode);
+          if (how === 'cut') await sapi.fileMove(id, src, target, mode);
+          else await sapi.fileCopy(id, src, target, mode);
           done++;
           break;
         } catch (e) {
@@ -338,10 +344,10 @@
       say(why(e), true);
     }
   }
-  const downloadOne = (e: FileEntry): Promise<void> => save(serverApi2.fileDownloadUrl(id, join(path, e.name)), e.name);
+  const downloadOne = (e: FileEntry): Promise<void> => save(sapi.fileDownloadUrl(id, join(path, e.name)), e.name);
   function downloadZip(list: FileEntry[]): Promise<void> {
     const names = list.map((e) => e.name);
-    return save(serverApi2.fileZipUrl(id, path, names), names.length === 1 ? `${names[0]}.zip` : 'files.zip');
+    return save(sapi.fileZipUrl(id, path, names), names.length === 1 ? `${names[0]}.zip` : 'files.zip');
   }
 
   /** Uploads files, and folders with what is in them, into the folder that is shown now. */
@@ -363,7 +369,7 @@
     for (const dir of d.dirs) {
       if (stop.signal.aborted) break;
       try {
-        await serverApi2.fileMkdir(id, join(into, dir));
+        await sapi.fileMkdir(id, join(into, dir));
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 409)) failed.push(`${dir}: ${why(e)}`); // a folder that is there is merged with
       }
@@ -372,7 +378,7 @@
       const f = d.files[i];
       upload = { name: f.path, index: i + 1, total, pct: 0, stop };
       try {
-        await serverApi2.uploadFile(id, join(into, f.path), f.file, (p) => upload && (upload.pct = Math.round(p * 100)), stop.signal);
+        await sapi.uploadFile(id, join(into, f.path), f.file, (p) => upload && (upload.pct = Math.round(p * 100)), stop.signal);
         sent++;
       } catch (e) {
         if (!stop.signal.aborted) failed.push(`${f.path}: ${why(e)}`);
@@ -469,7 +475,7 @@
     if (typed === null || job) return;
     const name = full(typed);
     try {
-      const res = await runZip(t('files.zip.packing', { name }), (on, signal) => serverApi2.fileCompress(id, dir, list.map((e) => e.name), name, on, signal));
+      const res = await runZip(t('files.zip.packing', { name }), (on, signal) => sapi.fileCompress(id, dir, list.map((e) => e.name), name, on, signal));
       await zipDone(res, (r) => t('files.zip.packed', { name: r.name ?? name }));
     } catch (e) {
       say(whyZip(e), true);
@@ -482,7 +488,7 @@
     for (;;) {
       if (job) return;
       try {
-        const res = await runZip(t('files.zip.unpacking', { name: e.name }), (on, signal) => serverApi2.fileExtract(id, archive, into, mode, on, signal));
+        const res = await runZip(t('files.zip.unpacking', { name: e.name }), (on, signal) => sapi.fileExtract(id, archive, into, mode, on, signal));
         await zipDone(res, (r) => (r.name ? t('files.zip.unpackedTo', { name: r.name }) : t('files.zip.unpacked', { name: e.name })));
         return;
       } catch (er) {
@@ -714,4 +720,4 @@
   </Modal>
 {/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
-{#if propsPath}<FileProps {id} path={propsPath} onclose={() => (propsPath = '')} ondone={() => void go(path, true).then(() => onchange?.())} />{/if}
+{#if propsPath}<FileProps {id} {linager} path={propsPath} onclose={() => (propsPath = '')} ondone={() => void go(path, true).then(() => onchange?.())} />{/if}

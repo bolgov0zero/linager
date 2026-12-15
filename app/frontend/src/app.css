@@ -2415,3 +2415,67 @@ label.ax-tr{cursor:pointer}
 .set .ust.s-ok{background:var(--ok-s)}.set .ust.s-err{background:var(--crit-s)}.set .ust.s-run{background:var(--warn-s);color:var(--warn-t)}.set .ust.s-upd{background:var(--accent-soft);color:var(--accent-t)}
 .set .ust .uic{width:14px;height:14px}.set .ust .uic svg{width:12px;height:12px}
 .set .a-ctl .t-long{display:none}.set .a-ctl .t-short{display:inline}
+
+/* ---- the button "Servers" of the top bar and its menu (docs/design/multi-server) ---- */
+.sv-w{position:relative}
+.sv-pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 9px 0 10px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:500;max-width:240px}
+.sv-pill:hover,.sv-pill[aria-expanded=true]{background:var(--hover)}
+.sv-pill .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-pill svg{color:var(--text3);flex:none}
+.sv-bad{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn-t);font:600 10.5px var(--mono)}
+.sv-menu{position:absolute;top:36px;right:0;z-index:60;width:340px;max-width:calc(100vw - 24px);border:1px solid var(--border-h);border-radius:12px;background:var(--pop-bg);box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column;gap:2px}
+.sv-menu h4{margin:6px 10px 4px;font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.sv-menu hr{border:0;border-top:1px solid var(--border);margin:4px 0}
+.sv-row{display:flex;align-items:center;gap:6px;border-radius:8px;padding-right:6px}
+.sv-row:hover{background:var(--hover)}.sv-row.cur{background:var(--accent-soft)}
+.sv-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 6px 6px 10px;border:0;background:none;color:inherit;text-align:left}
+.sv-main:disabled{cursor:default}
+.sv-main .dot{box-shadow:none;flex:none}
+.sv-main .t1{flex:1;min-width:0;display:flex;flex-direction:column}
+.sv-main .t1 b{font-weight:550;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-main .t1 small{color:var(--text3);font:11.5px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-main .st{font-size:11.5px;color:var(--text3);white-space:nowrap}.sv-main .st.warn{color:var(--warn-t)}.sv-main .st.crit{color:var(--crit-t)}
+.sv-row .btn.sm{height:26px;padding:0 9px;font-size:12px;flex:none}
+.sv-foot{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13px;text-align:left}
+.sv-foot:hover{background:var(--hover)}.sv-foot svg{color:var(--text3)}.sv-foot.danger,.sv-foot.danger svg{color:var(--crit-t)}
+
+/* ---- a Linager server as the top of a tree of folders (the Devices, the Console, the Resources); one that is not signed in carries its state ---- */
+.sv-blk+.sv-blk{border-top:1px solid var(--border);margin-top:6px;padding-top:6px}
+.sv-node{display:flex;align-items:center;gap:2px;height:32px;padding-left:2px;border-radius:var(--radius-sm);position:relative}
+.sv-node:hover{background:var(--hover)}.sv-node.on{background:var(--accent-soft)}
+.sv-node .cv{width:18px;height:30px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--text3);border-radius:4px}
+.sv-node .nm{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:30px;padding:0 8px 0 2px;border:0;background:none;color:var(--text);font:600 13px var(--sans);text-align:left}
+.sv-node .nm>span:not(.stic){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-node .nm svg{color:var(--text2);flex:none}
+.sv-node .nm em{margin-left:auto;font:400 11.5px var(--mono);font-style:normal;color:var(--text3)}
+.sv-node .dot{box-shadow:none;width:7px;height:7px;flex:none}
+.sv-node.bad{--tc:var(--warn);--tt:var(--warn-t);background:color-mix(in srgb,var(--tc) 7%,transparent);margin:3px 0}
+.sv-node.bad.t-crit{--tc:var(--crit);--tt:var(--crit-t)}
+.sv-node.bad:hover{background:color-mix(in srgb,var(--tc) 11%,transparent)}
+.sv-node.bad .nm svg{color:var(--text3)}
+.sv-node .stic{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;margin-left:auto;border-radius:50%;color:var(--tt)}
+.sv-ab{width:26px;height:26px;min-width:26px;margin-right:3px;flex:none}
+/* a Linager server among the headers of the list of devices, and a server that is not signed in above the list */
+.dl-fold.dl-srv button,.dash-fold.dash-srv{color:var(--text);font-weight:700}
+.dl-fold.dl-srv button svg:nth-of-type(2),.dash-fold.dash-srv svg:nth-of-type(2){color:var(--text2)}
+.dash-fold.dash-srv{--d:0;border-top:1px solid var(--border);margin-top:6px;padding-top:2px}
+.sv-line{--tc:var(--warn);--tt:var(--warn-t);display:flex;align-items:center;gap:9px;min-height:34px;margin:0 0 8px;padding:4px 8px 4px 12px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--tc) 8%,transparent);font-size:12.5px;color:var(--text2);flex:none}
+.sv-line.t-crit{--tc:var(--crit);--tt:var(--crit-t)}
+.sv-line>svg{color:var(--tt);flex:none}.sv-line b{color:var(--text);font-weight:600}.sv-line span{flex:1}
+.sv-line .btn.sm{height:26px;padding:0 10px;font-size:12px}
+
+/* Settings, Application: the list of the Linager servers */
+.srv-list{display:flex;flex-direction:column}
+.srv-r{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px}
+.srv-r+.srv-r{border-top:1px solid var(--border)}
+.srv-r .gr{color:var(--text3);cursor:grab;flex:none;display:inline-grid}
+.srv-r .t1{flex:1;min-width:0;display:flex;flex-direction:column}
+.srv-r .t1 b{font-weight:550;display:flex;gap:8px;align-items:center}
+.srv-r .t1 small{color:var(--text3);font:12px var(--mono)}
+.srv-r .dot{box-shadow:none;flex:none}
+.srv-r .st{font-size:12px;color:var(--text3);white-space:nowrap}
+.srv-r .role{font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--bg2);border:1px solid var(--border);color:var(--text3);font-weight:400}
+/* Settings: the button that chooses the Linager server, at the right of the head of the page of a server */
+.set-body{position:relative}
+.set-srv{position:absolute;top:22px;right:32px;z-index:30}
+.set-srvh .dim{text-transform:none;letter-spacing:0;font-weight:400}
