@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.1
+
+**Update the computer application.**
+
+- Fix (computer): **the window "Files" fits its width.** The bar of commands did not fit a window narrower than about 950 px (1080 with two panels): the ends of it (the first and the last buttons, the search) were cut off with no way to reach them. Now it gives up its labels step by step, and in a very narrow window sort, view and the transfer between the panels go into "..." (it fits the narrowest window, 560 px, with one panel and with two).
+- Fix (computer): **with two panels, the frame of the active panel moved the interface.** The class of the frame clashed with the badge of a firewall action and gave the panel its side margins and bold type; the active panel no longer changes its size or its type.
+- Fix (computer): **the button that checks the resources** (by the title of the list) was drawn with a frame; it is a flat icon like the other buttons.
+
 ## 1.22.0
 
 **Update the computer application.**
