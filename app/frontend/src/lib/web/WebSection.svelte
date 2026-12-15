@@ -137,6 +137,7 @@
   <section class="web-main">
     <div class="web-head">
       <h3>{title}<em>{shown.length}</em></h3>
+      <button class="btn sm icon" type="button" disabled={checking || web.list.length === 0} title={t('web.check.title')} aria-label={t('web.check.title')} onclick={() => void check()}><Icon name="refresh-cw" size={14} /></button>
       {#if mixed}
         <span class="seg sm" role="group" aria-label={t('web.col.kind')}>
           <button type="button" aria-pressed={kind === 'all'} onclick={() => (kind = 'all')}>{t('web.kind.all')}</button>
@@ -146,8 +147,7 @@
       {/if}
       <span class="grow"></span>
       <div class="web-find"><SearchField placeholder={t('web.search')} bind:value={q} /></div>
-      <button class="btn" type="button" disabled={checking || web.list.length === 0} title={t('web.check.title')} onclick={() => void check()}><Icon name="refresh-cw" size={14} />{t('web.check')}</button>
-      {#if admin}<button class="btn primary" type="button" onclick={() => (form = { r: null })}><Icon name="plus" size={14} />{t('web.add')}</button>{/if}
+      {#if admin}<button class="btn sm primary" type="button" title={t('web.add.title')} onclick={() => (form = { r: null })}><Icon name="plus" size={14} />{t('web.add')}</button>{/if}
       <div class="sub"><Icon name="info" size={13} />{admin ? t('web.sub.admin') : t('web.sub.op')}</div>
     </div>
     <div class="web-body">
@@ -168,7 +168,7 @@
                 <td><span class="sb" title={t('web.route.via', { server: r.server_name })}><span class="dot" class:off={!r.online}></span>{r.server_name}{#if folderOf(r.group_id)}<span class="sb-fp">{folderOf(r.group_id)}</span>{/if}</span></td>
                 <td><div class="av" title={r.kind === 'tcp' ? r.address : `GET ${r.address}`}><span class="dot {levelOf(r)}"></span><span><b>{st.name}</b><small>{st.sub}</small></span></div></td>
                 {#if admin}<td>{#if r.access.length === 0}<span class="web-acc none" title={t('web.access.none')}>{t('web.access.admins')}</span>{:else}<span class="web-acc" title={r.access.map(opName).join(', ')}>{r.access.slice(0, 2).map(opName).join(', ')}{#if r.access.length > 2}<em>+{r.access.length - 2}</em>{/if}</span>{/if}</td>{/if}
-                <td class="ac"><div class="acw"><button class="btn sm" type="button" onclick={(ev) => { ev.stopPropagation(); onopen(r); }}><Icon name={r.kind === 'tcp' ? 'plug' : 'external-link'} size={13} />{t('web.open')}</button>
+                <td class="ac"><div class="acw"><button class="btn sm icon" type="button" title={t('web.open')} aria-label={t('web.open')} onclick={(ev) => { ev.stopPropagation(); onopen(r); }}><Icon name={r.kind === 'tcp' ? 'plug' : 'waypoints'} size={14} /></button>
                   {#if admin}<span class="ra"><button class="btn xs" type="button" title={t('web.edit')} aria-label={t('web.edit')} onclick={(ev) => { ev.stopPropagation(); form = { r }; }}><Icon name="pencil" size={14} /></button><button class="btn xs dng" type="button" title={t('web.delete')} aria-label={t('web.delete')} onclick={(ev) => { ev.stopPropagation(); void remove(r); }}><Icon name="trash-2" size={14} /></button></span>{/if}</div></td>
               </tr>
             {/each}

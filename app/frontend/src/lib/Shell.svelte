@@ -80,12 +80,14 @@
     </nav>
     <span class="grow"></span>
     <div class="top-actions">
-      {#if server}<span class="badge b-ok mono" title={server}>{server}</span>{/if}
-      <button class="btn ghost" type="button" onclick={() => setLocale(i18n.locale === 'ru' ? 'en' : 'ru')} title="Language"><span>{i18n.locale === 'ru' ? 'RU' : 'EN'}</span></button>
+      {#if server}<span class="badge b-ok mono" title={server}>{server}</span><i class="mb-sepi"></i>{/if}
+      <button class="btn ghost" type="button" onclick={() => setLocale(i18n.locale === 'ru' ? 'en' : 'ru')} title="Language">{i18n.locale === 'ru' ? 'RU' : 'EN'}</button>
       <button class="btn icon ghost" type="button" onclick={flipTheme} title={t('nav.theme')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} /></button>
+      <i class="mb-sepi"></i>
       <button class="btn icon ghost" type="button" data-keys={$keyState} title={keyTitle(t('keys.app.menu'), $keyState)} aria-label={keyTitle(t('keys.app.menu'), $keyState)} onclick={() => keysOpen.set(true)}><Icon name="key-round" size={16} /></button>
       <button class="btn icon ghost" class:has-mark={upd.info?.newer || serverNew || devs.pending > 0} type="button" title={devs.pending > 0 ? t('st.dev.mark', { n: devs.pending }) : upd.info?.newer ? t('set.upd.mark') : serverNew ? t('set.serverUpdate') : t('nav.settings')} aria-label={t('nav.settings')} onclick={openSettings}><Icon name="sliders-horizontal" size={16} /></button>
-      <button class="btn ghost logout" type="button" onclick={onlogout}><Icon name="log-out" size={15} /><span>{t('nav.logout')}</span></button>
+      <i class="mb-sepi"></i>
+      <button class="btn icon ghost logout" type="button" title={t('nav.logout')} aria-label={t('nav.logout')} onclick={onlogout}><Icon name="log-out" size={16} /></button>
     </div>
   </header>
   <main class="view" class:has-sp={flush}>{@render children()}</main>

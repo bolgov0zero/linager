@@ -265,14 +265,15 @@
 </section>
 
 <div class="toolbar">
-  <div class="chips">
+  <!-- the filters are drawn as the sections of the top bar: a segment, the chosen one on a light fill, the count in grey -->
+  <nav class="seg nav-tabs flt-tabs" aria-label={t('dash.filter.all')}>
     {#each [['all', t('dash.filter.all')], ['bad', t('dash.filter.bad')], ['off', t('dash.filter.off')]] as [k, label] (k)}
-      <button class="chip" type="button" aria-pressed={filter === k} onclick={() => (filter = k as typeof filter)}>{label}<em>{counts[k as keyof typeof counts]}</em></button>
+      <button type="button" class:on={filter === k} aria-pressed={filter === k} onclick={() => (filter = k as typeof filter)}>{label}<em>{counts[k as keyof typeof counts]}</em></button>
     {/each}
-  </div>
+  </nav>
   <span class="grow"></span>
   <SearchField id="q" placeholder={t('dash.search')} bind:value={q} />
-  {#if isAdmin()}<button class="btn sm" type="button" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('asv.openDash')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
+  {#if isAdmin()}<button class="btn sm primary" type="button" title={t('asv.openDash')} onclick={() => (addOpen = true)}><Icon name="plus" size={14} />{t('dash.add')}{#if waiting > 0} <span class="badge b-warn">{waiting}</span>{/if}</button>{/if}
   <div class="seg">
     <button type="button" aria-pressed={layout === 'mini'} title={t('dash.layout.mini')} onclick={() => setLayout('mini')}><Icon name="layers" size={14} /></button>
     <button type="button" aria-pressed={layout === 'rows'} title={t('dash.layout.rows')} onclick={() => setLayout('rows')}><Icon name="rows-3" size={14} /></button>

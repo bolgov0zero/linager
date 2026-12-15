@@ -47,6 +47,7 @@ button{cursor:pointer;padding:0}
 .nav-tabs{margin-left:14px;background:transparent;border-color:transparent;padding:0;gap:2px}
 .nav-tabs button{height:30px;padding:0 11px}
 .nav-tabs button.on{background:var(--hover);color:var(--text);box-shadow:none}
+.flt-tabs{margin-left:0}.flt-tabs em{font:11.5px var(--mono);font-style:normal;opacity:.6;margin-left:6px}
 .top-actions{display:flex;align-items:center;gap:6px}
 .view{flex:1;overflow:auto;padding:var(--pad);min-height:0}
 .view.v-console{padding:0;overflow:hidden;display:flex}
@@ -273,10 +274,15 @@ input{cursor:text}
 /* a badge in a table looks as it does on a card: its icon takes the colour of the badge and sits in its flow */
 .tbl .mchip .ic,.tbl .badge .ic,.tbl .tb .ic{display:block;margin:0;vertical-align:baseline;color:inherit}
 .tbl .rtile .ic{display:block;margin:0;vertical-align:baseline}
-.btn.logout:hover{background:var(--crit-s);border-color:color-mix(in srgb,var(--crit) 45%,transparent);color:var(--crit-t)}
+/* sign out: an icon with a red accent, no frame even under the pointer */
+.btn.logout{color:var(--crit-t);border-color:transparent}.btn.logout:hover{background:var(--crit-s);border-color:transparent;color:var(--crit-t)}
 /* an icon button is 26 px with a 1 px border: an icon of an even size sits exactly in the middle (15 px was half a pixel off) */
 .btn.icon .ic{margin:0}
 .tbl td .btn{vertical-align:middle}
+/* the buttons of a row (terminal, remote desktop, Assistant): flat icons, a frame and a fill only under the pointer */
+.dlist .dl-btns .btn.icon.sm{border-color:transparent;background:transparent;color:var(--text2)}
+.dlist .dl-btns .btn.icon.sm:hover:not(:disabled){background:var(--hover);color:var(--text)}
+.dlist .dl-btns .btn.icon.sm:disabled{opacity:.4}
 .tbl td.r{line-height:0}
 
 /* server page (from the mockup) */
@@ -1308,9 +1314,10 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 
 /* The rail of the Console: the favourites and the modes of connection, icons only, a vertical block left of the side list. The name and the number of the records are in the tip. */
 .con-rail{width:48px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-right:1px solid var(--border);background:var(--bg)}
-.con-rail button{width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--mc)}
-.con-rail button:hover:not(.soon){background:var(--hover)}
-.con-rail button[aria-pressed=true]{border-color:color-mix(in srgb,var(--mc) 55%,transparent);background:color-mix(in srgb,var(--mc) 13%,transparent)}
+/* the modes are grey; the one that is on has its own colour on a light fill of it, with no frame */
+.con-rail button{width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--text2)}
+.con-rail button:hover:not(.soon){background:var(--hover);color:var(--text)}
+.con-rail button[aria-pressed=true],.con-rail button[aria-pressed=true]:hover{background:color-mix(in srgb,var(--mc) 14%,transparent);color:var(--mc)}
 .con-rail button.soon{opacity:.4;cursor:not-allowed}
 .con-rail hr{width:22px;margin:3px 0;border:0;border-top:1px solid var(--border)}
 .con-tip{position:fixed;z-index:350;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:5px 9px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--pop-bg);box-shadow:var(--shadow-pop);font-size:12.5px;font-weight:500;white-space:nowrap;pointer-events:none}
@@ -1329,7 +1336,9 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .web-head h3{font-size:15px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 .web-head h3 em{font:400 12px var(--mono);font-style:normal;color:var(--text3)}
 .web-head .sub{width:100%;order:5;margin-top:-6px;color:var(--text3);font-size:12px;display:flex;align-items:center;gap:6px}
-.web-find{width:210px}
+/* the field fills its own box: it used to run out of it and touch the button next to it */
+.web-find{flex:none;width:210px}.web-find .field{width:100%;min-width:0}
+.web-head>.btn.icon{margin-left:-2px}
 .web-body{flex:1;overflow:auto;padding:14px 16px}
 .web-note{margin-top:12px;color:var(--text3);font-size:12px;display:flex;gap:7px;line-height:1.5;max-width:92ch}.web-note svg{margin-top:2px;flex:none}
 .web-tbl tr.wr{cursor:pointer}.web-tbl tr.wr td{height:50px}
@@ -1340,6 +1349,8 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .web-tbl .ad{display:block;font:400 11.5px var(--mono);color:var(--text3);max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .web-tbl td.ac{white-space:nowrap}
 .web-tbl .acw{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.web-tbl .acw .btn.sm.icon{border-color:transparent;background:transparent;color:var(--text2)}.web-tbl .acw .btn.sm.icon:hover{background:var(--hover);color:var(--text)}
+.web-tbl .ra .btn.xs{width:26px;height:26px}
 .web-tbl .ra{display:inline-flex;align-items:center;gap:1px;opacity:0}
 .web-tbl tr:hover .ra,.web-tbl tr:focus-within .ra{opacity:1}
 .web-tbl .av{display:flex;align-items:center;gap:8px}.web-tbl .av b{font-weight:500;display:block;line-height:1.25}.web-tbl .av small{display:block;font:400 11.5px var(--mono);color:var(--text3)}

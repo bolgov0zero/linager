@@ -4244,5 +4244,7 @@
   "mode.view": "View",
   "mode.keys": "Keys",
   "mode.more": "More",
-  "mode.fullscreen": "Full screen"
+  "mode.fullscreen": "Full screen",
+  "dash.add": "Add",
+  "web.add.title": "Add a resource"
 }

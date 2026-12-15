@@ -4245,5 +4245,7 @@
   "mode.view": "Вид",
   "mode.keys": "Клавиши",
   "mode.more": "Ещё",
-  "mode.fullscreen": "Во весь экран"
+  "mode.fullscreen": "Во весь экран",
+  "dash.add": "Добавить",
+  "web.add.title": "Добавить ресурс"
 }
