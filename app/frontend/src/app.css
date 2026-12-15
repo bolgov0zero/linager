@@ -1578,7 +1578,7 @@ body.side-dragging iframe{pointer-events:none}
 
 /* ---- settings: users ---- */
 .set-sec.users{max-width:1100px;container-type:inline-size;container-name:users}
-@container users (max-width:640px){.set-sec.users .col-date{display:none}}
+@container users (max-width:760px){.set-sec.users .col-date{display:none}}
 
 /* ---- server page: tiles of Windows management ---- */
 .manage{display:flex;flex-direction:column;gap:12px;container-type:inline-size;container-name:manage}
@@ -2333,7 +2333,8 @@ label.ax-tr{cursor:pointer}
 .asv-progress{border-radius:99px}
 .set .fold-h .ph,.set .fold-h h4{margin:0;padding:0;text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:550;color:var(--text)}
 .set .fold-h{min-height:56px;padding:10px 16px}.set .fold-b{padding:2px 16px 16px}
-@container users (max-width:600px){.set-sec.users .tbl th:nth-child(3),.set-sec.users .tbl td:nth-child(3){display:none}}
+@container users (max-width:720px){.set-sec.users .tbl th:nth-child(3),.set-sec.users .tbl td:nth-child(3){display:none}}
+@container users (max-width:480px){.set-sec.users .tbl th:nth-child(4),.set-sec.users .tbl td:nth-child(4){display:none}}
 /* the bar of the changes not applied: at the foot of the window, over the page */
 .set-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;margin:0 -32px -32px;padding:12px 32px;max-width:none!important;width:auto!important;background:var(--pop-bg);border-top:1px solid var(--border-h);box-shadow:0 -8px 24px rgba(0,0,0,.12)}
 .set-bar-t{flex:1;min-width:0;font-size:12.5px;color:var(--text2)}.set-bar-t b{font-weight:500;color:var(--text);font-family:var(--mono)}

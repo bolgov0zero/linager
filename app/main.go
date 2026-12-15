@@ -239,7 +239,7 @@ var winSpecs = map[string]winSpec{
 	"editor":   {"Editor", 820, 560, 480, 280, false},
 	"rdp":      {"Remote desktop", 1100, 720, 640, 420, false},
 	"asst":     {"Assistant", 1100, 720, 640, 420, false},
-	"settings": {"Settings", 1000, 720, 780, 460, false},
+	"settings": {"Settings", 1120, 720, 780, 460, false},
 	"note":     {"Note", 440, 320, 320, 220, true},
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.3
+
+**Update the computer application.**
+
+- Fix (computer): **in "Users" of the Settings the name of a person could not be read.** The columns of the table took the width and left the name about 90 px. The role, the protection and the access are narrower now, and the date, the access and the protection leave by the width of the page, the name always gets what is left. The window "Settings" opens 1120 px wide (a size set earlier is kept).
+
 ## 1.22.2
 
 **Update the computer application.**

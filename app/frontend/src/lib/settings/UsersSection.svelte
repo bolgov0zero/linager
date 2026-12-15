@@ -155,7 +155,7 @@
   {:else if !loaded}<p class="dim">{t('dash.loading')}</p>
   {:else}
     <div class="panel flush"><table class="tbl rows tall">
-      <thead><tr><th>{t('st.users.col.user')}</th><th style="width:150px">{t('st.users.role')}</th><th style="width:26%">{t('st.users.col.access')}</th><th style="width:130px">{t('st.users.col.security')}</th><th class="col-date" style="width:100px">{t('st.users.col.created')}</th><th style="width:40px"></th></tr></thead>
+      <thead><tr><th>{t('st.users.col.user')}</th><th style="width:140px">{t('st.users.role')}</th><th style="width:20%">{t('st.users.col.access')}</th><th style="width:100px">{t('st.users.col.security')}</th><th class="col-date" style="width:100px">{t('st.users.col.created')}</th><th style="width:40px"></th></tr></thead>
       <tbody>
         {#each shown as u (u.id)}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
