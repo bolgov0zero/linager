@@ -111,7 +111,7 @@
     {#if two}
       <!-- the left panel: this computer, or another server -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="fm-side" class:act={active === 'peer'} onpointerdowncapture={() => (active = 'peer')} onfocusin={() => (active = 'peer')}>
+      <div class="fm-side" class:fm-act={active === 'peer'} onpointerdowncapture={() => (active = 'peer')} onfocusin={() => (active = 'peer')}>
         <FilesPane2 bind:this={peer} thisServer={id} {nativeWindows} {win} ready={!!mainPath} {look} onstate={(s) => (peerAt = s)} onpane={(s) => (peerState = s)}
           ontransfer={(names) => void move('peer', names)} ondropped={(p) => dropped('peer', p)} onchange={() => void main?.reload()} />
       </div>
@@ -121,7 +121,7 @@
       </div>
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="fm-main" class:act={two && active === 'main'} onpointerdowncapture={() => (active = 'main')} onfocusin={() => (active = 'main')}>
+    <div class="fm-main" class:fm-act={two && active === 'main'} onpointerdowncapture={() => (active = 'main')} onfocusin={() => (active = 'main')}>
       <FilesView bind:this={main} {id} {title} {nativeWindows} {start} {win} view={look} dual={{ on: two, peerReady: two && !!peerAt.path }} onstate={(s) => (mainState = s)}
         onpath={(p) => (mainPath = p)} ontransfer={(names) => void move('main', names)} ondropped={(p) => dropped('main', p)}
         onchange={() => void peer?.reload()} />

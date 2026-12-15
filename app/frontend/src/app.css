@@ -1338,7 +1338,7 @@ body.sorting,body.sorting *{cursor:grabbing!important}
 .web-head .sub{width:100%;order:5;margin-top:-6px;color:var(--text3);font-size:12px;display:flex;align-items:center;gap:6px}
 /* the field fills its own box: it used to run out of it and touch the button next to it */
 .web-find{flex:none;width:210px}.web-find .field{width:100%;min-width:0}
-.web-head>.btn.icon{margin-left:-2px}
+.web-head>.btn.icon{margin-left:-2px;border-color:transparent;background:transparent;color:var(--text2)}.web-head>.btn.icon:hover:not(:disabled){background:var(--hover);color:var(--text)}.web-head>.btn.icon:disabled{opacity:.4}
 .web-body{flex:1;overflow:auto;padding:14px 16px}
 .web-note{margin-top:12px;color:var(--text3);font-size:12px;display:flex;gap:7px;line-height:1.5;max-width:92ch}.web-note svg{margin-top:2px;flex:none}
 .web-tbl tr.wr{cursor:pointer}.web-tbl tr.wr td{height:50px}
@@ -2170,12 +2170,13 @@ label.ax-tr{cursor:pointer}
 .fa-c{display:flex;align-items:center;gap:6px;flex:none;height:24px;padding:0 7px;border:0;border-radius:4px;background:none;color:var(--text);font-size:12.5px}.fa-c:hover{background:var(--hover)}.fa-c.fa-dd{padding:0 4px;color:var(--text2)}.fa-c.over{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .fa-c:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.fa-sep{display:flex;flex:none;color:var(--text3)}
 .fa-srch{display:flex;align-items:center;gap:6px;flex:none;width:230px;height:30px;padding:0 8px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text3)}.fa-srch:focus-within{border-color:var(--accent)}
-.fa-srch input{flex:1;min-width:0;border:0;background:none;outline:0;color:var(--text);font:inherit;font-size:12.5px}.fa-srch input::placeholder{color:var(--text3)}.fcb .fcb-srch{width:130px}
+.fa-srch input{flex:1;min-width:0;border:0;background:none;outline:0;color:var(--text);font:inherit;font-size:12.5px}.fa-srch input::placeholder{color:var(--text3)}.fcb .fcb-srch{flex:0 1 130px;width:auto;min-width:64px}
 .fm-th{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:inherit;font:inherit}.fm-th:hover{color:var(--text)}.fm-th .ic{color:var(--accent-t)}
 .fm-status{flex:none;display:flex;align-items:center;gap:12px;height:26px;padding:0 12px;border-top:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:12px}
 .fm-mid{flex:none;width:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--bg2);border-left:1px solid var(--border);border-right:1px solid var(--border)}
 .fm-midb{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--surface);color:var(--text)}.fm-midb:hover:not(:disabled){background:var(--hover)}.fm-midb:disabled{opacity:.45;cursor:default}
 /* the active panel of two has a thin grey frame, drawn over it so that the bars inside do not cover it */
-.fm-dual.two{display:flex}.fm-dual .fm-side,.fm-dual .fm-main{position:relative}.fm-dual.two .fm-side.act::after,.fm-dual.two .fm-main.act::after{content:"";position:absolute;inset:0;border:1px solid var(--frame);pointer-events:none;z-index:3}
+/* the class is fm-act: a bare .act is the badge of a firewall action and gave the active panel its padding and its bold type */
+.fm-dual.two{display:flex}.fm-dual .fm-side,.fm-dual .fm-main{position:relative}.fm-dual.two .fm-side.fm-act::after,.fm-dual.two .fm-main.fm-act::after{content:"";position:absolute;inset:0;border:1px solid var(--frame);pointer-events:none;z-index:3}
 /* the folders are amber, as in the Explorer */
 .fm-nm.dirn .ic,.fm-tree .tl .ic{color:var(--warn)}.fm-tree .tl .fm-srv .ic{color:var(--text2)}.fm-srv{display:inline-flex}

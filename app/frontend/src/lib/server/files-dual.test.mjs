@@ -85,7 +85,7 @@ test('the bar of commands is common to both panels and works on the active one',
   assert.match(dual, /const side = \$derived\(two \? active : 'main'\)/, 'with one panel only the right one is there');
   assert.match(dual, /onpointerdowncapture=\{\(\) => \(active = 'peer'\)\}/);
   assert.match(dual, /onpointerdowncapture=\{\(\) => \(active = 'main'\)\}/);
-  assert.match(dual, /class:act=\{two && active === 'main'\}/, 'the frame of the active one: with two panels');
+  assert.match(dual, /class:fm-act=\{two && active === 'main'\}/, 'the frame of the active one: with two panels');
   const bar = read('./FilesBar.svelte');
   for (const c of ['cutChosen', 'copyChosen', 'pasteHere', 'renameChosen', 'removeChosen', 'createNew', 'chooseFiles', 'downloadChosen', 'showProps']) assert.match(bar, new RegExp(`api\\?\\.${c}\\(`), c);
   // the disk of this computer has no renaming, deleting, clipboard, upload or download: the buttons are disabled there

@@ -52,3 +52,23 @@ test('the new words are in both languages', () => {
     for (const k of ['dash.add', 'web.add.title']) assert.ok(j[k], `${l} ${k}`);
   }
 });
+
+test('Files: the bar gives up its words step by step to fit the width, and the frame of the active panel does not move the layout', () => {
+  const b = read('./server/FilesBar.svelte');
+  assert.match(b, /for \(let l = 0; l <= 3; l\+\+\) \{\s*level = l;\s*await tick\(\);\s*if \(node\.scrollWidth <= node\.clientWidth \+ 1\) break;/);
+  assert.match(b, /new ResizeObserver\(\(\) => void fit\(\)\)/);
+  assert.match(b, /const folded = \$derived\(level >= 3\)/);
+  // at the last step sort, view and the transfers are in the menu "more"
+  assert.match(b, /key: 'sort', label: t\('files\.bar\.sort'\), children: sortItems\(\)/);
+  assert.match(b, /\{#if two && !folded\}/);
+  assert.match(css, /\.fcb \.fcb-srch\{flex:0 1 130px;width:auto;min-width:64px\}/);
+  // the class of the active panel is not the bare .act (the badge of a firewall action: padding and bold type)
+  const d = read('./server/FilesDual.svelte');
+  assert.match(d, /class:fm-act=\{active === 'peer'\}/);
+  assert.doesNotMatch(d, /class:act=/);
+  assert.match(css, /\.fm-dual\.two \.fm-side\.fm-act::after,\.fm-dual\.two \.fm-main\.fm-act::after\{/);
+});
+
+test('Resources: the check button by the title is a flat icon like the rest', () => {
+  assert.match(css, /\.web-head>\.btn\.icon\{margin-left:-2px;border-color:transparent;background:transparent;color:var\(--text2\)\}/);
+});
