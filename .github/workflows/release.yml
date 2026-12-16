@@ -107,34 +107,34 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Server and Linux agent
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: linux-*
           path: bin
           merge-multiple: true
       - name: Windows agent
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows
           path: bin
       - name: macOS agent
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: macos-agent
           path: bin
       - name: Desktop application
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: app-*
           path: bin
           merge-multiple: true
       - name: iPhone application
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ios-ipa
           path: bin
       - name: Android application
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: android-apk
           path: bin
