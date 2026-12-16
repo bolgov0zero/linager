@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.1
+
+**Update the computer application.**
+
+- Fix (computer): **the progress bar in the Updates of a device stood in the middle of an empty area** during a check or an installation, and pushed the list of packages down.
+- Fix (computer): **"Check for updates" of the application and of the server looked like a plain text:** the button has its frame back.
+
 ## 1.24.0
 
 **Update the server, then the agents, and the computer application.** Devices can be moved to another Linager server without touching them; both servers and the agents must be 1.24.0. The database of the server gets two tables. The phones only learn the names of the new journal entries.

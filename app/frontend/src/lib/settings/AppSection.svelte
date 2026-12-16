@@ -109,12 +109,12 @@
       {#if info?.supported}
         <span class="srv-act">
           {#if busy}
-            <button class="btn flat sm" type="button" disabled>{t('st.upd.srv.check')}</button>
+            <button class="btn sm" type="button" disabled>{t('st.upd.srv.check')}</button>
             <button class="btn sm primary" type="button" disabled><span class="spin"><i></i><i></i></span>{phase === 'restarting' ? t('st.upd.srv.restartingBtn') : t('st.upd.srv.updating')}</button>
           {:else}
             {#if !info.newer && info.checked_at && !upd.failed}<span class="badge b-ok">{t('st.upd.srv.current')}</span>{/if}
             {#if info.newer && info.notes?.length}<button class="linkbtn" type="button" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>{t('set.upd.whatsNew')}</button>{/if}
-            <button class="btn flat sm" type="button" disabled={upd.checking} onclick={checkUpdate}>{upd.checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>
+            <button class="btn sm" type="button" disabled={upd.checking} onclick={checkUpdate}>{upd.checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>
             {#if info.newer}<button class="btn sm primary" type="button" onclick={installUpdate}>{phase === 'error' ? t('st.upd.srv.retry') : t('st.upd.srv.updateShort')}</button>{/if}
           {/if}
         </span>

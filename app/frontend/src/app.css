@@ -2498,7 +2498,7 @@ label.ax-tr{cursor:pointer}
 @container upd (max-width: 560px){.srv-head{flex-wrap:wrap}.srv-act{flex-wrap:wrap}}
 
 /* the line of the progress under the head of an update block (the server, the application): no dialog, no steps */
-.run-line{flex:1;min-width:0}
+.pfr>.run-line{flex:1;min-width:0}
 .run-line.warn .bar{--fill:var(--warn)}
 .run-line .tx{display:flex;justify-content:space-between;gap:12px;color:var(--text3)}
 .pfr.line{padding-top:2px;padding-bottom:14px;border-top:0}
