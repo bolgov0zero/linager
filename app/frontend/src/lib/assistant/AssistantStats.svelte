@@ -21,7 +21,7 @@
 </script>
 
 <div class="asst-stat">
-  <span>{live && info ? `${info.w}×${info.h}${info.pw ? ` → ${info.pw}×${info.ph}` : ''}` : '—'}</span>
+  <span>{live && info ? `${info.w}×${info.h}` : '—'}</span>
   {#if live}<AssistantBadge desktop={info?.desktop} />{/if}
   {#if live && info?.codec === 'vp9'}<span><b>VP9</b></span>{:else if settings}<span>{t('assist.stat.colors')} <b>{t(`assist.colorNote.${settings.colors}`)}</b></span>{/if}
   <span>{t('assist.stat.frames')} <b>{live && info ? Math.round(info.fps) : 0}{settings ? ` ${t('assist.stat.of')} ${settings.fps}` : ''}</b></span>

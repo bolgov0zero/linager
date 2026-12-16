@@ -2,7 +2,7 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles, parseVideo, encodeAck, MSG_ACK, cursorStyle, tileType, encodeView } from './protocol.ts';
+import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles, parseVideo, encodeAck, MSG_ACK, cursorStyle, tileType } from './protocol.ts';
 import { scanKey } from './scancodes.ts';
 import { PRESETS, presetOf } from './quality.ts';
 
@@ -244,8 +244,7 @@ test('a pointer of the computer becomes a CSS cursor, and only a clean picture d
   assert.equal(cursorStyle({ w: 1, h: 1, png: 'x") url(http://evil' }), null);
 });
 
-test('a tile tells its kind by its first bytes, and a view carries the size', () => {
+test('a tile tells its kind by its first bytes', () => {
   assert.equal(tileType(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), 'image/png');
   assert.equal(tileType(new Uint8Array([0xff, 0xd8])), 'image/jpeg');
-  assert.deepEqual(JSON.parse(new TextDecoder().decode(encodeView(1280, 720).subarray(1))), { w: 1280, h: 720 });
 });

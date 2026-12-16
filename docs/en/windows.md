@@ -108,8 +108,6 @@ How it works: the agent (a service, SYSTEM) starts a helper in the session on de
 
 **The pointer.** Your own pointer takes the shape of the pointer of the computer (text, resize, wait) and moves without delay; no picture is needed for it. The Windows agent does this. "Pointer of the computer in the picture" still draws it into the frame.
 
-**The size of the picture.** The computer application says how large its window is, and when that is clearly smaller than the screen (under 85%), the computer makes the picture smaller before sending it: less traffic and less work for the encoder. It is never smaller than what is shown (Retina included); in "100%" and on phones (where the picture is zoomed by the fingers) it is always whole.
-
 **Text without loss** (tiles only, full colour). Parts with few colours (windows, a console, tables) are sent as PNG when that costs about no more than JPEG; photographs, video and gradients stay JPEG.
 
 **Confirmed pictures.** The client confirms every picture it has shown, and while the network is behind, the computer makes no new one: the delay does not pile up on a slow line. From the same confirmations it learns the speed of the network and, with "Lower the quality by itself" on, lowers the quality of the tiles or the bit rate of VP9 to it, even without a limit. Clients of earlier versions confirm nothing and get the picture as before.

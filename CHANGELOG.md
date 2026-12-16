@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0-beta.3
+
+**Update the server, the agents and the computer application.** The phones do not change.
+
+- Removed (computer, agents, server): **making the picture as small as the window** that shows it. It made the picture much worse; the computer sends its whole screen again.
+
 ## 1.25.0-beta.2
 
 **Update the server, the agents, the computer application and the phones.**

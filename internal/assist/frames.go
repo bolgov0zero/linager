@@ -42,7 +42,6 @@ const (
 	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
 	TypeMessage  byte = 24 // JSON Message: show this to the person at the computer (Windows only)
 	TypeAck      byte = 25 // JSON Ack: the viewer has shown the pictures up to a number
-	TypeView     byte = 26 // JSON View: the size the viewer shows the picture at
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.
@@ -154,10 +153,6 @@ type Hello struct {
 	Messages bool `json:"messages,omitempty"`
 	// VP9: the computer can send the picture as a VP9 stream.
 	VP9 bool `json:"vp9,omitempty"`
-	// PictureW and PictureH are the size of the pictures that follow when they are smaller than the screen (see TypeView);
-	// Width and Height stay those of the screen, and the mouse is pressed in them.
-	PictureW int `json:"pw,omitempty"`
-	PictureH int `json:"ph,omitempty"`
 	// Effects: the wallpaper and the effects of the computer can be switched off.
 	Effects bool `json:"effects,omitempty"`
 }

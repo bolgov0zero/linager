@@ -197,7 +197,7 @@ func watchSettings(s assist.Settings) assist.Settings {
 // either direction). What a watcher may still send is the choice of a display and the pause of the picture.
 func watchRefuses(typ byte) bool {
 	switch typ {
-	case assist.TypeMonitor, assist.TypePause, assist.TypeAck, assist.TypeView:
+	case assist.TypeMonitor, assist.TypePause, assist.TypeAck:
 		return false
 	}
 	return true
@@ -416,9 +416,6 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 				a.audit(r, u, "assistant.message", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID, "kind": m.Kind, "text": m.Text})
 			case assist.TypeAck:
 				_, err := assist.ParseAck(b[1:])
-				ok = err == nil
-			case assist.TypeView:
-				_, err := assist.ParseView(b[1:])
 				ok = err == nil
 			case assist.TypeMonitor:
 				_, err := assist.ParseMonitor(b[1:])

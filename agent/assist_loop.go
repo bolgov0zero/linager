@@ -78,7 +78,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		return send(typ, b)
 	}
 	reHello := make(chan struct{}, 1)
-	viewCh := make(chan assist.View, 1)
 	var paused atomic.Bool // the tab is hidden: no pictures are taken or sent
 
 	go func() { // the other side: input and settings
@@ -107,14 +106,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 					case ackCh <- a:
 					default:
 					}
-				}
-			case assist.TypeView:
-				if v, err := assist.ParseView(f.Data); err == nil {
-					select { // the newest wins
-					case <-viewCh:
-					default:
-					}
-					viewCh <- v
 				}
 			case assist.TypeSettings:
 				var s assist.Settings
@@ -233,9 +224,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	var lastMons []assist.Monitor
 	var lastSel int
 	lastW, lastH := w, h
-	var view assist.View
-	picW, picH := w, h // the size the pictures are sent at
-	var scaled []byte
 	// the shape of the pointer is sent while the viewer draws its own
 	showCursor := false
 	lastCursor := ^uint64(0)
@@ -254,9 +242,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	hello := func() error {
 		h2 := info
 		h2.Width, h2.Height = lastW, lastH
-		if picW != lastW || picH != lastH {
-			h2.PictureW, h2.PictureH = picW, picH
-		}
 		h2.Monitors, h2.Monitor = host.Monitors()
 		_, h2.Messages = host.(assistMessenger)
 		h2.VP9 = vp9.Available()
@@ -327,9 +312,6 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		case <-hostFrames:
 			t.Stop()
 			idle = 0
-		case view = <-viewCh:
-			t.Stop()
-			idle = 0
 		case <-reHello:
 			t.Stop()
 			pics.reset()
@@ -371,19 +353,14 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			return err
 		}
 		mons, sel := host.Monitors()
-		pw, ph := assist.PictureSize(w, h, view)
-		if w != lastW || h != lastH || pw != picW || ph != picH || sel != lastSel || !reflect.DeepEqual(mons, lastMons) {
-			lastW, lastH, picW, picH = w, h, pw, ph
+		if w != lastW || h != lastH || sel != lastSel || !reflect.DeepEqual(mons, lastMons) {
+			lastW, lastH = w, h
 			if err := hello(); err != nil {
 				return err
 			}
 			pics.reset()
 		}
-		if pw != w || ph != h {
-			scaled = assist.Scale(scaled, pix, w, h, pw, ph)
-			pix = scaled
-		}
-		typ, payload, err := pics.encode(pix, pw, ph, time.Now())
+		typ, payload, err := pics.encode(pix, w, h, time.Now())
 		if err != nil {
 			return err
 		}
