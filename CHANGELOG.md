@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.25.0
+
+**Update the server, then the agents, the computer application and the phones.** The database of the server gets one column. The picture settings of the Assistant kept per computer are replaced by one setting per account, which starts at "Standard" with tiles.
+
+- New (agent, server, computer, phones): **VP9 in the Assistant**, a second way to carry the screen beside the tiles, chosen by the person. It needs much less traffic for video, scrolling and weak lines. The agents for Windows, Linux and macOS encode it; the computer application, Android and iPhones with iOS 26.2 or later show it. Where one side cannot, tiles are used.
+- New (all): **the client confirms the pictures it has shown,** and the computer makes no new one while the network is behind: the delay no longer piles up on a slow line. With "Lower the quality by itself" the quality follows the speed of the network, also without a traffic limit.
+- Change (all): **one picture setting per account** for all devices and clients, with three levels (Performance, Standard, Quality). On a computer it is a menu on the bar of the Assistant, on a phone the page "Assistant" of the Settings.
+- New (agent for Windows, computer, phones): **your pointer takes the shape of the pointer of the computer** (text, resize, wait), without delay.
+- New (agent for Windows, server, computer, phones): **"Switch off the wallpaper and effects"** of the computer while it is looked at. Off by default; what was switched off comes back when the Assistant ends.
+- Change (agents): **text is sent without loss** in "Tiles" with full colour, where it costs about no more than JPEG.
+- Change (agents, server): **the output of a stream goes to the server in binary,** not in base64: about a quarter less traffic from the computer, for the Assistant, files and the terminal alike. Earlier agents and servers work as before.
+- Change (build): the agents are built with libvpx (BSD licence) and cgo; the Linux binary stays static. See NOTICE.
+
 ## 1.25.0-beta.3
 
 **Update the server, the agents and the computer application.** The phones do not change.
