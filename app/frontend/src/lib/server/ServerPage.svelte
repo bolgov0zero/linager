@@ -39,7 +39,9 @@
   import AssistantPane from '../assistant/AssistantPane.svelte';
   import DesktopPane from '../desktop/DesktopPane.svelte';
 
-  let { id, tab, nativeWindows }: { id: string; tab: string; nativeWindows: boolean } = $props();
+  // id: the device on its server, for the calls; address: the id of the page (with several servers it names the server too), for every
+  // change of the page. A change of page with the plain id would open it on the current server, where the device is not.
+  let { id, address, tab, nativeWindows }: { id: string; address: string; tab: string; nativeWindows: boolean } = $props();
 
   let s = $state<ServerDetail | null>(null);
   let missing = $state(false);
@@ -91,7 +93,7 @@
   /** A session of the remote desktop or the Assistant can be open in one place only: when its tab is on the screen it makes way for the window. */
   function inWindow(it: Item): void {
     if (!it.window || !s) return;
-    if (it.window !== 'terminal' && current.key === it.key) openServer(id, 'overview');
+    if (it.window !== 'terminal' && current.key === it.key) openServer(address, 'overview');
     void native.openWindow(it.window, id, s.name, nativeWindows);
   }
   const flat = $derived(groups.flatMap((g) => g.items));
@@ -110,7 +112,7 @@
       } else s = d;
       missing = false;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404 && !(!s && leftServerGone(id))) missing = true;
+      if (e instanceof ApiError && e.status === 404 && !(!s && leftServerGone(address))) missing = true;
     }
   }
 
@@ -139,7 +141,7 @@
   let deleting = $state(false);
   function pick(it: Item): void {
     if (!it.ready) return;
-    openServer(id, it.key);
+    openServer(address, it.key);
   }
 </script>
 

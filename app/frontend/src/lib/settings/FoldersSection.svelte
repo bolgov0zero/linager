@@ -325,7 +325,8 @@ import { getActiveServer } from '../server-ctx';
       if (!empty) {
         const parent = f.parent_id === null ? t('fld.toTop') : t('fld.toFolder', { name: byId.get(f.parent_id)?.name ?? '' });
         const lines = [
-          plan.subfolders + plan.servers > 0 ? t('fld.delete.moves', { sub: plan.subfolders, srv: plan.servers, where: parent }) : t('fld.delete.empty'),
+          plan.subfolders > 0 ? t('fld.delete.sub', { sub: plan.subfolders }) : '',
+          plan.servers > 0 ? t('fld.delete.moves', { srv: plan.servers, where: parent }) : plan.subfolders === 0 ? t('fld.delete.empty') : '',
           plan.grants.length > 0 ? t('fld.delete.grants', { users: plan.grants.join(', ') }) : '',
           ...impactLines(plan.impact),
         ].filter(Boolean);

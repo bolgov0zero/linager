@@ -2,13 +2,15 @@
 
 ## 1.24.1
 
-**Update the computer application.**
+**Update the server and the computer application, both:** an older application would say that subfolders move up, while the new server deletes them. The agents and the phones do not change.
 
 - Fix (computer): **the progress bar in the Updates of a device stood in the middle of an empty area** during a check or an installation, and pushed the list of packages down.
 - Fix (computer): **"Check for updates" of the application and of the server looked like a plain text:** the button has its frame back.
 - Fix (computer): **"Sign in" stood outside the card** of the sign-in of a second server. "Back to …" moved to the top of the card.
 - Fix (computer): **with several servers the choice of the server in Settings covered the buttons of the head** of a section (Snippets, Users, Folders and others).
 - Fix (computer): **the warning about the Linager server on the Devices stuck to the tiles below it,** and with several servers there was no space after the name of the server.
+- Fix (computer): **with several servers a device of a server that is not the current one was lost when its section was changed:** "Device not found", and Network and Firewall did not load. The notice itself now stands in the middle.
+- Change (server, computer): **a folder is deleted with all the folders inside it.** Before, they moved one level up. The devices of the whole tree move to the folder above, no device is deleted; the question before the delete says how many folders go.
 
 ## 1.24.0
 

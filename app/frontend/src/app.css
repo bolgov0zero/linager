@@ -206,6 +206,7 @@ kbd{font-size:10.5px;padding:0 5px;border:1px solid var(--border-h);border-radiu
 
 /* application shell: connection screen, windows, messages */
 .center{height:100vh;display:grid;place-items:center;padding:16px;overflow:auto}
+.view.has-sp>.center{flex:1;height:auto} /* the page of a device that is loading or gone: across the whole view */
 .panel-card{width:min(440px,100%);background:var(--surface);border:1px solid var(--border-h);border-radius:12px;box-shadow:var(--shadow-pop);padding:22px 22px 18px;display:flex;flex-direction:column;gap:14px}
 .panel-card h1{font-size:18px;font-weight:650;letter-spacing:-.02em}
 .panel-card .brand{margin-bottom:2px}

@@ -20,7 +20,7 @@ type impactRow struct {
 }
 
 // TestNestedFolders: folders nest, the name is unique only inside a parent, a folder cannot go into itself or too deep, a move
-// and a delete keep the order and report what they do to the access of the users, and an access given on a folder covers
+// and a delete (of the whole subtree) keep the order and report what they do to the access of the users, and an access given on a folder covers
 // everything under it, also what comes later.
 func TestNestedFolders(t *testing.T) {
 	base, db := startAccountsServer(t)
@@ -176,52 +176,48 @@ func TestNestedFolders(t *testing.T) {
 		t.Fatalf("a server preview must not move it")
 	}
 
-	// the delete: the preview says what moves; a name in the way refuses it; the children take the place of the folder
+	// the delete: the whole subtree goes with the folder, the devices in it move to the parent
 	var del struct {
 		Subfolders int         `json:"subfolders"`
 		Servers    int         `json:"servers"`
 		Grants     []string    `json:"grants"`
 		Impact     []impactRow `json:"impact"`
 	}
-	if code := admin.do("DELETE", "/api/groups/"+gid(prod.ID)+"?dry_run=1", nil, &del); code != 200 || del.Subfolders != 1 || del.Servers != 0 || len(del.Grants) != 1 || del.Grants[0] != "oper" || len(del.Impact) != 1 {
+	all := len(list()) // Front and the five folders under it are in Test by now
+	if code := admin.do("DELETE", "/api/groups/"+gid(prod.ID)+"?dry_run=1", nil, &del); code != 200 || del.Subfolders != 1 || del.Servers != 1 || len(del.Grants) != 1 || del.Grants[0] != "oper" || len(del.Impact) != 1 {
 		t.Fatalf("delete preview: %d %+v", code, del)
 	}
-	if len(list()) != 11 {
+	if len(list()) != all {
 		t.Fatalf("a delete preview must not delete: %d folders", len(list()))
 	}
-	// Web is in Prod; make Prod have a folder that would meet one of Web's children
-	mk("L0", &prod.ID)
-	if code := admin.do("POST", "/api/groups", map[string]any{"name": "Dup", "parent_id": web.ID}, nil); code != 200 {
-		t.Fatalf("Dup under Web: %d", code)
-	}
+	// a name that a subfolder shares with a sibling of the folder is no obstacle: nothing moves up but the devices
+	mk("Dup", &web.ID)
 	mk("Dup", &prod.ID)
-	if code := admin.do("DELETE", "/api/groups/"+gid(web.ID), nil, nil); code != http.StatusConflict {
-		t.Fatalf("deleting Web would put its Dup next to the Dup of Prod: %d", code)
-	}
-	if got := kids(&prod.ID); got != "Web,L0,Dup," {
-		t.Fatalf("a refused delete changes nothing: %s", got)
-	}
-	// Prod loses the clashing Dup, now Web can go: its Dup and its server go up, in the place of Web
-	var dupProd int64
-	for _, f := range list() {
-		if f.Name == "Dup" && f.ParentID != nil && *f.ParentID == prod.ID {
-			dupProd = f.ID
-		}
-	}
-	if code := admin.do("PUT", "/api/groups/"+gid(dupProd), map[string]any{"name": "Dup-prod"}, nil); code != 200 {
-		t.Fatalf("rename: %d", code)
-	}
 	if code := admin.do("DELETE", "/api/groups/"+gid(web.ID), nil, &del); code != 200 || del.Subfolders != 1 || del.Servers != 1 {
 		t.Fatalf("delete Web: %d %+v", code, del)
 	}
-	if got := kids(&prod.ID); got != "Dup,L0,Dup-prod," {
-		t.Fatalf("the children take the place of the deleted folder: %s", got)
+	if got := kids(&prod.ID); got != "Dup," {
+		t.Fatalf("Web is gone with what was under it: %s", got)
+	}
+	if len(list()) != all { // two made, Web and its Dup gone
+		t.Fatalf("folders after the delete of Web: %+v", list())
+	}
+	var folder *int64
+	if err := db.Pool.QueryRow(ctx, `SELECT group_id FROM servers WHERE id=$1`, sWeb).Scan(&folder); err != nil || folder == nil || *folder != prod.ID {
+		t.Fatalf("the server of the deleted folder goes up to Prod: %v %v", folder, err)
 	}
 	if !sees(sWeb) {
-		t.Fatalf("the server of the deleted folder goes up to Prod and stays visible")
+		t.Fatalf("a server that went up to Prod stays visible")
 	}
 	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action='group.delete'`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("audit of the delete: %d %v", n, err)
+	}
+	// a deep tree goes in one delete: Test with Front and the five levels under it
+	if code := admin.do("DELETE", "/api/groups/"+gid(test.ID), nil, &del); code != 200 || del.Subfolders != 7 || del.Servers != 3 {
+		t.Fatalf("delete Test: %d %+v", code, del)
+	}
+	if got := kids(nil); got != "Prod,Ops," {
+		t.Fatalf("the top level after the delete of Test: %s", got)
 	}
 	// deleting Prod takes the access it gave: the operator has nothing left
 	if code := admin.do("DELETE", "/api/groups/"+gid(prod.ID), nil, nil); code != 200 {
@@ -230,8 +226,8 @@ func TestNestedFolders(t *testing.T) {
 	if sees(sWeb) {
 		t.Fatalf("the access given by a deleted folder is gone")
 	}
-	if got := kids(nil); got != "Dup,L0,Dup-prod,Test,Ops," {
-		t.Fatalf("the children of Prod are on the top level now, where Prod was: %s", got)
+	if got := kids(nil); got != "Ops," {
+		t.Fatalf("nothing of Prod is left: %s", got)
 	}
 
 	// an operator reads the folders it was given and cannot change them; the access that Prod gave is gone, so it knows no folder now
@@ -239,7 +235,7 @@ func TestNestedFolders(t *testing.T) {
 	if code := op.do("GET", "/api/groups", nil, &l); code != 200 || len(l) != 0 {
 		t.Fatalf("an operator reads only the folders that concern it: %d %v", code, l)
 	}
-	if code := op.do("PUT", "/api/groups/"+gid(test.ID)+"/move", map[string]any{"parent_id": nil}, nil); code != http.StatusForbidden {
+	if code := op.do("PUT", "/api/groups/"+gid(ops.ID)+"/move", map[string]any{"parent_id": nil}, nil); code != http.StatusForbidden {
 		t.Fatalf("an operator must not move a folder: %d", code)
 	}
 }

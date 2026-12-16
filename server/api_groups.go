@@ -143,7 +143,7 @@ func (a *Admin) groupMove(w http.ResponseWriter, r *http.Request, u *store.User)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "dry_run": req.DryRun, "impact": imp})
 }
 
-// groupDelete removes a folder: what is in it moves up one level. ?dry_run=1 only says what would happen.
+// groupDelete removes a folder with its subfolders: the devices in them move up. ?dry_run=1 only says what would happen.
 func (a *Admin) groupDelete(w http.ResponseWriter, r *http.Request, u *store.User) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {

@@ -241,6 +241,15 @@ test('a server forgotten in the Settings window leaves the top bar of the main w
   assert.match(app, /!s\.profiles\.some\(\(p\) => p\.id === servers\.current\)\) await enter\(s\)/);
 });
 
+test('the page of a device keeps its server when the tab changes, and a page left does not take the server of the next one', () => {
+  const page = readFileSync(new URL('./server/ServerPage.svelte', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /openServer\(id\b/, 'a change of page takes the id that names the server');
+  assert.match(page, /openServer\(address, it\.key\)/);
+  const host = readFileSync(new URL('./server/ServerPageHost.svelte', import.meta.url), 'utf8');
+  assert.match(host, /<ServerPage id=\{at\.id\} address=\{id\}/);
+  assert.match(host, /mine !== owner/);
+});
+
 test('Settings: the head of a page keeps room for the choice of the server, which lies over it', () => {
   const win = readFileSync(new URL('./win/SettingsWindow.svelte', import.meta.url), 'utf8');
   assert.match(win, /class:has-srv=\{many && ofServer\} style:--srv-w="\{pickW\}px"/);

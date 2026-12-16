@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // counts the pages that took the window to their server: the last one owns it
+  let owner = 0;
+</script>
+
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { getActiveServer, setActiveServer } from '../api';
@@ -14,19 +19,20 @@
   // svelte-ignore state_referenced_locally
   const at = splitId(id);
   const was = servers.current;
+  const mine = at.server ? ++owner : owner;
   if (at.server) {
     setActiveServer(at.server);
     focusMe(at.server);
   }
   onDestroy(() => {
     // The page below still tears itself down (its timers and streams stop): the window goes back to its server after that, not before.
-    // Another page of a device may have taken the window over by then: then it is left as it is.
+    // Another page of a device may have taken the window over by then (of the same server too): then it is left as it is.
     setTimeout(() => {
-      if (!at.server || getActiveServer() !== at.server) return;
+      if (!at.server || mine !== owner || getActiveServer() !== at.server) return;
       setActiveServer(was);
       focusMe(was);
     }, 0);
   });
 </script>
 
-<ServerPage id={at.id} {tab} {nativeWindows} />
+<ServerPage id={at.id} address={id} {tab} {nativeWindows} />

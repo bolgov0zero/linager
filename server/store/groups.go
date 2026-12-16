@@ -455,15 +455,15 @@ func (s *Store) GroupMove(ctx context.Context, id int64, parent, before *int64, 
 // GroupDeleteResult says what a delete did (or, with dry, would do).
 type GroupDeleteResult struct {
 	Name       string
-	Subfolders int // the folders directly in it, moved up
-	Servers    int // the servers directly in it, moved up
+	Subfolders int // the folders under it, at every level: they are deleted with it
+	Servers    int // the servers in it and under it, moved up
 	Grants     []string
 	Impact     []AccessChange
 }
 
-// GroupDelete removes a folder. Its subfolders take its place in the parent (in the same spot of the order), its servers go to
-// the parent (or to no folder), and the access given by this folder is gone. ErrGroupExists (a *NameClash) when a subfolder would
-// meet a folder of the same name in the parent. With dry nothing is written.
+// GroupDelete removes a folder with every folder under it. The servers of the whole subtree (and the web resources and the
+// links of invitation that stand in it) go to the parent of the folder (or to no folder), and the access given by any of the
+// removed folders is gone. With dry nothing is written.
 func (s *Store) GroupDelete(ctx context.Context, id int64, dry bool) (GroupDeleteResult, error) {
 	var res GroupDeleteResult
 	imp, err := s.withImpact(ctx, dry, func(tx pgx.Tx) error {
@@ -476,17 +476,17 @@ func (s *Store) GroupDelete(ctx context.Context, id int64, dry bool) (GroupDelet
 		}
 		res.Name = t.name[id]
 		parent := t.parent[id]
-		kids := t.children(&id)
-		res.Subfolders = len(kids)
-		for _, k := range kids {
-			if n, bad := t.clash(t.name[k], parent, id); bad {
-				return &NameClash{Name: n}
+		var gone []int64
+		for _, f := range t.order {
+			if t.within(f, id) {
+				gone = append(gone, f)
 			}
 		}
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM servers WHERE group_id=$1`, id).Scan(&res.Servers); err != nil {
+		res.Subfolders = len(gone) - 1
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM servers WHERE group_id=ANY($1)`, gone).Scan(&res.Servers); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT u.login FROM user_groups g JOIN users u ON u.id=g.user_id WHERE g.group_id=$1 ORDER BY u.login`, id)
+		rows, err := tx.Query(ctx, `SELECT DISTINCT u.login FROM user_groups g JOIN users u ON u.id=g.user_id WHERE g.group_id=ANY($1) ORDER BY u.login`, gone)
 		if err != nil {
 			return err
 		}
@@ -500,28 +500,23 @@ func (s *Store) GroupDelete(ctx context.Context, id int64, dry bool) (GroupDelet
 			res.Grants = append(res.Grants, l)
 		}
 		rows.Close()
-		// the children take the place of the deleted folder in the order of the parent
 		var order []int64
 		for _, c := range t.children(parent) {
-			if c == id {
-				order = append(order, kids...)
-			} else {
+			if c != id {
 				order = append(order, c)
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE server_groups SET parent_id=$2 WHERE parent_id=$1`, id, parent); err != nil {
-			return groupErr(err)
-		}
-		if _, err := tx.Exec(ctx, `UPDATE servers SET group_id=$2 WHERE group_id=$1`, id, parent); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE servers SET group_id=$2 WHERE group_id=ANY($1)`, gone, parent); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE web_resources SET group_id=$2 WHERE group_id=$1`, id, parent); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE web_resources SET group_id=$2 WHERE group_id=ANY($1)`, gone, parent); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE join_tokens SET group_id=$2 WHERE group_id=$1`, id, parent); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE join_tokens SET group_id=$2 WHERE group_id=ANY($1)`, gone, parent); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM server_groups WHERE id=$1`, id); err != nil {
+		// one statement for the whole subtree: the reference to the parent is checked at its end
+		if _, err := tx.Exec(ctx, `DELETE FROM server_groups WHERE id=ANY($1)`, gone); err != nil {
 			return err
 		}
 		return setPositions(ctx, tx, order)
