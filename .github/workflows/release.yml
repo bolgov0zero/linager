@@ -36,7 +36,7 @@ jobs:
         run: |
           [ -n "$MACOS_SIGN_P12" ] || { echo "no certificate in the secrets: run packaging/macos-signing-setup.sh" >&2; exit 1; }
           sh packaging/macos-sign.sh bin/linager-agent_macos_arm64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-agent
           path: bin/linager-agent_macos_arm64
@@ -68,7 +68,7 @@ jobs:
           make build VP9=1 ARCHES=${{ matrix.arch }} VERSION="${GITHUB_REF_NAME}"
           file bin/linager_linux_${{ matrix.arch }} | grep -q "statically linked"
           ./bin/linager_linux_${{ matrix.arch }} version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: bin/linager_linux_${{ matrix.arch }}

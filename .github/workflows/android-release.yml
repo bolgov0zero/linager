@@ -69,7 +69,7 @@ jobs:
           for f in linager-android.apk linager-quicksupport_android.apk linager-quicksupport_android_view.apk; do
             "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$f" | grep -E "^package|native-code"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-apk
           path: |
