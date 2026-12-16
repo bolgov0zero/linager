@@ -351,14 +351,14 @@
   }
   /** The name on a tab: the later terminals of a server are numbered, a tab of several tiles says how many more it has. */
   function labelOf(tab: ConTab): string {
-    // with several Linager servers the tab says which one the device is on ("Office · web-01")
-    const where = many && !tab.qs ? serverMark(tab.serverId) : '';
-    const name = where ? `${where} · ${tab.name}` : tab.name;
+    const name = tab.name;
     if (tab.mode !== 'term') return name;
     if ((tab.shells?.length ?? 1) > 1) return `${name} +${tab.shells!.length - 1}`;
     const n = con.tabs.filter((x) => x.mode === 'term' && x.serverId === tab.serverId && (x.shells?.length ?? 1) === 1 && x.id < tab.id).length;
     return n > 0 ? `${name} (${n + 1})` : name;
   }
+  // with several Linager servers the hint of a tab says which one the device is on; the tab itself has the name of the device only
+  const whereOf = (tab: ConTab): string => (many && !tab.qs ? serverMark(tab.serverId) : '');
   /** The name of the Linager server of a device of the lists ("" for a plain id). */
   const serverMark = (cid: string): string => {
     const sid = splitId(cid).server;
@@ -543,8 +543,9 @@
       {#if overflow}<button class="btn xs" type="button" aria-label={t('pult.tabsLeft')} onclick={() => strip?.scrollBy({ left: -200, behavior: 'smooth' })}><Icon name="chevron-left" size={14} /></button>{/if}
       <div class="strip" bind:this={strip} onscroll={measure} use:sortable={{ axis: 'x', skip: '.ctab-x', onreorder: moveTab, canMerge: canJoin, onmerge: join }}>
         {#each con.tabs as tab (tab.id)}
+          {@const where = whereOf(tab)}
           <div class="ctab" class:on={tab.id === con.active} data-tab={tab.id} data-mode={tab.mode} role="tab" tabindex="-1" aria-selected={tab.id === con.active} oncontextmenu={(ev) => tabMenu(tab, ev)}>
-            <button class="ctab-b" type="button" onclick={() => activate(tab.id)}>
+            <button class="ctab-b" type="button" title={where ? `${labelOf(tab)} · ${where}` : undefined} onclick={() => activate(tab.id)}>
               <span class="dot {tab.qs ? 'ok' : tab.mode === 'web' ? (resource(tab.resId ?? 0) ? webLevel(resource(tab.resId ?? 0)!) : 'off') : byId.get(tab.serverId) ? levelOf(byId.get(tab.serverId)!) : 'off'}"></span><Icon name={iconOfTab(tab)} size={13} /><span class="nm">{labelOf(tab)}</span>
             </button>
             <button class="ctab-x" type="button" aria-label={t('pult.closeTab')} title={t('pult.closeTab')} onclick={() => void askClose(tab)}><Icon name="x" size={12} /></button>

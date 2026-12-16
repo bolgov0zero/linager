@@ -154,7 +154,9 @@ test('the Devices, the Console and the Resources read every server and show each
   assert.match(folders, /class="sv-node bad t-/, 'a server that is not signed in carries its state');
   const con = read('./console/Console.svelte');
   assert.match(con, /\| \{ k: 'v'; key: string; sid: string; title: string; state: ServerState; count: number \}/);
-  assert.match(con, /const where = many && !tab\.qs \? serverMark\(tab\.serverId\)/, 'a tab names its server');
+  assert.match(con, /const whereOf = .*many && !tab\.qs \? serverMark\(tab\.serverId\)/, 'the hint of a tab names its server');
+  assert.match(con, /title=\{where \? `\$\{labelOf\(tab\)\} · \$\{where\}`/);
+  assert.match(con, /<span class="nm">\{labelOf\(tab\)\}<\/span>/, 'the tab itself has the name of the device only');
   assert.match(con, /adoptServerOnTabs/, 'tabs kept by one server are adopted by it');
   const web = read('./web/WebSection.svelte');
   assert.match(web, /t: 'linager'; sid: string/);
