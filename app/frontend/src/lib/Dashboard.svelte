@@ -174,12 +174,12 @@
   }
 
   /** The items of the menu that act on several devices at once. */
-  function manyItems(list: FleetCard[]): CtxItem[] {
+  function manyItems(list: FleetCard[], deleteKey = 'sel.deleteN'): CtxItem[] {
     const items: CtxItem[] = [];
     if (oneServer(list) && groups.some((g) => g.sid === list[0].sid)) items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', onselect: () => (bulkFolder = list) });
     if (list.some((c) => { const m = moveOfCard(c.id); return !!m && cancelable(m); })) items.push({ key: 'mig-cancel', label: t('mig.cancel'), icon: 'x', onselect: () => void cancelMoves(list) });
     else if (targetsFor(list)) items.push({ key: 'migrate', label: t('mig.name'), icon: 'arrow-left-right', disabled: moving(list), onselect: () => (migrating = list) });
-    items.push({ key: 'del', label: t('sel.deleteN', { n: list.length }), icon: 'trash-2', danger: true, separated: true, onselect: () => (bulkDelete = list) });
+    items.push({ key: 'del', label: t(deleteKey, { n: list.length }), icon: 'trash-2', danger: true, separated: true, onselect: () => (bulkDelete = list) });
     return items;
   }
 
@@ -237,7 +237,7 @@
     e.preventDefault();
     const card = c as FleetCard;
     if (picked.has(card.id) && pickedCards.length > 1) {
-      menu = { x: e.clientX, y: e.clientY, items: [...manyItems(pickedCards), { key: 'unpick', label: t('sel.clear'), icon: 'x', separated: true, onselect: clearPicked }] };
+      menu = { x: e.clientX, y: e.clientY, items: [...manyItems(pickedCards, 'sel.deleteShort'), { key: 'unpick', label: t('sel.clear'), icon: 'x', separated: true, onselect: clearPicked }] };
       return;
     }
     if (!picked.has(card.id)) clearPicked();

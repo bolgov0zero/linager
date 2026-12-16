@@ -10,7 +10,7 @@ test('the file manager has a second panel: the disk of this computer or another 
   assert.match(dual, /<FilesView[\s\S]*dual=\{\{ on: two, peerReady: two && !!peerAt\.path \}\}/);
   assert.match(dual, /startMove\(from === 'main'/, 'both directions');
   assert.match(dual, /onXferEnd\(\(job\) => \{\s*void finished\(job\)\.finally\(\(\) => void Promise\.all\(\[main\?\.reload\(\), peer\?\.reload\(\)\]\)\);/, 'the folders are read again when a job ends');
-  assert.match(dual, /<TransferBar \/>/);
+  assert.match(dual, /<TransferBar \{id\} server=\{linager\} \/>/);
   for (const f of ['./FilesTab.svelte', '../win/FilesWindow.svelte']) assert.match(read(f), /<FilesDual /, f);
   const view = read('./FilesView.svelte');
   assert.match(view, /draggable="true"/, 'with one panel the rows are dragged onto its folders');

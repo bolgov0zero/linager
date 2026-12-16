@@ -130,5 +130,5 @@
         onchange={() => void peer?.reload()} />
     </div>
   </div>
-  <TransferBar />
+  <TransferBar {id} server={linager} />
 </div>

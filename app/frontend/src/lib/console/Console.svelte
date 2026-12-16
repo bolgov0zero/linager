@@ -333,7 +333,7 @@
       ...(mode === 'asst' && hasModuleFor((c as FleetCard).sid, 'assistant') && hasModuleFor((c as FleetCard).sid, 'assistant_view') ? [{ key: 'watch', label: t('dash.menu.asstWatch'), icon: 'eye', disabled: !c.online, onselect: () => openTab(c.id, c.name, 'asst', true) }] : []),
       ...(hasModuleFor((c as FleetCard).sid, 'files') ? [{ key: 'files', label: t('pult.files'), icon: 'folder', separated: true, disabled: !c.online, onselect: () => void native.openWindow('files', c.id, c.name, nativeWindows) }] : []),
       ...(canManage() ? [{ key: 'mgr', label: t('term.manager'), icon: 'activity', separated: !hasModuleFor((c as FleetCard).sid, 'files'), disabled: !c.online, onselect: () => void native.openWindow('manager', c.id, c.name, nativeWindows) }] : []),
-      ...(hasDevices() ? [{ key: 'page', label: t('pult.page'), icon: 'arrow-up', separated: true, onselect: () => openServer(c.id) }] : []),
+      ...(hasDevices() ? [{ key: 'page', label: t('pult.page'), icon: 'computer', separated: true, onselect: () => openServer(c.id) }] : []),
     ] };
   }
   /** The session moves to a window of its own: one session can be open in one place only, so its tab closes. */
@@ -434,7 +434,7 @@
     ];
     if (isAdminOn(r.sid)) {
       items.push({ key: 'edit', label: t('web.edit'), icon: 'pencil', separated: true, onselect: () => (webForm = r) });
-      items.push({ key: 'del', label: t('web.delete'), icon: 'trash-2', onselect: () => void removeRes(r) });
+      items.push({ key: 'del', label: t('web.delete'), icon: 'trash-2', danger: true, separated: true, onselect: () => void removeRes(r) });
     }
     menu = { x: ev.clientX, y: ev.clientY, items };
   }

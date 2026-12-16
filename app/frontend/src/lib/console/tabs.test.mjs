@@ -40,3 +40,9 @@ test('the switch and the tabs carry the mode, and the stylesheet gives every mod
     assert.match(css, new RegExp(`\\[data-mode=${m}\\]\\{--mc:var\\(--m-${m}\\)\\}`));
   }
 });
+
+test('the menus of the list look like the ones of the other places: the page of a device has its icon, a deletion stands apart in red', () => {
+  const c = readFileSync(new URL('./Console.svelte', import.meta.url), 'utf8');
+  assert.match(c, /label: t\('pult\.page'\), icon: 'computer'/);
+  assert.match(c, /label: t\('web\.delete'\), icon: 'trash-2', danger: true, separated: true/);
+});

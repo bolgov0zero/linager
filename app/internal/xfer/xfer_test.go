@@ -376,6 +376,10 @@ func TestBetweenTwoLinagerServersTheFileGoesThroughThisComputer(t *testing.T) {
 	if len(asked) < 2 || asked[0] != "one/m1/tok1" || asked[1] != "two/m2/tok2" {
 		t.Fatalf("the sides: %v", asked)
 	}
+	// the job says which machines it is of, for the windows to show their own ones, and carries no token
+	if len(s.Ends) != 2 || s.Ends[0] != (End{ID: "m1", Server: "one"}) || s.Ends[1] != (End{ID: "m2", Server: "two"}) {
+		t.Fatalf("the ends: %+v", s.Ends)
+	}
 }
 
 // The real disk: a folder tree goes over, a file that is there is replaced whole, and a cancelled copy leaves no half of a file.

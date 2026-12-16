@@ -21,6 +21,24 @@ func TestMacBehaviorOver(t *testing.T) {
 	}
 }
 
+// The editor is opened from "Files", which is a small window over the full screen: it must be one too, or macOS gives it a full
+// screen of its own.
+func TestOverFullscreen(t *testing.T) {
+	for _, c := range []struct {
+		name                   string
+		full, aux, any, expect bool
+	}{
+		{"from a window on the full screen", true, false, true, true},
+		{"from a small window over the full screen", false, true, true, true},
+		{"the full screen is gone since", false, true, false, false},
+		{"from a window of the desktop, another one on the full screen", false, false, true, false},
+	} {
+		if got := overFullscreen(c.full, c.aux, func() bool { return c.any }); got != c.expect {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
 func TestHideWindowedLeavesTheFullScreenFirst(t *testing.T) {
 	var mu sync.Mutex
 	var log []string

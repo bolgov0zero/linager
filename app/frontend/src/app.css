@@ -522,6 +522,7 @@ input[type=checkbox]:disabled{opacity:.4}
 .ctx button:disabled{opacity:.4}
 .ctx button.open{background:var(--hover)}.ctx .cmore{margin-left:auto;padding-left:10px;display:grid;place-items:center;color:var(--text3)}.ctx.ctx-sub{min-width:150px;z-index:301}
 .ctx button.danger{color:var(--crit-t)}.ctx button.danger:hover:not(:disabled){background:var(--crit-s)}
+.ctx.bare button{padding-left:10px}
 .ctx .ci{width:16px;display:grid;place-items:center;color:var(--text3);flex:none}.ctx button.danger .ci{color:var(--crit-t)}
 .dlg.props{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;gap:12px}
 .pr-head{display:flex;align-items:center;gap:10px;min-width:0}.pr-head>.ic{color:var(--accent-t)}

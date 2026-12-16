@@ -61,7 +61,7 @@ test('Files: the bar gives up its words step by step to fit the width, and the f
   assert.match(b, /new ResizeObserver\(\(\) => void fit\(\)\)/);
   assert.match(b, /const folded = \$derived\(level >= 3\)/);
   // at the last step sort, view and the transfers are in the menu "more"
-  assert.match(b, /key: 'sort', label: t\('files\.bar\.sort'\), children: sortItems\(\)/);
+  assert.match(b, /key: 'sort', icon: 'arrow-left-right', label: t\('files\.bar\.sort'\), children: sortItems\(\)/);
   assert.match(b, /\{#if two && !folded\}/);
   assert.match(css, /\.fcb \.fcb-srch\{flex:0 1 130px;width:auto;min-width:64px\}/);
   // the class of the active panel is not the bare .act (the badge of a firewall action: padding and bold type)

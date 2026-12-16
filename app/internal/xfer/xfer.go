@@ -94,11 +94,28 @@ type Conflict struct {
 	Dst  Side   `json:"dst"`
 }
 
+// End is a machine a job reads from or writes to, without the token of the sign-in: a window shows the jobs of its own machine.
+type End struct {
+	ID     string `json:"id"`
+	Server string `json:"server,omitempty"`
+}
+
+func ends(req Request) []End {
+	var out []End
+	for _, ep := range []Endpoint{req.From, req.To} {
+		if ep.Kind == "server" {
+			out = append(out, End{ID: ep.ID, Server: ep.Server})
+		}
+	}
+	return out
+}
+
 // Snapshot is what the web view sees of a job.
 type Snapshot struct {
 	ID        int       `json:"id"`
 	State     string    `json:"state"`
 	Title     string    `json:"title"`   // the first name, and how many more
+	Ends      []End     `json:"ends"`    // the machines of the job
 	Current   string    `json:"current"` // the file that is moved now
 	Total     int64     `json:"total"`   // bytes to move
 	Done      int64     `json:"done"`
@@ -216,7 +233,7 @@ func (e *Engine) Start(req Request) (Snapshot, error) {
 	if len(req.Names) > 1 {
 		title = fmt.Sprintf("%s +%d", req.Names[0], len(req.Names)-1)
 	}
-	j.snap = Snapshot{ID: id, State: StatePlanning, Title: title, Started: e.now().Unix()}
+	j.snap = Snapshot{ID: id, State: StatePlanning, Title: title, Ends: ends(req), Started: e.now().Unix()}
 	e.jobs[id] = j
 	e.mu.Unlock()
 	go e.run(ctx, j, req, src, dst)

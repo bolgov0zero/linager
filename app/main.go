@@ -73,7 +73,7 @@ func main() {
 	prefs := opts.Prefs
 	if !*headless {
 		update.CleanupOld() // the program that was replaced by the last update could not delete itself
-		wins = &windows{open: map[string]*application.WebviewWindow{}}
+		wins = &windows{open: map[string]*application.WebviewWindow{}, aux: map[*application.WebviewWindow]bool{}}
 		cache, cerr := os.UserCacheDir()
 		if cerr != nil {
 			cache = os.TempDir()
@@ -222,6 +222,8 @@ type windows struct {
 	open map[string]*application.WebviewWindow
 	// made counts the windows opened with showNew, so that each has a key of its own
 	made int
+	// aux marks the windows made over a window on the full screen: they are not on the full screen themselves, but stand in its Space
+	aux map[*application.WebviewWindow]bool
 }
 
 // winSpec is the size of a window of a kind and what the person may do with it. Only the terminal, the files, the
@@ -292,17 +294,38 @@ func (w *windows) place(kind, server, id, title, arg string, fresh bool) error {
 	}
 	// macOS: a window made while the window the person works in is on the full screen would itself go to the full screen (its own
 	// Space). As an auxiliary window of the full-screen one it stays the small window it is and floats over it.
+	over := false
 	if cur, ok := w.app.Window.Current().(*application.WebviewWindow); ok && cur != nil {
-		o.Mac.CollectionBehavior = macBehaviorOver(cur.IsFullscreen())
+		over = overFullscreen(cur.IsFullscreen(), w.aux[cur], w.anyFullscreen)
+		o.Mac.CollectionBehavior = macBehaviorOver(over)
 	}
 	win := w.app.Window.NewWithOptions(o)
+	if over {
+		w.aux[win] = true
+	}
 	w.open[key] = win
 	win.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		w.mu.Lock()
 		delete(w.open, key)
+		delete(w.aux, win)
 		w.mu.Unlock()
 	})
 	return nil
+}
+
+func (w *windows) anyFullscreen() bool {
+	for _, win := range w.app.Window.GetAll() {
+		if win.IsFullscreen() {
+			return true
+		}
+	}
+	return false
+}
+
+// overFullscreen says whether a new window is made over the full screen: its opener is on the full screen, or the opener is itself a
+// window made over one (the editor opened from "Files") and that full screen is still there.
+func overFullscreen(openerFullscreen, openerAux bool, anyFullscreen func() bool) bool {
+	return openerFullscreen || (openerAux && anyFullscreen())
 }
 
 // macBehaviorOver is the Spaces behaviour of a new window: over a window that is on the full screen it is an auxiliary window (it opens in

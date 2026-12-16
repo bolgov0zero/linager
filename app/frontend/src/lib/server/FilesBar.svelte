@@ -74,12 +74,12 @@
     below(e, [
       ...(folded
         ? [
-            { key: 'sort', label: t('files.bar.sort'), children: sortItems() },
-            { key: 'view', label: t('files.bar.view'), children: lookItems() },
+            { key: 'sort', icon: 'arrow-left-right', label: t('files.bar.sort'), children: sortItems() },
+            { key: 'view', icon: 'rows-3', label: t('files.bar.view'), children: lookItems() },
             ...(two
               ? [
-                  { key: 'copyto', label: t('files.bar.toOtherTitle'), disabled: !has || !canTransfer, onselect: oncopyto },
-                  { key: 'moveto', label: t('files.bar.moveTitle'), disabled: !has || !canTransfer || !canMove, onselect: onmoveto },
+                  { key: 'copyto', icon: 'copy', label: t('files.bar.toOtherTitle'), disabled: !has || !canTransfer, onselect: oncopyto },
+                  { key: 'moveto', icon: 'folder-input', label: t('files.bar.moveOther'), disabled: !has || !canTransfer || !canMove, onselect: onmoveto },
                 ]
               : []),
           ]

@@ -74,9 +74,9 @@
     const s = session;
     const clip = s?.clipboardAvailable() ?? false;
     const rest: CtxItem[] = [
-      { key: 'send', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() },
-      { key: 'save', label: t('desk.clipSave'), disabled: !clip, onselect: () => void s?.saveClipboard() },
-      ...(files ? [{ key: 'files', label: t('desk.files.pasteMenu'), onselect: () => void s?.pasteFilesNow() }] : []),
+      { key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() },
+      { key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => void s?.saveClipboard() },
+      ...(files ? [{ key: 'files', icon: 'upload', label: t('desk.files.pasteMenu'), onselect: () => void s?.pasteFilesNow() }] : []),
       { key: 'off', icon: 'unplug', label: t('desk.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() },
     ];
     return withServerItems(narrow ? narrowServerItems({ serverId, name, nativeWindows, files, manager }) : [], rest);

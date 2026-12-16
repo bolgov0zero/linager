@@ -38,6 +38,9 @@
   let subEl = $state<HTMLDivElement | null>(null);
   let subPos = $state({ left: 0, top: 0 });
 
+  // the column of the icons is there only when some row of this menu has one: a list of choices or of keys stands without it
+  const hasIcons = (list: CtxItem[]): boolean => list.some((it) => !!it.icon);
+
   const inside = (n: Node): boolean => !!el?.contains(n) || !!subEl?.contains(n);
 
   /** The pointer has left the menu and its submenu (a few pixels of slack): they close. */
@@ -84,19 +87,19 @@
   onresize={onclose}
 />
 
-{#snippet row(it: CtxItem, top: boolean)}
+{#snippet row(it: CtxItem, top: boolean, column: boolean)}
   {#if it.separated}<hr />{/if}
   <button type="button" role={it.selected === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.selected} aria-haspopup={it.children ? 'menu' : undefined} aria-expanded={it.children ? sub?.item.key === it.key : undefined}
     class:danger={it.danger} class:on={it.selected} class:rich={!!it.sub} class:open={!!it.children && sub?.item.key === it.key} disabled={it.disabled} onmouseenter={(e) => top && enter(it, e.currentTarget)} onclick={(e) => choose(it, e)}>
-    <span class="ci">{#if it.icon}<Icon name={it.icon} size={14} />{/if}</span>{#if it.lead}<span class="clead">{it.lead}</span>{/if}<span class="lbl">{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</span>{#if it.hint}<span class="hint">{it.hint}</span>{/if}{#if it.badge}<span class="cbadge t-{it.badge.tone}">{it.badge.text}</span>{/if}{#if it.children}<span class="cmore"><Icon name="chevron-right" size={13} /></span>{/if}
+    {#if column}<span class="ci">{#if it.icon}<Icon name={it.icon} size={14} />{/if}</span>{/if}{#if it.lead}<span class="clead">{it.lead}</span>{/if}<span class="lbl">{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</span>{#if it.hint}<span class="hint">{it.hint}</span>{/if}{#if it.badge}<span class="cbadge t-{it.badge.tone}">{it.badge.text}</span>{/if}{#if it.children}<span class="cmore"><Icon name="chevron-right" size={13} /></span>{/if}
   </button>
 {/snippet}
 
-<div bind:this={el} class="pop ctx" role="menu" style="left:{pos.left}px;top:{pos.top}px">
-  {#each items as it (it.key)}{@render row(it, true)}{/each}
+<div bind:this={el} class="pop ctx" class:bare={!hasIcons(items)} role="menu" style="left:{pos.left}px;top:{pos.top}px">
+  {#each items as it (it.key)}{@render row(it, true, hasIcons(items))}{/each}
 </div>
 {#if sub}
-  <div bind:this={subEl} class="pop ctx ctx-sub" role="menu" style="left:{subPos.left}px;top:{subPos.top}px">
-    {#each sub.item.children ?? [] as it (it.key)}{@render row(it, false)}{/each}
+  <div bind:this={subEl} class="pop ctx ctx-sub" class:bare={!hasIcons(sub.item.children ?? [])} role="menu" style="left:{subPos.left}px;top:{subPos.top}px">
+    {#each sub.item.children ?? [] as it (it.key)}{@render row(it, false, hasIcons(sub?.item.children ?? []))}{/each}
   </div>
 {/if}

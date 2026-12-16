@@ -64,6 +64,8 @@ export interface XferRequest { from: XferEndpoint; from_dir: string; to: XferEnd
 export interface XferSide { size: number; mtime: number }
 export interface XferJob {
   id: number;
+  /** The machines of the job. */
+  ends?: { id: string; server?: string }[];
   state: 'planning' | 'running' | 'waiting' | 'done' | 'failed' | 'cancelled';
   title: string;
   current: string;

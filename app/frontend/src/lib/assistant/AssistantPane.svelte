@@ -259,15 +259,15 @@
     const s = screen;
     const clip = s?.clipboardAvailable() ?? false;
     const disconnect: CtxItem = { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() };
-    const info_: CtxItem = { key: 'info', label: t('assist.info'), selected: $assistInfoShown, onselect: toggleAssistInfo };
+    const info_: CtxItem = { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, onselect: toggleAssistInfo };
     const rest: CtxItem[] = watching
       ? [info_, disconnect]
       : [
-          ...(pointer ? [] : [{ key: 'send', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() }]),
+          ...(pointer ? [] : [{ key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() }]),
           // Android lets only the application in front read the clipboard
-          ...(android ? [] : [{ key: 'save', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
+          ...(android ? [] : [{ key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
           { ...info_, separated: !pointer || !android },
-          { key: 'quality', label: t('assist.quality'), onselect: () => (quality = true) },
+          { key: 'quality', icon: 'sliders-horizontal', label: t('assist.quality'), onselect: () => (quality = true) },
           disconnect,
         ];
     return withServerItems(narrow ? serverItems : [], rest);

@@ -116,7 +116,7 @@
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
   /** The rare and the hard to undo: changing the resource, closing the tunnel. */
   const moreItems = $derived<CtxItem[]>([
-    ...(isAdmin() && r ? [{ key: 'edit', label: t('web.edit'), onselect: onedit }] : []),
+    ...(isAdmin() && r ? [{ key: 'edit', icon: 'pencil', label: t('web.edit'), onselect: onedit }] : []),
     { key: 'close', icon: 'unplug', label: t('tcp.close'), danger: true, separated: isAdmin() && !!r, onselect: onclose },
   ]);
   const refused = $derived(!noDevice && stats?.failure === 'tunnel');

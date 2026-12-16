@@ -262,7 +262,7 @@
   <button class="btn icon sm" type="button" title={t('web.fit')} aria-label={t('web.fit')} aria-pressed={fitOn} onclick={toggleFit}><Icon name="scaling" size={14} /></button>
 {/snippet}
 {#snippet winTools()}
-  {#if isAdmin() && r}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); menu = { x: b.left, y: b.bottom + 2, items: [{ key: 'edit', label: t('web.edit'), onselect: onedit }] }; }}><Icon name="ellipsis" size={14} /></button>{/if}
+  {#if isAdmin() && r}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); menu = { x: b.left, y: b.bottom + 2, items: [{ key: 'edit', icon: 'pencil', label: t('web.edit'), onselect: onedit }] }; }}><Icon name="ellipsis" size={14} /></button>{/if}
 {/snippet}
 
 <div class="wpane">

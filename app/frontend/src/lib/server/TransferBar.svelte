@@ -5,13 +5,19 @@
   import { t } from '../i18n.svelte';
   import { answerJob, cancelJob, isFinal, watchXfer, xfer } from '../files-xfer.svelte';
   import { fmtBytes } from '../status';
+  import { jobsFor } from '../files-xfer-view';
+
+  /** The machine of the window and its Linager server. */
+  let { id, server }: { id: string; server: string } = $props();
+  const since = Math.floor(Date.now() / 1000);
+  const jobs = $derived(jobsFor(xfer.jobs, { id, server }, since));
 
   // The transfers of the file manager: a line for every job with its progress and a button to stop it (or to remove it when it is over),
   // and the question of a job that has met a name that is already at the destination.
   onMount(() => watchXfer());
 
   let all = $state(false); // "for all the rest"
-  const waiting = $derived(xfer.jobs.find((j) => j.state === 'waiting' && j.conflict));
+  const waiting = $derived(jobs.find((j) => j.state === 'waiting' && j.conflict));
   const fmtDate = (s: number): string => (s ? new Date(s * 1000).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const pct = (done: number, total: number): number => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
   const stateText = (j: (typeof xfer.jobs)[number]): string =>
@@ -23,9 +29,9 @@
   }
 </script>
 
-{#if xfer.jobs.length > 0}
+{#if jobs.length > 0}
   <div class="xf-bar" role="status">
-    {#each xfer.jobs.slice(0, 4) as j (j.id)}
+    {#each jobs.slice(0, 4) as j (j.id)}
       <div class="xf-row" class:bad={j.state === 'failed'}>
         <span class="xf-t" title={j.title}><Icon name={j.state === 'done' ? 'check' : j.state === 'failed' || j.state === 'cancelled' ? 'x' : 'arrow-left-right'} size={13} />{j.title}</span>
         {#if !isFinal(j)}
