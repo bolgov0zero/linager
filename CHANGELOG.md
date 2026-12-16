@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.24.3
+
+**Update the computer application.** The server, the agents and the phones do not change.
+
+- Fix (computer): **a finished copy of one device stayed in the window "Files" of every other device.** A window shows the transfers of its own device only; one that ended well or was stopped before the window was opened is not shown, a failed one stays until it is removed.
+- Fix (macOS): **the file editor opened on the full screen** when the main window was on the full screen. It opens as a usual window over it, as "Files" and the manager do.
+- Fix (computer): **with several servers the name of the server pushed the name of the device out of a tab** of the Console. The tab has the name of the device, the server is in its hint.
+- Change (computer): **the names of the menu rows are shorter** ("Send clipboard", "Device page", "RDP", "Watch").
+- Change (computer): **the menus of actions have icons,** and the lists of choices and of keys ("View", "Keys", "Sort") have no empty place for them.
+- Fix (computer): in the Console "Delete" of a web resource is red and stands apart, and "Open the device page" has the same icon as in the Devices.
+
 ## 1.24.2
 
 **Update the server and the computer application.**
