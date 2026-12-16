@@ -531,11 +531,13 @@ func (s *Store) SharedPlaces(ctx context.Context, folders [][]string, tags []str
 }
 
 // PendingMigrationBlock says why a device cannot move now: a change of its network or firewall waits for its
-// confirmation, or its agent is being updated. Empty: nothing stands in the way.
+// confirmation, or its agent is being updated. Empty: nothing stands in the way. A change whose time to confirm is over does
+// not count, though its row may still be there: the agent has rolled it back, and the row goes only when the Network or the
+// Firewall of the device is opened.
 func (s *Store) PendingMigrationBlock(ctx context.Context, serverID string) (string, error) {
 	var pending, updating int
-	if err := s.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM pending_changes WHERE server_id::text=$1),
-		(SELECT count(*) FROM agent_updates WHERE server_id::text=$1 AND status='updating')`, serverID).Scan(&pending, &updating); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM pending_changes WHERE server_id::text=$1 AND deadline > $2),
+		(SELECT count(*) FROM agent_updates WHERE server_id::text=$1 AND status='updating')`, serverID, time.Now().Add(-10*time.Second)).Scan(&pending, &updating); err != nil {
 		return "", err
 	}
 	switch {

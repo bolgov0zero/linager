@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.2
+
+**Update the server.**
+
+- Fix (server): **a migration skipped a device for good as "waits for the confirmation of the network or firewall"** after a change that was never confirmed and was rolled back by the agent.
+
 ## 1.24.1
 
 **Update the server and the computer application, both:** an older application would say that subfolders move up, while the new server deletes them. The agents and the phones do not change.
