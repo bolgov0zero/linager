@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"image"
-	"image/jpeg"
+	_ "image/jpeg"
 	"testing"
 	"time"
 )
@@ -123,9 +123,9 @@ func TestEncoderSendsOnlyWhatChanged(t *testing.T) {
 		if tl.X != 0 || tl.W != w {
 			t.Errorf("a row is one rectangle: %+v", tl)
 		}
-		img, err := jpeg.Decode(bytes.NewReader(tl.Data))
+		img, _, err := image.Decode(bytes.NewReader(tl.Data))
 		if err != nil || img.Bounds().Dx() != tl.W || img.Bounds().Dy() != tl.H {
-			t.Fatalf("a tile is a JPEG of its size: %v", err)
+			t.Fatalf("a tile is a picture of its size: %v", err)
 		}
 	}
 	if tiles[2].H != 150-128 {
@@ -160,7 +160,7 @@ func TestEncoderColourModes(t *testing.T) {
 	// 24 bit keeps the colour; grey takes it away and a change below the mode is not a change
 	e := NewEncoder(Settings{Colors: Colors24, FPS: 15, NoLimit: true, Mbit: 4})
 	tiles, _ := e.Encode(screen(64, 64, 0, 0, 255), 64, 64, time.Unix(1, 0)) // red in BGRA
-	img, err := jpeg.Decode(bytes.NewReader(tiles[0].Data))
+	img, _, err := image.Decode(bytes.NewReader(tiles[0].Data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestEncoderColourModes(t *testing.T) {
 	if len(tiles) != 1 {
 		t.Fatalf("a change of the mode sends the whole picture: %d", len(tiles))
 	}
-	img, _ = jpeg.Decode(bytes.NewReader(tiles[0].Data))
+	img, _, _ = image.Decode(bytes.NewReader(tiles[0].Data))
 	if _, ok := img.(*image.Gray); !ok {
 		t.Fatalf("a grey tile is a grey JPEG, got %T", img)
 	}

@@ -263,18 +263,15 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 	read := func(wait time.Duration) (*protocol.Envelope, error) {
 		rctx, done := context.WithTimeout(ctx, wait)
 		defer done()
-		_, b, err := ws.Read(rctx)
+		kind, b, err := ws.Read(rctx)
 		if err != nil {
 			return nil, err
 		}
-		var env protocol.Envelope
-		if err := json.Unmarshal(b, &env); err != nil {
+		env, err := openMessage(pub, kind, b)
+		if err != nil {
 			return nil, err
 		}
-		if err := protocol.Verify(pub, &env, time.Now()); err != nil {
-			return nil, err
-		}
-		return &env, guard.Accept(env.Seq)
+		return env, guard.Accept(env.Seq)
 	}
 	hello, err := read(20 * time.Second)
 	if err != nil || hello.Type != protocol.TypeHello {

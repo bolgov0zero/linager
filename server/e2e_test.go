@@ -642,7 +642,7 @@ func TestEndToEnd(t *testing.T) {
 			t.Fatalf("bad assistant settings %+v: %d", bad, code)
 		}
 	}
-	gray := assist.Settings{Colors: assist.ColorsGray, FPS: 10, Mbit: 2, Auto: true, Codec: assist.CodecTiles}
+	gray := assist.Settings{Colors: assist.ColorsGray, FPS: 10, Mbit: 2, Auto: true, Codec: assist.CodecTiles, Effects: assist.EffectsOn}
 	if code := api.do("PUT", "/api/servers/"+id+"/assistant/settings", gray, nil); code != 200 {
 		t.Fatalf("save assistant settings: %d", code)
 	}
@@ -666,6 +666,7 @@ func TestEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("assistant websocket: %v", err)
 	}
+	ac.SetReadLimit(16 << 20) // a viewer takes a whole picture in one message
 	var gotHello, gotMonitor bool
 	fullPictures := 0
 	readAssist := func(until func() bool) {

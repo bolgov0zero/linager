@@ -2,7 +2,7 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles, parseVideo, encodeAck, MSG_ACK } from './protocol.ts';
+import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles, parseVideo, encodeAck, MSG_ACK, cursorStyle, tileType, encodeView } from './protocol.ts';
 import { scanKey } from './scancodes.ts';
 import { PRESETS, presetOf } from './quality.ts';
 
@@ -234,4 +234,18 @@ test('a video frame is read, a cut one is not, and a confirmation carries its nu
 test('VP9 has no colour modes, so they do not make a quality custom', () => {
   assert.equal(presetOf({ ...PRESETS.eco, colors: '24', codec: 'vp9' }), 'eco');
   assert.equal(presetOf({ ...PRESETS.eco, colors: '24', codec: 'tiles' }), 'custom');
+});
+
+test('a pointer of the computer becomes a CSS cursor, and only a clean picture does', () => {
+  assert.equal(cursorStyle({ w: 16, h: 24, x: 7, y: 11, png: 'iVBORw0KGgo=' }), 'url("data:image/png;base64,iVBORw0KGgo=") 7 11, default');
+  assert.equal(cursorStyle({ w: 16, h: 24, x: 99, y: -3, png: 'AAAA' }), 'url("data:image/png;base64,AAAA") 15 0, default');
+  assert.equal(cursorStyle({ default: true }), null);
+  assert.equal(cursorStyle(null), null);
+  assert.equal(cursorStyle({ w: 1, h: 1, png: 'x") url(http://evil' }), null);
+});
+
+test('a tile tells its kind by its first bytes, and a view carries the size', () => {
+  assert.equal(tileType(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), 'image/png');
+  assert.equal(tileType(new Uint8Array([0xff, 0xd8])), 'image/jpeg');
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(encodeView(1280, 720).subarray(1))), { w: 1280, h: 720 });
 });

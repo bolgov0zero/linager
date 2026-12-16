@@ -1027,7 +1027,7 @@ export const desktopApi = {
 /** A Windows session the Assistant can show; `screen` is false for a disconnected one (nothing to look at). */
 export interface AssistSession { id: number; type: 'console' | 'rdp' | 'other'; user: string; state: string; client?: string; console: boolean; screen: boolean }
 /** `show_cursor`: the pointer of the computer is drawn into the picture; off by default (the page then shows its own, without lag). */
-export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean; /** How the screen is carried; a server of an earlier version says nothing. */ codec?: 'tiles' | 'vp9' }
+export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean; /** How the screen is carried; a server of an earlier version says nothing. */ codec?: 'tiles' | 'vp9'; /** "off": the wallpaper and the effects of a Windows computer are switched off while it is looked at. */ effects?: 'on' | 'off' }
 /** Whether Windows lets the agent service send Ctrl+Alt+Del (the secure attention sequence). */
 export interface AssistSas { policy: number; enabled: boolean }
 

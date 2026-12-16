@@ -15,6 +15,7 @@ public enum AssistFrameType {
     public static let consent: UInt8 = 9
     public static let video: UInt8 = 12
     public static let mark: UInt8 = 13
+    public static let cursor: UInt8 = 14
     public static let input: UInt8 = 16
     public static let clipSet: UInt8 = 18
     public static let clipGet: UInt8 = 19
@@ -175,7 +176,33 @@ public struct AssistVideo: Hashable, Sendable {
     }
 }
 
+/// The shape of the pointer of the computer: a picture with its hot spot, or the ordinary arrow of the phone.
+public struct AssistCursor: Decodable, Hashable, Sendable {
+    public let isDefault: Bool
+    public let w: Int
+    public let h: Int
+    public let x: Int
+    public let y: Int
+    public let png: Data
+
+    enum CodingKeys: String, CodingKey {
+        case isDefault = "default", w, h, x, y, png
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        w = max(0, min(128, try c.decodeIfPresent(Int.self, forKey: .w) ?? 0))
+        h = max(0, min(128, try c.decodeIfPresent(Int.self, forKey: .h) ?? 0))
+        x = max(0, min(max(0, w - 1), try c.decodeIfPresent(Int.self, forKey: .x) ?? 0))
+        y = max(0, min(max(0, h - 1), try c.decodeIfPresent(Int.self, forKey: .y) ?? 0))
+        png = try c.decodeIfPresent(Data.self, forKey: .png) ?? Data()
+        let plain = try c.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
+        isDefault = plain || w == 0 || h == 0 || png.isEmpty || png.count > 150_000
+    }
+}
+
 public enum AssistantEvent: Sendable, Equatable {
+    case cursor(AssistCursor)
     case video(AssistVideo)
     /// The number of the picture just sent: answered once it is shown.
     case mark(UInt32)
@@ -226,6 +253,7 @@ public enum AssistProtocol {
         case AssistFrameType.hello: return (try? dec.decode(AssistHello.self, from: body)).map { .hello($0) }
         case AssistFrameType.tiles: return parseTiles(Data(body)).map { .tiles($0) }
         case AssistFrameType.video: return AssistVideo(payload: Data(body)).map { .video($0) }
+        case AssistFrameType.cursor: return (try? dec.decode(AssistCursor.self, from: body)).map { .cursor($0) }
         case AssistFrameType.mark:
             struct M: Decodable { let seq: UInt32 }
             return (try? dec.decode(M.self, from: body)).map { .mark($0.seq) }
@@ -333,8 +361,11 @@ public struct AssistSettings: Codable, Hashable, Sendable {
     public var showCursor: Bool?
     /// "tiles" or "vp9"; a server of an earlier version says nothing.
     public var codec: String?
+    /// "off": the wallpaper and the effects of a Windows computer are switched off while it is looked at.
+    public var effects: String?
 
-    public init(colors: String = "24", fps: Int = 15, mbit: Double = 4, nolimit: Bool = false, auto: Bool = true, showCursor: Bool? = false, codec: String? = nil) {
+    public init(colors: String = "24", fps: Int = 15, mbit: Double = 4, nolimit: Bool = false, auto: Bool = true, showCursor: Bool? = false, codec: String? = nil, effects: String? = nil) {
+        self.effects = effects
         self.colors = colors
         self.fps = fps
         self.mbit = mbit
@@ -345,7 +376,7 @@ public struct AssistSettings: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case colors, fps, mbit, nolimit, auto, codec
+        case colors, fps, mbit, nolimit, auto, codec, effects
         case showCursor = "show_cursor"
     }
 

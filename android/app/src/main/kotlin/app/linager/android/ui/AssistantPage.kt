@@ -95,6 +95,8 @@ fun AssistantPage(state: ShellState) {
             }
         }
         SwitchRow("assist.q.cursor", s.showCursor) { save(s.copy(showCursor = !s.showCursor)) }
+        // a server of an earlier version says nothing of the effects
+        if (s.effects != null) SwitchRow("assist.q.effects", s.effects == "off") { save(s.copy(effects = if (s.effects == "off") "on" else "off")) }
         IconRow("sliders", L("assist.q.more"), if (s.preset == null) L("assist.q.own") else "", if (more) "up" else "down") { more = !more }
         if (more) {
             PageCaption("assist.q.fps")
@@ -109,7 +111,7 @@ fun AssistantPage(state: ShellState) {
                 Segments(AssistSettings.COLOR_MODES.map { it to L("assist.q.color.$it") }, s.colors) { save(s.copy(colors = it)) }
             }
             SwitchRow("assist.q.auto", s.auto) { save(s.copy(auto = !s.auto)) }
-            IconRow("reset", L("assist.q.reset"), "", null) { save(s.with(AssistSettings.Preset.NORMAL).copy(auto = true, showCursor = false)) }
+            IconRow("reset", L("assist.q.reset"), "", null) { save(s.with(AssistSettings.Preset.NORMAL).copy(auto = true, showCursor = false, effects = s.effects?.let { "on" })) }
         }
         Txt(L("assist.q.scope"), 12.5f, theme.mute, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
     }

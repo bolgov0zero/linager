@@ -40,6 +40,8 @@ type StreamOpen struct {
 	SID    string          `json:"sid"`
 	Module string          `json:"module"`
 	Params json.RawMessage `json:"params,omitempty"`
+	// Binary: the server takes the output of the stream as binary messages (stream.go).
+	Binary bool `json:"binary,omitempty"`
 }
 
 // StreamData carries output (agent -> server) or input (server -> agent) bytes.

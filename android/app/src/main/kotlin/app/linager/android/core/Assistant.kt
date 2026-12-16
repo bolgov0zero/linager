@@ -27,6 +27,7 @@ object AssistFrame {
     const val BEAT = 10
     const val VIDEO = 12
     const val MARK = 13
+    const val CURSOR = 14
     const val INPUT = 16
     const val CLIP_SET = 18
     const val CLIP_GET = 19
@@ -60,7 +61,15 @@ class AssistTile(val x: Int, val y: Int, val w: Int, val h: Int, val jpeg: ByteA
 /** One frame of the VP9 stream. */
 class AssistVideo(val w: Int, val h: Int, val key: Boolean, val data: ByteArray)
 
+/** The shape of the pointer of the computer: a picture with its hot spot, or the ordinary arrow of the phone. */
+@Serializable
+data class AssistCursor(@SerialName("default") val isDefault: Boolean = false, val w: Int = 0, val h: Int = 0, val x: Int = 0, val y: Int = 0, val png: String = "") {
+    /** Whether there is a picture to draw: what comes from the computer is bounded. */
+    val drawable get() = !isDefault && w in 1..128 && h in 1..128 && png.isNotEmpty() && png.length <= 200_000
+}
+
 sealed interface AssistEvent {
+    data class Cursor(val shape: AssistCursor) : AssistEvent
     class Video(val frame: AssistVideo) : AssistEvent
     /** The number of the picture just sent: answered once it is shown. */
     data class Mark(val seq: Long) : AssistEvent
@@ -123,6 +132,7 @@ object AssistProtocol {
         return runCatching {
             when (type) {
                 AssistFrame.HELLO -> AssistEvent.Hello(Wire.decodeFromString<AssistHello>(body))
+                AssistFrame.CURSOR -> AssistEvent.Cursor(Wire.decodeFromString<AssistCursor>(body))
                 AssistFrame.MARK -> AssistEvent.Mark(Wire.decodeFromString<Marked>(body).seq)
                 AssistFrame.STATS -> AssistEvent.Stats(Wire.decodeFromString<AssistStats>(body))
                 AssistFrame.END -> Wire.decodeFromString<Ended>(body).let { AssistEvent.End(it.reason, it.reconnect) }
@@ -204,6 +214,8 @@ data class AssistSettings(
     @SerialName("show_cursor") val showCursor: Boolean = false,
     /** "tiles" or "vp9"; a server of an earlier version says nothing. */
     val codec: String? = null,
+    /** "off": the wallpaper and the effects of a Windows computer are switched off while it is looked at. */
+    val effects: String? = null,
 ) {
     /** The three ready qualities: performance, standard, quality. */
     enum class Preset(val colors: String, val fps: Int, val mbit: Double) { ECO("256", 8, 1.0), NORMAL("24", 15, 4.0), HQ("24", 30, 12.0) }

@@ -115,6 +115,9 @@ class AssistantTest {
         val video = AssistProtocol.parseVideo(byteArrayOf(1, 0x07, 0x80.toByte(), 0x04, 0x38, 0x82.toByte(), 0x49))!!
         assertTrue(video.w == 1920 && video.h == 1080 && video.key && video.data.size == 2)
         assertNull(AssistProtocol.parseVideo(byteArrayOf(0, 0, 1, 0, 1)))
+        val pointer = AssistProtocol.event(byteArrayOf(14) + """{"w":16,"h":24,"x":7,"y":11,"png":"AAAA"}""".toByteArray()) as AssistEvent.Cursor
+        assertTrue(pointer.shape.drawable)
+        assertTrue(!(AssistProtocol.event(byteArrayOf(14) + """{"default":true}""".toByteArray()) as AssistEvent.Cursor).shape.drawable)
         assertEquals("{\"seq\":0,\"key\":true}", String(AssistCommand.ack(0, key = true).copyOfRange(1, AssistCommand.ack(0, key = true).size)))
         val sent = Wire.decodeFromString<AssistSettings>("""{"colors":"256","fps":8,"mbit":1,"nolimit":false,"auto":false,"show_cursor":true}""")
         assertTrue(sent.showCursor && sent.preset == AssistSettings.Preset.ECO)

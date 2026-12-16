@@ -341,6 +341,7 @@ public actor LinagerClient: LinagerAPI {
         query.append(URLQueryItem(name: "ack", value: "1")) // this viewer confirms the pictures it has shown
         if Vp9Decoder.supported { query.append(URLQueryItem(name: "vp9", value: "1")) }
         let task = try await openSocket(path: "api/servers/\(try Self.escaped(serverID))/assistant", query: query)
+        task.maximumMessageSize = 16 << 20 // the largest frame of the Assistant (internal/assist MaxFrame)
         let connection = AssistantConnection(task: task, owner: self)
         connection.start()
         return connection

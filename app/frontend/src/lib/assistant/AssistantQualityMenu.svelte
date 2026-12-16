@@ -11,12 +11,14 @@
 
   // The menu of the picture of the Assistant, opened from its bar: the way the screen is carried, one of three qualities, the
   // pointer and, folded, the fine settings. A choice is saved and taken at once; it is one for all computers and clients.
-  let { serverId, anchor, computerVp9, watch = false, onclose }: {
+  let { serverId, anchor, computerVp9, computerEffects = null, watch = false, onclose }: {
     serverId: string;
     /** The button the menu hangs under. */
     anchor: DOMRect;
     /** The computer can send VP9 (null: not connected, not known). */
     computerVp9: boolean | null;
+    /** The wallpaper and the effects of the computer can be switched off; null: not a Windows computer, or not known. */
+    computerEffects?: boolean | null;
     watch?: boolean;
     onclose: () => void;
   } = $props();
@@ -114,6 +116,9 @@
     <div class="aq-line"></div>
     {#if !watch}
       <div class="aq-item"><Icon name="mouse-pointer-2" size={16} /><span class="aq-g">{t('assist.q.cursor')}</span><Switch checked={settings.show_cursor === true} label={t('assist.q.cursor')} onflip={() => change({ show_cursor: !settings.show_cursor })} /></div>
+      {#if computerEffects !== null && settings.effects !== undefined}
+        <div class="aq-item"><Icon name="monitor-cog" size={16} /><span class="aq-g">{t('assist.q.effects')}{#if !computerEffects}<small>{t('assist.q.effectsOld')}</small>{/if}</span><Switch checked={settings.effects === 'off'} disabled={!computerEffects} label={t('assist.q.effects')} onflip={() => change({ effects: settings.effects === 'off' ? 'on' : 'off' })} /></div>
+      {/if}
     {/if}
     <button type="button" class="aq-item" aria-expanded={more} onclick={() => (more = !more)}>
       <Icon name="sliders-horizontal" size={16} /><span class="aq-g">{t('assist.q.more')}</span>
@@ -138,7 +143,7 @@
         </div>
       {/if}
       <div class="aq-item"><Icon name="refresh-cw" size={16} /><span class="aq-g">{t('assist.q.auto')}</span><Switch checked={settings.auto} label={t('assist.q.auto')} onflip={() => change({ auto: !settings.auto })} /></div>
-      <button type="button" class="aq-item" onclick={() => change({ ...PRESETS.normal, auto: true, show_cursor: false })}><Icon name="rotate-ccw" size={16} /><span class="aq-g">{t('assist.q.reset')}</span></button>
+      <button type="button" class="aq-item" onclick={() => change({ ...PRESETS.normal, auto: true, show_cursor: false, ...(settings.effects === undefined ? {} : { effects: 'on' as const }) })}><Icon name="rotate-ccw" size={16} /><span class="aq-g">{t('assist.q.reset')}</span></button>
     {/if}
     <div class="aq-line"></div>
     <p class="aq-foot"><Icon name="monitor" size={13} />{t('assist.q.scope')}</p>

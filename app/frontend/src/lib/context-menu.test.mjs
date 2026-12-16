@@ -21,7 +21,7 @@ test('a menu with no icons has no column for them', () => {
 
 test('the rows of the menus of actions have their icons', () => {
   rows('./desktop/DesktopPane.svelte', ['send', 'save', 'files']);
-  rows('./assistant/AssistantPane.svelte', ['send', 'save', 'info', 'quality']);
+  rows('./assistant/AssistantPane.svelte', ['send', 'save', 'info']);
   rows('./web/TcpPane.svelte', ['edit']);
   rows('./web/WebPane.svelte', ['edit']);
   rows('./server/FilesBar.svelte', ['sort', 'view', 'copyto', 'moveto']);

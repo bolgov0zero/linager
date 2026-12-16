@@ -67,6 +67,9 @@ final class RemoteModel {
     @ObservationIgnored private var drawing: Task<Void, Never>?
     /// Called when the picture changed (at most about thirty times a second) or its size did.
     @ObservationIgnored var onFrame: ((CGImage?, CGSize) -> Void)?
+    /// The shape of the pointer of the computer changed; nil is the ordinary arrow of the phone.
+    @ObservationIgnored var onCursor: ((AssistCursor?) -> Void)?
+    @ObservationIgnored private(set) var cursor: AssistCursor?
 
     @ObservationIgnored private var backend: AssistBackend?
     @ObservationIgnored private var rdpBackend: RdpBackend?
@@ -265,6 +268,9 @@ final class RemoteModel {
                 }
                 return screen.apply(picture)
             }
+        case .cursor(let shape):
+            cursor = shape.isDefault ? nil : shape
+            onCursor?(cursor)
         case .mark(let seq):
             let before = drawing, connection = connection
             drawing = Task {
@@ -339,6 +345,8 @@ final class RemoteModel {
 
     private func endConnection() {
         drawing = nil
+        cursor = nil
+        onCursor?(nil)
         output?.finish()
         output = nil
         connection = nil

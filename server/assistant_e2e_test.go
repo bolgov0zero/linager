@@ -199,6 +199,21 @@ func TestAssistantSettingsPerAccount(t *testing.T) {
 	if c := reader.do("GET", "/api/me/assistant", nil, &got); c != 200 || got.Codec != assist.CodecTiles || got.FPS != 15 {
 		t.Fatalf("another account has its own settings: %d %+v", c, got)
 	}
+	// the effects of the computer are switched off only when asked, and an application that does not know of them keeps the choice
+	off := assist.Settings{Colors: assist.Colors24, FPS: 15, Mbit: 4, Auto: true, Effects: assist.EffectsOff}
+	if c := admin.do("PUT", "/api/me/assistant", off, nil); c != 200 {
+		t.Fatalf("switch the effects off: %d", c)
+	}
+	off.Effects = ""
+	if c := admin.do("PUT", "/api/me/assistant", off, nil); c != 200 {
+		t.Fatalf("save without the effects: %d", c)
+	}
+	if c := admin.do("GET", "/api/me/assistant", nil, &got); c != 200 || got.Effects != assist.EffectsOff {
+		t.Fatalf("the choice of the effects stays: %d %+v", c, got)
+	}
+	if c := admin.do("PUT", "/api/me/assistant", assist.Settings{Colors: assist.Colors24, FPS: 15, Mbit: 4, Effects: "maybe"}, nil); c != 422 {
+		t.Fatalf("an unknown value of the effects: %d", c)
+	}
 	if c := admin.do("PUT", "/api/me/assistant", assist.Settings{Colors: assist.Colors24, FPS: 15, Mbit: 4, Codec: "h264"}, nil); c != 422 {
 		t.Fatalf("an unknown codec: %d", c)
 	}

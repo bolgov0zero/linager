@@ -38811,6 +38811,23 @@
           }
         }
       }
+    },
+    "assist.q.effects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch off wallpaper and effects (Windows)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключать обои и эффекты (Windows)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

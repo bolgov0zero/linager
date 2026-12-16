@@ -182,7 +182,11 @@ func (r *Registry) OpenStream(ctx context.Context, o protocol.StreamOpen, send f
 		sio := &StreamIO{In: ls.in, Resize: ls.resize, Out: func(b []byte) error {
 			for len(b) > 0 {
 				n := min(len(b), maxChunk)
-				if err := send(protocol.TypeStreamData, protocol.StreamData{SID: o.SID, Data: b[:n]}); err != nil {
+				var piece any = protocol.StreamData{SID: o.SID, Data: b[:n]}
+				if o.Binary {
+					piece = protocol.BinaryStreamData{SID: o.SID, Data: b[:n]}
+				}
+				if err := send(protocol.TypeStreamData, piece); err != nil {
 					return err
 				}
 				b = b[n:]

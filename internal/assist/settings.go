@@ -20,6 +20,12 @@ const (
 	CodecVP9   = "vp9"
 )
 
+// The wallpaper and the visual effects of the computer while it is looked at: as they are, or off (Windows).
+const (
+	EffectsOn  = "on"
+	EffectsOff = "off"
+)
+
 // Settings are the parameters of the picture; the panel keeps them per account: one set for every computer and every client.
 type Settings struct {
 	Colors  string  `json:"colors"`
@@ -36,6 +42,9 @@ type Settings struct {
 	// Ack says that the viewer of this connection confirms the pictures it has shown, so the helper may hold back new
 	// ones while the network is behind. The panel sets it for each connection; it is never stored.
 	Ack bool `json:"ack,omitempty"`
+	// Effects "off" switches the wallpaper and the visual effects of a Windows computer off while the Assistant looks. Empty
+	// comes from an application that does not know of it.
+	Effects string `json:"effects,omitempty"`
 }
 
 // Limits of the settings.
@@ -52,7 +61,7 @@ func ValidOperators(n int) bool { return n >= 1 && n <= MaxOperators }
 
 // DefaultSettings is the "Normal" preset of the panel.
 func DefaultSettings() Settings {
-	return Settings{Colors: Colors24, FPS: 15, Mbit: 4, Auto: true, Codec: CodecTiles}
+	return Settings{Colors: Colors24, FPS: 15, Mbit: 4, Auto: true, Codec: CodecTiles, Effects: EffectsOn}
 }
 
 // Validate refuses what the panel and the helper would not honour.
@@ -66,6 +75,11 @@ func (s Settings) Validate() error {
 	case "", CodecTiles, CodecVP9:
 	default:
 		return fmt.Errorf("unknown codec %q", s.Codec)
+	}
+	switch s.Effects {
+	case "", EffectsOn, EffectsOff:
+	default:
+		return fmt.Errorf("unknown value of the effects %q", s.Effects)
 	}
 	if s.FPS < MinFPS || s.FPS > MaxFPS {
 		return fmt.Errorf("frame rate must be %d..%d", MinFPS, MaxFPS)

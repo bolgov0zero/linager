@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -188,6 +189,7 @@ func (a *Admin) assistPush(ctx context.Context, userID int64, set assist.Setting
 // browser has no pointer of its own to show there, because nothing it does reaches the computer).
 func watchSettings(s assist.Settings) assist.Settings {
 	s.ShowCursor = true
+	s.Effects = assist.EffectsOn // a watcher changes nothing on the computer
 	return s
 }
 
@@ -195,7 +197,7 @@ func watchSettings(s assist.Settings) assist.Settings {
 // either direction). What a watcher may still send is the choice of a display and the pause of the picture.
 func watchRefuses(typ byte) bool {
 	switch typ {
-	case assist.TypeMonitor, assist.TypePause, assist.TypeAck:
+	case assist.TypeMonitor, assist.TypePause, assist.TypeAck, assist.TypeView:
 		return false
 	}
 	return true
@@ -415,6 +417,9 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 			case assist.TypeAck:
 				_, err := assist.ParseAck(b[1:])
 				ok = err == nil
+			case assist.TypeView:
+				_, err := assist.ParseView(b[1:])
+				ok = err == nil
 			case assist.TypeMonitor:
 				_, err := assist.ParseMonitor(b[1:])
 				ok = err == nil
@@ -567,16 +572,15 @@ func (a *Admin) assistantSettingsSet(w http.ResponseWriter, r *http.Request, u *
 		jsonErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if set.Codec == "" { // an application of an earlier version does not know of codecs: it does not take the choice away
+	// an application of an earlier version does not know of the codec or of the effects: it does not take the choice away
+	if set.Codec == "" || set.Effects == "" {
 		was, err := a.DB.AssistantSettings(r.Context(), u.ID)
 		if err != nil {
 			jsonErr(w, http.StatusInternalServerError, "internal error")
 			return
 		}
-		set.Codec = was.Codec
-		if set.Codec == "" {
-			set.Codec = assist.CodecTiles
-		}
+		set.Codec = cmp.Or(set.Codec, was.Codec, assist.CodecTiles)
+		set.Effects = cmp.Or(set.Effects, was.Effects, assist.EffectsOn)
 	}
 	if err := a.DB.SetAssistantSettings(r.Context(), u.ID, set); err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
@@ -584,7 +588,7 @@ func (a *Admin) assistantSettingsSet(w http.ResponseWriter, r *http.Request, u *
 	}
 	n := a.assistPush(context.WithoutCancel(r.Context()), u.ID, set)
 	a.audit(r, u, "assistant.settings", "system", "", "", "ok", map[string]any{"codec": set.Codec, "colors": set.Colors, "fps": set.FPS,
-		"mbit": set.Mbit, "nolimit": set.NoLimit, "auto": set.Auto, "applied": n})
+		"mbit": set.Mbit, "nolimit": set.NoLimit, "auto": set.Auto, "effects": set.Effects, "applied": n})
 	writeJSON(w, http.StatusOK, map[string]any{"settings": set, "applied": n})
 }
 

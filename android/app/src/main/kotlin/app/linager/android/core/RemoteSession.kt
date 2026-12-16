@@ -63,6 +63,9 @@ class RemoteSession(
         private set
     var hello by mutableStateOf<AssistHello?>(null)
         private set
+    /** The shape of the pointer of the computer; null is the ordinary arrow of the phone. */
+    var cursor by mutableStateOf<AssistCursor?>(null)
+        private set
     var stats by mutableStateOf(AssistStats())
         private set
     var settings by mutableStateOf<AssistSettings?>(null)
@@ -289,6 +292,10 @@ class RemoteSession(
                     connection?.send(AssistCommand.ack(0, key = true))
                 }
             }
+            is AssistEvent.Cursor -> {
+                cursor = event.shape.takeIf { it.drawable }
+                changed()
+            }
             // the events come one after another: the picture before this mark is drawn
             is AssistEvent.Mark -> connection?.send(AssistCommand.ack(event.seq))
             is AssistEvent.Tiles -> {
@@ -349,6 +356,7 @@ class RemoteSession(
         output = null
         connection = null
         picture.endVideo()
+        cursor = null
         // the one that runs now finishes its turn and finds nothing left
         jobs.forEach { it.cancel() }
         jobs.clear()

@@ -89,3 +89,87 @@ func TestAssistLoopSendsVideo(t *testing.T) {
 		}
 	}
 }
+
+// The effects of the computer are switched off when the settings ask for it and come back when the Assistant ends.
+func TestAssistLoopQuietsTheComputer(t *testing.T) {
+	a, host, done := startLoop(t)
+	var hello assist.Hello
+	if err := json.Unmarshal(readUntil(t, a, assist.TypeHello).Data, &hello); err != nil || !hello.Effects {
+		t.Fatalf("hello: %+v %v", hello, err)
+	}
+	quiet := func() bool {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+		return host.quiet
+	}
+	set := assist.DefaultSettings()
+	set.Effects = assist.EffectsOff
+	if err := assist.WriteJSON(a, assist.TypeSettings, set); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, a, assist.TypeStats)
+	waitFor(t, "the effects switched off", quiet)
+	if err := assist.WriteJSON(a, assist.TypeEnd, assist.End{Reason: "bye"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("loop: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the loop did not stop")
+	}
+	if quiet() {
+		t.Fatal("what was switched off stays off")
+	}
+}
+
+// The shape of the pointer comes on its own, and the picture follows the size of the window while the mouse stays in screen pixels.
+func TestAssistLoopCursorAndView(t *testing.T) {
+	a, host, _ := startLoop(t)
+	readUntil(t, a, assist.TypeHello)
+	move := func(x, y int) assist.Cursor {
+		if err := assist.WriteJSON(a, assist.TypeInput, assist.Input{T: assist.InMove, X: x, Y: y}); err != nil {
+			t.Fatal(err)
+		}
+		var shape assist.Cursor
+		if err := json.Unmarshal(readUntil(t, a, assist.TypeCursor).Data, &shape); err != nil {
+			t.Fatal(err)
+		}
+		return shape
+	}
+	var first assist.Cursor
+	if err := json.Unmarshal(readUntil(t, a, assist.TypeCursor).Data, &first); err != nil || len(first.PNG) == 0 || first.W != 16 {
+		t.Fatalf("the shape comes at once: %+v %v", first.W, err)
+	}
+	if shape := move(10, 10); !shape.Default {
+		t.Fatalf("outside the window the ordinary pointer: %+v", shape.W)
+	}
+	if shape := move(300, 200); shape.Default || shape.X != 7 {
+		t.Fatalf("over the window: %+v", shape.W)
+	}
+	if err := assist.WriteJSON(a, assist.TypeView, assist.View{W: 480, H: 300}); err != nil {
+		t.Fatal(err)
+	}
+	var hello assist.Hello
+	for hello.PictureW == 0 {
+		if err := json.Unmarshal(readUntil(t, a, assist.TypeHello).Data, &hello); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hello.Width != 960 || hello.Height != 600 || hello.PictureW != 480 || hello.PictureH != 300 {
+		t.Fatalf("hello: %+v", hello)
+	}
+	tiles, err := assist.UnpackTiles(readUntil(t, a, assist.TypeTiles).Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tl := range tiles {
+		if tl.X+tl.W > 480 || tl.Y+tl.H > 300 {
+			t.Fatalf("a tile outside the picture: %+v", tl.X)
+		}
+	}
+	_ = assist.WriteJSON(a, assist.TypeInput, assist.Input{T: assist.InMove, X: 900, Y: 500})
+	waitFor(t, "the pointer in screen pixels", func() bool { x, y, _, _ := host.state(); return x == 900 && y == 500 })
+}

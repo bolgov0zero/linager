@@ -67,6 +67,8 @@ type Envelope struct {
 	Type    string          `json:"type"`
 	Payload json.RawMessage `json:"payload,omitempty"`
 	Sig     []byte          `json:"sig"`
+	// Stream is what a binary message carried (stream.go): the receiver puts it here, it is not part of an envelope.
+	Stream *StreamData `json:"-"`
 }
 
 // Hello is the payload of the first message in each direction.

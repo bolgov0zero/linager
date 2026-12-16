@@ -71,6 +71,10 @@ struct AssistantPage: View {
         caption("assist.q.quality")
         ForEach(AssistSettings.Preset.allCases, id: \.self) { p in tile(p, on: s.preset == p) }
         ToggleRow(title: "assist.q.cursor", isOn: binding({ $0.showCursor ?? false }, { $0.showCursor = $1 }, false))
+        // a server of an earlier version says nothing of the effects
+        if s.effects != nil {
+            ToggleRow(title: "assist.q.effects", isOn: binding({ $0.effects == "off" }, { $0.effects = $1 ? "off" : "on" }, false))
+        }
         row(icon: "sliders", title: "assist.q.more", value: s.preset == nil ? L("assist.q.own") : "", chevron: more ? "up" : "down") {
             withAnimation(Theme.quick) { more.toggle() }
         }
@@ -100,6 +104,7 @@ struct AssistantPage: View {
             var next = s.with(.normal)
             next.auto = true
             next.showCursor = false
+            if next.effects != nil { next.effects = "on" }
             save(next)
         }
     }

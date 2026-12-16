@@ -25,6 +25,11 @@
     /** The computer can send VP9, and how the picture comes now. */
     vp9?: boolean;
     codec?: 'tiles' | 'vp9';
+    /** The wallpaper and the effects of the computer can be switched off. */
+    effects?: boolean;
+    /** The size of the pictures when the computer makes them smaller than its screen. */
+    pw?: number;
+    ph?: number;
   }
 </script>
 
@@ -49,6 +54,11 @@
     MSG_TILES,
     MSG_VIDEO,
     MSG_MARK,
+    MSG_CURSOR,
+    encodeView,
+    cursorStyle,
+    tileType,
+    type CursorShape,
     parseVideo,
     encodeAck,
     WheelNotches,
@@ -117,6 +127,10 @@
   let generation = 0;
   let queue: Promise<void> = Promise.resolve();
   let video: Vp9Stream | null = null;
+  /** The shape of the pointer of the computer, as a CSS cursor; null: the ordinary pointer. */
+  let pointerCss = $state<string | null>(null);
+  /** The size of the window the computer was told last (MSG_VIEW). */
+  let toldView = '0x0';
   const pressedKeys = new Map<string, ScanKey>();
   const pressedButtons = new Set<number>();
   let last = { x: 0, y: 0 };
@@ -205,6 +219,8 @@
       if (mine === generation && pausedNow) ws.send(encodePause(true)); // the tab was hidden while it connected
     };
     queue = Promise.resolve();
+    pointerCss = null;
+    toldView = '0x0';
     video?.close();
     video = new Vp9Stream(
       (frame) => {
@@ -322,11 +338,9 @@
       case MSG_HELLO: {
         const hello = json<Hello>(body);
         if (!hello || !(hello.w > 0) || !(hello.h > 0)) return;
+        const sameScreen = size.w === hello.w && size.h === hello.h;
         size = { w: hello.w, h: hello.h };
-        if (canvas) {
-          canvas.width = hello.w; // resizing clears the picture; the tiles that follow fill it again
-          canvas.height = hello.h;
-        }
+        if (canvas) resizeCanvas(canvas, hello.pw || hello.w, hello.ph || hello.h, sameScreen);
         info = {
           w: hello.w,
           h: hello.h,
@@ -341,6 +355,9 @@
           pointer: hello.pointer === true,
           messages: hello.messages === true,
           vp9: hello.vp9 === true,
+          pw: hello.pw,
+          ph: hello.ph,
+          effects: hello.effects === true,
           codec: info?.codec,
         };
         if (hello.no_input && !toldNoInput) {
@@ -374,6 +391,9 @@
         video?.decode(v.w, v.h, v.key, v.frame);
         return;
       }
+      case MSG_CURSOR:
+        pointerCss = cursorStyle(json<CursorShape>(body));
+        return;
       case MSG_MARK: {
         const mark = json<{ seq?: number }>(body);
         if (!mark?.seq) return;
@@ -446,12 +466,26 @@
     }
   }
 
+  /** Another size of the pictures clears a canvas; on the same screen the old picture is kept, stretched, until the new one comes. */
+  function resizeCanvas(el: HTMLCanvasElement, w: number, h: number, keep: boolean): void {
+    let old: HTMLCanvasElement | null = null;
+    if (keep && el.width > 0 && el.height > 0 && (el.width !== w || el.height !== h)) {
+      old = document.createElement('canvas');
+      old.width = el.width;
+      old.height = el.height;
+      old.getContext('2d')?.drawImage(el, 0, 0);
+    }
+    el.width = w;
+    el.height = h;
+    if (old) el.getContext('2d')?.drawImage(old, 0, 0, w, h);
+  }
+
   async function draw(mine: number, body: Uint8Array): Promise<void> {
     const ctx = canvas?.getContext('2d');
     const tiles = parseTiles(body);
     if (!ctx || !tiles || size.w === 0) return; // the picture before the first Hello has no size to go to
     const bitmaps = await Promise.all(
-      tiles.map((tile) => createImageBitmap(new Blob([tile.jpeg as BlobPart], { type: 'image/jpeg' })).catch(() => null)),
+      tiles.map((tile) => createImageBitmap(new Blob([tile.jpeg as BlobPart], { type: tileType(tile.jpeg) })).catch(() => null)),
     );
     for (let i = 0; i < bitmaps.length; i++) {
       const bitmap = bitmaps[i];
@@ -472,6 +506,21 @@
   // The setting of the pointer is needed as soon as the picture is there (the line under the screen reads it again from time to time).
   $effect(() => {
     if (phase === 'open') void refreshAssistSettings(serverId);
+  });
+
+  // The computer makes the picture no larger than it is shown (not in "100%"), in the pixels of this screen. A window that is
+  // being resized is told once it rests.
+  $effect(() => {
+    if (phase !== 'open' || box.w <= 0 || box.h <= 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = mode === 'real' ? 0 : Math.round(cssW * dpr);
+    const h = mode === 'real' ? 0 : Math.round(cssH * dpr);
+    const timer = setTimeout(() => {
+      if (socket?.readyState !== WebSocket.OPEN || toldView === `${w}x${h}`) return;
+      toldView = `${w}x${h}`;
+      socket.send(encodeView(w, h));
+    }, 400);
+    return () => clearTimeout(timer);
   });
 
   // ---- input ----
@@ -824,7 +873,7 @@
       aria-label={t('assist.screenLabel', { name: label })}
       style:width="{cssW}px"
       style:height="{cssH}px"
-      style:cursor={showCursor && !watch ? 'none' : 'default'}
+      style:cursor={showCursor && !watch ? 'none' : !watch && pointerCss ? pointerCss : 'default'}
       onpointermove={watch ? undefined : onpointermove}
       onpointerdown={watch ? undefined : onpointerdown}
       onpointerup={watch ? undefined : onpointerup}

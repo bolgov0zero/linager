@@ -608,12 +608,11 @@ func qsSession(ctx context.Context, o QSOptions, key ed25519.PrivateKey, gate *q
 		sendMu.Lock()
 		defer sendMu.Unlock()
 		seq++
-		env, err := protocol.Sign(key, typ, seq, payload)
+		kind, b, err := wireMessage(key, typ, seq, payload)
 		if err != nil {
 			return err
 		}
-		b, _ := json.Marshal(env)
-		return ws.Write(ctx, websocket.MessageText, b)
+		return ws.Write(ctx, kind, b)
 	}
 	if err := send(protocol.TypeHello, protocol.Hello{AgentVersion: o.Version, OS: cmp.Or(o.OS, helloOS()), Hostname: cmp.Or(o.Host, hostname()),
 		User: o.User, Session: o.Session, FilesTerminal: o.FilesTerminal}); err != nil {

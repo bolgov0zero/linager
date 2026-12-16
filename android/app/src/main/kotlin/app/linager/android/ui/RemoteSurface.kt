@@ -126,6 +126,21 @@ class RemoteSurfaceView(context: Context, private val picture: BitmapPicture, pr
         for (i in 2 until points.size step 2) lineTo(points[i] * dp, points[i + 1] * dp)
         close()
     }
+    // the picture of the pointer of the computer, made once for every shape
+    private var cursorOf: AssistCursor? = null
+    private var cursorPicture: Bitmap? = null
+
+    private fun cursorBitmap(shape: AssistCursor): Bitmap? {
+        if (shape != cursorOf) {
+            cursorOf = shape
+            cursorPicture = runCatching {
+                val bytes = android.util.Base64.decode(shape.png, android.util.Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+        }
+        return cursorPicture
+    }
+
     private val ripples = mutableListOf<Ripple>()
     private var pointerShown = false
     private val hidePointer = Runnable {
@@ -249,16 +264,25 @@ class RemoteSurfaceView(context: Context, private val picture: BitmapPicture, pr
         if (touch == RemoteTouch.PAD || pointerShown) {
             canvas.save()
             canvas.translate(x + kept.pointerX * s, y + kept.pointerY * s)
-            paint.style = Paint.Style.FILL
-            paint.color = Color.WHITE
-            paint.setShadowLayer(1.5f * dp, 0f, 0f, 0x80000000.toInt())
-            canvas.drawPath(arrow, paint)
-            paint.clearShadowLayer()
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dp
-            paint.color = Color.BLACK
-            canvas.drawPath(arrow, paint)
-            canvas.restore()
+            val shape = session.cursor
+            val image = shape?.let { cursorBitmap(it) }
+            if (shape != null && image != null) {
+                // a pixel of the shape is a dp; a large one (a scaled screen) is halved
+                val k = if (shape.w > 48) dp / 2 else dp
+                canvas.drawBitmap(image, null, android.graphics.RectF(-shape.x * k, -shape.y * k, (shape.w - shape.x) * k, (shape.h - shape.y) * k), picturePaint)
+                canvas.restore()
+            } else {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                paint.setShadowLayer(1.5f * dp, 0f, 0f, 0x80000000.toInt())
+                canvas.drawPath(arrow, paint)
+                paint.clearShadowLayer()
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp
+                paint.color = Color.BLACK
+                canvas.drawPath(arrow, paint)
+                canvas.restore()
+            }
         }
         val now = SystemClock.uptimeMillis()
         ripples.removeAll { now - it.start >= 500 }

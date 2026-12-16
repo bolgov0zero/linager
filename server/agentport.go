@@ -334,18 +334,15 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 	pub := ed25519.PublicKey(srv.AgentPubkey)
 	var guard protocol.SeqGuard
 	read := func() (*protocol.Envelope, error) {
-		_, b, err := ws.Read(ctx)
+		kind, b, err := ws.Read(ctx)
 		if err != nil {
 			return nil, err
 		}
-		var env protocol.Envelope
-		if err := json.Unmarshal(b, &env); err != nil {
+		env, err := openMessage(pub, kind, b)
+		if err != nil {
 			return nil, err
 		}
-		if err := protocol.Verify(pub, &env, time.Now()); err != nil {
-			return nil, err
-		}
-		return &env, guard.Accept(env.Seq)
+		return env, guard.Accept(env.Seq)
 	}
 
 	hello, err := read()

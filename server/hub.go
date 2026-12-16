@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -37,6 +38,26 @@ func (c *conn) send(ctx context.Context, typ string, payload any) error {
 		return err
 	}
 	return c.ws.Write(ctx, websocket.MessageText, b)
+}
+
+// openMessage reads a message of an agent, an envelope or the binary form of stream output, and checks its signature.
+func openMessage(pub ed25519.PublicKey, kind websocket.MessageType, b []byte) (*protocol.Envelope, error) {
+	if kind == websocket.MessageBinary {
+		seq, d, err := protocol.ParseStream(pub, b, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		return &protocol.Envelope{V: int(b[1]), Seq: seq, Type: protocol.TypeStreamData, Stream: &d}, nil
+	}
+	var env protocol.Envelope
+	if err := json.Unmarshal(b, &env); err != nil {
+		return nil, err
+	}
+	env.Stream = nil
+	if err := protocol.Verify(pub, &env, time.Now()); err != nil {
+		return nil, err
+	}
+	return &env, nil
 }
 
 // Hub tracks connected agents by server id.

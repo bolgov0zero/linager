@@ -31,6 +31,7 @@ const (
 	TypeReply    byte = 11 // JSON Reply: what became of a message to the person at the computer
 	TypeVideo    byte = 12 // a picture of the VP9 stream, see PackVideo
 	TypeMark     byte = 13 // JSON Mark: the number of the picture that was just sent, the viewer answers with TypeAck
+	TypeCursor   byte = 14 // JSON Cursor: the shape of the pointer of the computer
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
@@ -41,6 +42,7 @@ const (
 	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
 	TypeMessage  byte = 24 // JSON Message: show this to the person at the computer (Windows only)
 	TypeAck      byte = 25 // JSON Ack: the viewer has shown the pictures up to a number
+	TypeView     byte = 26 // JSON View: the size the viewer shows the picture at
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.
@@ -152,6 +154,12 @@ type Hello struct {
 	Messages bool `json:"messages,omitempty"`
 	// VP9: the computer can send the picture as a VP9 stream.
 	VP9 bool `json:"vp9,omitempty"`
+	// PictureW and PictureH are the size of the pictures that follow when they are smaller than the screen (see TypeView);
+	// Width and Height stay those of the screen, and the mouse is pressed in them.
+	PictureW int `json:"pw,omitempty"`
+	PictureH int `json:"ph,omitempty"`
+	// Effects: the wallpaper and the effects of the computer can be switched off.
+	Effects bool `json:"effects,omitempty"`
 }
 
 // Stats is what the helper measured in the last second.

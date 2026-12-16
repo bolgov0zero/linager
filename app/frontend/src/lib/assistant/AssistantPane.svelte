@@ -72,9 +72,8 @@
   }
   let list = $state<AssistSession[]>([]);
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
-  /** The menu of the picture: the button it hangs under, or null while it is closed; moreAt is the button of the "more" menu. */
+  /** The menu of the picture: the button of the bar it hangs under, or null while it is closed. */
   let quality = $state<DOMRect | null>(null);
-  let moreAt = new DOMRect();
   function toggleQuality(e: MouseEvent): void {
     quality = quality ? null : (e.currentTarget as HTMLElement).getBoundingClientRect();
   }
@@ -266,13 +265,12 @@
     const disconnect: CtxItem = { key: 'off', icon: 'unplug', label: t('assist.disconnect'), danger: true, separated: true, onselect: () => s?.disconnect() };
     const info_: CtxItem = { key: 'info', icon: 'info', label: t('assist.info'), selected: $assistInfoShown, onselect: toggleAssistInfo };
     const rest: CtxItem[] = watching
-      ? [info_, { key: 'quality', icon: 'gauge', label: t('assist.quality'), onselect: () => (quality = moreAt) }, disconnect]
+      ? [info_, disconnect]
       : [
           ...(pointer ? [] : [{ key: 'send', icon: 'clipboard-paste', label: t('desk.clipSend'), disabled: !clip, onselect: () => void s?.sendClipboard() }]),
           // Android lets only the application in front read the clipboard
           ...(android ? [] : [{ key: 'save', icon: 'clipboard-copy', label: t('desk.clipSave'), disabled: !clip, onselect: () => s?.getClipboard() }]),
           { ...info_, separated: !pointer || !android },
-          { key: 'quality', icon: 'gauge', label: t('assist.quality'), onselect: () => (quality = moreAt) },
           disconnect,
         ];
     return withServerItems(narrow ? serverItems : [], rest);
@@ -324,7 +322,7 @@
 {#snippet winTools()}
   {#if live || full.on}<button class="btn sm icon" type="button" title={full.on ? t('fs.exit') : t('mode.fullscreen')} aria-label={full.on ? t('fs.exit') : t('mode.fullscreen')} onclick={() => void full.toggle()}><Icon name={full.on ? 'minimize-2' : 'maximize'} size={14} /></button>{/if}
   {#if !full.on && onwindow}<button class="btn sm icon" type="button" title={t('pult.inWindow')} aria-label={t('pult.inWindow')} onclick={() => { screen?.handOver(); onwindow(); }}><Icon name="app-window" size={14} /></button>{/if}
-  {#if live}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { moreAt = e.currentTarget.getBoundingClientRect(); open(moreItems, e); }}><Icon name="ellipsis" size={14} /></button>{/if}
+  {#if live}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => open(moreItems, e)}><Icon name="ellipsis" size={14} /></button>{/if}
 {/snippet}
 {#snippet bar(island: boolean)}
   <ModeBar {island} {name} dot={!online ? 'off' : phase === 'open' ? 'ok' : phase === 'connecting' ? 'warn' : 'off'} text={!online ? '' : phase === 'connecting' ? t('assist.connectingShort') : phase === 'closed' ? t('term.closed') : ''}
@@ -339,9 +337,9 @@
       <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} onreply={onReply} />
         {#if msgOpen && live && info?.messages}<AssistantMessage bind:draft={msgDraft} bind:kind={msgKind} sent={msgSent} reply={msgReply} user={info.user} onsend={sendMessage} onagain={() => { msgSent = null; msgReply = null; }} onclose={() => (msgOpen = false)} />{/if}
       </div>
-      {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} onsettings={(e) => toggleQuality(e)} />{/if}
+      {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} />{/if}
     </div>
   {/if}
 </div>
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}
-{#if quality}<AssistantQualityMenu {serverId} anchor={quality} computerVp9={live ? info?.vp9 === true : null} watch={watching} onclose={() => (quality = null)} />{/if}
+{#if quality}<AssistantQualityMenu {serverId} anchor={quality} computerVp9={live ? info?.vp9 === true : null} computerEffects={live && !info?.platform && !android ? info?.effects === true : null} watch={watching} onclose={() => (quality = null)} />{/if}

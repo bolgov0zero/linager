@@ -32,6 +32,9 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
     private let picture = CALayer()
     private let pointerLayer = CAShapeLayer()
+    /// The shape of the pointer of the computer, over the hot spot of the arrow; the arrow is taken away while it is shown.
+    private let cursorLayer = CALayer()
+    private var arrowPath: CGPath?
     private var pictureSize = CGSize.zero
     private var pointer = CGPoint.zero // in pixels of the picture
     private var userScale: CGFloat?
@@ -96,6 +99,9 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         arrow.addLine(to: CGPoint(x: 11, y: 11.5))
         arrow.close()
         pointerLayer.path = arrow.cgPath
+        arrowPath = arrow.cgPath
+        cursorLayer.magnificationFilter = .linear
+        pointerLayer.addSublayer(cursorLayer)
         pointerLayer.fillColor = UIColor.white.cgColor
         pointerLayer.strokeColor = UIColor.black.cgColor
         pointerLayer.lineWidth = 1
@@ -142,6 +148,22 @@ final class RemoteSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     }
 
     // MARK: picture
+
+    /// A pixel of the shape is a point of the phone; a large one (a scaled screen) is halved.
+    func setCursor(_ shape: AssistCursor?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let shape, let image = UIImage(data: shape.png)?.cgImage {
+            let k: CGFloat = shape.w > 48 ? 0.5 : 1
+            cursorLayer.contents = image
+            cursorLayer.frame = CGRect(x: -CGFloat(shape.x) * k, y: -CGFloat(shape.y) * k, width: CGFloat(shape.w) * k, height: CGFloat(shape.h) * k)
+            pointerLayer.path = nil
+        } else {
+            cursorLayer.contents = nil
+            pointerLayer.path = arrowPath
+        }
+        CATransaction.commit()
+    }
 
     func setImage(_ image: CGImage?, size: CGSize) {
         CATransaction.begin()
@@ -687,6 +709,8 @@ struct RemoteSurface: UIViewRepresentable {
         v.keyboardAppearance = context.environment.colorScheme == .dark ? .dark : .light
         v.setAccessory(keyBar())
         model.onFrame = { [weak v] image, size in v?.setImage(image, size: size) }
+        model.onCursor = { [weak v] shape in v?.setCursor(shape) }
+        v.setCursor(model.cursor)
         return v
     }
 

@@ -153,7 +153,7 @@ func (h *Hub) OpenStream(ctx context.Context, serverID, module string, params an
 	}
 	c.state.streams[sh.SID] = sh
 	c.state.mu.Unlock()
-	if err := c.send(ctx, protocol.TypeStreamOpen, protocol.StreamOpen{SID: sh.SID, Module: module, Params: raw}); err != nil {
+	if err := c.send(ctx, protocol.TypeStreamOpen, protocol.StreamOpen{SID: sh.SID, Module: module, Params: raw, Binary: true}); err != nil {
 		sh.Close()
 		return nil, err
 	}
@@ -179,7 +179,9 @@ func (c *conn) deliver(ctx context.Context, env *protocol.Envelope) {
 		}
 	case protocol.TypeStreamData:
 		var d protocol.StreamData
-		if json.Unmarshal(env.Payload, &d) != nil {
+		if env.Stream != nil {
+			d = *env.Stream
+		} else if json.Unmarshal(env.Payload, &d) != nil {
 			return
 		}
 		c.state.mu.Lock()

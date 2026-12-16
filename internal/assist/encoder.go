@@ -36,6 +36,8 @@ type Encoder struct {
 	tileQ   []uint8 // the JPEG quality each tile was last sent at
 	cur     []byte
 	changed []bool
+	colors  palette // of the run of tiles being sent without loss
+	probe   palette // of one tile, to see where such a run begins
 	quality int
 	tokens  float64 // bytes that may still be sent
 	net     float64 // what the network allows now, bytes per second; zero: not known to be a limit
@@ -94,7 +96,7 @@ func (e *Encoder) rate() float64 {
 func (e *Encoder) SetNetRate(bytesPerSecond float64) { e.net = bytesPerSecond }
 
 // Encode compares a screen shot (BGRA, w*4 bytes per row) with the last one that was sent and returns the changed
-// tiles as JPEG pictures. It returns nothing when nothing changed, or when the traffic budget is spent: the picture
+// tiles as pictures: PNG where there are few colours (text, windows), JPEG elsewhere. It returns nothing when nothing changed, or when the traffic budget is spent: the picture
 // is then not counted as sent, and the next call compares against the older one, so no change is lost.
 func (e *Encoder) Encode(bgra []byte, w, h int, now time.Time) ([]Tile, error) {
 	if w <= 0 || h <= 0 || w > 65535 || h > 65535 || len(bgra) < w*h*4 {
@@ -161,25 +163,63 @@ func (e *Encoder) Encode(bgra []byte, w, h int, now time.Time) ([]Tile, error) {
 
 	var tiles []Tile
 	total := 0
+	// in full colour the runs of few colours go without loss
+	exact := e.set.Colors == Colors24
+	stride := w * 4
 	for j := 0; j < ty; j++ {
 		for i := 0; i < tx; {
 			if !e.changed[j*tx+i] {
 				i++
 				continue
 			}
-			k := i
+			y0 := j * TileSize
+			rh := min(y0+TileSize, h) - y0
+			few := func(k int) bool {
+				x := k * TileSize
+				return e.colors.add(e.cur, stride, x, y0, min(x+TileSize, w)-x, rh)
+			}
+			e.colors.reset()
+			flat := exact && few(i)
+			k := i + 1
 			for k < tx && e.changed[j*tx+k] {
+				if flat {
+					if !few(k) {
+						break
+					}
+				} else if exact { // a photograph ends where flat tiles begin
+					e.probe.reset()
+					x := k * TileSize
+					if e.probe.add(e.cur, stride, x, y0, min(x+TileSize, w)-x, rh) {
+						break
+					}
+				}
 				k++
 			}
-			x0, y0 := i*TileSize, j*TileSize
-			rw, rh := min(k*TileSize, w)-x0, min(y0+TileSize, h)-y0
-			pic, err := e.jpeg(x0, y0, rw, rh)
-			if err != nil {
-				return nil, err
+			x0 := i * TileSize
+			rw := min(k*TileSize, w) - x0
+			var pic []byte
+			var err error
+			sent := uint8(lossless)
+			if flat {
+				pic, err = e.colors.encode(e.cur, stride, x0, y0, rw, rh)
+				if err != nil {
+					return nil, err
+				}
+			}
+			// Few colours are not always small without loss: a gradient or a dithered wallpaper is far smaller as JPEG. A
+			// picture above half a bit a pixel is weighed against its JPEG and is taken only if it is about as small.
+			if !flat || len(pic) > rw*rh/16 {
+				jpg, err := e.jpeg(x0, y0, rw, rh)
+				if err != nil {
+					return nil, err
+				}
+				if !flat || len(pic) > len(jpg)+len(jpg)/4 {
+					pic, sent = jpg, uint8(e.quality) //nolint:gosec // 25..85
+				}
 			}
 			tiles = append(tiles, Tile{X: x0, Y: y0, W: rw, H: rh, Data: pic})
 			for t := i; t < k; t++ {
-				e.tileQ[j*tx+t] = uint8(e.quality) //nolint:gosec // 25..85
+				e.tileQ[j*tx+t] = sent
 			}
 			total += len(pic)
 			i = k

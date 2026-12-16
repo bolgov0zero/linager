@@ -18,6 +18,9 @@ import (
 // assistConnectTimeout is how long the agent waits for the helper to call back.
 var assistConnectTimeout = 20 * time.Second
 
+// assistLeaveTimeout is how long a helper has to leave by itself before it is ended.
+var assistLeaveTimeout = 8 * time.Second
+
 // assistHelper is a helper process the agent started in a Windows session.
 type assistHelper interface {
 	// Done is closed when the process has ended; Err then tells how.
@@ -50,7 +53,14 @@ func runAssistRelay(ctx context.Context, sio *StreamIO, session string, launch a
 	if err != nil {
 		return err
 	}
-	defer h.Kill()
+	// the helper is given time to leave by itself once its connection is closed: it puts back what it changed on the computer
+	defer func() {
+		select {
+		case <-h.Done():
+		case <-time.After(assistLeaveTimeout):
+		}
+		h.Kill()
+	}()
 
 	connCh := make(chan net.Conn, 1)
 	go func() { // only a caller that knows the token is taken; the others are dropped

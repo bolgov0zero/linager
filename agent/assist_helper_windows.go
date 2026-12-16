@@ -229,6 +229,11 @@ type winHost struct {
 	hot        map[uintptr][2]int // the hot spots of the cursors seen
 	showCursor bool
 
+	// the session the helper serves and what it switched off there (assist_effects_windows.go)
+	session uint32
+	look    winLook
+	shapes  cursorShapes // UI thread only
+
 	// the desktop the thread is attached to (UI thread only)
 	curDesk  uintptr
 	deskName string
@@ -719,6 +724,7 @@ func RunAssistHelper(ctx context.Context, addr string, session int) (int, error)
 		return helperExitScreen, err
 	}
 	defer wh.release()
+	wh.session = uint32(session)                                                                  //nolint:gosec // a session number
 	info := assist.Hello{Session: session, User: strings.TrimSpace(sessionUser(uint32(session)))} //nolint:gosec // a session number
 	if err := runAssistLoop(ctx, conn, wh, info, nil); err != nil {
 		return helperExitLoop, err

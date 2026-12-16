@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.0-beta.2
+
+**Update the server, the agents, the computer application and the phones.**
+
+- New (agent for Windows, server, computer, phones): **"Switch off the wallpaper and effects"** beside the pointer in the picture settings of the Assistant. Off by default; what was switched off comes back when the Assistant ends.
+- Change (computer): **the picture settings of the Assistant open from the button on the bar only;** the item of the menu "…" and the button of the information line are gone.
+
 ## 1.25.0-beta.1
 
 **Update the server, then the agents, the computer application and the phones.** The database of the server gets one column. The picture settings of the Assistant kept per computer are replaced by one setting per account, which starts at "Standard" with tiles.

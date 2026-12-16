@@ -119,6 +119,19 @@ struct AssistantProtocolTests {
         #expect(AssistCommand.typing(String(repeating: "x", count: 512)) != nil)
     }
 
+    @Test func thePointerOfTheComputer() throws {
+        guard case .cursor(let shape) = AssistProtocol.event(from: Data([14]) + Data(#"{"w":16,"h":24,"x":99,"y":11,"png":"iVBORw0KGgo="}"#.utf8)) else {
+            Issue.record("not a cursor")
+            return
+        }
+        #expect(!shape.isDefault && shape.w == 16 && shape.x == 15 && shape.y == 11 && shape.png.count == 8)
+        guard case .cursor(let plain) = AssistProtocol.event(from: Data([14]) + Data(#"{"default":true}"#.utf8)) else {
+            Issue.record("not a cursor")
+            return
+        }
+        #expect(plain.isDefault)
+    }
+
     @Test func aVideoFrameAndItsConfirmation() throws {
         let v = try #require(AssistVideo(payload: Data([1, 0x07, 0x80, 0x04, 0x38, 0x82, 0x49])))
         #expect(v.w == 1920 && v.h == 1080 && v.key && v.data == Data([0x82, 0x49]))

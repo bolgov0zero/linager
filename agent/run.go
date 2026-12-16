@@ -215,12 +215,11 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 		sendMu.Lock()
 		defer sendMu.Unlock()
 		seq++
-		env, err := protocol.Sign(key, typ, seq, payload)
+		kind, b, err := wireMessage(key, typ, seq, payload)
 		if err != nil {
 			return err
 		}
-		b, _ := json.Marshal(env)
-		return ws.Write(ctx, websocket.MessageText, b)
+		return ws.Write(ctx, kind, b)
 	}
 	if err := send(protocol.TypeHello, protocol.Hello{AgentVersion: o.AgentVersion, OS: helloOS(), Hostname: hostname(), Modules: reg.Modules()}); err != nil {
 		return err

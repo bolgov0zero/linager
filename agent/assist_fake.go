@@ -23,6 +23,7 @@ type fakeHost struct {
 	locked     bool
 	clip       string
 	showCursor bool
+	quiet      bool            // the wallpaper and the effects are switched off
 	typed      []string        // what TypeText was asked to type, "text|after"
 	notices    []assist.Notice // what ShowNotice was told, in order
 	messages   []assist.Message
@@ -213,6 +214,49 @@ func (f *fakeHost) ShowNotice(n assist.Notice) {
 
 // fakeAnswerAfter is how long the drawn person reads a message before pressing "OK" or "Yes".
 var fakeAnswerAfter = 1500 * time.Millisecond
+
+// Cursor is a text pointer over the drawn window and the ordinary one elsewhere.
+func (f *fakeHost) Cursor(last uint64) (assist.Cursor, uint64, bool) {
+	f.mu.Lock()
+	x, y := f.px, f.py
+	f.mu.Unlock()
+	mark := uint64(1)
+	if x >= 60 && x < 580 && y >= 90 && y < 410 {
+		mark = 2
+	}
+	if mark == last {
+		return assist.Cursor{}, mark, false
+	}
+	if mark == 1 {
+		return assist.Cursor{Default: true}, mark, true
+	}
+	const w, h = 16, 24
+	black, white := make([]byte, w*h*4), make([]byte, w*h*4)
+	for i := range white {
+		white[i] = 0xff
+	}
+	for py := 2; py < h-2; py++ { // an I-beam that inverts what is under it
+		for px := 3; px < 13; px++ {
+			if px == 7 || px == 8 || py == 2 || py == h-3 {
+				for c := 0; c < 3; c++ {
+					black[(py*w+px)*4+c], white[(py*w+px)*4+c] = 0xff, 0
+				}
+			}
+		}
+	}
+	png, err := assist.CursorPNG(black, white, w, h)
+	if err != nil {
+		return assist.Cursor{Default: true}, mark, true
+	}
+	return assist.Cursor{W: w, H: h, X: 7, Y: 11, PNG: png}, mark, true
+}
+
+// SetEffects records whether the wallpaper and the effects are switched off.
+func (f *fakeHost) SetEffects(off bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.quiet = off
+}
 
 // ShowMessage keeps the message and answers it a moment later, as a person would.
 func (f *fakeHost) ShowMessage(m assist.Message, answer func(string)) {

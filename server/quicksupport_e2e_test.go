@@ -95,6 +95,7 @@ func openQS(t *testing.T, c *apiClient, id string, resume ...string) (*websocket
 	if err != nil {
 		t.Fatalf("open the Assistant: %v", err)
 	}
+	ws.SetReadLimit(16 << 20) // a viewer takes a whole picture in one message
 	var seen []string
 	for {
 		_, b, err := ws.Read(ctx)

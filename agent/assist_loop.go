@@ -58,6 +58,9 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	if nh, ok := host.(assistNoticer); ok {
 		defer nh.ShowNotice(assist.Notice{}) // the notice goes with the session of this helper
 	}
+	if q, ok := host.(assistQuieter); ok {
+		defer q.SetEffects(false) // what was switched off comes back with the end of the session
+	}
 	setCh := make(chan assist.Settings, 1)
 	wake := make(chan struct{}, 1)
 	ackCh := make(chan assist.Ack, 2*64) // confirmations of the viewer; a lost one is covered by the next
@@ -75,6 +78,7 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		return send(typ, b)
 	}
 	reHello := make(chan struct{}, 1)
+	viewCh := make(chan assist.View, 1)
 	var paused atomic.Bool // the tab is hidden: no pictures are taken or sent
 
 	go func() { // the other side: input and settings
@@ -103,6 +107,14 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 					case ackCh <- a:
 					default:
 					}
+				}
+			case assist.TypeView:
+				if v, err := assist.ParseView(f.Data); err == nil {
+					select { // the newest wins
+					case <-viewCh:
+					default:
+					}
+					viewCh <- v
 				}
 			case assist.TypeSettings:
 				var s assist.Settings
@@ -221,12 +233,34 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	var lastMons []assist.Monitor
 	var lastSel int
 	lastW, lastH := w, h
+	var view assist.View
+	picW, picH := w, h // the size the pictures are sent at
+	var scaled []byte
+	// the shape of the pointer is sent while the viewer draws its own
+	showCursor := false
+	lastCursor := ^uint64(0)
+	pointer := func() error {
+		ph, ok := host.(assistPointer)
+		if !ok || showCursor {
+			return nil
+		}
+		shape, mark, changed := ph.Cursor(lastCursor)
+		if !changed {
+			return nil
+		}
+		lastCursor = mark
+		return sendJSON(assist.TypeCursor, shape)
+	}
 	hello := func() error {
 		h2 := info
 		h2.Width, h2.Height = lastW, lastH
+		if picW != lastW || picH != lastH {
+			h2.PictureW, h2.PictureH = picW, picH
+		}
 		h2.Monitors, h2.Monitor = host.Monitors()
 		_, h2.Messages = host.(assistMessenger)
 		h2.VP9 = vp9.Available()
+		_, h2.Effects = host.(assistQuieter)
 		lastMons, lastSel = h2.Monitors, h2.Monitor
 		return sendJSON(assist.TypeHello, h2)
 	}
@@ -279,6 +313,10 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				flow.Reset()
 			}
 			host.SetShowCursor(s.ShowCursor)
+			showCursor, lastCursor = s.ShowCursor, ^uint64(0)
+			if q, ok := host.(assistQuieter); ok {
+				q.SetEffects(s.Effects == assist.EffectsOff)
+			}
 			if l, ok := host.(interface{ SetMaxFPS(int) }); ok {
 				l.SetMaxFPS(s.FPS)
 			}
@@ -287,6 +325,9 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			t.Stop()
 			idle = 0
 		case <-hostFrames:
+			t.Stop()
+			idle = 0
+		case view = <-viewCh:
 			t.Stop()
 			idle = 0
 		case <-reHello:
@@ -305,6 +346,9 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		if paused.Load() {
 			wait = 250 * time.Millisecond // a hidden tab costs nothing but this look; the picture goes on from where it was
 			continue
+		}
+		if err := pointer(); err != nil {
+			return err
 		}
 		if now := time.Now(); pics.set.Ack {
 			// the pace of the pictures: the frame rate limit, and no new one while the network is behind
@@ -327,14 +371,19 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			return err
 		}
 		mons, sel := host.Monitors()
-		if w != lastW || h != lastH || sel != lastSel || !reflect.DeepEqual(mons, lastMons) {
-			lastW, lastH = w, h
+		pw, ph := assist.PictureSize(w, h, view)
+		if w != lastW || h != lastH || pw != picW || ph != picH || sel != lastSel || !reflect.DeepEqual(mons, lastMons) {
+			lastW, lastH, picW, picH = w, h, pw, ph
 			if err := hello(); err != nil {
 				return err
 			}
 			pics.reset()
 		}
-		typ, payload, err := pics.encode(pix, w, h, time.Now())
+		if pw != w || ph != h {
+			scaled = assist.Scale(scaled, pix, w, h, pw, ph)
+			pix = scaled
+		}
+		typ, payload, err := pics.encode(pix, pw, ph, time.Now())
 		if err != nil {
 			return err
 		}
