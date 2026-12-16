@@ -289,6 +289,8 @@ actor DemoAPI: LinagerAPI {
     func openDesktop(serverID: String, params: RdpParams, engine: RdpEngine) async throws -> RdpConnection { throw LinagerError.agentOffline }
     func assistantSettings(serverID: String) async throws -> AssistSettings { throw LinagerError.agentOffline }
     func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws {}
+    func assistantSettings() async throws -> AssistSettings { AssistSettings(codec: "tiles") }
+    func setAssistantSettings(_ settings: AssistSettings) async throws {}
     private var snips: [Snippet] = [
         Snippet(id: 1, name: "Перезапуск nginx", command: "sudo systemctl restart nginx"), Snippet(id: 2, name: "Свободное место", command: "df -h"),
         Snippet(id: 3, name: "Ошибки за час", command: "journalctl -p err --since \"1 hour ago\" --no-pager"), Snippet(id: 4, name: "Обновить пакеты", command: "sudo apt update && sudo apt upgrade -y"),

@@ -1,0 +1,91 @@
+package agent
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/bolgov0zero/linager/internal/assist"
+	"github.com/bolgov0zero/linager/internal/vp9"
+)
+
+// With confirmations on, the helper numbers its pictures and stops while the viewer does not confirm them.
+func TestAssistLoopWaitsForTheViewer(t *testing.T) {
+	a, _, _ := startLoop(t)
+	readUntil(t, a, assist.TypeHello)
+	set := assist.DefaultSettings()
+	set.Ack, set.FPS = true, 30
+	if err := assist.WriteJSON(a, assist.TypeSettings, set); err != nil {
+		t.Fatal(err)
+	}
+	var mark assist.Mark
+	if err := json.Unmarshal(readUntil(t, a, assist.TypeMark).Data, &mark); err != nil || mark.Seq == 0 {
+		t.Fatalf("mark: %+v %v", mark, err)
+	}
+	for start := time.Now(); time.Since(start) < 1500*time.Millisecond; { // nothing is confirmed
+		f := readUntil(t, a, assist.TypeStats)
+		var st assist.Stats
+		if json.Unmarshal(f.Data, &st) != nil || st.Codec != assist.CodecTiles {
+			t.Fatalf("stats: %s", f.Data)
+		}
+	}
+	var held assist.Stats
+	if err := json.Unmarshal(readUntil(t, a, assist.TypeStats).Data, &held); err != nil || held.FPS != 0 {
+		t.Fatalf("no pictures while the viewer is silent: %+v %v", held, err)
+	}
+	if err := assist.WriteJSON(a, assist.TypeAck, assist.Ack{Seq: 1 << 30, Key: true}); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, a, assist.TypeTiles) // confirmed, and a whole picture was asked for
+}
+
+// The video stream starts with a key frame and another one comes when the viewer asks for it.
+func TestAssistLoopSendsVideo(t *testing.T) {
+	if !vp9.Available() {
+		t.Skip("built without the tag vp9")
+	}
+	a, _, _ := startLoop(t)
+	var hello assist.Hello
+	if err := json.Unmarshal(readUntil(t, a, assist.TypeHello).Data, &hello); err != nil || !hello.VP9 {
+		t.Fatalf("hello: %+v %v", hello, err)
+	}
+	set := assist.DefaultSettings()
+	set.Codec, set.Ack = assist.CodecVP9, true
+	if err := assist.WriteJSON(a, assist.TypeSettings, set); err != nil {
+		t.Fatal(err)
+	}
+	next := func() (bool, int, int) {
+		w, h, key, data, err := assist.UnpackVideo(readUntil(t, a, assist.TypeVideo).Data)
+		if err != nil || len(data) == 0 || data[0]>>6 != 2 { // the marker of a VP9 frame
+			t.Fatalf("video frame: %v", err)
+		}
+		var mark assist.Mark
+		if err := json.Unmarshal(readUntil(t, a, assist.TypeMark).Data, &mark); err != nil {
+			t.Fatal(err)
+		}
+		if err := assist.WriteJSON(a, assist.TypeAck, assist.Ack{Seq: mark.Seq}); err != nil {
+			t.Fatal(err)
+		}
+		return key, w, h
+	}
+	if key, w, h := next(); !key || w != 960 || h != 600 {
+		t.Fatalf("the first frame: %v %dx%d", key, w, h)
+	}
+	if key, _, _ := next(); key {
+		t.Fatal("the frames that follow lean on it")
+	}
+	if err := assist.WriteJSON(a, assist.TypeAck, assist.Ack{Key: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := assist.WriteJSON(a, assist.TypeInput, assist.Input{T: assist.InMove, X: 100, Y: 100}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		if key, _, _ := next(); key {
+			break
+		}
+		if i > 20 {
+			t.Fatal("no key frame after it was asked for")
+		}
+	}
+}

@@ -115,6 +115,8 @@ actor FakeAPI: LinagerAPI {
     func openStream(serverID: String, stream: ServerStream) async throws -> TerminalConnection { throw LinagerError.agentOffline }
     func assistantSettings(serverID: String) async throws -> AssistSettings { AssistSettings() }
     func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws {}
+    func assistantSettings() async throws -> AssistSettings { throw LinagerError.agentOffline }
+    func setAssistantSettings(_ settings: AssistSettings) async throws {}
     func snippets() async throws -> [Snippet] { [] }
     func snippetRan(id: Int64, serverID: String) async {}
     func terminalUsers(serverID: String) async -> [String] { [] }

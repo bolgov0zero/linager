@@ -73,6 +73,8 @@ public protocol LinagerAPI: Sendable {
     /// The picture settings of the computer, kept on the server (one set per computer).
     func assistantSettings(serverID: String) async throws -> AssistSettings
     func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws
+    func assistantSettings() async throws -> AssistSettings
+    func setAssistantSettings(_ settings: AssistSettings) async throws
     /// The snippets of the server (commands to type into a terminal).
     func snippets() async throws -> [Snippet]
     /// Tells the server (for the audit journal) that a snippet was typed into the terminal of a server.
@@ -336,6 +338,8 @@ public actor LinagerClient: LinagerAPI {
         // `resume` is the mark of the screen: a computer of Quick Support lets the same one back without a question
         var query = [URLQueryItem(name: "session", value: session)]
         if !resume.isEmpty { query.append(URLQueryItem(name: "resume", value: resume)) }
+        query.append(URLQueryItem(name: "ack", value: "1")) // this viewer confirms the pictures it has shown
+        if Vp9Decoder.supported { query.append(URLQueryItem(name: "vp9", value: "1")) }
         let task = try await openSocket(path: "api/servers/\(try Self.escaped(serverID))/assistant", query: query)
         let connection = AssistantConnection(task: task, owner: self)
         connection.start()
@@ -589,6 +593,16 @@ public actor LinagerClient: LinagerAPI {
     public func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws {
         struct Empty: Decodable {}
         _ = try await send("PUT", "api/servers/\(try Self.escaped(serverID))/assistant/settings", body: settings) as Empty
+    }
+
+    /// The same settings without a computer (the page of the Settings). A server of an earlier version has no such route.
+    public func assistantSettings() async throws -> AssistSettings {
+        try await send("GET", "api/me/assistant")
+    }
+
+    public func setAssistantSettings(_ settings: AssistSettings) async throws {
+        struct Empty: Decodable {}
+        _ = try await send("PUT", "api/me/assistant", body: settings) as Empty
     }
 
     /// A value of a query: everything but letters, digits and a few signs is percent-encoded (so that "&", "?", "=", "+" and "#" in a name cannot be taken for the structure).

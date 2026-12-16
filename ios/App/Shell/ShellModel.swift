@@ -33,7 +33,7 @@ extension ShellSection {
 
 /// The pages the list of the Settings leads to.
 enum SettingsPage: Hashable {
-    case about, profile, keys, keyboard, ddns, servers, users, snippets, access, devices, warnings, health, updates, journal
+    case about, profile, keys, keyboard, ddns, assistant, servers, users, snippets, access, devices, warnings, health, updates, journal
 
     /// The pages of the administration: the menu of the Settings leads to them, the list of the Settings does not.
     static let server: [SettingsPage] = [.users, .snippets, .access, .devices, .warnings, .health, .updates, .journal]

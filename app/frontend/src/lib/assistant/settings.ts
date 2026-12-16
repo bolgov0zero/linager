@@ -10,6 +10,11 @@ export function setAssistSettings(serverId: string, settings: AssistSettings): v
   assistSettings.update((all) => ({ ...all, [serverId]: settings }));
 }
 
+/** The settings are one for all computers: after a change every computer on screen reads them again. */
+export function refreshAllAssistSettings(): void {
+  for (const id of Object.keys(get(assistSettings))) void refreshAssistSettings(id);
+}
+
 /** Reads the settings again; a failure leaves what is known. */
 export async function refreshAssistSettings(serverId: string): Promise<void> {
   try {

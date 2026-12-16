@@ -642,7 +642,7 @@ func TestEndToEnd(t *testing.T) {
 			t.Fatalf("bad assistant settings %+v: %d", bad, code)
 		}
 	}
-	gray := assist.Settings{Colors: assist.ColorsGray, FPS: 10, Mbit: 2, Auto: true}
+	gray := assist.Settings{Colors: assist.ColorsGray, FPS: 10, Mbit: 2, Auto: true, Codec: assist.CodecTiles}
 	if code := api.do("PUT", "/api/servers/"+id+"/assistant/settings", gray, nil); code != 200 {
 		t.Fatalf("save assistant settings: %d", code)
 	}

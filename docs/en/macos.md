@@ -126,6 +126,8 @@ It shows the fingerprint of the server and asks whether to trust it; with `--fin
 ## Building
 The agent is built on a Mac only (it needs cgo):
 
+The VP9 encoder needs a library: `brew install libvpx` (it is linked into the agent).
+
 ```bash
 make build-macos
 ```

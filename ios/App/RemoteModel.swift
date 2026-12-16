@@ -62,6 +62,9 @@ final class RemoteModel {
 
     /// The picture of the computer; the surface draws it.
     let screen = AssistantScreen()
+    /// The decoder of the video stream, and the work on the picture in the order it came: a picture is confirmed once it is drawn.
+    @ObservationIgnored private let video = Vp9Decoder()
+    @ObservationIgnored private var drawing: Task<Void, Never>?
     /// Called when the picture changed (at most about thirty times a second) or its size did.
     @ObservationIgnored var onFrame: ((CGImage?, CGSize) -> Void)?
 
@@ -252,9 +255,21 @@ final class RemoteModel {
             if state == .connecting { state = .open }
         case .tiles(let tiles):
             let screen = screen
-            Task { [weak self] in
-                await Task.detached { screen.apply(tiles) }.value
-                self?.pictureChanged()
+            draw { screen.apply(tiles) > 0 }
+        case .video(let frame):
+            let screen = screen, video = video, connection = connection
+            draw {
+                guard let picture = video.decode(frame.data, width: frame.w, height: frame.h, key: frame.key) else {
+                    Task { await connection?.ack(0, key: true) }
+                    return false
+                }
+                return screen.apply(picture)
+            }
+        case .mark(let seq):
+            let before = drawing, connection = connection
+            drawing = Task {
+                await before?.value
+                await connection?.ack(seq)
             }
         case .stats(let s):
             stats = s
@@ -301,6 +316,15 @@ final class RemoteModel {
         }
     }
 
+    /// Puts a change of the picture after the ones before it, off the main thread.
+    private func draw(_ change: @escaping @Sendable () -> Bool) {
+        let before = drawing
+        drawing = Task { [weak self] in
+            await before?.value
+            if await Task.detached(operation: change).value { self?.pictureChanged() }
+        }
+    }
+
     private func pictureChanged() {
         hasPicture = true
         guard !dirty else { return }
@@ -314,6 +338,7 @@ final class RemoteModel {
     }
 
     private func endConnection() {
+        drawing = nil
         output?.finish()
         output = nil
         connection = nil
@@ -361,20 +386,6 @@ final class RemoteModel {
         default: break
         }
         output?.yield(.input(input))
-    }
-
-    /// Whether the computer draws its own pointer into the picture (it is not by default: the phone draws its own).
-    func setShowCursor(_ on: Bool) {
-        guard let backend, var s = settings else { return }
-        s.showCursor = on
-        Task { [weak self] in
-            do {
-                try await backend.setSettings(s)
-                self?.settings = s
-            } catch {
-                self?.show(L("remote.settings.failed"))
-            }
-        }
     }
 
     private func playInputs(_ inputs: [AssistInput]) {
@@ -449,20 +460,6 @@ final class RemoteModel {
     func selectMonitor(_ index: Int) {
         let c = connection
         Task { await c?.selectMonitor(index) }
-    }
-
-    func applyPreset(_ p: AssistSettings.Preset) {
-        guard let backend else { return }
-        var s = AssistSettings.preset(p)
-        s.showCursor = settings?.showCursor
-        Task { [weak self] in
-            do {
-                try await backend.setSettings(s)
-                self?.settings = s
-            } catch {
-                self?.show(L("remote.settings.failed"))
-            }
-        }
     }
 
     /// Types a login or a password on the sign-in or the UAC screen (the text is sent as it is and is not kept anywhere).

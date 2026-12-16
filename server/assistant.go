@@ -132,44 +132,54 @@ func (a *Admin) assistOthers(serverID, session string, p *assistPeer) []string {
 	return out
 }
 
-// assistLiveSet adds or removes (add false) a stream of an open Assistant, so a change of the settings reaches it.
-func (a *Admin) assistLiveSet(serverID string, sh *StreamHandle, add, watch bool) {
+// assistLive is a stream of an open Assistant: whose it is and what its viewer can do, so that a change of the settings
+// reaches it in the form that fits it.
+type assistLive struct {
+	user  int64
+	watch bool // opened to watch only
+	vp9   bool // the viewer decodes VP9
+	ack   bool // the viewer confirms the pictures it has shown
+}
+
+// settings are the settings of the person as this connection takes them.
+func (l assistLive) settings(set assist.Settings) assist.Settings {
+	if l.watch {
+		set = watchSettings(set)
+	}
+	if !l.vp9 || set.Codec == "" {
+		set.Codec = assist.CodecTiles
+	}
+	set.Ack = l.ack
+	return set
+}
+
+// assistLiveAdd remembers an open Assistant until the returned function is called.
+func (a *Admin) assistLiveAdd(sh *StreamHandle, l assistLive) (remove func()) {
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
 	if a.assistLive == nil {
-		a.assistLive = map[string]map[*StreamHandle]bool{}
+		a.assistLive = map[*StreamHandle]assistLive{}
 	}
-	if add {
-		if a.assistLive[serverID] == nil {
-			a.assistLive[serverID] = map[*StreamHandle]bool{}
-		}
-		a.assistLive[serverID][sh] = watch
-		return
-	}
-	delete(a.assistLive[serverID], sh)
-	if len(a.assistLive[serverID]) == 0 {
-		delete(a.assistLive, serverID)
+	a.assistLive[sh] = l
+	return func() {
+		a.termMu.Lock()
+		defer a.termMu.Unlock()
+		delete(a.assistLive, sh)
 	}
 }
 
-// assistPush sends a frame to every open Assistant of a computer and says how many there were.
-func (a *Admin) assistPush(ctx context.Context, serverID string, typ byte, v any) int {
+// assistPush sends the settings of a person to every Assistant that person has open and says how many there were.
+func (a *Admin) assistPush(ctx context.Context, userID int64, set assist.Settings) int {
 	a.termMu.Lock()
-	type target struct {
-		sh    *StreamHandle
-		watch bool
-	}
-	var list []target
-	for sh, watch := range a.assistLive[serverID] {
-		list = append(list, target{sh, watch})
+	list := map[*StreamHandle]assistLive{}
+	for sh, l := range a.assistLive {
+		if l.user == userID {
+			list[sh] = l
+		}
 	}
 	a.termMu.Unlock()
-	for _, t := range list {
-		msg := v
-		if set, ok := v.(assist.Settings); ok && t.watch {
-			msg = watchSettings(set)
-		}
-		_ = sendAssistJSON(ctx, t.sh, typ, msg)
+	for sh, l := range list {
+		_ = sendAssistJSON(ctx, sh, assist.TypeSettings, l.settings(set))
 	}
 	return len(list)
 }
@@ -185,7 +195,7 @@ func watchSettings(s assist.Settings) assist.Settings {
 // either direction). What a watcher may still send is the choice of a display and the pause of the picture.
 func watchRefuses(typ byte) bool {
 	switch typ {
-	case assist.TypeMonitor, assist.TypePause:
+	case assist.TypeMonitor, assist.TypePause, assist.TypeAck:
 		return false
 	}
 	return true
@@ -246,14 +256,14 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		return
 	}
 	qs := qsOf(r)
-	set, err := a.assistSettingsOf(r, s.ID)
+	set, err := a.DB.AssistantSettings(r.Context(), u.ID)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	if watch {
-		set = watchSettings(set)
-	}
+	// what this viewer can do; an application of an earlier version says nothing and gets tiles without confirmations
+	live := assistLive{user: u.ID, watch: watch, vp9: r.URL.Query().Get("vp9") == "1", ack: r.URL.Query().Get("ack") == "1"}
+	set = live.settings(set)
 	// one person at a time on Linux and where the limit is not raised; on Windows the administrator may let up to
 	// assist.MaxOperators operators into one session (Settings, Connection: one number for the whole system)
 	limit := 1
@@ -328,15 +338,14 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		return
 	}
 	defer sh.Close()
-	a.assistLiveSet(s.ID, sh, true, watch)
-	defer a.assistLiveSet(s.ID, sh, false, watch)
+	defer a.assistLiveAdd(sh, live)()
 	if err := sendAssistJSON(ctx, sh, assist.TypeSettings, set); err != nil {
 		_ = ws.Close(websocket.StatusInternalError, "cannot open the Assistant")
 		return
 	}
 	start := time.Now()
 	a.audit(r, u, "assistant.open", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
-		"colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, place, me)), "watch": watch})
+		"codec": set.Codec, "colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, place, me)), "watch": watch})
 	var bytesOut int64
 	var clipSet, clipGet, typed atomic.Int32
 	// the messages to the person at the computer that were sent and are not answered yet
@@ -403,6 +412,9 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 				sentMu.Unlock()
 				ok = true
 				a.audit(r, u, "assistant.message", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID, "kind": m.Kind, "text": m.Text})
+			case assist.TypeAck:
+				_, err := assist.ParseAck(b[1:])
+				ok = err == nil
 			case assist.TypeMonitor:
 				_, err := assist.ParseMonitor(b[1:])
 				ok = err == nil
@@ -534,13 +546,9 @@ func (a *Admin) assistantSessions(w http.ResponseWriter, r *http.Request, _ *sto
 	a.proxyCall(w, r, "assistant", "sessions", map[string]any{}, 15*time.Second)
 }
 
-// assistantSettingsGet returns the picture settings of the computer.
-func (a *Admin) assistantSettingsGet(w http.ResponseWriter, r *http.Request, _ *store.User) {
-	s := a.serverOr404(w, r)
-	if s == nil {
-		return
-	}
-	set, err := a.assistSettingsOf(r, s.ID)
+// assistantSettingsGet returns the picture settings of the person: the same for every computer.
+func (a *Admin) assistantSettingsGet(w http.ResponseWriter, r *http.Request, u *store.User) {
+	set, err := a.DB.AssistantSettings(r.Context(), u.ID)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
@@ -548,26 +556,34 @@ func (a *Admin) assistantSettingsGet(w http.ResponseWriter, r *http.Request, _ *
 	writeJSON(w, http.StatusOK, set)
 }
 
-// assistantSettingsSet stores the picture settings and sends them to the Assistants that are open now.
+// assistantSettingsSet stores the picture settings of the person and sends them to the Assistants that person has open.
 func (a *Admin) assistantSettingsSet(w http.ResponseWriter, r *http.Request, u *store.User) {
-	s := a.serverOr404(w, r)
-	if s == nil {
-		return
-	}
 	var set assist.Settings
 	if !decode(w, r, &set) {
 		return
 	}
+	set.Ack = false
 	if err := set.Validate(); err != nil {
 		jsonErr(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if err := a.setAssistSettingsOf(r, s.ID, set); err != nil {
+	if set.Codec == "" { // an application of an earlier version does not know of codecs: it does not take the choice away
+		was, err := a.DB.AssistantSettings(r.Context(), u.ID)
+		if err != nil {
+			jsonErr(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		set.Codec = was.Codec
+		if set.Codec == "" {
+			set.Codec = assist.CodecTiles
+		}
+	}
+	if err := a.DB.SetAssistantSettings(r.Context(), u.ID, set); err != nil {
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	n := a.assistPush(context.WithoutCancel(r.Context()), s.ID, assist.TypeSettings, set)
-	a.audit(r, u, "assistant.settings", "server", s.ID, s.Name, "ok", map[string]any{"colors": set.Colors, "fps": set.FPS,
+	n := a.assistPush(context.WithoutCancel(r.Context()), u.ID, set)
+	a.audit(r, u, "assistant.settings", "system", "", "", "ok", map[string]any{"codec": set.Codec, "colors": set.Colors, "fps": set.FPS,
 		"mbit": set.Mbit, "nolimit": set.NoLimit, "auto": set.Auto, "applied": n})
 	writeJSON(w, http.StatusOK, map[string]any{"settings": set, "applied": n})
 }

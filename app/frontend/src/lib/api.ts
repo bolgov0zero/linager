@@ -1027,17 +1027,19 @@ export const desktopApi = {
 /** A Windows session the Assistant can show; `screen` is false for a disconnected one (nothing to look at). */
 export interface AssistSession { id: number; type: 'console' | 'rdp' | 'other'; user: string; state: string; client?: string; console: boolean; screen: boolean }
 /** `show_cursor`: the pointer of the computer is drawn into the picture; off by default (the page then shows its own, without lag). */
-export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean }
+export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean; /** How the screen is carried; a server of an earlier version says nothing. */ codec?: 'tiles' | 'vp9' }
 /** Whether Windows lets the agent service send Ctrl+Alt+Del (the secure attention sequence). */
 export interface AssistSas { policy: number; enabled: boolean }
 
 /** The WebSocket of the Assistant: `session` is 'console' or the number of a Windows session. Binary frames both ways. */
-export function assistantSocketUrl(id: string, session: string, watch = false, resume = ''): string {
+export function assistantSocketUrl(id: string, session: string, watch = false, resume = '', vp9 = false): string {
   const url = new URL(at(`api/servers/${enc(id)}/assistant`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('session', session);
   if (watch) url.searchParams.set('mode', 'watch');
   if (resume) url.searchParams.set('resume', resume); // the mark of this window: Quick Support lets it back without a question
+  url.searchParams.set('ack', '1'); // this viewer confirms the pictures it has shown
+  if (vp9) url.searchParams.set('vp9', '1');
   return url.toString();
 }
 

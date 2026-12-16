@@ -2,9 +2,9 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles } from './protocol.ts';
+import { CLIP_MAX, MSG_TYPE, TYPING_MAX, WheelNotches, cleanMonitors, encodeClipGet, encodeClipSet, encodeInput, encodeMonitor, encodeTyping, isSecureDesktop, isSignInDesktop, parseTiles, parseVideo, encodeAck, MSG_ACK } from './protocol.ts';
 import { scanKey } from './scancodes.ts';
-import { PRESETS, estimateMbit, presetOf } from './quality.ts';
+import { PRESETS, presetOf } from './quality.ts';
 
 function tilesPayload(tiles) {
   const parts = [Buffer.from([tiles.length >> 8, tiles.length & 255])];
@@ -144,13 +144,6 @@ test('a preset is recognised, with or without the pointer, and a change makes it
   assert.equal(presetOf({ ...PRESETS.normal, nolimit: true, mbit: 17 }), 'custom');
 });
 
-test('the traffic estimate follows the colours and never exceeds the limit', () => {
-  assert.equal(estimateMbit({ ...PRESETS.normal, mbit: 4, fps: 30 }), 4);
-  assert.equal(estimateMbit({ ...PRESETS.normal, mbit: 20, fps: 10, colors: '24' }), 5.5);
-  assert.ok(estimateMbit({ ...PRESETS.normal, mbit: 20, fps: 10, colors: 'gray' }) < 5.5);
-  assert.equal(estimateMbit({ ...PRESETS.normal, nolimit: true, fps: 30, colors: '24' }), 16.5);
-});
-
 test('a typing frame carries the text, what comes after and the name of the key', () => {
   const m = encodeTyping('CORP\\ann', 'tab', 'Home Pass');
   assert.equal(m[0], MSG_TYPE);
@@ -226,4 +219,19 @@ test('the Assistant that only watches sends nothing to the computer, and the men
     const j = JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'));
     for (const k of ['dash.menu.asstWatch', 'win.asstWatch', 'assist.watch', 'assist.watchHint', 'st.acc.modname.assistant_view', 'st.acc.mod.assistant_view']) assert.ok(j[k], `${l} ${k}`);
   }
+});
+
+test('a video frame is read, a cut one is not, and a confirmation carries its number', () => {
+  const v = parseVideo(new Uint8Array([1, 0x07, 0x80, 0x04, 0x38, 0x82, 0x49]));
+  assert.deepEqual([v.w, v.h, v.key, [...v.frame]], [1920, 1080, true, [0x82, 0x49]]);
+  assert.equal(parseVideo(new Uint8Array([0, 0, 1, 0, 1])), null);
+  const ack = encodeAck(7);
+  assert.equal(ack[0], MSG_ACK);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(ack.subarray(1))), { seq: 7 });
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(encodeAck(0, true).subarray(1))), { seq: 0, key: true });
+});
+
+test('VP9 has no colour modes, so they do not make a quality custom', () => {
+  assert.equal(presetOf({ ...PRESETS.eco, colors: '24', codec: 'vp9' }), 'eco');
+  assert.equal(presetOf({ ...PRESETS.eco, colors: '24', codec: 'tiles' }), 'custom');
 });

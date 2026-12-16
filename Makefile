@@ -11,11 +11,21 @@ ARCHES ?= amd64 arm64
 
 all: build
 
+# VP9 in the agent (the second way of the Assistant) needs libvpx and cgo. The release builds pass VP9=1, one processor
+# architecture per machine of that architecture; a build without it sends the screen as tiles only.
+VP9 ?= 0
+
 build:
 	mkdir -p bin
+ifeq ($(VP9),1)
+	for arch in $(ARCHES); do \
+		GOOS=linux GOARCH=$$arch CGO_ENABLED=1 go build -trimpath -tags vp9,netgo,osusergo -ldflags "$(LDFLAGS) -linkmode external -extldflags -static" -o bin/linager_linux_$$arch ./cmd/linager || exit 1; \
+	done
+else
 	for arch in $(ARCHES); do \
 		GOOS=linux GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/linager_linux_$$arch ./cmd/linager || exit 1; \
 	done
+endif
 
 # The Windows agent: no server inside.
 build-windows:
@@ -24,10 +34,12 @@ build-windows:
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H=windowsgui $(LDFLAGS)" -o bin/linager-quicksupport_windows_amd64.exe ./cmd/linager-quicksupport
 
 # The macOS agent (Apple silicon). It is built on a Mac: reading the screen and the figures of the system need cgo.
-# The signature is the ad-hoc one with a fixed identifier.
+# libvpx (brew install libvpx) is linked statically: the computers of people have none. The signature is the ad-hoc one
+# with a fixed identifier.
+LIBVPX ?= $(shell brew --prefix libvpx 2>/dev/null)
 build-macos:
 	mkdir -p bin
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=14.0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/linager-agent_macos_arm64 ./cmd/linager
+	GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=14.0 CGO_CFLAGS="-O2 -I$(LIBVPX)/include" CGO_LDFLAGS="$(LIBVPX)/lib/libvpx.a" go build -trimpath -tags vp9 -ldflags "$(LDFLAGS)" -o bin/linager-agent_macos_arm64 ./cmd/linager
 	codesign --force --sign - --identifier app.linager.agent bin/linager-agent_macos_arm64
 
 test:

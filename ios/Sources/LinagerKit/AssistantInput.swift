@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Foundation
 import ImageIO
 
@@ -188,6 +189,23 @@ public final class AssistantScreen: @unchecked Sendable {
                 n += 1
             }
             return n
+        }
+    }
+
+    /// A whole picture of the video stream (BGRA). False when it is not of the size of the screen.
+    @discardableResult
+    public func apply(_ picture: CVPixelBuffer) -> Bool {
+        CVPixelBufferLockBaseAddress(picture, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
+        return lock.withLock {
+            guard let ctx = context, let base = ctx.data, let src = CVPixelBufferGetBaseAddress(picture),
+                  CVPixelBufferGetWidth(picture) >= width, CVPixelBufferGetHeight(picture) >= height else { return false }
+            // both keep B, G, R, X in memory, the first row at the top
+            let from = CVPixelBufferGetBytesPerRow(picture), to = ctx.bytesPerRow
+            for row in 0..<height {
+                memcpy(base + row * to, src + row * from, width * 4)
+            }
+            return true
         }
     }
 

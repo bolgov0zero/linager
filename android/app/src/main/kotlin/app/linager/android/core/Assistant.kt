@@ -25,31 +25,45 @@ object AssistFrame {
     const val CONSENT = 9
     /** The computer says it is there; after the first one, silence means the way to it is lost. */
     const val BEAT = 10
+    const val VIDEO = 12
+    const val MARK = 13
     const val INPUT = 16
     const val CLIP_SET = 18
     const val CLIP_GET = 19
     const val MONITOR = 20
     const val PAUSE = 21
     const val TYPE = 22
+    const val ACK = 25
+}
+
+/** Whether this phone decodes VP9: set once at the start of the application (the core knows nothing of Android). */
+object AssistVideoSupport {
+    @Volatile var vp9 = false
 }
 
 @Serializable data class AssistMonitor(val x: Int = 0, val y: Int = 0, val w: Int = 0, val h: Int = 0, val primary: Boolean = false)
 
 @Serializable
-data class AssistHello(val w: Int = 0, val h: Int = 0, val user: String = "", val monitors: List<AssistMonitor> = emptyList(), val monitor: Int = -1, val platform: String = "", @SerialName("no_input") val noInput: Boolean = false) {
+data class AssistHello(val w: Int = 0, val h: Int = 0, val user: String = "", val monitors: List<AssistMonitor> = emptyList(), val monitor: Int = -1, val platform: String = "", @SerialName("no_input") val noInput: Boolean = false, val vp9: Boolean = false) {
     val isLinux get() = platform == "linux"
     val isMac get() = platform == "mac"
 }
 
 @Serializable
-data class AssistStats(val fps: Double = 0.0, val kbps: Int = 0, val q: Int = 0, val desktop: String = "") {
+data class AssistStats(val fps: Double = 0.0, val kbps: Int = 0, val q: Int = 0, val desktop: String = "", val codec: String = "tiles") {
     val isSignInDesktop get() = desktop == "winlogon"
 }
 
 /** A piece of the picture: where it goes and its JPEG. */
 class AssistTile(val x: Int, val y: Int, val w: Int, val h: Int, val jpeg: ByteArray)
 
+/** One frame of the VP9 stream. */
+class AssistVideo(val w: Int, val h: Int, val key: Boolean, val data: ByteArray)
+
 sealed interface AssistEvent {
+    class Video(val frame: AssistVideo) : AssistEvent
+    /** The number of the picture just sent: answered once it is shown. */
+    data class Mark(val seq: Long) : AssistEvent
     data class Hello(val hello: AssistHello) : AssistEvent
     class Tiles(val tiles: List<AssistTile>) : AssistEvent
     data class Stats(val stats: AssistStats) : AssistEvent
@@ -83,6 +97,17 @@ object AssistProtocol {
         return tiles
     }
 
+    /** The payload of a video message: flags (bit 0: a key frame), width and height (16 bits each), the frame. */
+    fun parseVideo(data: ByteArray, from: Int = 0): AssistVideo? {
+        if (data.size - from <= 5) return null
+        fun u16(o: Int) = ((data[o].toInt() and 0xff) shl 8) or (data[o + 1].toInt() and 0xff)
+        val w = u16(from + 1)
+        val h = u16(from + 3)
+        if (w <= 0 || h <= 0) return null
+        return AssistVideo(w, h, data[from].toInt() and 1 != 0, data.copyOfRange(from + 5, data.size))
+    }
+
+    @Serializable private data class Marked(val seq: Long = 0)
     @Serializable private data class Ended(val reason: String = "", val reconnect: Boolean = false)
     @Serializable private data class Clipped(val text: String = "")
     @Serializable private data class Asked(val state: String = "")
@@ -93,10 +118,12 @@ object AssistProtocol {
         if (message.isEmpty()) return null
         val type = message[0].toInt() and 0xff
         if (type == AssistFrame.TILES) return parseTiles(message, 1)?.let { AssistEvent.Tiles(it) }
+        if (type == AssistFrame.VIDEO) return parseVideo(message, 1)?.let { AssistEvent.Video(it) }
         val body = String(message, 1, message.size - 1, Charsets.UTF_8)
         return runCatching {
             when (type) {
                 AssistFrame.HELLO -> AssistEvent.Hello(Wire.decodeFromString<AssistHello>(body))
+                AssistFrame.MARK -> AssistEvent.Mark(Wire.decodeFromString<Marked>(body).seq)
                 AssistFrame.STATS -> AssistEvent.Stats(Wire.decodeFromString<AssistStats>(body))
                 AssistFrame.END -> Wire.decodeFromString<Ended>(body).let { AssistEvent.End(it.reason, it.reconnect) }
                 AssistFrame.CLIP -> AssistEvent.Clip(Wire.decodeFromString<Clipped>(body).text)
@@ -149,6 +176,8 @@ object AssistCommand {
         if (text.toByteArray().size > CLIP_MAX) null else AssistProtocol.frame(AssistFrame.CLIP_SET, buildJsonObject { put("text", text) })
 
     fun clipGet() = AssistProtocol.frame(AssistFrame.CLIP_GET)
+    /** The pictures up to `seq` are shown; `key` asks for a whole one (the decoder lost its place). */
+    fun ack(seq: Long, key: Boolean = false) = AssistProtocol.frame(AssistFrame.ACK, buildJsonObject { put("seq", seq); if (key) put("key", true) })
     fun monitor(index: Int) = AssistProtocol.frame(AssistFrame.MONITOR, buildJsonObject { put("i", index) })
     fun pause(on: Boolean) = AssistProtocol.frame(AssistFrame.PAUSE, buildJsonObject { put("on", on) })
 
@@ -168,26 +197,31 @@ object AssistCommand {
     }
 }
 
-/** The picture settings of a computer, kept by the server; the same for the desktop application. */
+/** The picture settings of the Assistant: one set for every computer and every client of the account. */
 @Serializable
 data class AssistSettings(
     val colors: String = "24", val fps: Int = 15, val mbit: Double = 4.0, val nolimit: Boolean = false, val auto: Boolean = false,
     @SerialName("show_cursor") val showCursor: Boolean = false,
+    /** "tiles" or "vp9"; a server of an earlier version says nothing. */
+    val codec: String? = null,
 ) {
-    enum class Preset { ECO, NORMAL, HQ }
+    /** The three ready qualities: performance, standard, quality. */
+    enum class Preset(val colors: String, val fps: Int, val mbit: Double) { ECO("256", 8, 1.0), NORMAL("24", 15, 4.0), HQ("24", 30, 12.0) }
 
+    /** These settings with a ready quality: the colours, the frame rate and the limit; the rest stays. */
+    fun with(p: Preset) = copy(colors = p.colors, fps = p.fps, mbit = p.mbit, nolimit = false)
+
+    /** The ready quality these settings equal. The pointer and "lower by itself" are not part of one; VP9 has no colour modes. */
     val preset: Preset?
-        get() = Preset.entries.firstOrNull {
-            val s = of(it)
-            s.colors == colors && s.fps == fps && s.nolimit == nolimit && s.auto == auto && (nolimit || s.mbit == mbit)
-        }
+        get() = Preset.entries.firstOrNull { it.fps == fps && !nolimit && it.mbit == mbit && (codec == "vp9" || it.colors == colors) }
 
     companion object {
-        fun of(p: Preset) = when (p) {
-            Preset.ECO -> AssistSettings("256", 8, 1.0)
-            Preset.NORMAL -> AssistSettings("24", 15, 4.0)
-            Preset.HQ -> AssistSettings("24", 30, 12.0)
-        }
+        /** The values of the fine settings; "no limit" of the traffic is one more beside the last. */
+        val FPS_STEPS = listOf(5, 8, 15, 20, 30)
+        val MBIT_STEPS = listOf(0.5, 1.0, 2.0, 4.0, 8.0, 12.0)
+        val COLOR_MODES = listOf("24", "16", "256", "gray")
+
+        fun of(p: Preset) = AssistSettings().with(p)
     }
 }
 

@@ -126,6 +126,8 @@ sudo ./linager-agent_macos_arm64 agent install --server хост:порт
 ## Сборка
 Агент собирается только на Mac (нужен cgo):
 
+Для кодировщика VP9 нужна библиотека: `brew install libvpx` (она вкомпилируется в агент).
+
 ```bash
 make build-macos
 ```

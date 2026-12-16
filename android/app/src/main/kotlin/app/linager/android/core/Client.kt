@@ -253,7 +253,8 @@ class LinagerClient(
         if (!Regex("^(console|[0-9]{1,6})$").matches(session)) throw LinagerError.Server(400)
         val socket = SocketAssist(events)
         val mark = if (resume.isEmpty()) "" else "&resume=${queryValue(resume)}"
-        upgrade("api/servers/${part(serverId)}/assistant?session=$session$mark", LinagerError.AccessDenied) { opened, failed -> socket.listener(opened, failed) }
+        val can = "&ack=1" + if (AssistVideoSupport.vp9) "&vp9=1" else "" // this viewer confirms the pictures it has shown
+        upgrade("api/servers/${part(serverId)}/assistant?session=$session$mark$can", LinagerError.AccessDenied) { opened, failed -> socket.listener(opened, failed) }
         return socket
     }
 
@@ -289,6 +290,13 @@ class LinagerClient(
 
     override suspend fun setAssistantSettings(serverId: String, settings: AssistSettings) {
         call("PUT", "api/servers/${part(serverId)}/assistant/settings", whole.encodeToString(settings))
+    }
+
+    // the same settings without a computer (the page of the Settings); a server of an earlier version has no such route
+    override suspend fun assistantSettings(): AssistSettings = read(send("GET", "api/me/assistant"))
+
+    override suspend fun setAssistantSettings(settings: AssistSettings) {
+        send("PUT", "api/me/assistant", whole.encodeToString(settings))
     }
 
     override suspend fun quickSupport(): List<QsComputer> = extra(emptyList()) {

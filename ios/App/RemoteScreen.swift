@@ -312,10 +312,9 @@ private struct RemoteScreenBody: View {
             menuButton(.keys, "command", "remote.keys")
             menuButton(.mouse, selectMode ? "text.cursor" : (touch == .direct ? "hand.point.up.left" : "rectangle.and.hand.point.up.left"), "remote.mouse")
             menuButton(.zoom, "arrow.up.left.and.arrow.down.right", "remote.zoom")
-            // the clipboard, the monitors and the quality are the Assistant's; the remote desktop has none of them yet
+            // the clipboard and the monitors are the Assistant's; the remote desktop has none of them yet (the quality is in the Settings)
             if !remote.isRdp { menuButton(.clipboard, "doc.on.clipboard", "remote.clipboard") }
             if let h = remote.hello, h.monitors.count > 1 { menuButton(.monitor, "display.2", "remote.monitor") }
-            if !remote.isRdp { menuButton(.quality, "gauge.with.dots.needle.33percent", "remote.quality") }
             if remote.stats.isSignInDesktop {
                 barButton("key", "remote.signin", active: false, badge: true) { openKeys() }
             }
@@ -491,6 +490,8 @@ private struct RemoteScreenBody: View {
                 PanelItem("arrow.up.left.and.arrow.down.right", "remote.zoom.fit", checked: zoom == .fit) { zoom = .fit },
                 PanelItem("arrow.left.and.right", "remote.zoom.width", checked: zoom == .width) { zoom = .width },
                 PanelItem("1.magnifyingglass", "remote.zoom.actual", checked: zoom == .actual) { zoom = .actual },
+            ], [
+                PanelItem("chart.xyaxis.line", "remote.stats.show", checked: showStats) { showStats.toggle() },
             ]]
         case .clipboard:
             return [[
@@ -504,20 +505,6 @@ private struct RemoteScreenBody: View {
                 items.append(PanelItem("display", L("remote.monitor.n", i + 1), checked: h.monitor == i) { remote.selectMonitor(i) })
             }
             return [items]
-        case .quality:
-            let preset = remote.settings?.preset
-            var first = [
-                PanelItem("leaf", "remote.quality.eco", checked: preset == .eco) { remote.applyPreset(.eco) },
-                PanelItem("gauge.with.dots.needle.50percent", "remote.quality.normal", checked: preset == .normal) { remote.applyPreset(.normal) },
-                PanelItem("gauge.with.dots.needle.100percent", "remote.quality.hq", checked: preset == .hq) { remote.applyPreset(.hq) },
-            ]
-            if remote.settings != nil, preset == nil {
-                first.append(PanelItem("slider.horizontal.3", "remote.quality.custom", checked: true) {})
-            }
-            return [first, [
-                PanelItem("chart.xyaxis.line", "remote.stats.show", checked: showStats) { showStats.toggle() },
-                PanelItem("cursorarrow", "remote.cursor.show", checked: remote.settings?.showCursor ?? false) { remote.setShowCursor(!(remote.settings?.showCursor ?? false)) },
-            ]]
         }
     }
 
@@ -567,7 +554,7 @@ private struct RemoteScreenBody: View {
 }
 
 /// The menus of the panel.
-private enum PanelMenu: Hashable { case keys, mouse, zoom, clipboard, monitor, quality }
+private enum PanelMenu: Hashable { case keys, mouse, zoom, clipboard, monitor }
 
 /// A row of a menu of the panel.
 private struct PanelItem {

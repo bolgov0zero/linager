@@ -164,3 +164,42 @@ func TestAssistantWatchModule(t *testing.T) {
 		t.Errorf("an administrator opens to watch: %d, want 503 (no agent here)", c)
 	}
 }
+
+// The picture settings belong to the account: one set for every computer, apart from those of other people.
+func TestAssistantSettingsPerAccount(t *testing.T) {
+	base, db := startAccountsServer(t)
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	if c := admin.do("POST", "/api/users", map[string]any{"login": "reader", "password": "operator-long-password", "role": "auditor"}, nil); c != 200 {
+		t.Fatalf("create reader: %d", c)
+	}
+	var id string
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('ws','ws','10.0.0.2','\x01','Windows 11','0.4.0',1) RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+
+	set := assist.Settings{Colors: assist.Colors24, FPS: 20, Mbit: 8, Auto: true, Codec: assist.CodecVP9, Ack: true}
+	if c := admin.do("PUT", "/api/me/assistant", set, nil); c != 200 {
+		t.Fatalf("save: %d", c)
+	}
+	var got assist.Settings
+	if c := admin.do("GET", "/api/servers/"+id+"/assistant/settings", nil, &got); c != 200 || got.Codec != assist.CodecVP9 || got.FPS != 20 || got.Ack {
+		t.Fatalf("the settings of the account on a computer: %d %+v", c, got)
+	}
+	// an application of an earlier version saves without a codec: the choice stays
+	old := assist.Settings{Colors: assist.Colors256, FPS: 8, Mbit: 1, Auto: true}
+	if c := admin.do("PUT", "/api/servers/"+id+"/assistant/settings", old, nil); c != 200 {
+		t.Fatalf("save without a codec: %d", c)
+	}
+	if c := admin.do("GET", "/api/me/assistant", nil, &got); c != 200 || got.Codec != assist.CodecVP9 || got.FPS != 8 {
+		t.Fatalf("after a save without a codec: %d %+v", c, got)
+	}
+	reader := mustLogin(t, base, "reader", "operator-long-password")
+	got = assist.Settings{}
+	if c := reader.do("GET", "/api/me/assistant", nil, &got); c != 200 || got.Codec != assist.CodecTiles || got.FPS != 15 {
+		t.Fatalf("another account has its own settings: %d %+v", c, got)
+	}
+	if c := admin.do("PUT", "/api/me/assistant", assist.Settings{Colors: assist.Colors24, FPS: 15, Mbit: 4, Codec: "h264"}, nil); c != 422 {
+		t.Fatalf("an unknown codec: %d", c)
+	}
+}

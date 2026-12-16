@@ -14,7 +14,13 @@ const (
 	ColorsGray = "gray" // shades of grey
 )
 
-// Settings are the parameters of the picture; the panel keeps them per server.
+// The ways the picture is carried. Tiles are JPEG pictures of the squares of the screen that changed; VP9 is a video stream.
+const (
+	CodecTiles = "tiles"
+	CodecVP9   = "vp9"
+)
+
+// Settings are the parameters of the picture; the panel keeps them per account: one set for every computer and every client.
 type Settings struct {
 	Colors  string  `json:"colors"`
 	FPS     int     `json:"fps"`     // the upper limit of the frame rate
@@ -24,6 +30,12 @@ type Settings struct {
 	// ShowCursor draws the pointer of the computer into the picture. It is off by default: the browser then shows its
 	// own pointer, which moves without delay.
 	ShowCursor bool `json:"show_cursor,omitempty"`
+	// Codec is the way the picture is carried, empty for tiles. The panel sends VP9 to the helper only when the viewer of
+	// that connection can decode it; a helper built without the encoder sends tiles whatever is asked.
+	Codec string `json:"codec,omitempty"`
+	// Ack says that the viewer of this connection confirms the pictures it has shown, so the helper may hold back new
+	// ones while the network is behind. The panel sets it for each connection; it is never stored.
+	Ack bool `json:"ack,omitempty"`
 }
 
 // Limits of the settings.
@@ -40,7 +52,7 @@ func ValidOperators(n int) bool { return n >= 1 && n <= MaxOperators }
 
 // DefaultSettings is the "Normal" preset of the panel.
 func DefaultSettings() Settings {
-	return Settings{Colors: Colors24, FPS: 15, Mbit: 4, Auto: true}
+	return Settings{Colors: Colors24, FPS: 15, Mbit: 4, Auto: true, Codec: CodecTiles}
 }
 
 // Validate refuses what the panel and the helper would not honour.
@@ -49,6 +61,11 @@ func (s Settings) Validate() error {
 	case Colors24, Colors16, Colors256, ColorsGray:
 	default:
 		return fmt.Errorf("unknown colour mode %q", s.Colors)
+	}
+	switch s.Codec {
+	case "", CodecTiles, CodecVP9:
+	default:
+		return fmt.Errorf("unknown codec %q", s.Codec)
 	}
 	if s.FPS < MinFPS || s.FPS > MaxFPS {
 		return fmt.Errorf("frame rate must be %d..%d", MinFPS, MaxFPS)

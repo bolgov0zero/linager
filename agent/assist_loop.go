@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bolgov0zero/linager/internal/assist"
+	"github.com/bolgov0zero/linager/internal/vp9"
 )
 
 // assistHost is the computer the Assistant looks at and presses keys on. On Windows it is a session (the GDI picture
@@ -59,7 +60,8 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	}
 	setCh := make(chan assist.Settings, 1)
 	wake := make(chan struct{}, 1)
-	var wmu sync.Mutex // the frames of the main loop and of the answers do not interleave
+	ackCh := make(chan assist.Ack, 2*64) // confirmations of the viewer; a lost one is covered by the next
+	var wmu sync.Mutex                   // the frames of the main loop and of the answers do not interleave
 	send := func(typ byte, data []byte) error {
 		wmu.Lock()
 		defer wmu.Unlock()
@@ -94,6 +96,13 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				select {
 				case wake <- struct{}{}:
 				default:
+				}
+			case assist.TypeAck:
+				if a, err := assist.ParseAck(f.Data); err == nil {
+					select {
+					case ackCh <- a:
+					default:
+					}
 				}
 			case assist.TypeSettings:
 				var s assist.Settings
@@ -217,6 +226,7 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		h2.Width, h2.Height = lastW, lastH
 		h2.Monitors, h2.Monitor = host.Monitors()
 		_, h2.Messages = host.(assistMessenger)
+		h2.VP9 = vp9.Available()
 		lastMons, lastSel = h2.Monitors, h2.Monitor
 		return sendJSON(assist.TypeHello, h2)
 	}
@@ -228,12 +238,33 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	if f, ok := host.(interface{ Frames() <-chan struct{} }); ok {
 		hostFrames = f.Frames()
 	}
-	enc := assist.NewEncoder(assist.DefaultSettings())
+	pics := newAssistPictures(log)
+	defer pics.close()
+	var flow assist.Flow
 	var frames, sentBytes, idle int
+	var lastGrab time.Time
 	statAt := time.Now()
 	lastDesk := host.Desktop()
 	var pix []byte
 	wait := time.Duration(0) // the first picture at once
+	// stats tells the viewer what was measured: about once a second, and at once when the desktop changes
+	stats := func() error {
+		now := time.Now()
+		desk := host.Desktop()
+		if now.Sub(statAt) < time.Second && desk == lastDesk {
+			return nil
+		}
+		secs := max(now.Sub(statAt).Seconds(), 0.2)
+		st := assist.Stats{FPS: float64(int(float64(frames)/secs*10)) / 10, Kbps: int(float64(sentBytes) * 8 / 1000 / secs), Quality: pics.quality(), Desktop: desk, Codec: pics.codec()}
+		if err := sendJSON(assist.TypeStats, st); err != nil {
+			return err
+		}
+		if now.Sub(statAt) >= time.Second {
+			frames, sentBytes, statAt = 0, 0, now
+		}
+		lastDesk = desk
+		return nil
+	}
 
 	for {
 		t := time.NewTimer(wait)
@@ -243,7 +274,10 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			return nil
 		case s := <-setCh:
 			t.Stop()
-			enc.SetSettings(s)
+			pics.setSettings(s)
+			if !s.Ack {
+				flow.Reset()
+			}
 			host.SetShowCursor(s.ShowCursor)
 			if l, ok := host.(interface{ SetMaxFPS(int) }); ok {
 				l.SetMaxFPS(s.FPS)
@@ -257,13 +291,36 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			idle = 0
 		case <-reHello:
 			t.Stop()
-			enc.Reset()
+			pics.reset()
 			idle = 0
+		case a := <-ackCh:
+			t.Stop()
+			flow.Ack(a.Seq, time.Now())
+			if a.Key {
+				pics.wantKey()
+				idle = 0
+			}
 		case <-t.C:
 		}
 		if paused.Load() {
 			wait = 250 * time.Millisecond // a hidden tab costs nothing but this look; the picture goes on from where it was
 			continue
+		}
+		if now := time.Now(); pics.set.Ack {
+			// the pace of the pictures: the frame rate limit, and no new one while the network is behind
+			if since := now.Sub(lastGrab); since < pics.interval() && !lastGrab.IsZero() {
+				wait = pics.interval() - since
+				continue
+			}
+			if !flow.Ready(now) {
+				if err := stats(); err != nil { // the line under the picture goes on while the pictures wait
+					return err
+				}
+				wait = 20 * time.Millisecond
+				continue
+			}
+			lastGrab = now
+			pics.setNetRate(flow.Rate())
 		}
 		if pix, w, h, err = host.Grab(); err != nil {
 			_ = send2(send, assist.TypeEnd, endFor(err))
@@ -275,20 +332,24 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 			if err := hello(); err != nil {
 				return err
 			}
-			enc.Reset()
+			pics.reset()
 		}
-		tiles, err := enc.Encode(pix, w, h, time.Now())
+		typ, payload, err := pics.encode(pix, w, h, time.Now())
 		if err != nil {
 			return err
 		}
-		if len(tiles) > 0 {
-			payload := assist.PackTiles(tiles)
-			if err := send(assist.TypeTiles, payload); err != nil {
+		if len(payload) > 0 {
+			if err := send(typ, payload); err != nil {
 				if errors.Is(err, assist.ErrFrameTooBig) {
-					enc.Reset() // a picture too large for one frame: start again with a smaller one
+					pics.reset() // a picture too large for one frame: start again with a smaller one
 					continue
 				}
 				return err
+			}
+			if pics.set.Ack {
+				if err := sendJSON(assist.TypeMark, assist.Mark{Seq: flow.Sent(len(payload), time.Now())}); err != nil {
+					return err
+				}
 			}
 			frames++
 			sentBytes += len(payload)
@@ -296,19 +357,10 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		} else {
 			idle++
 		}
-		now := time.Now()
-		if desk := host.Desktop(); now.Sub(statAt) >= time.Second || desk != lastDesk {
-			secs := max(now.Sub(statAt).Seconds(), 0.2)
-			st := assist.Stats{FPS: float64(int(float64(frames)/secs*10)) / 10, Kbps: int(float64(sentBytes) * 8 / 1000 / secs), Quality: enc.Quality(), Desktop: desk}
-			if err := sendJSON(assist.TypeStats, st); err != nil {
-				return err
-			}
-			if now.Sub(statAt) >= time.Second {
-				frames, sentBytes, statAt = 0, 0, now
-			}
-			lastDesk = desk
+		if err := stats(); err != nil {
+			return err
 		}
-		wait = enc.Interval()
+		wait = pics.interval()
 		if idle > idleAfter {
 			wait = min(4*wait, 200*time.Millisecond)
 		}

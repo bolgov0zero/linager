@@ -64,8 +64,8 @@ type Admin struct {
 	tunnels map[int64]int  // open tunnels of the web resources (guarded by termMu)
 	tcpUse  tcpUses        // what went through the open TCP resources, for the journal
 
-	assists    map[string][]*assistPeer          // open Assistants per server and session (guarded by termMu)
-	assistLive map[string]map[*StreamHandle]bool // the streams of the open Assistants per server; true: opened to watch only (guarded by termMu)
+	assists    map[string][]*assistPeer     // open Assistants per server and session (guarded by termMu)
+	assistLive map[*StreamHandle]assistLive // the streams of the open Assistants (guarded by termMu)
 
 	editJobs dockerEditJobs // settings of a container waiting for their stream (api_docker_edit.go)
 }
@@ -260,6 +260,9 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
 	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant|assistant_view", a.assistantSettingsGet)
 	a.route(mux, "PUT /api/servers/{id}/assistant/settings", "srv:assistant", a.assistantSettingsSet)
+	// the same settings without a computer: the settings page of a phone (the two routes above stay for earlier applications)
+	a.route(mux, "GET /api/me/assistant", "any", a.assistantSettingsGet)
+	a.route(mux, "PUT /api/me/assistant", "any", a.assistantSettingsSet)
 	a.route(mux, "GET /api/server/identity", "admin", a.identityGet)
 	a.route(mux, "PUT /api/server/name", "admin", a.identitySetName)
 	a.route(mux, "GET /api/connection/limits", "admin", a.connectionLimitsGet)

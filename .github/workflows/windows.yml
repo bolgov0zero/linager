@@ -36,18 +36,34 @@ jobs:
           go vet ./agent ./cmd/linager ./cmd/linager-quicksupport ./internal/...
           go test -v -run 'TestWindows' ./agent
           go test ./agent ./internal/...
+      - name: libvpx (the VP9 encoder of the Assistant)
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-libvpx
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Test the encoder
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\msys64\mingw64\bin;$env:PATH"
+          $env:CGO_ENABLED = '1'
+          go test -tags vp9 -ldflags '-linkmode external -extldflags -static' -run 'AssistLoop|Encode|Flow|Video' ./agent ./internal/vp9 ./internal/assist
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Build linager-agent_windows_amd64.exe
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force bin | Out-Null
-          $env:CGO_ENABLED = '0'
+          # cgo for libvpx, everything linked into the exe: the computers have no mingw libraries
+          $env:PATH = "C:\msys64\mingw64\bin;$env:PATH"
+          $env:CGO_ENABLED = '1'
           $pkg = 'github.com/bolgov0zero/linager/internal/version'
           $date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
           $sha = (git rev-parse --short HEAD)
-          go build -trimpath -ldflags "-s -w -X $pkg.Version=$env:VERSION -X $pkg.Commit=$sha -X $pkg.Date=$date" -o bin/linager-agent_windows_amd64.exe ./cmd/linager
+          $static = '-linkmode external -extldflags -static'
+          go build -trimpath -tags vp9 -ldflags "-s -w $static -X $pkg.Version=$env:VERSION -X $pkg.Commit=$sha -X $pkg.Date=$date" -o bin/linager-agent_windows_amd64.exe ./cmd/linager
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           ./bin/linager-agent_windows_amd64.exe version
           # the Quick Support program: the same code, no console window; the server writes the connection after its end
-          go build -trimpath -ldflags "-H=windowsgui -s -w -X $pkg.Version=$env:VERSION -X $pkg.Commit=$sha -X $pkg.Date=$date" -o bin/linager-quicksupport_windows_amd64.exe ./cmd/linager-quicksupport
+          go build -trimpath -tags vp9 -ldflags "-H=windowsgui -s -w $static -X $pkg.Version=$env:VERSION -X $pkg.Commit=$sha -X $pkg.Date=$date" -o bin/linager-quicksupport_windows_amd64.exe ./cmd/linager-quicksupport
       - name: Install WiX
         shell: pwsh
         run: |

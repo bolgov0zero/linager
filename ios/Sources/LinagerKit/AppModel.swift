@@ -660,6 +660,16 @@ public final class AppModel {
         try await client.setAssistantSettings(serverID: serverID, settings)
     }
 
+    public func assistantSettings() async throws -> AssistSettings {
+        guard let client else { throw LinagerError.unauthorized }
+        return try await client.assistantSettings()
+    }
+
+    public func setAssistantSettings(_ settings: AssistSettings) async throws {
+        guard let client else { throw LinagerError.unauthorized }
+        try await client.setAssistantSettings(settings)
+    }
+
     // MARK: the extra keyboard
 
     private var keyboardCacheKey: String { "kbd.\(endpoint.map { "\($0.host):\($0.port)" } ?? "").\(session?.login ?? rememberedLogin ?? "")" }

@@ -47,6 +47,19 @@ class BitmapPicture : RemotePicture {
         }
     }
 
+    private val video = Vp9Decoder()
+
+    override fun applyVideo(frame: AssistVideo): Boolean = synchronized(video) {
+        video.decode(frame) {
+            synchronized(this) {
+                val target = image
+                if (target != null && target.width == frame.w && target.height == frame.h) target.setPixels(video.pixels, 0, frame.w, 0, 0, frame.w, frame.h)
+            }
+        }
+    }
+
+    override fun endVideo(): Unit = synchronized(video) { video.close() }
+
     override fun apply(tiles: List<AssistTile>) {
         val decoded = tiles.mapNotNull { t -> BitmapFactory.decodeByteArray(t.jpeg, 0, t.jpeg.size)?.let { t to it } }
         synchronized(this) {

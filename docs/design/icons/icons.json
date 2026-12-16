@@ -165,7 +165,7 @@
   "power": "power",
   "pulse": "activity",
   "right": "chevron-right",
-  "rotate": "refresh-cw",
+  "reset": "rotate-ccw", "rotate": "refresh-cw",
   "scissors": "scissors",
   "search": "search",
   "server": "server",

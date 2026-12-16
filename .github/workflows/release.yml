@@ -22,8 +22,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: libvpx (the VP9 encoder of the Assistant)
+        run: brew list libvpx >/dev/null 2>&1 || brew install libvpx
       - name: Build
-        run: make build-macos VERSION="${GITHUB_REF_NAME}"
+        run: |
+          make build-macos VERSION="${GITHUB_REF_NAME}"
+          ! otool -L bin/linager-agent_macos_arm64 | grep -i vpx # linked in, not loaded from the Mac of a person
       # one certificate for every version: the permissions given to the agent on a Mac survive its updates
       - name: Sign with the project's certificate
         env:
@@ -36,6 +40,38 @@ jobs:
         with:
           name: macos-agent
           path: bin/linager-agent_macos_arm64
+          if-no-files-found: error
+
+  # the server and the Linux agent, each architecture on a machine of its own: the VP9 encoder is C code linked into it
+  linux:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: libvpx
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libvpx-dev
+      - name: Test the encoder
+        run: CGO_ENABLED=1 go test -tags vp9 -run 'AssistLoop|Encode|Flow|Video' ./agent ./internal/vp9 ./internal/assist
+      - name: Build
+        run: |
+          make build VP9=1 ARCHES=${{ matrix.arch }} VERSION="${GITHUB_REF_NAME}"
+          file bin/linager_linux_${{ matrix.arch }} | grep -q "statically linked"
+          ./bin/linager_linux_${{ matrix.arch }} version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: bin/linager_linux_${{ matrix.arch }}
           if-no-files-found: error
 
   # the desktop application
@@ -61,7 +97,7 @@ jobs:
 
   # a release is published only when every build succeeded: a job that failed above skips this one
   release:
-    needs: [windows, macos, app, ios, android]
+    needs: [windows, macos, linux, app, ios, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -70,8 +106,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build
-        run: make build VERSION="${GITHUB_REF_NAME}"
+      - name: Server and Linux agent
+        uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          path: bin
+          merge-multiple: true
       - name: Windows agent
         uses: actions/download-artifact@v4
         with:

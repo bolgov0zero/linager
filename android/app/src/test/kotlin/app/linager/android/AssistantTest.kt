@@ -109,6 +109,13 @@ class AssistantTest {
     fun theSettingsOfThePicture() {
         assertEquals(AssistSettings.Preset.HQ, AssistSettings("24", 30, 12.0).preset)
         assertNull(AssistSettings("24", 20, 4.0).preset)
+        // VP9 has no colour modes, so they do not make a quality custom; a quality keeps the way and the pointer
+        assertEquals(AssistSettings.Preset.ECO, AssistSettings("24", 8, 1.0, codec = "vp9").preset)
+        assertEquals("vp9", AssistSettings(codec = "vp9", showCursor = true).with(AssistSettings.Preset.HQ).codec)
+        val video = AssistProtocol.parseVideo(byteArrayOf(1, 0x07, 0x80.toByte(), 0x04, 0x38, 0x82.toByte(), 0x49))!!
+        assertTrue(video.w == 1920 && video.h == 1080 && video.key && video.data.size == 2)
+        assertNull(AssistProtocol.parseVideo(byteArrayOf(0, 0, 1, 0, 1)))
+        assertEquals("{\"seq\":0,\"key\":true}", String(AssistCommand.ack(0, key = true).copyOfRange(1, AssistCommand.ack(0, key = true).size)))
         val sent = Wire.decodeFromString<AssistSettings>("""{"colors":"256","fps":8,"mbit":1,"nolimit":false,"auto":false,"show_cursor":true}""")
         assertTrue(sent.showCursor && sent.preset == AssistSettings.Preset.ECO)
         assertEquals("anna", QsComputer("q", user = "PC\\anna").shortUser)

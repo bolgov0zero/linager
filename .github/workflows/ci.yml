@@ -34,6 +34,10 @@ jobs:
           go-version-file: go.mod
       - name: Vet and test
         run: go vet ./... && go test -race ./...
+      - name: The VP9 encoder of the Assistant
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libvpx-dev
+          CGO_ENABLED=1 go test -tags vp9 -run Assist ./agent ./internal/vp9 ./internal/assist
       - uses: golangci/golangci-lint-action@v8
         if: matrix.runner == 'ubuntu-24.04'
         with:

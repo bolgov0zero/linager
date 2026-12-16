@@ -127,6 +127,8 @@ interface LinagerApi {
         throw LinagerError.AgentOffline
     suspend fun assistantSettings(serverId: String): AssistSettings = throw LinagerError.NotFound
     suspend fun setAssistantSettings(serverId: String, settings: AssistSettings): Unit = throw LinagerError.NotFound
+    suspend fun assistantSettings(): AssistSettings = throw LinagerError.NotFound
+    suspend fun setAssistantSettings(settings: AssistSettings): Unit = throw LinagerError.NotFound
     /** The computers that run Quick Support now. A server without it, an account without the right: none. */
     suspend fun quickSupport(): List<QsComputer> = emptyList()
     /** The remote desktop of a Windows computer, through the core `engine`. `login` goes to the journal of the server only. */

@@ -38,6 +38,7 @@ type Encoder struct {
 	changed []bool
 	quality int
 	tokens  float64 // bytes that may still be sent
+	net     float64 // what the network allows now, bytes per second; zero: not known to be a limit
 	last    time.Time
 }
 
@@ -78,11 +79,19 @@ func (e *Encoder) Reset() { e.prev, e.tileQ = nil, nil }
 
 // rate is the traffic budget in bytes per second; zero means no limit.
 func (e *Encoder) rate() float64 {
-	if e.set.NoLimit {
-		return 0
+	r := 0.0
+	if !e.set.NoLimit {
+		r = e.set.Mbit * 125000
 	}
-	return e.set.Mbit * 125000
+	if e.set.Auto && e.net > 0 && (r == 0 || e.net < r) {
+		r = e.net
+	}
+	return r
 }
+
+// SetNetRate tells the encoder how fast the network is (see Flow); zero takes the limit away. It counts only while the
+// quality lowers itself (Settings.Auto).
+func (e *Encoder) SetNetRate(bytesPerSecond float64) { e.net = bytesPerSecond }
 
 // Encode compares a screen shot (BGRA, w*4 bytes per row) with the last one that was sent and returns the changed
 // tiles as JPEG pictures. It returns nothing when nothing changed, or when the traffic budget is spent: the picture

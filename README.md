@@ -213,6 +213,7 @@ The documentation is also published as a site: <https://bolgov0zero.github.io/li
 
 ```bash
 make build                  # the linux/amd64 and linux/arm64 binaries of the server and the agent
+make build VP9=1 ARCHES=amd64  # the same with the VP9 encoder of the Assistant (on Linux, needs libvpx-dev), as the releases are built
 make test                   # go vet + tests (set LINAGER_TEST_DSN for the PostgreSQL end-to-end tests)
 make -C app test            # the tests of the application: its interface and its Go packages
 make -C app run             # the window of the application (Go, Node.js; macOS: Xcode Command Line Tools)

@@ -17,6 +17,10 @@ import kotlinx.coroutines.withContext
 interface RemotePicture {
     fun resize(width: Int, height: Int)
     fun apply(tiles: List<AssistTile>)
+    /** A frame of the video stream; false when it cannot be shown (a key frame is then asked for). */
+    fun applyVideo(frame: AssistVideo): Boolean = false
+    /** The connection is over: the decoder of the video is let go. */
+    fun endVideo() {}
     /** A rectangle of the remote desktop: RGBA, rows packed. */
     fun applyRgba(x: Int, y: Int, w: Int, h: Int, rgba: ByteArray) {}
 }
@@ -277,6 +281,16 @@ class RemoteSession(
                 if (state == RemoteState.Connecting) state = RemoteState.Open
                 changed()
             }
+            is AssistEvent.Video -> {
+                if (withContext(decode) { picture.applyVideo(event.frame) }) {
+                    hasPicture = true
+                    changed()
+                } else {
+                    connection?.send(AssistCommand.ack(0, key = true))
+                }
+            }
+            // the events come one after another: the picture before this mark is drawn
+            is AssistEvent.Mark -> connection?.send(AssistCommand.ack(event.seq))
             is AssistEvent.Tiles -> {
                 withContext(decode) { picture.apply(event.tiles) }
                 hasPicture = true
@@ -334,6 +348,7 @@ class RemoteSession(
         output?.close()
         output = null
         connection = null
+        picture.endVideo()
         // the one that runs now finishes its turn and finds nothing left
         jobs.forEach { it.cancel() }
         jobs.clear()
@@ -435,23 +450,6 @@ class RemoteSession(
 
     fun selectMonitor(index: Int) {
         connection?.send(AssistCommand.monitor(index))
-    }
-
-    private fun save(next: AssistSettings) {
-        scope.launch {
-            try {
-                api.setAssistantSettings(serverId, next)
-                settings = next
-            } catch (e: LinagerError) {
-                show(words("remote.settings.failed"))
-            }
-        }
-    }
-
-    fun applyPreset(preset: AssistSettings.Preset) = save(AssistSettings.of(preset).copy(showCursor = settings?.showCursor == true))
-
-    fun setShowCursor(on: Boolean) {
-        save((settings ?: return).copy(showCursor = on))
     }
 
     /** Text for the sign-in screen of the computer, with Tab or Enter after it. */

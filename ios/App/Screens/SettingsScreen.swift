@@ -87,6 +87,7 @@ struct SettingsScreen: View {
                     case .warnings: WarningsPage(model: shell.warnings)
                     case .keyboard: KeyboardPage()
                     case .ddns: DdnsPage()
+                    case .assistant: AssistantPage()
                     case .users: UsersPage(model: shell.users)
                     case .snippets: SnippetsPage(model: shell.snippets)
                     case .access: AccessPage(model: shell.access)
@@ -111,6 +112,7 @@ struct SettingsScreen: View {
         case .warnings: "warn.title"
         case .keyboard: "kbd.title"
         case .ddns: "ddns.title"
+        case .assistant: "kind.assistant"
         case .users: "users.title"
         case .snippets: "snip.title"
         case .access: "acc.title"

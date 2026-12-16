@@ -13,12 +13,15 @@ public enum AssistFrameType {
     public static let typed: UInt8 = 7
     /// A computer of Quick Support asks its person to allow the connection, or was answered.
     public static let consent: UInt8 = 9
+    public static let video: UInt8 = 12
+    public static let mark: UInt8 = 13
     public static let input: UInt8 = 16
     public static let clipSet: UInt8 = 18
     public static let clipGet: UInt8 = 19
     public static let monitor: UInt8 = 20
     public static let pause: UInt8 = 21
     public static let type: UInt8 = 22
+    public static let ack: UInt8 = 25
 }
 
 /// A monitor of the computer; the list has the primary one first.
@@ -61,8 +64,11 @@ public struct AssistHello: Decodable, Hashable, Sendable {
     public let platform: String
     /// The screen can only be watched: a Mac without the Accessibility permission.
     public let noInput: Bool
+    /// The computer can send VP9.
+    public let vp9: Bool
 
-    public init(w: Int, h: Int, user: String = "", monitors: [AssistMonitor] = [], monitor: Int = -1, platform: String = "", noInput: Bool = false) {
+    public init(w: Int, h: Int, user: String = "", monitors: [AssistMonitor] = [], monitor: Int = -1, platform: String = "", noInput: Bool = false, vp9: Bool = false) {
+        self.vp9 = vp9
         self.w = w
         self.h = h
         self.user = user
@@ -73,7 +79,7 @@ public struct AssistHello: Decodable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case w, h, user, monitors, monitor, platform
+        case w, h, user, monitors, monitor, platform, vp9
         case noInput = "no_input"
     }
 
@@ -87,6 +93,7 @@ public struct AssistHello: Decodable, Hashable, Sendable {
         monitor = try c.decodeIfPresent(Int.self, forKey: .monitor) ?? -1
         platform = try c.decodeIfPresent(String.self, forKey: .platform) ?? ""
         noInput = try c.decodeIfPresent(Bool.self, forKey: .noInput) ?? false
+        vp9 = try c.decodeIfPresent(Bool.self, forKey: .vp9) ?? false
     }
 
     public var isLinux: Bool { platform == "linux" }
@@ -99,15 +106,18 @@ public struct AssistStats: Decodable, Hashable, Sendable {
     public let q: Int
     /// "default" normally, "winlogon" on the lock, sign-in or UAC screen, "screen-saver" with a screen saver.
     public let desktop: String
+    /// "vp9" or "tiles": how the picture comes now.
+    public let codec: String
 
-    public init(fps: Double = 0, kbps: Int = 0, q: Int = 0, desktop: String = "default") {
+    public init(fps: Double = 0, kbps: Int = 0, q: Int = 0, desktop: String = "default", codec: String = "tiles") {
+        self.codec = codec
         self.fps = fps
         self.kbps = kbps
         self.q = q
         self.desktop = desktop
     }
 
-    enum CodingKeys: String, CodingKey { case fps, kbps, q, desktop }
+    enum CodingKeys: String, CodingKey { case fps, kbps, q, desktop, codec }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -115,6 +125,7 @@ public struct AssistStats: Decodable, Hashable, Sendable {
         kbps = try c.decodeIfPresent(Int.self, forKey: .kbps) ?? 0
         q = try c.decodeIfPresent(Int.self, forKey: .q) ?? 0
         desktop = try c.decodeIfPresent(String.self, forKey: .desktop) ?? "default"
+        codec = try c.decodeIfPresent(String.self, forKey: .codec) ?? "tiles"
     }
 
     /// The screen of a sign-in or of a UAC prompt: the only one a login or a password can be typed on.
@@ -138,7 +149,36 @@ public struct AssistTile: Hashable, Sendable {
 }
 
 /// What the computer says.
+/// One frame of the VP9 stream.
+public struct AssistVideo: Hashable, Sendable {
+    public let w: Int
+    public let h: Int
+    public let key: Bool
+    public let data: Data
+
+    public init(w: Int, h: Int, key: Bool, data: Data) {
+        self.w = w
+        self.h = h
+        self.key = key
+        self.data = data
+    }
+
+    /// The payload of a video message: flags (bit 0: a key frame), width and height (16 bits each), the frame.
+    public init?(payload: Data) {
+        let b = [UInt8](payload.prefix(5))
+        guard payload.count > 5 else { return nil }
+        w = Int(b[1]) << 8 | Int(b[2])
+        h = Int(b[3]) << 8 | Int(b[4])
+        key = b[0] & 1 != 0
+        data = Data(payload.dropFirst(5))
+        guard w > 0, h > 0 else { return nil }
+    }
+}
+
 public enum AssistantEvent: Sendable, Equatable {
+    case video(AssistVideo)
+    /// The number of the picture just sent: answered once it is shown.
+    case mark(UInt32)
     case hello(AssistHello)
     case tiles([AssistTile])
     case stats(AssistStats)
@@ -185,6 +225,10 @@ public enum AssistProtocol {
         switch type {
         case AssistFrameType.hello: return (try? dec.decode(AssistHello.self, from: body)).map { .hello($0) }
         case AssistFrameType.tiles: return parseTiles(Data(body)).map { .tiles($0) }
+        case AssistFrameType.video: return AssistVideo(payload: Data(body)).map { .video($0) }
+        case AssistFrameType.mark:
+            struct M: Decodable { let seq: UInt32 }
+            return (try? dec.decode(M.self, from: body)).map { .mark($0.seq) }
         case AssistFrameType.stats: return (try? dec.decode(AssistStats.self, from: body)).map { .stats($0) }
         case AssistFrameType.end:
             struct E: Decodable { let reason: String?; let reconnect: Bool? }
@@ -257,6 +301,11 @@ public enum AssistCommand {
     public static var clipGet: Data { Data([AssistFrameType.clipGet]) }
 
     /// Shows this monitor: its index, or -1 for all of them as one picture.
+    /// The pictures up to `seq` are shown; `key` asks for a whole one (the decoder lost its place).
+    public static func ack(_ seq: UInt32, key: Bool = false) -> Data {
+        AssistInput.build(AssistFrameType.ack, key ? ["seq": seq, "key": true] : ["seq": seq])
+    }
+
     public static func monitor(_ index: Int) -> Data { AssistInput.build(AssistFrameType.monitor, ["i": index]) }
 
     /// Stops the pictures (the screen is hidden) or lets them go on.
@@ -274,6 +323,7 @@ public enum AssistCommand {
 }
 
 /// The picture settings of a computer (kept on the server, one set per computer, shared with the desktop application).
+/// The picture settings of the Assistant: one set for every computer and every client of the account.
 public struct AssistSettings: Codable, Hashable, Sendable {
     public var colors: String
     public var fps: Int
@@ -281,39 +331,64 @@ public struct AssistSettings: Codable, Hashable, Sendable {
     public var nolimit: Bool
     public var auto: Bool
     public var showCursor: Bool?
+    /// "tiles" or "vp9"; a server of an earlier version says nothing.
+    public var codec: String?
 
-    public init(colors: String = "24", fps: Int = 15, mbit: Double = 4, nolimit: Bool = false, auto: Bool = true, showCursor: Bool? = false) {
+    public init(colors: String = "24", fps: Int = 15, mbit: Double = 4, nolimit: Bool = false, auto: Bool = true, showCursor: Bool? = false, codec: String? = nil) {
         self.colors = colors
         self.fps = fps
         self.mbit = mbit
         self.nolimit = nolimit
         self.auto = auto
         self.showCursor = showCursor
+        self.codec = codec
     }
 
     enum CodingKeys: String, CodingKey {
-        case colors, fps, mbit, nolimit, auto
+        case colors, fps, mbit, nolimit, auto, codec
         case showCursor = "show_cursor"
     }
 
+    /// The three ready qualities: performance, standard, quality.
     public enum Preset: String, CaseIterable, Sendable {
         case eco, normal, hq
-    }
 
-    /// The ready-made settings of the desktop application.
-    public static func preset(_ p: Preset) -> AssistSettings {
-        switch p {
-        case .eco: AssistSettings(colors: "256", fps: 8, mbit: 1)
-        case .normal: AssistSettings(colors: "24", fps: 15, mbit: 4)
-        case .hq: AssistSettings(colors: "24", fps: 30, mbit: 12)
+        public var colors: String { self == .eco ? "256" : "24" }
+        public var fps: Int {
+            switch self {
+            case .eco: 8
+            case .normal: 15
+            case .hq: 30
+            }
+        }
+        public var mbit: Double {
+            switch self {
+            case .eco: 1
+            case .normal: 4
+            case .hq: 12
+            }
         }
     }
 
-    /// The preset these settings equal (the pointer does not count), nil for custom ones.
+    /// The values of the fine settings; "no limit" of the traffic is one more beside the last.
+    public static let fpsSteps = [5, 8, 15, 20, 30]
+    public static let mbitSteps: [Double] = [0.5, 1, 2, 4, 8, 12]
+    public static let colorModes = ["24", "16", "256", "gray"]
+
+    /// These settings with a ready quality: the colours, the frame rate and the limit; the rest stays.
+    public func with(_ p: Preset) -> AssistSettings {
+        var s = self
+        s.colors = p.colors
+        s.fps = p.fps
+        s.mbit = p.mbit
+        s.nolimit = false
+        return s
+    }
+
+    /// The ready quality these settings equal. The pointer and "lower by itself" are not part of one; VP9 has no colour modes.
     public var preset: Preset? {
         Preset.allCases.first { p in
-            let s = Self.preset(p)
-            return s.colors == colors && s.fps == fps && s.nolimit == nolimit && s.auto == auto && (nolimit || s.mbit == mbit)
+            p.fps == fps && !nolimit && p.mbit == mbit && (codec == "vp9" || p.colors == colors)
         }
     }
 }

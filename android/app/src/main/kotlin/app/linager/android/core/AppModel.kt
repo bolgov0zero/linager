@@ -617,6 +617,10 @@ class AppModel(
         }
     }
 
+    suspend fun assistantSettings(): AssistSettings = page { it.assistantSettings() }
+
+    suspend fun saveAssistantSettings(settings: AssistSettings) = page { it.setAssistantSettings(settings) }
+
     /** The computers that run Quick Support now, and the ones of them a list has shown. */
     var quickSupport by mutableStateOf(emptyList<QsComputer>())
         private set

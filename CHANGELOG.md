@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.25.0-beta.1
+
+**Update the server, then the agents, the computer application and the phones.** The database of the server gets one column. The picture settings of the Assistant kept per computer are replaced by one setting per account, which starts at "Standard" with tiles.
+
+- New (agent, server, computer, phones): **VP9 in the Assistant**, a second way to carry the screen beside the tiles, chosen by the person. It needs much less traffic for video, scrolling and weak lines. The agents for Windows, Linux and macOS encode it; the computer application, Android and iPhones with iOS 26.2 or later show it. Where one side cannot, tiles are used.
+- New (all): **the client confirms the pictures it has shown,** and the computer makes no new one while the network is behind: the delay no longer piles up on a slow line. With "Lower the quality by itself" the quality follows the speed of the network, also without a traffic limit.
+- Change (all): **one picture setting per account** for all devices and clients, with three levels (Performance, Standard, Quality). On a computer it is a menu on the bar of the Assistant, on a phone the page "Assistant" of the Settings; the quality button left the panel of the screen of the phone.
+- Change (build): the agents are built with libvpx (BSD licence) and cgo; the Linux binary stays static. See NOTICE.
+
 ## 1.24.3
 
 **Update the computer application.** The server, the agents and the phones do not change.

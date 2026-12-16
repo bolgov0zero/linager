@@ -26,7 +26,7 @@ enum class LanguageChoice { SYSTEM, RU, EN }
 enum class SettingsPage(val icon: String, val key: String) {
     PROFILE("user", "prof.title"), SERVERS("server", "srv.title"), KEYBOARD("kbd", "kbd.title"), WARNINGS("alert", "warn.title"), USERS("users", "users.title"), SNIPPETS("code", "snip.title"), ACCESS("shieldok", "acc.title"),
     DEVICES("phone", "dev.title"), HEALTH("servercog", "health.title"), UPDATES("update", "upd.title"), JOURNAL("log", "audit.title"), KEYS("key", "keys.title"), ABOUT("info", "about.title"),
-    DDNS("globe", "droid.ddns.title")
+    DDNS("globe", "droid.ddns.title"), ASSISTANT("buoy", "kind.assistant")
 }
 
 enum class ServerSection(val icon: String, val key: String) {

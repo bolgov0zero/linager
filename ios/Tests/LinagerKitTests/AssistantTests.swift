@@ -119,15 +119,38 @@ struct AssistantProtocolTests {
         #expect(AssistCommand.typing(String(repeating: "x", count: 512)) != nil)
     }
 
+    @Test func aVideoFrameAndItsConfirmation() throws {
+        let v = try #require(AssistVideo(payload: Data([1, 0x07, 0x80, 0x04, 0x38, 0x82, 0x49])))
+        #expect(v.w == 1920 && v.h == 1080 && v.key && v.data == Data([0x82, 0x49]))
+        #expect(AssistVideo(payload: Data([0, 0, 1, 0, 1])) == nil)
+        #expect(AssistProtocol.event(from: Data([13]) + Data(#"{"seq":7}"#.utf8)) == .mark(7))
+        #expect(String(decoding: AssistCommand.ack(7).dropFirst(), as: UTF8.self) == #"{"seq":7}"#)
+        #expect(String(decoding: AssistCommand.ack(0, key: true).dropFirst(), as: UTF8.self) == #"{"key":true,"seq":0}"#)
+        #expect(AssistCommand.ack(1).first == AssistFrameType.ack)
+    }
+
+    /// A red square of 64 by 64 pixels, encoded by libvpx: decoded by the system and put on the screen.
+    @Test(.enabled(if: Vp9Decoder.supported)) func theSystemDecodesVP9() throws {
+        let frame = try #require(Data(base64Encoded: "gkmDQgAD8AP2ADgkHBhCAAAwYAAAZz///mmV/////plr/////2KYHUTAAA=="))
+        let decoder = Vp9Decoder()
+        #expect(decoder.decode(frame, width: 64, height: 64, key: false) == nil) // nothing to lean on yet
+        let picture = try #require(decoder.decode(frame, width: 64, height: 64, key: true))
+        let screen = AssistantScreen()
+        screen.resize(width: 64, height: 64)
+        #expect(screen.apply(picture))
+        let p = try #require(screen.pixel(x: 32, y: 32))
+        #expect(p.r > 200 && p.g < 60 && p.b < 60)
+    }
+
     @Test func presetsAreThoseOfTheDesktopApplication() {
-        #expect(AssistSettings.preset(.normal).preset == .normal)
-        #expect(AssistSettings.preset(.eco).preset == .eco)
-        #expect(AssistSettings.preset(.hq).preset == .hq)
+        #expect(AssistSettings().with(.normal).preset == .normal)
+        #expect(AssistSettings().with(.eco).preset == .eco)
+        #expect(AssistSettings().with(.hq).preset == .hq)
         #expect(AssistSettings(colors: "24", fps: 15, mbit: 6).preset == nil) // custom
-        var withPointer = AssistSettings.preset(.normal)
+        var withPointer = AssistSettings().with(.normal)
         withPointer.showCursor = true
         #expect(withPointer.preset == .normal) // the pointer does not count
-        let data = try? JSONEncoder().encode(AssistSettings.preset(.hq))
+        let data = try? JSONEncoder().encode(AssistSettings().with(.hq))
         #expect(String(decoding: data ?? Data(), as: UTF8.self).contains(#""show_cursor":false"#))
     }
 }
@@ -389,7 +412,7 @@ struct AssistantConnectionTests {
         let server = try FakeServer()
         let c = server.client(credentials: session)
         #expect(try await c.assistantSettings(serverID: "srv-a").preset == .normal)
-        try await c.setAssistantSettings(serverID: "srv-a", .preset(.eco))
+        try await c.setAssistantSettings(serverID: "srv-a", AssistSettings().with(.eco))
         #expect(try await c.assistantSettings(serverID: "srv-a").preset == .eco)
         withExtendedLifetime(server) {}
     }

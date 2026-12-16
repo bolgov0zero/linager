@@ -18,12 +18,18 @@ export const MSG_PEERS = 8;
 export const MSG_BEAT = 10;
 /** What became of a message to the person at the computer: `{id, state: 'shown' | 'answered' | 'unavailable', answer?}`. */
 export const MSG_REPLY = 11;
+/** A picture of the VP9 stream: flags (bit 0: a key frame), width and height (16 bits each), the frame. */
+export const MSG_VIDEO = 12;
+/** The number of the picture just sent: `{seq}`; answered with MSG_ACK once it is shown. */
+export const MSG_MARK = 13;
 /** Browser to server. */
 export const MSG_INPUT = 16;
 export const MSG_CLIP_SET = 18;
 export const MSG_CLIP_GET = 19;
 export const MSG_MONITOR = 20;
 export const MSG_PAUSE = 21;
+/** The pictures up to `seq` are shown; `key` asks for a whole one (the video decoder lost its place). */
+export const MSG_ACK = 25;
 /** Type a text on the sign-in or the UAC screen (a login or a password of a key); never logged. */
 export const MSG_TYPE = 22;
 /** A message to the person at the computer: `{id, kind: 'info' | 'ask', text}` (the server adds the name). */
@@ -57,9 +63,9 @@ export const SILENT_MS = 9_000;
 /** A monitor of the computer; the list has the primary one first. */
 export interface Monitor { x: number; y: number; w: number; h: number; primary: boolean }
 /** `monitors` may be missing or have one entry; `monitor` is the index of the picked one, -1 for all of them as one picture. */
-export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** A message can be shown to the person there. */ messages?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean }
+export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** A message can be shown to the person there. */ messages?: boolean; /** The computer can send VP9. */ vp9?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean }
 /** `desktop` is "default" normally, "winlogon" on the lock, sign-in or UAC screen, "screen-saver" with a screen saver. */
-export interface Stats { fps: number; kbps: number; q: number; desktop?: string }
+export interface Stats { fps: number; kbps: number; q: number; desktop?: string; codec?: 'tiles' | 'vp9' }
 export interface Tile { x: number; y: number; w: number; h: number; jpeg: Uint8Array }
 
 /** The tiles of a Tiles payload: u16 count, then x, y, w, h (u16) and the length (u32, big endian) with the JPEG bytes. Null when the payload is cut or lies about a length. */
@@ -175,4 +181,21 @@ export function cleanPeers(v: unknown): string[] {
 export function peersLabel(list: readonly string[], shown = 2): string {
   const head = list.slice(0, shown).join(', ');
   return list.length > shown ? `${head} +${list.length - shown}` : head;
+}
+
+/** The head and the frame of a MSG_VIDEO payload; null when it is cut. */
+export function parseVideo(data: Uint8Array): { w: number; h: number; key: boolean; frame: Uint8Array } | null {
+  if (data.length <= 5) return null;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const w = view.getUint16(1);
+  const h = view.getUint16(3);
+  return w > 0 && h > 0 ? { w, h, key: (data[0] & 1) !== 0, frame: data.subarray(5) } : null;
+}
+
+export function encodeAck(seq: number, key = false): Uint8Array<ArrayBuffer> {
+  const json = new TextEncoder().encode(JSON.stringify(key ? { seq, key } : { seq }));
+  const out = new Uint8Array(json.length + 1);
+  out[0] = MSG_ACK;
+  out.set(json, 1);
+  return out;
 }

@@ -18,7 +18,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/bolgov0zero/linager/internal/assist"
 	"github.com/bolgov0zero/linager/internal/protocol"
 	"github.com/bolgov0zero/linager/server/store"
 )
@@ -54,7 +53,6 @@ type QSComputer struct {
 
 	c *conn
 	// guarded by Hub.mu
-	settings assist.Settings
 	holder   int64     // the operator whose Assistant is open (or has just been)
 	holds    int       // open Assistants of the holder
 	holdTill time.Time // the end of the grace after the last one closed
@@ -132,7 +130,7 @@ func (h *Hub) addQS(q *QSComputer) bool {
 			return false
 		}
 	} else {
-		q.settings, q.holder, q.holds, q.holdTill, q.resume = old.settings, old.holder, old.holds, old.holdTill, old.resume
+		q.holder, q.holds, q.holdTill, q.resume = old.holder, old.holds, old.holdTill, old.resume
 	}
 	h.qs[q.ID], h.conns[q.ID] = q, q.c
 	h.mu.Unlock()
@@ -287,7 +285,7 @@ func (a *AgentPort) qsWS(w http.ResponseWriter, r *http.Request) {
 	var h protocol.Hello
 	_ = json.Unmarshal(hello.Payload, &h)
 	q := &QSComputer{ID: qsID(pub), FileID: file.ID, Host: qsClip(h.Hostname, 64), User: qsClip(h.User, 100), OS: qsClip(h.OS, 200),
-		Version: qsClip(h.AgentVersion, 50), Address: ip, FilesTerminal: h.FilesTerminal, Since: time.Now(), c: c, settings: assist.DefaultSettings()}
+		Version: qsClip(h.AgentVersion, 50), Address: ip, FilesTerminal: h.FilesTerminal, Since: time.Now(), c: c}
 	if q.android() {
 		q.FilesTerminal = false // whatever the program says of itself
 	}
@@ -606,24 +604,4 @@ func (a *Admin) qsAccess(w http.ResponseWriter, r *http.Request, u *store.User) 
 		a.audit(r, u, "quicksupport.access", "quicksupport", c.ID, c.Host, "ok", nil)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"allowed": allowed && a.qsGranted(c.ID, u.ID)})
-}
-
-// assistSettingsOf are the picture settings of what the path names: stored for a server, kept in memory for a Quick Support computer.
-func (a *Admin) assistSettingsOf(r *http.Request, id string) (assist.Settings, error) {
-	if c := qsOf(r); c != nil {
-		a.Hub.mu.RLock()
-		defer a.Hub.mu.RUnlock()
-		return c.settings, nil
-	}
-	return a.DB.AssistantSettings(r.Context(), id)
-}
-
-func (a *Admin) setAssistSettingsOf(r *http.Request, id string, set assist.Settings) error {
-	if c := qsOf(r); c != nil {
-		a.Hub.mu.Lock()
-		defer a.Hub.mu.Unlock()
-		c.settings = set
-		return nil
-	}
-	return a.DB.SetAssistantSettings(r.Context(), id, set)
 }

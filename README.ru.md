@@ -213,6 +213,7 @@ flowchart LR
 
 ```bash
 make build                  # бинарники сервера и агента linux/amd64 и linux/arm64
+make build VP9=1 ARCHES=amd64  # то же с кодировщиком VP9 Помощника (на Linux, нужен libvpx-dev), так собираются релизы
 make test                   # go vet + тесты (для сквозных тестов на PostgreSQL задайте LINAGER_TEST_DSN)
 make -C app test            # тесты приложения: его интерфейс и Go-пакеты
 make -C app run             # окно приложения (Go, Node.js; на macOS Xcode Command Line Tools)

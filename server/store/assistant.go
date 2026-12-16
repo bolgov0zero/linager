@@ -7,10 +7,11 @@ import (
 	"github.com/bolgov0zero/linager/internal/assist"
 )
 
-// AssistantSettings returns the picture settings of a server's Assistant (the defaults until they are changed).
-func (s *Store) AssistantSettings(ctx context.Context, serverID string) (assist.Settings, error) {
+// AssistantSettings returns the picture settings of a user's Assistant (the defaults until they are changed). They are
+// the same for every computer and every client of that user.
+func (s *Store) AssistantSettings(ctx context.Context, userID int64) (assist.Settings, error) {
 	var raw []byte
-	if err := s.Pool.QueryRow(ctx, `SELECT assistant FROM servers WHERE id=$1`, serverID).Scan(&raw); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT assistant FROM users WHERE id=$1`, userID).Scan(&raw); err != nil {
 		return assist.Settings{}, notFound(err)
 	}
 	set := assist.DefaultSettings()
@@ -23,13 +24,14 @@ func (s *Store) AssistantSettings(ctx context.Context, serverID string) (assist.
 	return set, nil
 }
 
-// SetAssistantSettings stores the picture settings of a server's Assistant.
-func (s *Store) SetAssistantSettings(ctx context.Context, serverID string, set assist.Settings) error {
+// SetAssistantSettings stores the picture settings of a user's Assistant.
+func (s *Store) SetAssistantSettings(ctx context.Context, userID int64, set assist.Settings) error {
+	set.Ack = false // a matter of one connection, not of the person
 	raw, err := json.Marshal(set)
 	if err != nil {
 		return err
 	}
-	tag, err := s.Pool.Exec(ctx, `UPDATE servers SET assistant=$2 WHERE id=$1`, serverID, raw)
+	tag, err := s.Pool.Exec(ctx, `UPDATE users SET assistant=$2 WHERE id=$1`, userID, raw)
 	if err != nil {
 		return err
 	}

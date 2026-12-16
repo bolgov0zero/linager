@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: качество Помощника</title>
+<style>
+/*CSS*/
+html,body{height:auto;overflow:auto}
+body{padding:24px 24px 60px}
+.m-page{max-width:1000px;margin:0 auto;display:grid;gap:28px}
+.m-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.m-top h1{font-size:19px;font-weight:700}
+.m-lead{color:var(--text2);max-width:760px}
+.m-var{display:grid;gap:12px;border-top:1px solid var(--border);padding-top:22px}
+.m-var h2{font-size:15px;font-weight:650}
+.m-stage{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.m-col{display:grid;gap:8px}
+.m-label{font-size:11.5px;color:var(--text3);font-weight:500}
+/* the Mac: the menu that opens from the bar of the Assistant */
+.m-screen{width:470px;max-width:100%;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}
+.m-toolbar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--border);background:var(--win-h-bg)}
+.m-stat{font:11.5px var(--mono);color:var(--text3);margin-right:auto}
+.m-pic{height:600px;position:relative;background:#2b4a6f}
+.m-menu{position:absolute;right:10px;top:8px;width:312px;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:12px;box-shadow:var(--shadow-pop);padding:8px;display:grid;gap:2px}
+.m-menu>.seg{margin-bottom:4px}
+.seg.m-full{display:flex}.seg.m-full button{flex:1;justify-content:center;height:28px;padding:0 4px}
+.m-item{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;text-align:left;border:0;background:none;border-radius:var(--radius-sm);padding:6px 8px;line-height:1.3}
+button.m-item:hover{background:var(--hover)}
+.m-item>.ic{color:var(--text2)}
+.m-item .m-g{display:grid;flex:1}
+.m-item small{color:var(--text3);font-size:11.5px}
+.m-item .m-end{display:flex;align-items:center;gap:6px;color:var(--text3);font-size:12px}
+.m-tick{color:var(--accent-t);visibility:hidden;display:flex}
+[aria-pressed=true]>.m-tick{visibility:visible}
+.m-line{height:1px;background:var(--border-h);margin:4px 8px}
+.m-head{display:flex;align-items:center;gap:6px;padding:0 0 4px}
+.m-head b{flex:1;font-size:13px;font-weight:600}
+.m-group{display:grid;gap:6px;padding:6px 8px}
+.m-name{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text)}
+.m-name .ic{color:var(--text2)}
+.m-name em{margin-left:auto;font-style:normal;color:var(--text3);font-size:11.5px}
+.m-group .seg button{font-size:12px}
+.m-switch{width:32px;height:18px;border-radius:99px;background:var(--off);position:relative;flex:none}
+.m-switch::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s}
+.m-switch.on{background:var(--accent)}.m-switch.on::after{left:16px}
+.m-foot{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--text3);padding:6px 8px 2px}
+/* the iPhone: the numbers of ios/App/Screens/SettingsScreen.swift */
+.m-phone{width:411px;max-width:100%;min-height:780px;border:9px solid #0c0c0d;border-radius:50px;background:var(--bg);box-shadow:var(--shadow-pop);--chip:#2a2c31;--chip-fg:#a3a5ab;padding-bottom:20px}
+:root[data-theme=light] .m-phone{--chip:#eeece5;--chip-fg:#6a675e}
+.m-ph-h{display:flex;align-items:center;gap:10px;padding:46px 20px 8px}
+.m-ph-h b{font-size:22px;font-weight:700;flex:1}
+.m-ph-h button{border:0;background:none;display:flex;color:var(--text2)}
+.m-cap{padding:22px 20px 8px;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
+.m-bar-i{display:flex;gap:4px;margin:0 16px;padding:4px;border-radius:14px;background:var(--chip)}
+.m-bar-i button{flex:1;height:34px;border:0;border-radius:11px;background:none;color:var(--chip-fg);font-size:13.5px;white-space:nowrap}
+.m-bar-i button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-t);font-weight:500}
+.m-r{display:flex;align-items:center;gap:12px;padding:11px 20px;font-size:15.5px;width:100%;border:0;background:none;text-align:left;line-height:1.25}
+.m-r .m-g{display:grid;flex:1}.m-r small{font-size:12.5px;color:var(--text3)}
+.m-r>.ic{color:var(--text2)}
+.m-r .m-v{font-size:14px;color:var(--text3)}
+.m-tile{margin:0 16px 8px;border-radius:14px;background:var(--hover);width:calc(100% - 32px);padding:13px 14px}
+.m-tile[aria-pressed=true]{background:var(--accent-soft)}
+.m-tile[aria-pressed=true]>.ic{color:var(--accent-t)}
+.m-phone .m-switch{width:42px;height:26px}.m-phone .m-switch::after{width:20px;height:20px;top:3px;left:3px}.m-phone .m-switch.on::after{left:19px}
+.m-note{padding:12px 20px 0;font-size:12.5px;color:var(--text3)}
+</style>
+<div class="m-page">
+  <div class="m-top">
+    <h1>Качество Помощника: блоки или VP9</h1>
+    <div class="seg" id="theme"><button type="button" data-t="dark" aria-pressed="true">Графит</button><button type="button" data-t="light" aria-pressed="false">Молоко</button></div>
+  </div>
+  <p class="m-lead">На Mac меню с панели подключения, на iPhone страница с карточками. Настройка курсора в основном блоке, «Дополнительно» раскрывается в том же окне. Всё нажимается и меняется везде сразу. «Цвета» видны только при способе «Блоки».</p>
+  <section class="m-var"><h2>Mac: меню с панели подключения</h2><div class="m-stage" id="mac"></div></section>
+  <section class="m-var"><h2>iPhone: Настройки, страница «Помощник»</h2><div class="m-stage" id="iphone"></div></section>
+</div>
+<script>
+/*ICONS*/
+const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+const Q = [
+  { id: 'eco', icon: 'leaf', name: 'Производительность', fig: 'до 1 Мбит/с · 8 к/с', set: { fps: '8', mbit: '1', colors: '256' } },
+  { id: 'std', icon: 'gauge', name: 'Стандарт', fig: 'до 4 Мбит/с · 15 к/с', set: { fps: '15', mbit: '4', colors: '24' } },
+  { id: 'hq', icon: 'sparkles', name: 'Качество', fig: 'до 12 Мбит/с · 30 к/с', set: { fps: '30', mbit: '12', colors: '24' } },
+];
+const FPS = [['5', '5'], ['8', '8'], ['15', '15'], ['20', '20'], ['30', '30']];
+const MBIT = [['0.5', '0,5'], ['1', '1'], ['2', '2'], ['4', '4'], ['8', '8'], ['12', '12'], ['inf', '∞']];
+const COLORS = [['24', 'Все'], ['16', '65 тыс.'], ['256', '256'], ['gray', 'Серые']];
+const s = { m: 'vp9', ...Q[1].set, auto: true, cur: false };
+/* the pointer and "lower by itself" are not part of a ready set, as in the application today */
+const preset = () => Q.find((x) => x.set.fps === s.fps && x.set.mbit === s.mbit && (s.m === 'vp9' || x.set.colors === s.colors));
+const press = (on) => `aria-pressed="${on}"`;
+const tick = `<span class="m-tick">${ic('check', 16)}</span>`;
+const toggle = (on) => `<span class="m-switch ${on ? 'on' : ''}"></span>`;
+const scope = 'Для всех устройств и на всех ваших клиентах';
+const methods = () => `<div class="seg m-full">${[['tiles', 'Блоки'], ['vp9', 'VP9']].map(([v, n]) => `<button type="button" data-k="m" data-v="${v}" ${press(s.m === v)}>${n}</button>`).join('')}</div>`;
+
+const open = { macA: false, macB: true, phA: false, phB: true };
+
+/* Mac */
+const screen = (menu) => `<div class="m-screen"><div class="m-toolbar"><span class="m-stat">${s.m === 'vp9' ? 'VP9' : 'Блоки'} · ${preset()?.name ?? 'Свои'}</span>${['keyboard', 'clipboard', 'monitor'].map((n) => `<button type="button" class="btn icon sm ghost">${ic(n, 15)}</button>`).join('')}<button type="button" class="btn icon sm">${ic('gauge', 15)}</button></div><div class="m-pic"><div class="m-menu">${menu}</div></div></div>`;
+const group = (icon, name, note, key, list) => `<div class="m-group"><div class="m-name">${ic(icon, 15)}${name}<em>${note}</em></div><div class="seg m-full">${list.map(([v, n]) => `<button type="button" data-k="${key}" data-v="${v}" ${press(s[key] === v)}>${n}</button>`).join('')}</div></div>`;
+const macSwitch = (icon, name, key) => `<button type="button" class="m-item" data-t="${key}">${ic(icon)}<span class="m-g">${name}</span>${toggle(s[key])}</button>`;
+const macAdv = () => `${group('video', 'Частота кадров', 'к/с', 'fps', FPS)}${group('activity', 'Лимит трафика', s.mbit === 'inf' ? 'без ограничения' : 'Мбит/с', 'mbit', MBIT)}${s.m === 'tiles' ? group('droplets', 'Цвета', '', 'colors', COLORS) : ''}
+  ${macSwitch('refresh-cw', 'Снижать качество само', 'auto')}<button type="button" class="m-item" data-reset>${ic('rotate-ccw')}<span class="m-g">Сбросить</span></button>`;
+const macMain = (id) => `${methods()}${Q.map((x) => `<button type="button" class="m-item" data-q="${x.id}" ${press(preset()?.id === x.id)}>${ic(x.icon)}<span class="m-g">${x.name}<small>${x.fig}</small></span>${tick}</button>`).join('')}<div class="m-line"></div>
+  ${macSwitch('mouse-pointer-2', 'Курсор компьютера в картинке', 'cur')}
+  <button type="button" class="m-item" data-open="${id}" aria-expanded="${open[id]}">${ic('sliders-horizontal')}<span class="m-g">Дополнительно</span><span class="m-end">${preset() ? '' : 'свои'}${ic(open[id] ? 'chevron-up' : 'chevron-down', 14)}</span></button>
+  ${open[id] ? macAdv() : ''}<div class="m-line"></div><div class="m-foot">${ic('monitor', 13)}${scope}</div>`;
+
+/* iPhone */
+const phone = (body) => `<div class="m-phone">${body}</div>`;
+const head = (title) => `<div class="m-ph-h"><button type="button">${ic('chevron-left', 20)}</button><b>${title}</b></div>`;
+const bar = (key, list) => `<div class="m-bar-i">${list.map(([v, n]) => `<button type="button" data-k="${key}" data-v="${v}" ${press(s[key] === v)}>${n}</button>`).join('')}</div>`;
+const phSwitch = (name, key) => `<button type="button" class="m-r" data-t="${key}"><span class="m-g">${name}</span>${toggle(s[key])}</button>`;
+const phAdv = () => `<div class="m-cap">Частота кадров, к/с</div>${bar('fps', FPS)}<div class="m-cap">Лимит трафика, Мбит/с</div>${bar('mbit', MBIT)}
+  ${s.m === 'tiles' ? `<div class="m-cap">Цвета</div>${bar('colors', COLORS)}` : ''}${phSwitch('Снижать качество само', 'auto')}<button type="button" class="m-r" data-reset>${ic('rotate-ccw', 18)}<span class="m-g">Сбросить</span></button>`;
+const phMain = (id) => phone(`${head('Помощник')}<div class="m-cap">Способ передачи</div>${bar('m', [['tiles', 'Блоки'], ['vp9', 'VP9']])}<div class="m-cap">Качество</div>
+  ${Q.map((x) => `<button type="button" class="m-r m-tile" data-q="${x.id}" ${press(preset()?.id === x.id)}>${ic(x.icon, 20)}<span class="m-g">${x.name}<small>${x.fig}</small></span>${tick}</button>`).join('')}
+  ${phSwitch('Курсор компьютера в картинке', 'cur')}
+  <button type="button" class="m-r" data-open="${id}" aria-expanded="${open[id]}">${ic('sliders-horizontal', 18)}<span class="m-g">Дополнительно</span><span class="m-v">${preset() ? '' : 'свои'}</span>${ic(open[id] ? 'chevron-up' : 'chevron-down', 14)}</button>
+  ${open[id] ? phAdv() : ''}<div class="m-note">${scope}.</div>`);
+
+const col = (label, body) => `<div class="m-col"><span class="m-label">${label}</span>${body}</div>`;
+function render() {
+  document.querySelector('#mac').innerHTML = col('Свёрнуто', screen(macMain('macA'))) + col('Раскрыто', screen(macMain('macB')));
+  document.querySelector('#iphone').innerHTML = col('Свёрнуто', phMain('phA')) + col('Раскрыто', phMain('phB'));
+}
+render();
+document.addEventListener('click', (e) => {
+  const th = e.target.closest('#theme button');
+  if (th) {
+    document.documentElement.dataset.theme = th.dataset.t;
+    document.querySelectorAll('#theme button').forEach((b) => b.setAttribute('aria-pressed', b === th));
+    return;
+  }
+  const el = e.target.closest('[data-k],[data-q],[data-t],[data-reset],[data-open]');
+  if (!el) return;
+  if (el.dataset.open) open[el.dataset.open] = !open[el.dataset.open];
+  else if (el.dataset.k) s[el.dataset.k] = el.dataset.v;
+  else if (el.dataset.q) Object.assign(s, Q.find((x) => x.id === el.dataset.q).set);
+  else if (el.dataset.t) s[el.dataset.t] = !s[el.dataset.t];
+  else Object.assign(s, Q[1].set, { auto: true, cur: false });
+  render();
+});
+</script>
+</html>

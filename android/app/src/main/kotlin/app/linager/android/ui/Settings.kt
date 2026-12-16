@@ -69,6 +69,7 @@ private fun SettingsScreenOf(state: ShellState, page: SettingsPage?) {
                 SettingsPage.ABOUT -> About(state)
                 SettingsPage.SERVERS -> ServersPage(state)
                 SettingsPage.KEYBOARD -> KeyboardPage(state)
+                SettingsPage.ASSISTANT -> AssistantPage(state)
                 SettingsPage.KEYS -> KeysPage(state)
                 else -> {}
             }

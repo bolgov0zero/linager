@@ -97,7 +97,7 @@ class RemoteHandle(
 private val BUTTON = 36.dp
 private val FOLDED = 40.dp
 
-private enum class PanelMenu { KEYS, MOUSE, ZOOM, CLIPBOARD, MONITOR, QUALITY }
+private enum class PanelMenu { KEYS, MOUSE, ZOOM, CLIPBOARD, MONITOR }
 
 /** The computer on the whole screen, held sideways, with a panel over it (ios/App/RemoteScreen.swift). */
 @Composable
@@ -320,11 +320,10 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                     MenuButton(PanelMenu.KEYS, "command", L("remote.keys"))
                     MenuButton(PanelMenu.MOUSE, if (handle.selectMode) "tcursor" else if (touch == RemoteTouch.DIRECT) "hand" else "cursor", L("remote.mouse"))
                     MenuButton(PanelMenu.ZOOM, "maximize", L("remote.zoom"))
-                    // the remote desktop has no clipboard, monitors and quality of its own here
+                    // the remote desktop has no clipboard and monitors of its own here (the quality is in the Settings)
                     if (!session.isRdp) {
                         MenuButton(PanelMenu.CLIPBOARD, "clipboard", L("remote.clipboard"))
                         if (hello != null && hello.monitors.size > 1) MenuButton(PanelMenu.MONITOR, "monitor", L("remote.monitor"))
-                        MenuButton(PanelMenu.QUALITY, "gauge", L("remote.quality"))
                     }
                     if (session.stats.isSignInDesktop) PanelButton("key", L("remote.signin"), badge = true) {
                         menu = null
@@ -384,7 +383,9 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                             surface?.resetZoom()
                             store.edit().putString("zoom", value.name).apply()
                         }
-                    }
+                    } + listOfNotNull(
+                        if (session.isRdp) null else item("pulse", "remote.stats.show", showStats, gap = true) { showStats = !showStats; store.edit().putBoolean("stats", showStats).apply() },
+                    )
                 PanelMenu.CLIPBOARD -> listOf(
                     item("arrowup", "remote.clip.send") { session.sendClipboard(handle.clipboardText()) },
                     item("update", "remote.clip.get") { session.fetchClipboard() },
@@ -392,15 +393,6 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                 PanelMenu.MONITOR -> buildList {
                     add(item("monitor", "remote.monitor.all", hello?.monitor == -1) { session.selectMonitor(-1) })
                     hello?.monitors?.indices?.forEach { i -> add(MenuItem("monitor", L("remote.monitor.n", i + 1), checked = hello.monitor == i) { session.selectMonitor(i) }) }
-                }
-                PanelMenu.QUALITY -> buildList {
-                    val preset = session.settings?.preset
-                    add(item("leaf", "remote.quality.eco", preset == AssistSettings.Preset.ECO) { session.applyPreset(AssistSettings.Preset.ECO) })
-                    add(item("gauge", "remote.quality.normal", preset == AssistSettings.Preset.NORMAL) { session.applyPreset(AssistSettings.Preset.NORMAL) })
-                    add(item("zap", "remote.quality.hq", preset == AssistSettings.Preset.HQ) { session.applyPreset(AssistSettings.Preset.HQ) })
-                    if (session.settings != null && preset == null) add(item("sliders", "remote.quality.custom", true) {})
-                    add(item("pulse", "remote.stats.show", showStats, gap = true) { showStats = !showStats; store.edit().putBoolean("stats", showStats).apply() })
-                    add(item("cursor", "remote.cursor.show", session.settings?.showCursor == true) { session.setShowCursor(session.settings?.showCursor != true) })
                 }
             }
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).pointerInput(Unit) { detectTapGestures { menu = null } })

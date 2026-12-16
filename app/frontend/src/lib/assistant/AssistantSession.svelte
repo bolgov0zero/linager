@@ -22,6 +22,9 @@
     pointer?: boolean;
     /** A message can be shown to the person there. */
     messages?: boolean;
+    /** The computer can send VP9, and how the picture comes now. */
+    vp9?: boolean;
+    codec?: 'tiles' | 'vp9';
   }
 </script>
 
@@ -44,6 +47,10 @@
     MSG_HELLO,
     MSG_STATS,
     MSG_TILES,
+    MSG_VIDEO,
+    MSG_MARK,
+    parseVideo,
+    encodeAck,
     WheelNotches,
     cleanMonitors,
     isSignInDesktop,
@@ -64,6 +71,7 @@
   } from './protocol';
   import { scanKey, type ScanKey } from './scancodes';
   import { assistSettings, refreshAssistSettings } from './settings';
+  import { Vp9Stream, canDecodeVp9 } from './video';
 
   /**
    * The screen of a Windows session in the browser: a canvas that gets the picture as JPEG tiles over a WebSocket of
@@ -108,6 +116,7 @@
   let socket: WebSocket | null = null;
   let generation = 0;
   let queue: Promise<void> = Promise.resolve();
+  let video: Vp9Stream | null = null;
   const pressedKeys = new Map<string, ScanKey>();
   const pressedButtons = new Set<number>();
   let last = { x: 0, y: 0 };
@@ -189,13 +198,26 @@
     phase = 'connecting';
     beating = false;
     heard = Date.now();
-    const ws = new WebSocket(callAt(serverId, (dev) => assistantSocketUrl(dev, session, watch, resume)));
+    const ws = new WebSocket(callAt(serverId, (dev) => assistantSocketUrl(dev, session, watch, resume, canDecodeVp9())));
     ws.binaryType = 'arraybuffer';
     socket = ws;
     ws.onopen = () => {
       if (mine === generation && pausedNow) ws.send(encodePause(true)); // the tab was hidden while it connected
     };
     queue = Promise.resolve();
+    video?.close();
+    video = new Vp9Stream(
+      (frame) => {
+        if (mine === generation) canvas?.getContext('2d')?.drawImage(frame, 0, 0);
+      },
+      () => {
+        if (mine === generation && ws.readyState === WebSocket.OPEN) ws.send(encodeAck(0, true));
+      },
+      () => {
+        // the web view does not decode it after all: the next connection asks for tiles
+        if (mine === generation) reconnect();
+      },
+    );
     ws.onmessage = (ev) => {
       if (mine !== generation || !(ev.data instanceof ArrayBuffer)) return;
       const data = new Uint8Array(ev.data);
@@ -234,6 +256,8 @@
   /** Closes the socket without a word; what a message handler still has in the air is dropped. */
   function shutdown(): void {
     generation++;
+    video?.close();
+    video = null;
     cancelAnimationFrame(frame);
     pendingMove = null;
     const ws = socket;
@@ -316,6 +340,8 @@
           platform: hello.platform ?? '',
           pointer: hello.pointer === true,
           messages: hello.messages === true,
+          vp9: hello.vp9 === true,
+          codec: info?.codec,
         };
         if (hello.no_input && !toldNoInput) {
           toldNoInput = true;
@@ -341,11 +367,25 @@
         waking = false;
         await draw(mine, body);
         return;
+      case MSG_VIDEO: {
+        const v = parseVideo(body);
+        if (!v || size.w === 0) return;
+        waking = false;
+        video?.decode(v.w, v.h, v.key, v.frame);
+        return;
+      }
+      case MSG_MARK: {
+        const mark = json<{ seq?: number }>(body);
+        if (!mark?.seq) return;
+        await video?.settle();
+        if (mine === generation && socket?.readyState === WebSocket.OPEN) socket.send(encodeAck(mark.seq));
+        return;
+      }
       case MSG_STATS: {
         const s = json<Stats>(body);
         if (s && isSignInDesktop(s.desktop)) signInSeen = Date.now();
         if (s && info) {
-          info = { ...info, fps: Number(s.fps) || 0, kbps: Number(s.kbps) || 0, q: Number(s.q) || 0, desktop: typeof s.desktop === 'string' && s.desktop ? s.desktop : 'default' };
+          info = { ...info, fps: Number(s.fps) || 0, kbps: Number(s.kbps) || 0, q: Number(s.q) || 0, desktop: typeof s.desktop === 'string' && s.desktop ? s.desktop : 'default', codec: s.codec === 'vp9' ? 'vp9' : 'tiles' };
         }
         return;
       }

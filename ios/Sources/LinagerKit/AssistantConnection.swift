@@ -60,6 +60,9 @@ public final class AssistantConnection: @unchecked Sendable {
 
     public func pause(_ on: Bool) async { await sendFrame(AssistCommand.pause(on)) }
 
+    /// Confirms the pictures up to `seq`; `key` asks for a whole one.
+    public func ack(_ seq: UInt32, key: Bool = false) async { await sendFrame(AssistCommand.ack(seq, key: key)) }
+
     /// Types a text on the sign-in or the UAC screen; the answer comes as `.typed`. False when the text is not acceptable.
     @discardableResult
     public func type(_ text: String, after: String = "", label: String = "") async -> Bool {

@@ -29,6 +29,8 @@ const (
 	TypeConsent  byte = 9  // JSON Consent: a Quick Support computer asks its person to allow the connection, or was answered
 	TypeBeat     byte = 10 // no payload, from the panel: it is still there (Quick Support, so that a silent loss of the network is noticed)
 	TypeReply    byte = 11 // JSON Reply: what became of a message to the person at the computer
+	TypeVideo    byte = 12 // a picture of the VP9 stream, see PackVideo
+	TypeMark     byte = 13 // JSON Mark: the number of the picture that was just sent, the viewer answers with TypeAck
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
@@ -38,6 +40,7 @@ const (
 	TypeType     byte = 22 // JSON Typing: type this text on the sign-in or the UAC screen (Windows only)
 	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
 	TypeMessage  byte = 24 // JSON Message: show this to the person at the computer (Windows only)
+	TypeAck      byte = 25 // JSON Ack: the viewer has shown the pictures up to a number
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.
@@ -147,6 +150,8 @@ type Hello struct {
 	Pointer bool `json:"pointer,omitempty"`
 	// Messages: a message can be shown to the person at the computer.
 	Messages bool `json:"messages,omitempty"`
+	// VP9: the computer can send the picture as a VP9 stream.
+	VP9 bool `json:"vp9,omitempty"`
 }
 
 // Stats is what the helper measured in the last second.
@@ -155,6 +160,7 @@ type Stats struct {
 	Kbps    int     `json:"kbps"`
 	Quality int     `json:"q"`
 	Desktop string  `json:"desktop,omitempty"` // "default", or "winlogon" while the screen is locked, a sign-in or a UAC prompt is shown
+	Codec   string  `json:"codec,omitempty"`   // the way the picture is carried now: "tiles" or "vp9"
 }
 
 // Peers names the other operators that have the same session open now.
@@ -285,4 +291,27 @@ func UnpackTiles(b []byte) ([]Tile, error) {
 		return nil, errors.New("assist: bytes after the last tile")
 	}
 	return out, nil
+}
+
+// videoHead is the length of the head of a TypeVideo payload: flags, width and height.
+const videoHead = 5
+
+// PackVideo is the payload of a TypeVideo frame: one byte of flags (bit 0: a key frame), the width and the height
+// (16 bits each, big endian) and the VP9 frame.
+func PackVideo(w, h int, key bool, data []byte) []byte {
+	b := make([]byte, videoHead, videoHead+len(data))
+	if key {
+		b[0] = 1
+	}
+	binary.BigEndian.PutUint16(b[1:], uint16(w)) //nolint:gosec // the screen is below 65536 pixels
+	binary.BigEndian.PutUint16(b[3:], uint16(h)) //nolint:gosec // same
+	return append(b, data...)
+}
+
+// UnpackVideo is the reverse of PackVideo; data is a part of b.
+func UnpackVideo(b []byte) (w, h int, key bool, data []byte, err error) {
+	if len(b) <= videoHead {
+		return 0, 0, false, nil, errors.New("assist: short video frame")
+	}
+	return int(binary.BigEndian.Uint16(b[1:])), int(binary.BigEndian.Uint16(b[3:])), b[0]&1 != 0, b[videoHead:], nil
 }
