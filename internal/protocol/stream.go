@@ -39,7 +39,7 @@ func SignStream(key ed25519.PrivateKey, seq uint64, sid string, data []byte) ([]
 	b[0], b[1] = binaryStream, byte(Version) //nolint:gosec // a small number
 	binary.BigEndian.PutUint64(b[2:], seq)
 	binary.BigEndian.PutUint64(b[10:], uint64(time.Now().Unix())) //nolint:gosec // after 1970
-	b[18] = byte(len(sid)) //nolint:gosec // checked above
+	b[18] = byte(len(sid))                                        //nolint:gosec // checked above
 	b = append(b, sid...)
 	sig := ed25519.Sign(key, streamSigned(b, data))
 	return append(append(b, sig...), data...), nil

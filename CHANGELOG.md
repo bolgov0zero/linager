@@ -4,6 +4,10 @@
 
 **Update the server, the agents, the computer application and the phones.**
 
+- New (agent for Windows, computer, phones): **your pointer takes the shape of the pointer of the computer** (text, resize, wait), without delay.
+- New (agents, computer): **the picture is made as small as the window** that shows it, when that window is clearly smaller than the screen.
+- Change (agents): **text is sent without loss** in "Tiles" with full colour, where it costs about no more than JPEG.
+- Change (agents, server): **the output of a stream goes to the server in binary,** not in base64: about a quarter less traffic from the computer, for the Assistant, files and the terminal alike. Earlier agents and servers work as before.
 - New (agent for Windows, server, computer, phones): **"Switch off the wallpaper and effects"** beside the pointer in the picture settings of the Assistant. Off by default; what was switched off comes back when the Assistant ends.
 - Change (computer): **the picture settings of the Assistant open from the button on the bar only;** the item of the menu "…" and the button of the information line are gone.
 
