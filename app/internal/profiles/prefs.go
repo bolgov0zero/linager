@@ -18,7 +18,7 @@ type Prefs struct {
 }
 
 const (
-	maxPrefs     = 256 // the keys of several servers (the id of a server before the key)
+	maxPrefs     = 4096 // a few keys for every device, and the keys of several servers
 	maxPrefValue = 4096
 )
 

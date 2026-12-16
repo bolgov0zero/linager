@@ -2,6 +2,7 @@
   import { ApiError, assistantApi, type AssistSettings } from '../api';
   import { i18n, t } from '../i18n.svelte';
   import Modal from '../Modal.svelte';
+  import { callAt } from '../fleet';
   import { COLORS, PRESET_IDS, PRESETS, estimateMbit, presetOf } from './quality';
   import { showToast } from '../toast';
   import { setAssistSettings } from './settings';
@@ -20,7 +21,7 @@
 
   async function loadSettings(): Promise<void> {
     try {
-      const got = await assistantApi.settings(serverId);
+      const got = await callAt(serverId, (dev) => assistantApi.settings(dev));
       draft = { ...got, show_cursor: got.show_cursor === true };
       loadError = '';
       loaded = true;
@@ -41,7 +42,7 @@
     saving = true;
     saveError = '';
     try {
-      const res = await assistantApi.saveSettings(serverId, draft);
+      const res = await callAt(serverId, (dev) => assistantApi.saveSettings(dev, draft));
       draft = { ...res.settings, show_cursor: res.settings.show_cursor === true };
       setAssistSettings(serverId, draft);
       showToast(t('manage.saved', { n: res.applied }));

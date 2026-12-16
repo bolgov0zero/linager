@@ -9,7 +9,7 @@
   import { narrowServerItems, withServerItems } from '../mode-bar';
   import { createFullscreen } from '../fullscreen.svelte';
   import Icon from '../Icon.svelte';
-  import { asstDisplayKey, parseAsstDisplay, type AsstDisplay } from '../display-pref';
+  import { asstDisplayKey, asstMonitorKey, parseAsstDisplay, parseMonitor, type AsstDisplay } from '../display-pref';
   import { canControlAssistant, canManage, hasModule } from '../me.svelte';
   import { qsComputer, watchQS } from '../quicksupport/store.svelte';
   import { native } from '../native';
@@ -52,6 +52,23 @@
   function setDisplay(v: AsstDisplay): void {
     display = v;
     setPref(asstDisplayKey(serverId), v);
+  }
+  // the monitor is remembered for each computer too: it is put back once per connection, when the computer has told its monitors
+  let monitorPut = false;
+  $effect(() => {
+    if (phase !== 'open') {
+      monitorPut = false;
+      return;
+    }
+    const mons = info?.monitors ?? [];
+    if (monitorPut || mons.length < 2) return;
+    monitorPut = true;
+    const want = parseMonitor(getPref(asstMonitorKey(serverId)));
+    if (want !== null && want < mons.length && want !== info?.monitor) untrack(() => screen?.selectMonitor(want));
+  });
+  function pickMonitor(index: number): void {
+    setPref(asstMonitorKey(serverId), String(index));
+    screen?.selectMonitor(index);
   }
   let list = $state<AssistSession[]>([]);
   let menu = $state<{ x: number; y: number; items: CtxItem[] } | null>(null);
@@ -104,7 +121,7 @@
     askingFiles = true;
     try {
       const overFullScreen = nativeWindows && (await native.fullscreenGet().then((r) => r.on, () => false));
-      if (!(await qsApi.access(serverId)).allowed) {
+      if (!(await callAt(serverId, (dev) => qsApi.access(dev))).allowed) {
         showToast(t('qs.files.refused'));
         return;
       }
@@ -193,8 +210,8 @@
     const mons = info?.monitors ?? [];
     const picked = info?.monitor ?? -1;
     const monitors: CtxItem[] = mons.length < 2 ? [] : [
-      ...mons.map((m, i) => ({ key: `mon${i}`, label: `${t('assist.monitorN', { n: i + 1 })}${m.primary ? ` (${t('assist.monitorPrimary')})` : ''} · ${m.w}×${m.h}`, selected: picked === i, separated: i === 0, onselect: () => screen?.selectMonitor(i) })),
-      { key: 'monall', label: t('assist.monitorAll'), selected: picked === -1, onselect: () => screen?.selectMonitor(-1) },
+      ...mons.map((m, i) => ({ key: `mon${i}`, label: `${t('assist.monitorN', { n: i + 1 })}${m.primary ? ` (${t('assist.monitorPrimary')})` : ''} · ${m.w}×${m.h}`, selected: picked === i, separated: i === 0, onselect: () => pickMonitor(i) })),
+      { key: 'monall', label: t('assist.monitorAll'), selected: picked === -1, onselect: () => pickMonitor(-1) },
     ];
     return [
       { key: 'fit', label: t('assist.mode.fit'), selected: display === 'fit', onselect: () => setDisplay('fit') },

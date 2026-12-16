@@ -19,7 +19,7 @@ test('the editor window uses the editor with highlighting and has the switch of 
   assert.match(window, /<CodeEditor bind:value=\{text\} \{path\} label=\{name\} \{wrap\} \/>/);
   assert.match(window, /aria-pressed=\{wrap\}/);
   assert.match(window, /files\.editor\.wrap/);
-  assert.match(window, /localStorage\.setItem\(WRAP/);
+  assert.match(window, /setPref\(WRAP/);
   const editor = read('./CodeEditor.svelte');
   assert.match(editor, /EditorView\.lineWrapping/);
   assert.match(editor, /syntaxHighlighting\(highlight\)/);

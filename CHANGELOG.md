@@ -2,8 +2,11 @@
 
 ## 1.24.2
 
-**Update the server.**
+**Update the server and the computer application.**
 
+- Fix (computer): **with several servers the view of a device was forgotten** when it was opened from the Console: the mode of the picture of the Assistant, the scale and resolution of RDP and its login. The picture settings of the Assistant did not open from there either.
+- New (computer): **the Assistant remembers the chosen monitor** of each computer. The wrapping of lines in the editor is remembered too.
+- Change (computer): **with several servers the choice of the server in Settings stands above the search,** at the top of the list of the sections, and does not scroll with it. Its menu closes on a press outside and on Escape.
 - Fix (server): **a migration skipped a device for good as "waits for the confirmation of the network or firewall"** after a change that was never confirmed and was rolled back by the agent.
 
 ## 1.24.1

@@ -196,7 +196,7 @@ test('a window of a device names its server when there are several, and keeps it
   setServerNames([]);
 });
 
-test('Add device chooses its server in the head, Settings chooses it at the right of the page, Application ends with the servers', () => {
+test('Add device chooses its server in the head, Settings chooses it at the top of its list, Application ends with the servers', () => {
   const add = read('./addserver/AddServerModal.svelte');
   assert.match(add, /servers\.list\.filter\(\(s\) => isAdminOn\(s\.id\) \|\| s\.id === target\)/, 'only the servers where the person administers');
   assert.match(add, /disabled=\{s\.state !== 'ok'\}/, 'one that is not signed in is dimmed');
@@ -250,10 +250,9 @@ test('the page of a device keeps its server when the tab changes, and a page lef
   assert.match(host, /mine !== owner/);
 });
 
-test('Settings: the head of a page keeps room for the choice of the server, which lies over it', () => {
+test('Settings: the choice of the server stands above the search, outside the list that scrolls', () => {
   const win = readFileSync(new URL('./win/SettingsWindow.svelte', import.meta.url), 'utf8');
-  assert.match(win, /class:has-srv=\{many && ofServer\} style:--srv-w="\{pickW\}px"/);
-  assert.match(win, /<div class="set-srv" bind:offsetWidth=\{pickW\}>/);
-  assert.match(readFileSync(new URL('../app.css', import.meta.url), 'utf8'), /\.set-body\.has-srv \.set-head\{padding-right:calc\(var\(--srv-w\) \+ 44px\);flex-wrap:wrap\}/);
-  assert.match(readFileSync(new URL('../app.css', import.meta.url), 'utf8'), /\.set-srv>\.sv-pill\{height:var\(--btn-h\)\}/);
+  const at = win.indexOf('class="set-srv"');
+  assert.ok(at > win.indexOf('<nav class="set-nav"') && at < win.indexOf('set-q') && at < win.indexOf('class="set-menu"'));
+  assert.doesNotMatch(win, /has-srv|--srv-w/, 'the head of a page needs no room for it any more');
 });

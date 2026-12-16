@@ -1,5 +1,6 @@
 import { get, writable } from 'svelte/store';
 import { assistantApi, type AssistSettings } from '../api';
+import { callAt } from '../fleet';
 import { getPref, setPref } from '../prefs';
 
 /** The picture settings of every computer whose Assistant is on screen, as last read from the server. */
@@ -12,7 +13,7 @@ export function setAssistSettings(serverId: string, settings: AssistSettings): v
 /** Reads the settings again; a failure leaves what is known. */
 export async function refreshAssistSettings(serverId: string): Promise<void> {
   try {
-    setAssistSettings(serverId, await assistantApi.settings(serverId));
+    setAssistSettings(serverId, await callAt(serverId, (dev) => assistantApi.settings(dev)));
   } catch {
     // the limits are just not shown
   }

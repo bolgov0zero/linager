@@ -12,6 +12,8 @@ document.addEventListener('contextmenu', (e) => {
 // the saved choices are read first: the theme and the language are decided when the interface is built
 void (async () => {
   await loadPrefs();
+  // another window of the application may have written a choice since: what is opened next reads it
+  window.addEventListener('focus', () => void loadPrefs());
   initTheme();
   initLook();
   const { default: App } = await import('./App.svelte');

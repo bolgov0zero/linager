@@ -13,6 +13,7 @@
   import { attachEdgeScroll } from '../edge-scroll';
   import type { Entry } from '../keys/vault';
   import { getPref, setPref } from '../prefs';
+  import { rdpLoginKey } from '../display-pref';
   import { desktopApi, desktopSocketUrl, type DesktopState } from '../api';
   import { callAt } from '../fleet';
   import { confirmAsk } from '../dialogs.svelte';
@@ -46,7 +47,7 @@
     onended?: () => void;
   } = $props();
 
-  const loginKey = () => `linager.desktop.login.${serverId}`;
+  const loginKey = () => rdpLoginKey(serverId);
   function savedLogin(): string {
     return getPref(loginKey()) ?? '';
   }

@@ -34,15 +34,21 @@
   let lost = $state(false);
 
   // The Linager server the server sections are of (the profile). "Application" is this computer's and does not depend on it. With several
-  // servers it is chosen with the button at the right of the head of the page, and the sections are the ones the person has on it.
+  // servers it is chosen with the button at the top of the list, and the sections are the ones the person has on it.
   // svelte-ignore state_referenced_locally
   let srv = $state(getActiveServer() || servers.current);
   const many = $derived(servers.list.length > 1);
   const entry = $derived(servers.list.find((x) => x.id === srv));
   const srvState = $derived<ServerState>(entry?.state ?? 'ok');
   let pickOpen = $state(false);
-  // how wide the button is: the head of the page keeps that much room free at the right, so it does not cover the actions of the page
-  let pickW = $state(0);
+  let pickEl = $state<HTMLElement | null>(null);
+  /** The menu of the servers closes on a press outside it and on Escape. */
+  function away(e: MouseEvent): void {
+    if (pickOpen && pickEl && !pickEl.contains(e.target as Node)) pickOpen = false;
+  }
+  function escape(e: KeyboardEvent): void {
+    if (pickOpen && e.key === 'Escape') pickOpen = false;
+  }
   const dot: Record<ServerState, string> = { ok: '', login: 'warn', wait: 'warn', down: 'off', pin: 'crit' };
   const isAdmin = $derived((rightsOn(srv)?.role ?? session.role ?? 'admin') === 'admin');
   // with several servers "Application" stands on its own above them
@@ -111,8 +117,29 @@
   });
 </script>
 
+<svelte:window onmousedown={away} onkeydown={escape} />
+
 <div class="set">
   <nav class="set-nav" aria-label={t('st.settings.nav')}>
+    <!-- above the search and outside the list: the server stays in sight while the sections scroll -->
+    {#if many}
+      <div class="set-srv" bind:this={pickEl}>
+        <button class="sv-pill" type="button" aria-expanded={pickOpen} aria-haspopup="menu" title={entry ? `${t('srv.menu.one')}: ${entry.title}` : t('srv.menu.title')} onclick={() => (pickOpen = !pickOpen)}><i class="dot {dot[srvState]}"></i><span class="nm">{entry?.title ?? ''}</span><Icon name="chevrons-up-down" size={13} /></button>
+        {#if pickOpen}
+          <div class="sv-menu" role="menu">
+            {#each servers.list as s (s.id)}
+              <div class="sv-row" class:cur={s.id === srv}>
+                <button class="sv-main" type="button" onclick={() => void selectServer(s.id)}>
+                  <i class="dot {dot[s.state]}"></i>
+                  <span class="t1"><b>{s.title}</b><small>{t(`srv.state.${s.state}`)}{#if rightsOn(s.id)} · {t(`st.users.role.${rightsOn(s.id)?.role}`)}{/if}</small></span>
+                  {#if s.id === srv}<Icon name="check" size={15} />{/if}
+                </button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
     <span class="field set-q"><Icon name="search" size={14} /><input type="search" autocomplete="off" spellcheck="false" placeholder={t('st.settings.search')} aria-label={t('st.settings.search')} bind:value={q} /></span>
     <!-- only the list scrolls: the copyright and "About" stay at the foot -->
     <div class="set-menu">
@@ -133,26 +160,8 @@
     <div class="set-foot"><span class="t">w/ ❤️ by bolgov0zero</span></div>
     <button class="sn set-about" type="button" title={t('about.title')} aria-current={current === 'about'} onclick={() => (section = 'about')}><Icon name="info" size={15} /><span class="t">{t('about.title')}</span></button>
   </nav>
-  <div class="set-body" class:has-srv={many && ofServer} style:--srv-w="{pickW}px">
+  <div class="set-body">
     {#if lost}<div class="err" role="alert" style="margin-bottom:12px">{t('st.settings.lost')}</div>{/if}
-    {#if many && ofServer}
-      <div class="set-srv" bind:offsetWidth={pickW}>
-        <button class="sv-pill" type="button" aria-expanded={pickOpen} aria-haspopup="menu" title={t('srv.menu.title')} onclick={() => (pickOpen = !pickOpen)}><i class="dot {dot[srvState]}"></i><span class="nm">{entry?.title ?? ''}</span><Icon name="chevrons-up-down" size={13} /></button>
-        {#if pickOpen}
-          <div class="sv-menu" role="menu">
-            {#each servers.list as s (s.id)}
-              <div class="sv-row" class:cur={s.id === srv}>
-                <button class="sv-main" type="button" onclick={() => void selectServer(s.id)}>
-                  <i class="dot {dot[s.state]}"></i>
-                  <span class="t1"><b>{s.title}</b><small>{t(`srv.state.${s.state}`)}{#if rightsOn(s.id)} · {t(`st.users.role.${rightsOn(s.id)?.role}`)}{/if}</small></span>
-                  {#if s.id === srv}<Icon name="check" size={15} />{/if}
-                </button>
-              </div>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {/if}
     {#if many && ofServer && srvState !== 'ok'}
       <div class="empty big"><Icon name={srvState === 'down' || srvState === 'pin' ? 'wifi-off' : 'lock'} size={28} /><h3>{entry?.title}: {t(`srv.state.${srvState}`)}</h3><p>{t('st.settings.offline')}</p></div>
     {:else}

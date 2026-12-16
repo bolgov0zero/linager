@@ -29,13 +29,13 @@ test('the terminal and the files of Quick Support are there only with the switch
   // the server group of a computer of Quick Support exists only with a session that may be controlled
   assert.match(pane, /if \(quickSupport\) \{\s*if \(!live \|\| watching\) return \[\];/);
   assert.match(pane, /\{#if pc\?\.files_terminal\}/);
-  assert.match(pane, /if \(!\(await qsApi\.access\(serverId\)\)\.allowed\) \{[^}]*return;/);
+  assert.match(pane, /if \(!\(await callAt\(serverId, \(dev\) => qsApi\.access\(dev\)\)\)\.allowed\) \{[^}]*return;/);
   assert.doesNotMatch(pane, /\{#if quickSupport\}<button[^\n]*native\.openWindow\('terminal'/);
 });
 
 test('over a full screen the window of the terminal or the files opens only while that screen is in focus', () => {
   const pane = read('../assistant/AssistantPane.svelte');
-  assert.match(pane, /native\.fullscreenGet\(\)[\s\S]*qsApi\.access\(serverId\)[\s\S]*if \(overFullScreen\) await focused\(\);\s*if \(!gone\) await native\.openWindow\(what/);
+  assert.match(pane, /native\.fullscreenGet\(\)[\s\S]*qsApi\.access\(dev\)[\s\S]*if \(overFullScreen\) await focused\(\);\s*if \(!gone\) await native\.openWindow\(what/);
 });
 
 test('moving the Assistant to a window is told apart from closing it', () => {

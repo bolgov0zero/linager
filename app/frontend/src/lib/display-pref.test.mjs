@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { asstDisplayKey, flagValue, parseAsstDisplay, parseFlag, parseRdpScale, rdpAutoKey, rdpScaleKey, SIDEBAR_KEY } from './display-pref.ts';
+import { asstDisplayKey, asstMonitorKey, flagValue, parseAsstDisplay, parseFlag, parseMonitor, parseRdpScale, rdpAutoKey, rdpLoginKey, rdpScaleKey, SIDEBAR_KEY } from './display-pref.ts';
 
 const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
@@ -53,4 +53,19 @@ test('the sidebars of the settings and of "Add server", and the list of the fold
   const sel = src('./CustomSelect.svelte');
   assert.match(sel, /\{#if o\.i\}<Icon name=\{o\.i\}/);
   assert.doesNotMatch(sel, /name="check"/);
+});
+
+test('a device has one choice wherever it is opened from, and the key is one the application takes (64 characters at most)', () => {
+  const id = '12345678-1234-1234-1234-123456789012';
+  for (const key of [asstDisplayKey, asstMonitorKey, rdpScaleKey, rdpAutoKey, rdpLoginKey]) {
+    assert.equal(key(`0123456789abcdef~${id}`), key(id), 'the id of the lists and the plain one');
+    assert.ok(key(`0123456789abcdef~${id}`).length <= 64, key(id));
+  }
+});
+
+test('the monitor read back is a number of a monitor, all of them, or nothing', () => {
+  assert.equal(parseMonitor('0'), 0);
+  assert.equal(parseMonitor('-1'), -1);
+  assert.equal(parseMonitor(null), null);
+  assert.equal(parseMonitor('x'), null);
 });

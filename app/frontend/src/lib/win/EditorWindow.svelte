@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getPref, setPref } from '../prefs';
   import { onMount } from 'svelte';
   import { serverApi2 } from '../api';
   import { t } from '../i18n.svelte';
@@ -15,10 +16,10 @@
   let busy = $state(false);
   // long lines are wrapped or scrolled sideways; the choice is remembered for every file
   const WRAP = 'linager.editor.wrap';
-  let wrap = $state(localStorage.getItem(WRAP) === '1');
+  let wrap = $state(getPref(WRAP) === '1');
   function toggleWrap(): void {
     wrap = !wrap;
-    localStorage.setItem(WRAP, wrap ? '1' : '0');
+    setPref(WRAP, wrap ? '1' : '0');
   }
 
   const dirty = $derived(status !== 'loading' && text !== orig);

@@ -2481,13 +2481,19 @@ label.ax-tr{cursor:pointer}
 .srv-r .dot{box-shadow:none;flex:none}
 .srv-r .st{font-size:12px;color:var(--text3);white-space:nowrap}
 .srv-r .role{font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--bg2);border:1px solid var(--border);color:var(--text3);font-weight:400}
-/* Settings: the button that chooses the Linager server, at the right of the head of the page of a server */
+/* Settings: the button that chooses the Linager server, at the top of the list, above the search; it does not scroll with the list */
 .set-body{position:relative}
-.set-srv{position:absolute;top:22px;right:32px;z-index:30}
-.set-srv>.sv-pill{height:var(--btn-h)} /* one height with the buttons of the head beside it */
-/* it lies over the head, so the head ends before it: its width, its place from the edge and a gap */
-.set-body.has-srv .set-head{padding-right:calc(var(--srv-w) + 44px);flex-wrap:wrap}
-.set-body.has-srv .set-head>div:first-child{flex-basis:220px} /* a narrow window: the actions go under the title, not over it */
+.set-srv{position:relative;flex:none;margin-bottom:8px}
+.set-srv>.sv-pill{width:100%;max-width:none}
+.set-srv>.sv-pill .nm{flex:1;text-align:left}
+.set-srv>.sv-menu{top:34px;left:0;right:0;width:auto}
+/* the list is a column of icons: the button is its dot, and the menu goes out of the column */
+@media (min-width:601px) and (max-width:900px){
+  .set-nav{overflow:visible}
+  .set-srv>.sv-pill{width:40px;justify-content:center;padding:0}
+  .set-srv>.sv-pill .nm,.set-srv>.sv-pill .ic{display:none}
+  .set-srv>.sv-menu{right:auto;width:260px}
+}
 .set-srvh .dim{text-transform:none;letter-spacing:0;font-weight:400}
 
 /* the head of the table stays on top of the rows that scroll under it: an opaque fill (the tint of the head over the surface) */
