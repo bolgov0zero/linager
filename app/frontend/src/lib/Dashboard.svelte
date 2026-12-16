@@ -392,7 +392,7 @@
 {/if}
 {#each healthOf as h (h.sid)}
   <button class="banner dash-health" class:crit={h.level === 'crit'} type="button" onclick={() => openHealth(h.sid)}>
-    <Icon name="triangle-alert" size={14} /><span>{#if many}{h.title}: {/if}{t('health.dash', { n: h.issues.length })}: {h.issues.map((i) => issueText(i, t).title).join(' · ')}</span>
+    <Icon name="triangle-alert" size={14} /><span>{#if many}{h.title}:{' '}{/if}{t('health.dash', { n: h.issues.length })}: {h.issues.map((i) => issueText(i, t).title).join(' · ')}</span>
   </button>
 {/each}
 <section class="tiles" aria-label="Summary">

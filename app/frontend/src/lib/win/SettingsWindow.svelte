@@ -41,6 +41,8 @@
   const entry = $derived(servers.list.find((x) => x.id === srv));
   const srvState = $derived<ServerState>(entry?.state ?? 'ok');
   let pickOpen = $state(false);
+  // how wide the button is: the head of the page keeps that much room free at the right, so it does not cover the actions of the page
+  let pickW = $state(0);
   const dot: Record<ServerState, string> = { ok: '', login: 'warn', wait: 'warn', down: 'off', pin: 'crit' };
   const isAdmin = $derived((rightsOn(srv)?.role ?? session.role ?? 'admin') === 'admin');
   // with several servers "Application" stands on its own above them
@@ -131,10 +133,10 @@
     <div class="set-foot"><span class="t">w/ ❤️ by bolgov0zero</span></div>
     <button class="sn set-about" type="button" title={t('about.title')} aria-current={current === 'about'} onclick={() => (section = 'about')}><Icon name="info" size={15} /><span class="t">{t('about.title')}</span></button>
   </nav>
-  <div class="set-body">
+  <div class="set-body" class:has-srv={many && ofServer} style:--srv-w="{pickW}px">
     {#if lost}<div class="err" role="alert" style="margin-bottom:12px">{t('st.settings.lost')}</div>{/if}
     {#if many && ofServer}
-      <div class="set-srv">
+      <div class="set-srv" bind:offsetWidth={pickW}>
         <button class="sv-pill" type="button" aria-expanded={pickOpen} aria-haspopup="menu" title={t('srv.menu.title')} onclick={() => (pickOpen = !pickOpen)}><i class="dot {dot[srvState]}"></i><span class="nm">{entry?.title ?? ''}</span><Icon name="chevrons-up-down" size={13} /></button>
         {#if pickOpen}
           <div class="sv-menu" role="menu">

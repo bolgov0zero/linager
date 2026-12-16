@@ -6,6 +6,9 @@
 
 - Fix (computer): **the progress bar in the Updates of a device stood in the middle of an empty area** during a check or an installation, and pushed the list of packages down.
 - Fix (computer): **"Check for updates" of the application and of the server looked like a plain text:** the button has its frame back.
+- Fix (computer): **"Sign in" stood outside the card** of the sign-in of a second server. "Back to …" moved to the top of the card.
+- Fix (computer): **with several servers the choice of the server in Settings covered the buttons of the head** of a section (Snippets, Users, Folders and others).
+- Fix (computer): **the warning about the Linager server on the Devices stuck to the tiles below it,** and with several servers there was no space after the name of the server.
 
 ## 1.24.0
 

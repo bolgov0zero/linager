@@ -240,3 +240,11 @@ test('a server forgotten in the Settings window leaves the top bar of the main w
   assert.match(app, /watchServers\(\(\) => void resync\(\)\)/);
   assert.match(app, /!s\.profiles\.some\(\(p\) => p\.id === servers\.current\)\) await enter\(s\)/);
 });
+
+test('Settings: the head of a page keeps room for the choice of the server, which lies over it', () => {
+  const win = readFileSync(new URL('./win/SettingsWindow.svelte', import.meta.url), 'utf8');
+  assert.match(win, /class:has-srv=\{many && ofServer\} style:--srv-w="\{pickW\}px"/);
+  assert.match(win, /<div class="set-srv" bind:offsetWidth=\{pickW\}>/);
+  assert.match(readFileSync(new URL('../app.css', import.meta.url), 'utf8'), /\.set-body\.has-srv \.set-head\{padding-right:calc\(var\(--srv-w\) \+ 44px\);flex-wrap:wrap\}/);
+  assert.match(readFileSync(new URL('../app.css', import.meta.url), 'utf8'), /\.set-srv>\.sv-pill\{height:var\(--btn-h\)\}/);
+});

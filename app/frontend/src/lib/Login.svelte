@@ -119,7 +119,11 @@
 
 <div class="center">
   <form class="panel-card" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-    <div class="brand"><img class="logo" src="icon.svg" alt="" /><b>Linager</b></div>
+    <div class="brand">
+      <img class="logo" src="icon.svg" alt="" /><b>Linager</b>
+      <!-- not in the row of the form: with a long name of the server the four buttons do not fit in the card -->
+      {#if elsewhere && step !== 'totp'}<span class="spacer"></span><button class="btn sm brand-back" type="button" onclick={elsewhere.onback}><span>{t('srv.back', { name: elsewhere.name })}</span></button>{/if}
+    </div>
     <h1>{step === 'totp' ? t('login.2fa.title') : t('login.title')}</h1>
     <p class="muted" style="font-size:12.5px">{#if (profile.server_name || profile.name) !== profile.address}{profile.server_name || profile.name} · {/if}<span class="mono">{profile.address}</span></p>
 
@@ -157,7 +161,6 @@
       {#if step === 'totp'}
         <button class="btn" type="button" disabled={busy} onclick={back}>{t('conn.back')}</button>
       {:else}
-        {#if elsewhere}<button class="btn sm" type="button" onclick={elsewhere.onback}>{t('srv.back', { name: elsewhere.name })}</button>{/if}
         <button class="btn ghost sm" type="button" onclick={other}>{t('login.other')}</button>
         <button class="btn ghost sm" type="button" onclick={forget}>{t('login.forget')}</button>
       {/if}
