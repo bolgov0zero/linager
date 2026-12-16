@@ -110,7 +110,7 @@
 
 <div class="sp-fill">
   <div class="sp-tools">
-    <button class="btn sm" type="button" disabled={busy || !s.online} onclick={recheck}><Icon name="refresh-cw" size={14} />{t('sp.upd.check')}</button>
+    <button class="btn flat sm" type="button" disabled={busy || !s.online} onclick={recheck}><Icon name="refresh-cw" size={14} />{t('sp.upd.check')}</button>
     <button class="btn sm primary" type="button" disabled={busy || !s.online || chosen.length === 0} onclick={install}><Icon name="download" size={14} />{t('sp.upd.install')}{chosen.length > 0 ? ` (${chosen.length})` : ''}</button>
     <button class="chip" type="button" aria-pressed={filter === 'security'} onclick={() => (filter = filter === 'security' ? 'all' : 'security')}>{t('sp.upd.security')}</button>
     <span class="grow"></span>

@@ -339,6 +339,14 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 			}
 		}
 	}()
+	mig := newMigration()
+	report := func(id string) func(state, reason string) {
+		return func(state, reason string) {
+			if err := send(protocol.TypeMigrateStatus, protocol.MigrateStatus{ID: id, State: state, Error: reason}); err != nil {
+				o.Log.Warn("migration: not reported", "state", state, "err", err)
+			}
+		}
+	}
 	msgs := make(chan *protocol.Envelope)
 	go func() {
 		for {
@@ -360,6 +368,17 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 			return ctx.Err()
 		case err := <-errc:
 			return err
+		case m := <-mig.done:
+			// the source said go: the new state takes the place of the old one. It is done here, between two messages,
+			// so that a renewed certificate of the source cannot be written over the new one.
+			if err := saveMigrated(o.DataDir, &m.st, m.cert); err != nil {
+				o.Log.Error("migration: state not saved", "err", err)
+				report(m.id)(protocol.MigrateFailed, protocol.MigrateErrInternal)
+				continue
+			}
+			o.Log.Info("moved to another server", "server", m.st.Server)
+			report(m.id)(protocol.MigrateSwitched, "")
+			return errMoved
 		case env := <-msgs:
 			switch env.Type {
 			case protocol.TypeCmd:
@@ -409,6 +428,21 @@ func session(ctx context.Context, o RunOptions, st *State, cert tls.Certificate,
 				default:
 				}
 				o.Log.Info("agent certificate renewed", "valid_until", nl.NotAfter.Format(time.RFC3339))
+				continue
+			}
+			switch env.Type {
+			case protocol.TypeMigrate:
+				var m protocol.Migrate
+				if json.Unmarshal(env.Payload, &m) == nil && m.ID != "" {
+					t := &migrateTarget{cmd: m, o: o, st: *st, cert: cert, key: key, report: report(m.ID)}
+					mig.start(ctx, m, t.run, t.report, func(err error) { o.Log.Warn("migration failed", "target", m.Address, "err", err) })
+				}
+				continue
+			case protocol.TypeMigrateGo, protocol.TypeMigrateCancel:
+				var m protocol.MigrateID
+				if json.Unmarshal(env.Payload, &m) == nil {
+					mig.answer(m.ID, env.Type == protocol.TypeMigrateGo)
+				}
 				continue
 			}
 			if env.Type == protocol.TypeServerMove {

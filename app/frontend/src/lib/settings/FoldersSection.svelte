@@ -633,8 +633,8 @@ import { getActiveServer } from '../server-ctx';
   <div class="ft-bar">
     <SearchField placeholder={t('fld.search')} bind:value={filter} spellcheck={false} />
     <button class="btn ft-tgl" type="button" aria-pressed={showServers} onclick={() => (showServers = !showServers)}><Icon name={showServers ? 'check' : 'minus'} size={14} />{t('fld.showServers')}</button>
-    <button class="btn icon" type="button" title={t('fld.expandAll')} aria-label={t('fld.expandAll')} onclick={() => { closed = {}; saveClosed(); }}><Icon name="chevrons-up-down" size={15} /></button>
-    <button class="btn icon" type="button" title={t('fld.collapseAll')} aria-label={t('fld.collapseAll')} onclick={() => { closed = { u: true, ...Object.fromEntries(folders.map((g) => [`f${g.id}`, true])) }; saveClosed(); }}><Icon name="chevrons-down-up" size={15} /></button>
+    <button class="btn flat icon" type="button" title={t('fld.expandAll')} aria-label={t('fld.expandAll')} onclick={() => { closed = {}; saveClosed(); }}><Icon name="chevrons-up-down" size={15} /></button>
+    <button class="btn flat icon" type="button" title={t('fld.collapseAll')} aria-label={t('fld.collapseAll')} onclick={() => { closed = { u: true, ...Object.fromEntries(folders.map((g) => [`f${g.id}`, true])) }; saveClosed(); }}><Icon name="chevrons-down-up" size={15} /></button>
     <span class="ft-meta">{t('fld.meta', { f: folders.length, s: servers.length })}</span>
   </div>
 

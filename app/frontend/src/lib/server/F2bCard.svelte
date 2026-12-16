@@ -69,8 +69,8 @@
     {:else}<span class="badge b-warn">{t('sec.f2b.notInstalled')}</span>{/if}
     <span class="grow"></span>
     {#if f2b.installed && f2b.active}
-      <button class="btn sm" type="button" disabled={unreachable} onclick={() => (bansOpen = true)}>{t('sec.f2b.list')}{#if bannedNow > 0} <span class="badge b-crit">{bannedNow}</span>{/if}</button>
-      <button class="btn sm" type="button" disabled={unreachable || !settings} onclick={() => (settingsOpen = true)}>{t('sec.f2b.settings')}</button>
+      <button class="btn flat sm" type="button" disabled={unreachable} onclick={() => (bansOpen = true)}>{t('sec.f2b.list')}{#if bannedNow > 0} <span class="badge b-crit">{bannedNow}</span>{/if}</button>
+      <button class="btn flat sm" type="button" disabled={unreachable || !settings} onclick={() => (settingsOpen = true)}>{t('sec.f2b.settings')}</button>
     {/if}
   </div>
 

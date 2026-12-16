@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.24.0
+
+**Update the server, then the agents, and the computer application.** Devices can be moved to another Linager server without touching them; both servers and the agents must be 1.24.0. The database of the server gets two tables. The phones only learn the names of the new journal entries.
+
+- New (server, agent, computer): **migration of devices to another server.** Choose devices, "Migration", the target server, the external or local address of it and a folder. The agents register at the target with their own keys and switch only after a trial connection; any failure leaves a device where it was. The name, note, folder, tags, the intermediary with its web resources, ignored services, the terminal autorun, the history of the load and the events move; users, access rights and the audit log do not. A device that is offline moves when it connects (30 days); a move can be canceled, one or all, until the device switches. See docs/ru/migration.md.
+- New (computer): **several devices at once on the Devices.** Cmd or Ctrl with a click, Shift for a range, the header of a folder for the whole folder, Cmd+A, Escape. A bar at the bottom moves them to a folder (showing whose access changes), deletes them or migrates them.
+- Change (computer): **the buttons of the rows, headers and sections are flat,** as in the bar of a connection: icons with a hint instead of framed buttons and words in the tables.
+- Fix (computer): **"To folder" in the menu of a device did nothing.**
+- Fix (computer): **the folded panel of the full screen was not square and unfolded to the right.** It folds and unfolds around its own middle; dragging the folded button no longer unfolds it.
+- Fix (computer): **rows of the agents showed between the controls and the head of the table** in Settings, Updates.
+
 ## 1.23.2
 
 **Update the iPhone and Android applications.** The server and the computer application do not change.

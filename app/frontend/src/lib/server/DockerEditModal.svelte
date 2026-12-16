@@ -113,7 +113,7 @@
             <label class="fl"><span>{t('dockerEdit.port.host')}</span><span class="field" class:bad={!!errors[`ports.${p._id}.host`]}><input class="mono" inputmode="numeric" autocomplete="off" disabled={!!compose} bind:value={p.host} /></span></label>
             <label class="fl"><span>{t('dockerEdit.port.cont')}</span><span class="field" class:bad={!!errors[`ports.${p._id}.cont`]}><input class="mono" inputmode="numeric" autocomplete="off" disabled={!!compose} bind:value={p.cont} /></span></label>
             <div class="fl"><span>{t('dockerEdit.port.proto')}</span><CustomSelect value={p.proto} options={protoOptions} onchange={(v) => (p.proto = v as 'tcp' | 'udp')} /></div>
-            <button class="btn icon sm" type="button" aria-label={t('dockerEdit.port.remove')} disabled={!!compose} onclick={() => removeRow('ports', p._id)}><Icon name="x" size={14} /></button>
+            <button class="btn flat icon sm" type="button" aria-label={t('dockerEdit.port.remove')} disabled={!!compose} onclick={() => removeRow('ports', p._id)}><Icon name="x" size={14} /></button>
           </div>
         {/each}
         <div><button class="btn sm" type="button" disabled={!!compose} onclick={() => addRow('ports')}>{t('dockerEdit.port.add')}</button></div>
@@ -126,7 +126,7 @@
             <label class="fl"><span>{t(m.type === 'bind' ? 'dockerEdit.mount.srcBind' : 'dockerEdit.mount.srcVolume')}</span><span class="field" class:bad={!!errors[`mounts.${m._id}.src`]}><input class="mono" autocomplete="off" spellcheck="false" disabled={!!compose} bind:value={m.src} /></span></label>
             <label class="fl"><span>{t('dockerEdit.mount.dst')}</span><span class="field" class:bad={!!errors[`mounts.${m._id}.dst`]}><input class="mono" autocomplete="off" spellcheck="false" disabled={!!compose} bind:value={m.dst} /></span></label>
             <label class="ck" style="align-self:flex-end"><input type="checkbox" disabled={!!compose} bind:checked={m.ro} />{t('dockerEdit.mount.ro')}</label>
-            <button class="btn icon sm" type="button" aria-label={t('dockerEdit.mount.remove')} disabled={!!compose} onclick={() => removeRow('mounts', m._id)}><Icon name="x" size={14} /></button>
+            <button class="btn flat icon sm" type="button" aria-label={t('dockerEdit.mount.remove')} disabled={!!compose} onclick={() => removeRow('mounts', m._id)}><Icon name="x" size={14} /></button>
           </div>
         {/each}
         <div><button class="btn sm" type="button" disabled={!!compose} onclick={() => addRow('mounts')}>{t('dockerEdit.mount.add')}</button></div>
@@ -139,7 +139,7 @@
             <label class="fl"><span>{t('dockerEdit.env.k')}</span><span class="field" class:bad={!!errors[`env.${e._id}.k`]}><input class="mono" autocomplete="off" spellcheck="false" disabled={!!compose} bind:value={e.k} /></span></label>
             <label class="fl"><span>{t('dockerEdit.env.v')}</span><span class="field"><input class="mono" type={secret && !shown ? 'password' : 'text'} autocomplete="off" spellcheck="false" disabled={!!compose} bind:value={e.v} />
               {#if secret}<button class="btn xs" type="button" style="width:auto;padding:0 6px" aria-pressed={shown} onclick={() => (reveal[e._id] = !shown)}>{t(shown ? 'dockerEdit.env.hide' : 'dockerEdit.env.show')}</button>{/if}</span></label>
-            <button class="btn icon sm" type="button" aria-label={t('dockerEdit.env.remove')} disabled={!!compose} onclick={() => removeRow('env', e._id)}><Icon name="x" size={14} /></button>
+            <button class="btn flat icon sm" type="button" aria-label={t('dockerEdit.env.remove')} disabled={!!compose} onclick={() => removeRow('env', e._id)}><Icon name="x" size={14} /></button>
           </div>
         {/each}
         <div><button class="btn sm" type="button" disabled={!!compose} onclick={() => addRow('env')}>{t('dockerEdit.env.add')}</button></div>

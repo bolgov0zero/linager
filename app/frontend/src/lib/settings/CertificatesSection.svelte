@@ -196,7 +196,7 @@
                 {:else if moved(st, a)}<span class="badge b-ok">№{st.server.generation}</span>
                 {:else}<span class="badge b-warn">№{a.server_generation || 1}</span>{/if}
               </td>
-              <td class="r"><button class="btn sm" type="button" disabled={busy || !a.online} title={a.online ? '' : t('st.cert.offline')} onclick={() => void reissue(a)}>{t('st.cert.agents.reissue')}</button></td>
+              <td class="r"><button class="btn flat sm icon" type="button" disabled={busy || !a.online} onclick={() => void reissue(a)} title={a.online ? t('st.cert.agents.reissue') : t('st.cert.offline')} aria-label={a.online ? t('st.cert.agents.reissue') : t('st.cert.offline')}><Icon name="rotate-ccw" size={14} /></button></td>
             </tr>
           {:else}
             <tr><td colspan="5" class="dim">{t(st.agents.length ? 'st.cert.agents.fine' : 'st.cert.agents.none')}</td></tr>

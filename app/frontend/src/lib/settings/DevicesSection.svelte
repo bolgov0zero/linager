@@ -158,12 +158,12 @@
                 <span class="dev-act">
                   {#if d.status === 'pending'}
                     <button class="btn sm icon primary" type="button" disabled={busy} title={t('st.dev.approve')} aria-label={t('st.dev.approve')} onclick={() => void approve(d)}><Icon name="check" size={14} /></button>
-                    <button class="btn sm icon danger" type="button" disabled={busy} title={t('st.dev.deny')} aria-label={t('st.dev.deny')} onclick={() => void deny(d)}><Icon name="x" size={14} /></button>
+                    <button class="btn flat sm icon danger" type="button" disabled={busy} title={t('st.dev.deny')} aria-label={t('st.dev.deny')} onclick={() => void deny(d)}><Icon name="x" size={14} /></button>
                   {:else if d.status === 'denied'}
-                    <button class="btn sm icon" type="button" disabled={busy} title={t('st.dev.approve')} aria-label={t('st.dev.approve')} onclick={() => void approve(d)}><Icon name="check" size={14} /></button>
+                    <button class="btn flat sm icon" type="button" disabled={busy} title={t('st.dev.approve')} aria-label={t('st.dev.approve')} onclick={() => void approve(d)}><Icon name="check" size={14} /></button>
                   {/if}
-                  <button class="btn sm icon" type="button" title={t('st.dev.rename')} aria-label={t('st.dev.rename')} onclick={() => (renaming = { id: d.id, label: d.label })}><Icon name="pencil" size={14} /></button>
-                  <button class="btn sm icon danger" type="button" disabled={busy} title={t('st.dev.remove')} aria-label={t('st.dev.remove')} onclick={() => void remove(d)}><Icon name="trash-2" size={14} /></button>
+                  <button class="btn flat sm icon" type="button" title={t('st.dev.rename')} aria-label={t('st.dev.rename')} onclick={() => (renaming = { id: d.id, label: d.label })}><Icon name="pencil" size={14} /></button>
+                  <button class="btn flat sm icon danger" type="button" disabled={busy} title={t('st.dev.remove')} aria-label={t('st.dev.remove')} onclick={() => void remove(d)}><Icon name="trash-2" size={14} /></button>
                 </span>
               </td>
             </tr>

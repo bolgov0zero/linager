@@ -8,7 +8,15 @@
   import { assistantOffered, CHIP_ICON, chipsOf, levelOf, meter, rdpOffered, visibleChips, worstTone, type AgentFlag, type Chip } from './status';
   import OsIcon from './OsIcon.svelte';
 
-  let { card, agent = null, onopen }: { card: ServerCard & { sid?: string }; agent?: AgentFlag; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void } = $props();
+  let { card, agent = null, move = null, onpick, onopen }: {
+    card: ServerCard & { sid?: string };
+    agent?: AgentFlag;
+    /** The mark of a device that is moving to another server. */
+    move?: { tone: 'info' | 'crit'; text: string; title: string } | null;
+    /** A click on the card: it opens the device, or chooses it (the page decides). */
+    onpick?: (e: MouseEvent, c: ServerCard) => void;
+    onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void;
+  } = $props();
   /** The Linager server of the device (several are open): its rights are the ones that count for the buttons. */
   // svelte-ignore state_referenced_locally
   const sidOf = card.sid;
@@ -40,7 +48,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article class="card mini st-{level}" onclick={(e) => !(e.target as Element).closest('button') && openServer(card.id)}>
+<article class="card mini st-{level}" onclick={(e) => !(e.target as Element).closest('button') && (onpick ? onpick(e, card) : openServer(card.id))}>
   <div class="mini-id">
     <header class="mini-t">
       <span class="dot {level}"></span>
@@ -55,6 +63,7 @@
     </div>
     <div class="mini-l">
       <div class="mchips">
+        {#if move}<span class="mchip t-{move.tone} txt" title={move.title}><Icon name="arrow-left-right" size={11} />{move.text}</span>{/if}
         {#each chips.shown as x (x.id)}
           <span class="mchip t-{x.tone}" class:txt={x.id === 'offline'} title={chipTitle(x)}>{#if CHIP_ICON[x.id]}<Icon name={CHIP_ICON[x.id]} size={11} />{/if}{#if x.id === 'offline'}{t('tag.s.offline')}{:else if x.n}{x.n}{/if}</span>
         {:else}

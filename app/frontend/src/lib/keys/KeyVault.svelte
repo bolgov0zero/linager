@@ -114,8 +114,8 @@
       <div class="kv-head">
         <span class="kv-av big" aria-hidden="true">{current.name.slice(0, 1).toUpperCase()}</span>
         <span class="kv-t"><b title={current.name}>{current.name}</b>{@render marks(current, true)}</span>
-        <button class="btn sm icon" type="button" title={t('keys.edit')} aria-label={t('keys.edit')} onclick={() => go(current.id, current.id)}><Icon name="pencil" size={13} /></button>
-        <button class="btn sm icon kv-del" type="button" title={t('keys.delete')} aria-label={t('keys.delete')} onclick={() => (asking = true)}><Icon name="trash-2" size={13} /></button>
+        <button class="btn flat sm icon" type="button" title={t('keys.edit')} aria-label={t('keys.edit')} onclick={() => go(current.id, current.id)}><Icon name="pencil" size={13} /></button>
+        <button class="btn flat sm icon dng kv-del" type="button" title={t('keys.delete')} aria-label={t('keys.delete')} onclick={() => (asking = true)}><Icon name="trash-2" size={13} /></button>
       </div>
       {#if asking}
         <div class="kv-ask" role="alertdialog" aria-label={t('keys.delete')}>
@@ -126,7 +126,7 @@
       {/if}
       <div class="kv-row"><span>{t('keys.col.login')}</span><span class="kv-v mono">{accountOf(current)}</span><span class="kv-acts">{@render copyButton(current, 'l')}</span></div>
       <div class="kv-row"><span>{t('keys.f.pass')}</span><span class="kv-v mono">{revealed ? current.password : current.password ? '••••••••••' : '—'}</span>
-        <span class="kv-acts"><button class="btn sm icon" type="button" title={revealed ? t('keys.pass.hide') : t('keys.pass.show')} aria-label={revealed ? t('keys.pass.hide') : t('keys.pass.show')} disabled={!current.password} onclick={() => (revealed = !revealed)}><Icon name={revealed ? 'eye-off' : 'eye'} size={13} /></button>{@render copyButton(current, 'p')}</span></div>
+        <span class="kv-acts"><button class="btn flat sm icon" type="button" title={revealed ? t('keys.pass.hide') : t('keys.pass.show')} aria-label={revealed ? t('keys.pass.hide') : t('keys.pass.show')} disabled={!current.password} onclick={() => (revealed = !revealed)}><Icon name={revealed ? 'eye-off' : 'eye'} size={13} /></button>{@render copyButton(current, 'p')}</span></div>
       <div class="kv-row"><span>{t('keys.col.bind')}</span><span class="kv-chips">
         {#each current.groups as g (g.id)}<span class="kv-chip">{t('keys.bind.group', { name: g.name })}</span>{/each}
         {#each current.servers as s (s.id)}<span class="kv-chip">{s.name}</span>{/each}

@@ -150,11 +150,11 @@
       <div class="asv-group">
         <div>
           <span class="asv-txt"><small>{t('asv.connect.addrPort')}{otherHosts.length > 0 ? ` · ${t('asv.connect.also', { list: otherHosts.join(', ') })}` : ''}</small><b class="mono">{connectTarget}</b></span>
-          <button class="btn sm icon" type="button" title={t('asv.connect.copy')} aria-label={t('asv.connect.copy')} onclick={() => void copy(connectTarget)}><Icon name="copy" size={14} /></button>
+          <button class="btn flat sm icon" type="button" title={t('asv.connect.copy')} aria-label={t('asv.connect.copy')} onclick={() => void copy(connectTarget)}><Icon name="copy" size={14} /></button>
         </div>
         <div>
           <span class="asv-txt"><small>{t('asv.connect.fingerprint')}</small><b class="mono">{connect.fingerprint}</b></span>
-          <button class="btn sm icon" type="button" title={t('asv.connect.copyFp')} aria-label={t('asv.connect.copyFp')} onclick={() => void copy(connect!.fingerprint)}><Icon name="copy" size={14} /></button>
+          <button class="btn flat sm icon" type="button" title={t('asv.connect.copyFp')} aria-label={t('asv.connect.copyFp')} onclick={() => void copy(connect!.fingerprint)}><Icon name="copy" size={14} /></button>
         </div>
       </div>
     </div>

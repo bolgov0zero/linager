@@ -430,9 +430,9 @@
                         <td><button class="rule-sw" type="button" aria-pressed={v.logged} disabled={!canLog(row.text)} aria-label={t('fw.log.toggle')} title={t('fw.log.toggle')} onclick={(e) => { e.stopPropagation(); toggleLog(row.chain, row.index, !v.logged); }}></button></td>
                         <td class="mono dim chains-col-packets" title={lv?.bytes === undefined ? '' : fmtBytes(lv.bytes)}>{lv?.packets?.toLocaleString(nf) ?? '—'}</td>
                         <td class="end"><span class="hov">
-                          <button class="btn icon sm" type="button" title={t('fw.rule.up')} aria-label={t('fw.rule.up')} disabled={row.index === 0} onclick={(e) => { e.stopPropagation(); moveRule(row.chain, row.index, -1); }}><Icon name="arrow-up" size={13} /></button>
-                          <button class="btn icon sm" type="button" title={t('fw.rule.down')} aria-label={t('fw.rule.down')} disabled={row.index === row.last} onclick={(e) => { e.stopPropagation(); moveRule(row.chain, row.index, 1); }}><Icon name="arrow-down" size={13} /></button>
-                          <button class="btn icon sm danger" type="button" title={t('fw.rule.delete')} aria-label={t('fw.rule.delete')} onclick={(e) => { e.stopPropagation(); removeRule(row.chain, row.index); }}><Icon name="x" size={13} /></button></span></td>
+                          <button class="btn flat icon sm" type="button" title={t('fw.rule.up')} aria-label={t('fw.rule.up')} disabled={row.index === 0} onclick={(e) => { e.stopPropagation(); moveRule(row.chain, row.index, -1); }}><Icon name="arrow-up" size={13} /></button>
+                          <button class="btn flat icon sm" type="button" title={t('fw.rule.down')} aria-label={t('fw.rule.down')} disabled={row.index === row.last} onclick={(e) => { e.stopPropagation(); moveRule(row.chain, row.index, 1); }}><Icon name="arrow-down" size={13} /></button>
+                          <button class="btn flat icon sm danger" type="button" title={t('fw.rule.delete')} aria-label={t('fw.rule.delete')} onclick={(e) => { e.stopPropagation(); removeRule(row.chain, row.index); }}><Icon name="x" size={13} /></button></span></td>
                       </tr>
                     {:else}<tr><td colspan="7" class="dim">{t('fw.chain.empty')}</td></tr>{/each}
                   </tbody>

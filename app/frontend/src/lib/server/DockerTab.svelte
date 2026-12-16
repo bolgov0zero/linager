@@ -305,12 +305,12 @@
                   <td class="mono r" title={ramText(c)}>{isRunning(c) ? fmtBytes(c.mem_used) : '—'}</td>
                   <td>{@render registry(c)}</td>
                   <td class="end"><span class="hov">
-                    <button class="btn icon sm" type="button" title={t('docker.logs')} aria-label={t('docker.logs')} disabled={readOnly} onclick={(e) => { e.stopPropagation(); logs(c); }}><Icon name="scroll-text" size={14} /></button>
+                    <button class="btn flat icon sm" type="button" title={t('docker.logs')} aria-label={t('docker.logs')} disabled={readOnly} onclick={(e) => { e.stopPropagation(); logs(c); }}><Icon name="scroll-text" size={14} /></button>
                     {#if isRunning(c)}
-                      <button class="btn icon sm" type="button" title={t('docker.act.restart')} aria-label={t('docker.act.restart')} disabled={readOnly || rowBusy(c)} onclick={(e) => { e.stopPropagation(); void containerAction(c, 'restart'); }}><Icon name="rotate-ccw" size={14} /></button>
-                      <button class="btn icon sm danger" type="button" title={t('docker.act.stop')} aria-label={t('docker.act.stop')} disabled={readOnly || rowBusy(c)} onclick={(e) => { e.stopPropagation(); void containerAction(c, 'stop'); }}><Icon name="square" size={14} /></button>
+                      <button class="btn flat icon sm" type="button" title={t('docker.act.restart')} aria-label={t('docker.act.restart')} disabled={readOnly || rowBusy(c)} onclick={(e) => { e.stopPropagation(); void containerAction(c, 'restart'); }}><Icon name="rotate-ccw" size={14} /></button>
+                      <button class="btn flat icon sm danger" type="button" title={t('docker.act.stop')} aria-label={t('docker.act.stop')} disabled={readOnly || rowBusy(c)} onclick={(e) => { e.stopPropagation(); void containerAction(c, 'stop'); }}><Icon name="square" size={14} /></button>
                     {:else}
-                      <button class="btn icon sm" type="button" title={t('docker.act.start')} aria-label={t('docker.act.start')} disabled={readOnly || rowBusy(c)} onclick={(e) => { e.stopPropagation(); void containerAction(c, 'start'); }}><Icon name="play" size={14} /></button>
+                      <button class="btn flat icon sm" type="button" title={t('docker.act.start')} aria-label={t('docker.act.start')} disabled={readOnly || rowBusy(c)} onclick={(e) => { e.stopPropagation(); void containerAction(c, 'start'); }}><Icon name="play" size={14} /></button>
                     {/if}
                   </span></td>
                 </tr>
@@ -327,7 +327,7 @@
           <tbody>{#each images as img (img.id)}
             <tr><td class="mono" title={(img.repo_tags ?? []).join('\n')}><b>{imageTitle(img)}</b>{#if img.used}<span class="badge b-info mini">{t('docker.used')}</span>{/if}{#if (img.repo_tags ?? []).length > 1} <span class="dim">+{img.repo_tags.length - 1}</span>{/if}</td>
               <td class="mono dim">{shortId(img.id)}</td><td class="mono r">{fmtBytes(img.size)}</td><td class="dim">{img.created ? new Date(img.created * 1000).toLocaleString() : '—'}</td>
-              <td class="end">{#if !img.used}<button class="btn icon sm danger" type="button" title={t('docker.act.remove')} aria-label={t('docker.act.remove')} disabled={readOnly || pruning} onclick={() => removeImage(img)}><Icon name="trash-2" size={14} /></button>{/if}</td></tr>
+              <td class="end">{#if !img.used}<button class="btn flat icon sm danger" type="button" title={t('docker.act.remove')} aria-label={t('docker.act.remove')} disabled={readOnly || pruning} onclick={() => removeImage(img)}><Icon name="trash-2" size={14} /></button>{/if}</td></tr>
           {/each}</tbody>
         </table></div>
       {/if}

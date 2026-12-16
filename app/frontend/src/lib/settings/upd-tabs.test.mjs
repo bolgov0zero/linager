@@ -35,6 +35,6 @@ test('the head of a table in the Settings is opaque and the tables with rows scr
 
 test('a running rollout can be stopped with an icon button', () => {
   const p = read('./UpdAgentsPanel.svelte');
-  assert.match(p, /\{#if rolloutRunning\}<button class="btn sm icon danger"[^>]*aria-label=\{t\('st\.upd\.agents\.stop'\)\}[\s\S]*?<Icon name="square"/);
+  assert.match(p, /\{#if rolloutRunning\}<button class="btn flat sm icon danger"[^>]*aria-label=\{t\('st\.upd\.agents\.stop'\)\}[\s\S]*?<Icon name="square"/);
   assert.match(read('../api.ts'), /updatesAgentsStop: \(\) => request<UpdatesInfo>\('POST', 'api\/updates\/agents\/stop'/);
 });

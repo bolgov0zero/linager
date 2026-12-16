@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: миграция устройств</title>
+<!-- Mockup (not wired to anything). Build: python3 docs/design/migration/build.py -->
+<style>/*CSS*/
+html,body{height:auto;overflow:auto}
+body{padding:22px 22px 40px}
+.page{max-width:1240px;margin:0 auto}
+.page>h1{font-size:19px;margin-bottom:6px}
+.cap{color:var(--text2);max-width:900px;margin:0 0 14px;line-height:1.55}
+.demo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.mw{position:relative;height:851px;border:1px solid var(--border-h);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow-pop);min-width:1080px}
+.mwrap{overflow-x:auto;padding-bottom:6px}
+.mw .app{height:100%}
+.mw .view{display:flex;padding:0;overflow:hidden}
+.mw .dash{width:100%}
+.mw .dlg-scrim{position:absolute}
+.mw .dlg.mdl{max-height:827px}
+.mw .dash-scroll,.mw .dash-list{padding-bottom:70px}
+/* the mark of a chosen card stands over its corner: the scrolled area is wider by it, the cards stay where they were */
+.mw .dash-scroll{margin:-7px -7px 0;padding:7px 7px 70px}
+.mw .pop.ctx{position:absolute}
+.mw .dash-scroll,.mw .dash-list{user-select:none}
+.kbd{font:500 11px var(--mono);border:1px solid var(--border-h);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface);white-space:nowrap}
+
+/* selection */
+.slot{position:relative}
+.slot.sel .card.mini,.slot.ctxt .card.mini{border-color:var(--accent);background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface);box-shadow:0 0 0 1px var(--accent)}
+.slot.sel::after{content:"";position:absolute;left:-5px;top:-5px;width:17px;height:17px;border-radius:50%;background:var(--accent) var(--tick) center/11px no-repeat;border:2px solid var(--bg);z-index:3}
+.dlist tbody tr.sel,.dlist tbody tr.ctxt{background:var(--accent-soft)}
+.dlist tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+/* the bar of the selection: the island and the flat buttons of the one bar of the application (.fb, .mbar) */
+.fb.selbar{left:calc(236px + (100% - 236px)/2);bottom:18px;transform:translateX(-50%);z-index:20;width:max-content;padding:5px 6px 5px 14px}
+.ctx .head{padding:5px 9px 6px;font-size:11.5px;color:var(--text3);white-space:nowrap}
+.ctx .sub{display:block;font-size:11px;color:var(--text3)}
+.ctx button.rich{height:auto;padding-top:4px;padding-bottom:4px}
+
+/* the window of the move */
+.lbl2{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);margin-bottom:-6px}
+.mg-opts{display:grid;gap:4px}
+.mg-opt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:none;color:var(--text);text-align:left}
+.mg-opt:hover:not(:disabled){background:var(--hover)}
+.mg-opt.on{border-color:var(--accent);background:var(--accent-soft)}
+.mg-opt:disabled{opacity:.5;cursor:not-allowed}
+.mg-opt .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.mg-opt .t b{font-weight:550}
+.mg-opt .t small{font:11.5px var(--mono);color:var(--text3)}
+.mg-opt .rd{width:14px;height:14px;flex:none;border-radius:50%;border:1.5px solid var(--border-hh)}
+.mg-opt.on .rd{border:4.5px solid var(--accent)}
+.mg-opt em{font-style:normal;font-size:11.5px;color:var(--warn-t)}
+.mg-two{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.sel-f{height:var(--btn-h);padding:0 8px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);width:100%}
+.mg-note{font-size:12px;color:var(--text3);margin-top:-6px}
+.dlist2{border:1px solid var(--border);border-radius:8px;max-height:250px;overflow:auto}
+.mg-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.mg-col{display:grid;gap:12px;align-content:start;min-width:0}
+.mg-hist{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--border);border-radius:8px}
+.mg-hist input{width:16px;height:16px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.mg-hist .t{display:grid;gap:4px;flex:1;min-width:0}
+.mg-hist b{font-weight:550}
+.mg-hist .mg-kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text3)}
+.mg-hist .mg-kv span:last-child{font-family:var(--mono);color:var(--text)}
+.mg-hist .mg-kv.mg-bad span:last-child{color:var(--crit-t)}
+.mg-row{display:flex;align-items:center;gap:9px;min-height:34px;padding:5px 10px}
+.mg-row+.mg-row{border-top:1px solid var(--border)}
+.mg-row .os-ic{margin:0}
+.mg-row b{font-weight:600;white-space:nowrap}
+.mg-row small{color:var(--text3);white-space:nowrap}
+.mg-row .st{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);text-align:right}
+.mg-row .st.ok{color:var(--ok-t)}.mg-row .st.warn{color:var(--warn-t)}.mg-row .st.crit{color:var(--crit-t)}.mg-row .st.run{color:var(--accent-t)}
+.mg-row.off b,.mg-row.off .os-ic{opacity:.5}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.prog{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.mline{display:flex;align-items:center;gap:10px;margin:0 0 var(--gap);padding:7px 8px 7px 12px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));background:var(--accent-soft);border-radius:8px;font-size:12.5px}
+.mline span{flex:1;min-width:0}
+.mw .toast{position:absolute}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Миграция устройств</h1>
+  <p class="cap">Макет, ни к чему не подключён. Выделение: <span class="kbd">⌘</span> (Windows и Linux: <span class="kbd">Ctrl</span>) + щелчок, <span class="kbd">Shift</span> + щелчок для диапазона, то же на названии папки берёт всю папку. Правый щелчок открывает меню. <span class="kbd">Esc</span> снимает выделение.</p>
+  <div class="demo">
+    <span class="seg" id="steps"></span>
+    <span class="seg" id="space"><button type="button" data-space="ok" class="on">На сервере Б места хватает</button><button type="button" data-space="low">Мало места</button></span>
+    <span class="seg" id="themes"><button type="button" data-th="dark">Графит</button><button type="button" data-th="light">Молоко</button></span>
+  </div>
+  <p class="cap" id="hint"></p>
+  <div class="mwrap"><div class="mw" id="mw"></div></div>
+</div>
+<script>
+/*ICONS*/
+const LOGO = `/*LOGO*/`;
+const ic = (n, s = 14) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const osg = (k, s = 16) => `<span class="os-ic"><svg viewBox="0 0 24 24" width="${s}" height="${s}">${OSG[k]}</svg></span>`;
+document.documentElement.style.setProperty('--tick', `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">' + ICONS.check + '</svg>')}")`);
+
+const SERVERS = { o: 'Офис', d: 'Дата-центр', h: 'Дом' };
+const ADDR = { ext: 'dc.example.com:8443', loc: '10.10.0.5:8443' };
+const D = (id, sid, f, os, ip, extra = {}) => ({ id, sid, f, os, ip, on: true, cpu: 12, ram: 41, disk: 33, ...extra });
+const start = () => [
+  D('web-01', 'o', 'Продакшен', 'linux', '10.0.0.11', { cpu: 18, ram: 52 }),
+  D('web-02', 'o', 'Продакшен', 'linux', '10.0.0.12', { on: false }),
+  D('db-main', 'o', 'Продакшен', 'linux', '10.0.0.20', { cpu: 64, ram: 86, disk: 71 }),
+  D('office-dc', 'o', 'Бухгалтерия', 'windows', '10.0.1.5', { cpu: 9, ram: 47 }),
+  D('buh-pc', 'o', 'Бухгалтерия', 'windows', '10.0.1.31', { cpu: 23, ram: 58, disk: 62 }),
+  D('designer-mac', 'o', 'Бухгалтерия', 'mac', '10.0.1.44', { old: true }),
+  D('pi-gate', 'o', '', 'linux', '10.0.0.1', { cpu: 4, ram: 22, disk: 18 }),
+  D('backup-01', 'd', 'Резерв', 'linux', '10.10.0.21', { disk: 77 }),
+  D('mon', 'd', 'Резерв', 'linux', '10.10.0.22'),
+];
+
+const RES = { 'web-01': ['Grafana', 'Proxmox'], 'db-main': ['PostgreSQL'], 'pi-gate': ['Роутер'] };
+const resOf = (ids) => ids.flatMap((i) => RES[i] || []);
+const resMark = (id) => (RES[id] ? `<small title="Посредник, ресурсы: ${RES[id].join(', ')}" style="display:inline-flex;align-items:center;gap:3px">${ic('waypoints', 12)}${RES[id].length}</small>` : '');
+const HIST = { 'web-02': 9, 'buh-pc': 11 };
+const histOf = (ids) => ids.reduce((a, i) => a + (HIST[i] || 13), 0);
+let LOW = false;
+const fresh = () => ({ dev: start(), sel: new Set(), anchor: null, layout: 'mini', menu: null, dlg: null, job: null, form: { srv: 'd', addr: 'ext', folder: 'same', hist: true } });
+let S = fresh();
+let timers = [];
+const stop = () => { timers.forEach(clearTimeout); timers = []; };
+const byId = (id) => S.dev.find((d) => d.id === id);
+const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'устройство' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'устройства' : 'устройств');
+const inJob = (id) => S.job && S.job.items.find((x) => x.id === id && x.st !== 'done' && x.st !== 'cancel');
+
+/* ---------- the dashboard ---------- */
+function sections() {
+  const out = [];
+  for (const sid of ['o', 'd']) {
+    const list = S.dev.filter((d) => d.sid === sid);
+    out.push({ server: sid, count: list.length, cards: [] });
+    const folders = [...new Set(list.map((d) => d.f))].sort((a, b) => (a === '') - (b === ''));
+    for (const f of folders) out.push({ sid, folder: f, cards: list.filter((d) => d.f === f) });
+  }
+  return out;
+}
+const visibleIds = () => sections().flatMap((s) => s.cards.map((c) => c.id));
+const chips = (c) => {
+  let h = '';
+  const j = inJob(c.id);
+  if (j) h += j.st === 'hist' ? `<span class="mchip t-info txt">история ${j.pct} %</span>` : j.st === 'err' ? '<span class="mchip t-crit txt">миграция не удалась</span>' : `<span class="mchip t-info txt">${ic('arrow-left-right', 11)}миграция</span>`;
+  if (!c.on) h += '<span class="mchip t-crit txt">не в сети</span>';
+  else if (c.id === 'db-main') h += `<span class="mchip t-warn">${ic('download', 11)}12</span>`;
+  else if (!inJob(c.id)) h += '<span class="mchip t-ok txt">OK</span>';
+  return h;
+};
+const level = (c) => (!c.on ? 'off' : c.id === 'db-main' ? 'warn' : '');
+const stCls = (c) => (!c.on ? 'off' : c.id === 'db-main' ? 'warn' : 'ok');
+const marks = (c) => `${S.sel.has(c.id) ? 'sel' : ''} ${S.menu && S.menu.one === c.id ? 'ctxt' : ''}`;
+const ring = (v, l) => `<div class="mini-ring ${v < 0 ? '' : v > 80 ? 'lv-warn' : 'lv-ok'}"><span class="mini-rg"><svg width="40" height="40" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="18"/>${v > 0 ? `<circle class="fl" cx="20" cy="20" r="18" style="stroke:var(--${v > 80 ? 'warn' : 'ok'})" stroke-dasharray="${1.131 * v} 113.1"/>` : ''}</svg><b>${v < 0 ? '—' : v}</b></span><small>${l}</small></div>`;
+const acts = (c, cls) => ['terminal', 'monitor', 'life-buoy'].filter((_, i) => i !== 1 || c.os === 'windows').map((i) => `<button class="btn icon ${cls}" type="button" ${c.on ? '' : 'disabled'} data-act="noop">${ic(i)}</button>`).join('');
+const card = (c) => `<div class="slot ${marks(c)}" data-dev="${c.id}"><article class="card mini st-${stCls(c)}">
+  <div class="mini-id"><header class="mini-t"><span class="dot ${level(c)}"></span><h3>${c.id}</h3></header>
+    <div class="mini-l"><span class="mini-bdg">${osg(c.os)}</span><span class="mini-ip mono">${c.ip}</span></div>
+    <div class="mini-l"><div class="mchips" style="display:flex;gap:3px">${chips(c)}</div><div class="acts">${acts(c, 'xs')}</div></div></div>
+  <div class="mini-rings">${ring(c.on ? c.cpu : -1, 'CPU')}${ring(c.on ? c.ram : -1, 'RAM')}${ring(c.on ? c.disk : -1, 'Диск')}</div></article></div>`;
+const foldName = (s) => s.folder || 'Без папки';
+function cardsView() {
+  return `<div class="dash-scroll">${sections().map((s) => s.server
+    ? `<div class="dash-fold dash-srv">${ic('chevron-down', 13)}${ic('server', 14)}<span>${SERVERS[s.server]}</span><em>${s.count}</em></div>`
+    : `<button class="dash-fold" style="--d:1" type="button" data-folder="${s.sid}|${s.folder}">${ic('chevron-down', 13)}${ic('folder', 14)}<span>${foldName(s)}</span><em>${s.cards.length}</em></button><div class="grid mini-grid">${s.cards.map(card).join('')}</div>`).join('')}</div>`;
+}
+function rowsView() {
+  const m = (c, v) => (c.on ? `<span class="m"><span class="bar"><i style="width:${v}%;background:var(--${v > 80 ? 'warn' : 'ok'})"></i></span><b>${v}%</b></span>` : '<span class="dim">—</span>');
+  return `<div class="tbl-wrap fill dash-list"><table class="tbl dlist"><thead><tr><th>Устройство</th><th>IP</th><th>CPU</th><th>RAM</th><th>Диск</th><th>Состояние</th><th></th></tr></thead><tbody>${sections().map((s) => s.server
+    ? `<tr class="dl-fold dl-srv"><td colspan="7"><button type="button">${ic('chevron-down', 13)}${ic('server', 14)}<span>${SERVERS[s.server]}</span><em>${s.count}</em></button></td></tr>`
+    : `<tr class="dl-fold"><td colspan="7" style="--d:1"><button type="button" data-folder="${s.sid}|${s.folder}">${ic('chevron-down', 13)}${ic('folder', 14)}<span>${foldName(s)}</span><em>${s.cards.length}</em></button></td></tr>${s.cards.map((c) => `<tr class="${marks(c)}" data-dev="${c.id}"><td><span style="display:inline-flex;align-items:center;gap:8px;padding-left:18px"><span class="dot ${level(c)}"></span><b>${c.id}</b>${osg(c.os)}</span></td><td class="mono">${c.ip}</td><td>${m(c, c.cpu)}</td><td>${m(c, c.ram)}</td><td>${m(c, c.disk)}</td><td><span style="display:flex;gap:3px">${chips(c)}</span></td><td style="text-align:right;white-space:nowrap">${acts(c, 'sm ghost')}</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
+}
+function sidebar() {
+  const tree = (sid) => {
+    const list = S.dev.filter((d) => d.sid === sid);
+    return [...new Set(list.map((d) => d.f).filter(Boolean))].map((f) => `<div class="con-fo" style="--d:1"><span class="cv"></span><button class="nm" type="button" data-folder="${sid}|${f}"><span>${f}</span><em>${list.filter((d) => d.f === f).length}</em></button></div>`).join('');
+  };
+  const node = (sid) => `<div class="sv-blk"><div class="sv-node"><button class="cv" type="button">${ic('chevron-down', 13)}</button><button class="nm" type="button">${ic('server', 14)}<span>${SERVERS[sid]}</span><i class="dot" style="width:7px;height:7px;box-shadow:none"></i><em style="margin-left:auto;font:400 11.5px var(--mono);color:var(--text3)">${S.dev.filter((d) => d.sid === sid).length}</em></button></div>${tree(sid)}</div>`;
+  return `<aside class="con-side dash-side" style="width:236px"><div class="con-head">${ic('folders', 14)}Папки</div><div class="con-list"><button class="con-srv on" type="button">${ic('computer', 14)}<span class="nm">Все устройства</span><em>${S.dev.length}</em></button>${node('o')}${node('d')}</div></aside>`;
+}
+function jobCounts() {
+  const c = { done: 0, wait: 0, err: 0, run: 0, total: S.job.items.filter((x) => x.st !== 'cancel').length };
+  for (const x of S.job.items) {
+    if (x.st === 'done') c.done++; else if (x.st === 'wait') c.wait++; else if (x.st === 'err') c.err++; else if (x.st !== 'cancel') c.run++;
+  }
+  return c;
+}
+function jobLine() {
+  if (!S.job || S.dlg) return '';
+  const c = jobCounts();
+  const rest = [c.wait && `ждут связи: ${c.wait}`, c.err && `с ошибкой: ${c.err}`].filter(Boolean).join(' · ');
+  return `<div class="mline">${ic('arrow-left-right', 15)}<span><b>Миграция на «${SERVERS[S.job.srv]}»:</b> готово ${c.done} из ${c.total}${rest ? ' · ' + rest : ''}</span><button class="btn sm" type="button" data-act="progress">Подробнее</button>${c.done === c.total ? `<button class="btn xs" type="button" data-act="forget" aria-label="Скрыть">${ic('x')}</button>` : ''}</div>`;
+}
+function dashboard() {
+  const off = S.dev.filter((d) => !d.on).length;
+  const tile = (cls, t, i, v, sub) => `<div class="tile ${cls}"><div class="tile-h"><span>${t}</span>${ic(i)}</div><div class="tile-v">${v}</div><div class="tile-s">${sub}</div></div>`;
+  return `<div class="dash with-side">${sidebar()}<div class="dash-main">${jobLine()}
+    <section class="tiles">${tile('tone-crit', 'В сети', 'computer', `${S.dev.length - off}<small>/${S.dev.length}</small>`, `не в сети: ${off}`)}${tile('tone-warn', 'Требуют внимания', 'triangle-alert', 1, 'критичных: 0')}${tile('', 'Обновления', 'download', 12, 'перезагрузка: 0')}${tile('', 'CPU в среднем', 'activity', '17<small>%</small>', 'по устройствам в сети')}</section>
+    <div class="toolbar"><nav class="seg nav-tabs flt-tabs"><button type="button" class="on">Все<em>${S.dev.length}</em></button><button type="button">С проблемами<em>1</em></button><button type="button">Не в сети<em>${off}</em></button></nav><span class="grow"></span>
+      <label class="field">${ic('search')}<input placeholder="Поиск"></label><button class="btn sm primary" type="button" data-act="noop">${ic('plus')}Добавить</button>
+      <div class="seg"><button type="button" aria-pressed="${S.layout === 'mini'}" data-layout="mini">${ic('layers')}</button><button type="button" aria-pressed="${S.layout === 'rows'}" data-layout="rows">${ic('rows-3')}</button></div></div>
+    ${S.layout === 'rows' ? rowsView() : cardsView()}</div></div>`;
+}
+
+/* ---------- selection bar and menu ---------- */
+const sources = (ids) => [...new Set(ids.map((i) => byId(i).sid))];
+const movable = (ids) => sources(ids).length === 1 && !ids.some(inJob) && !(S.job && jobCounts().done < jobCounts().total);
+function selbar() {
+  if (!S.sel.size || S.dlg) return '';
+  const ids = [...S.sel], ok = movable(ids);
+  const why = sources(ids).length > 1 ? 'Выберите устройства одного сервера' : ok ? '' : 'Дождитесь окончания миграции';
+  const key = (icon, label, act, o = {}) => `<button class="btn sm icon ${o.cls || ''}" type="button" data-act="${act}" title="${label}" aria-label="${label}" ${o.off ? 'disabled' : ''}>${ic(icon, o.size || 15)}</button>`;
+  return `<div class="fb selbar"><div class="mbar"><span class="mb-l"><span class="mb-st"><b>Выбрано: ${S.sel.size}</b>${why ? `<span class="dim">${why}</span>` : ''}</span></span><span class="mb-r"><span class="mb-c">${key('arrow-left-right', 'Миграция…', 'move', { off: !ok })}${key('folder-input', 'В папку…', 'noop')}</span><i class="mb-sep"></i><span class="mb-c">${key('trash-2', 'Удалить…', 'noop', { cls: 'dng' })}</span><i class="mb-sep"></i><span class="mb-c">${key('x', 'Снять выделение (Esc)', 'clear')}</span></span></div></div>`;
+}
+function menu() {
+  const m = S.menu;
+  if (!m) return '';
+  const item = (label, icon, act, o = {}) => `${o.sep ? '<hr>' : ''}<button type="button" class="${o.danger ? 'danger' : ''} ${o.sub ? 'rich' : ''}" data-act="${act}" ${o.off ? 'disabled' : ''}><span class="ci">${ic(icon)}</span><span class="lbl">${label}${o.sub ? `<span class="sub">${o.sub}</span>` : ''}</span></button>`;
+  const ids = m.ids, many = ids.length > 1 || m.folder;
+  const ok = movable(ids);
+  const move = item('Миграция…', 'arrow-left-right', 'move', { off: !ok, sub: ok ? '' : sources(ids).length > 1 ? 'Устройства разных серверов' : 'Миграция уже идёт' });
+  let h = '';
+  if (many) {
+    h += `<div class="head">${m.folder ? `Папка «${m.folder}» · ` : ''}${ids.length} ${plural(ids.length)}</div>`;
+    if (m.folder) h += item('Выделить все в папке', 'circle-check', 'selfolder');
+    h += item('В папку…', 'folder-input', 'noop') + move;
+    if (!m.folder) h += item('Снять выделение', 'x', 'clear', { sep: true });
+    h += item(`Удалить ${ids.length} ${plural(ids.length)}…`, 'trash-2', 'noop', { sep: true, danger: true });
+  } else {
+    const c = byId(ids[0]);
+    h += item('Терминал', 'terminal', 'noop', { off: !c.on }) + (c.os === 'windows' ? item('Удалённый рабочий стол', 'monitor', 'noop', { off: !c.on }) : '') + item('Ассистент', 'life-buoy', 'noop', { off: !c.on });
+    h += item('Открыть', 'computer', 'noop', { sep: true }) + item('В папку…', 'folder-input', 'noop', { sep: true }) + move + item('Удалить устройство', 'trash-2', 'noop', { sep: true, danger: true });
+  }
+  return `<div class="pop ctx" id="ctx" style="left:${m.x}px;top:${m.y}px">${h}</div>`;
+}
+
+/* ---------- the window: what and where ---------- */
+const TARGET_FOLDERS = ['Продакшен', 'Резерв'];
+const win = (title, body, foot, w = 560) => `<div class="dlg-scrim"><div class="dlg mdl" style="width:${w}px"><div class="mdl-h"><h3>${title}</h3><button class="btn xs" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div><div class="mdl-b">${body}</div><div class="mdl-f">${foot}</div></div></div>`;
+function moveWindow() {
+  const ids = S.dlg.ids, f = S.form;
+  const list = ids.map(byId), can = list.filter((c) => !c.old);
+  const src = SERVERS[list[0].sid], dst = SERVERS[f.srv];
+  const res = resOf(can.map((c) => c.id));
+  const need = histOf(can.map((c) => c.id));
+  const noRoom = f.hist && LOW;
+  const clash = [...new Set(can.map((c) => (f.folder === 'same' ? c.f : f.folder)))].filter((x) => TARGET_FOLDERS.includes(x));
+  const opt = (on, act, title, small, o = {}) => `<button class="mg-opt ${on ? 'on' : ''}" type="button" data-act="${act}" ${o.off ? 'disabled' : ''}><span class="rd"></span><span class="t"><b>${title}</b><small>${small}</small></span>${o.note ? `<em>${o.note}</em>` : ''}</button>`;
+  const rows = list.map((c) => `<div class="mg-row ${c.old ? 'off' : ''}">${osg(c.os)}<b>${c.id}</b><small>${c.f || 'без папки'}</small>${resMark(c.id)}<span class="st ${c.old || !c.on ? 'warn' : ''}">${c.old ? 'агент устарел: пропустим <button class="btn sm" type="button" data-act="upd">Обновить</button>' : c.on ? 'в сети' : 'не в сети: мигрирует, когда выйдет на связь'}</span></div>`).join('');
+  return win(`Миграция`, `<div class="mg-cols"><div class="mg-col">
+    <div class="lbl2">Куда</div>
+    <div class="mg-opts">${opt(f.srv === 'd', 'noop-srv', 'Дата-центр', 'dc.example.com')}${opt(false, '', 'Дом', 'home.example.net', { off: true, note: 'нужен вход' })}</div>
+    <div class="lbl2">Адрес, по которому будут подключаться устройства</div>
+    <div class="mg-two">${opt(f.addr === 'ext', 'addr-ext', 'Внешний', ADDR.ext)}${opt(f.addr === 'loc', 'addr-loc', 'Локальный', ADDR.loc)}</div>
+    ${f.addr === 'loc' ? `<div class="warnbox">Устройства будут подключаться только из локальной сети сервера «${dst}». Вне неё они не выйдут на связь.</div>` : ''}
+    <div class="lbl2">Папка на сервере «${dst}»</div>
+    <select class="sel-f" data-folder-sel><option value="same" ${f.folder === 'same' ? 'selected' : ''}>Как на сервере «${src}»</option><option value="" ${f.folder === '' ? 'selected' : ''}>Без папки</option>${TARGET_FOLDERS.map((x) => `<option ${f.folder === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <label class="mg-hist"><input type="checkbox" data-hist ${f.hist ? 'checked' : ''}><span class="t"><b>Перенести историю нагрузки и события</b>
+      <span class="mg-kv"><span>Объём</span><span>≈ ${need} МБ</span></span>
+      <span class="mg-kv ${noRoom ? 'mg-bad' : ''}"><span>Свободно на «${dst}»</span><span>${LOW ? '40 МБ' : '38,4 ГБ'}</span></span></span></label>
+    ${noRoom ? `<div class="warnbox">Истории не хватит места. Освободите диск сервера «${dst}» или снимите галочку.</div>` : ''}
+    </div><div class="mg-col">
+    <div class="lbl2">${list.length} ${plural(list.length)}</div>
+    <div class="dlist2">${rows}</div>
+    ${clash.length ? `<div class="warnbox">На сервере «${dst}» уже есть папка «${clash.join('», «')}». Пользователи с доступом к ней увидят эти устройства.</div>` : ''}
+    <p class="mg-note">Мигрируют имя, папка, теги и заметка${res.length ? `, а также настройки посредника и ресурсы (${res.length}): ${res.join(', ')}. Права на ресурсы на сервере «${dst}» назначаются заново` : ''}. ${f.hist ? `Журнал аудита останется на сервере «${src}».` : `История нагрузки, события и журнал аудита останутся на сервере «${src}».`}</p></div></div>`,
+    `<span class="spacer"></span><button class="btn" type="button" data-act="close">Отмена</button><button class="btn primary" type="button" data-act="go" ${can.length && !noRoom ? '' : 'disabled'}>Начать миграцию (${can.length})</button>`, 880);
+}
+
+/* ---------- the window: the progress ---------- */
+const ST = {
+  queue: ['', 'clock', 'ждёт очереди'], check: ['run', 'refresh-cw', 'проверяет адрес'], reg: ['run', 'refresh-cw', 'регистрируется'], swap: ['run', 'refresh-cw', 'переключается'],
+  done: ['ok', 'circle-check', 'готово'], hist: ['run', 'refresh-cw', 'на новом сервере, история'], wait: ['warn', 'wifi-off', 'не в сети, ждёт связи'], err: ['crit', 'circle-x', 'адрес недоступен, остался на месте'], cancel: ['', 'x', 'отменён, остался на месте'],
+};
+const histDone = () => Math.round(S.job.items.reduce((a, x) => a + (x.st === 'done' ? histOf([x.id]) : x.st === 'hist' ? (histOf([x.id]) * x.pct) / 100 : 0), 0));
+function progressWindow() {
+  const c = jobCounts(), dst = SERVERS[S.job.srv];
+  const rows = S.job.items.map((x) => {
+    const [cls, i, text] = ST[x.st];
+    return `<div class="mg-row">${osg(byId(x.id).os)}<b>${x.id}</b>${resMark(x.id)}<span class="st ${cls}">${cls === 'run' ? ic(i).replace('class="ic"', 'class="ic spin"') : ic(i)}${text}${x.st === 'hist' ? ` ${x.pct} %` : ''}${x.st === 'err' ? '<button class="btn sm" type="button" data-act="retry" data-id="' + x.id + '">Повторить</button>' : ''}</span></div>`;
+  }).join('');
+  const over = c.run === 0;
+  return win(`Миграция на «${dst}»`, `
+    <div>Готово <b>${c.done} из ${c.total}</b>${S.job.hist ? ` · история <b>${histDone()} из ${histOf(S.job.items.filter((x) => x.st !== 'cancel').map((x) => x.id))} МБ</b>` : ''} · адрес <span class="mono">${ADDR[S.job.addr]}</span></div>
+    <div class="prog"><i style="width:${c.total ? (100 * c.done) / c.total : 0}%"></i></div>
+    <div class="dlist2" style="max-height:300px">${rows}</div>
+    <p class="mg-note">${c.done === c.total ? 'Все устройства на новом сервере.' : 'Окно и приложение можно закрыть: задание остаётся на прежнем сервере. Не выключайте его, пока не мигрируют все.'}</p>`,
+    `${c.wait + c.err + c.run ? '<button class="btn danger" type="button" data-act="stop">Отменить оставшиеся</button>' : ''}<span class="spacer"></span><button class="btn ${over ? 'primary' : ''}" type="button" data-act="close">${over && c.done === c.total ? 'Готово' : 'Свернуть'}</button>`);
+}
+
+/* ---------- drawing and the job ---------- */
+function topbar() {
+  return `<header class="topbar"><div class="brand"><img class="logo" src="${LOGO}" alt=""><b>Linager</b></div>
+    <nav class="seg nav-tabs"><button type="button">${ic('terminal', 15)}Консоль</button><button type="button" class="on">${ic('computer', 15)}Устройства</button><button type="button">${ic('waypoints', 15)}Ресурсы</button></nav><span class="grow"></span>
+    <div class="top-actions"><button class="btn" type="button" data-act="noop">${ic('server')}3 сервера${ic('chevron-down', 13)}</button><button class="btn ghost" type="button">RU</button><button class="btn icon ghost" type="button">${ic('moon', 16)}</button><button class="btn icon ghost" type="button">${ic('key-round', 16)}</button><button class="btn icon ghost" type="button">${ic('sliders-horizontal', 16)}</button></div></header>`;
+}
+const mw = document.getElementById('mw');
+function draw() {
+  const top = mw.querySelector('.dash-scroll,.dash-list')?.scrollTop || 0;
+  mw.innerHTML = `<div class="app">${topbar()}<main class="view">${dashboard()}</main></div>${selbar()}${menu()}${S.dlg ? (S.dlg.kind === 'move' ? moveWindow() : progressWindow()) : ''}<div class="toast" id="toast"></div>`;
+  const sc = mw.querySelector('.dash-scroll,.dash-list');
+  if (sc) sc.scrollTop = top;
+  const ctx = document.getElementById('ctx');
+  if (ctx) {
+    ctx.style.left = `${Math.max(4, Math.min(S.menu.x, mw.clientWidth - ctx.offsetWidth - 6))}px`;
+    ctx.style.top = `${Math.max(4, Math.min(S.menu.y, mw.clientHeight - ctx.offsetHeight - 6))}px`;
+  }
+}
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text; t.classList.add('on');
+  timers.push(setTimeout(() => t.classList.remove('on'), 1800));
+}
+const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+function step(x, delay) {
+  const d = byId(x.id);
+  const set = (st, at, then) => later(at, () => { if (x.st === 'cancel' || x.st === 'done') return; x.st = st; if (then) then(); draw(); });
+  set('check', delay);
+  if (x.fail) return void set('err', delay + 1300);
+  set('reg', delay + 1000);
+  set('swap', delay + 2000);
+  const moved = () => { d.sid = S.job.srv; if (S.job.folder !== 'same') d.f = S.job.folder; };
+  if (!S.job.hist) return void set('done', delay + 2900, moved);
+  set('hist', delay + 2900, () => { x.pct = 0; moved(); });
+  [25, 50, 75].forEach((p, i) => set('hist', delay + 3700 + i * 800, () => { x.pct = p; }));
+  set('done', delay + 6100);
+}
+function go() {
+  const f = S.form, list = S.dlg.ids.map(byId).filter((c) => !c.old);
+  S.job = { srv: f.srv, addr: f.addr, folder: f.folder, hist: f.hist, items: list.map((c) => ({ id: c.id, st: c.on ? 'queue' : 'wait', fail: c.id === 'buh-pc' })) };
+  S.sel.clear(); S.dlg = { kind: 'progress' };
+  S.job.items.filter((x) => x.st === 'queue').forEach((x, i) => step(x, 500 + i * 700));
+  draw();
+}
+const openMove = (ids) => { S.menu = null; S.form = { srv: 'd', addr: 'ext', folder: 'same', hist: true }; S.dlg = { kind: 'move', ids }; };
+
+function pick(id, e) {
+  if (e.shiftKey && S.anchor) {
+    const v = visibleIds(), a = v.indexOf(S.anchor), b = v.indexOf(id);
+    if (a >= 0 && b >= 0) v.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => S.sel.add(x));
+  } else if (e.metaKey || e.ctrlKey || S.sel.size) {
+    if (!S.sel.delete(id)) S.sel.add(id);
+    S.anchor = id;
+  } else return toast(`Обычный щелчок открывает страницу «${id}», как сейчас`);
+  draw();
+}
+const folderIds = (key) => { const [sid, f] = key.split('|'); return S.dev.filter((d) => d.sid === sid && d.f === f).map((d) => d.id); };
+
+mw.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); });
+mw.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  const inMenu = e.target.closest('#ctx');
+  if (S.menu && !inMenu) { S.menu = null; return draw(); }
+  if (act !== undefined) {
+    const m = S.menu;
+    if (act === 'noop') { S.menu = null; draw(); return toast('В этом макете не показано'); }
+    if (act === 'clear') { S.sel.clear(); S.menu = null; }
+    else if (act === 'move') openMove(m ? m.ids : [...S.sel]);
+    else if (act === 'selfolder') { m.ids.forEach((x) => S.sel.add(x)); S.menu = null; }
+    else if (act === 'close') S.dlg = null;
+    else if (act === 'addr-ext' || act === 'addr-loc') S.form.addr = act.slice(5);
+    else if (act === 'go') return go();
+    else if (act === 'progress') S.dlg = { kind: 'progress' };
+    else if (act === 'forget') S.job = null;
+    else if (act === 'upd') { byId('designer-mac').old = false; }
+    else if (act === 'retry') { const x = S.job.items.find((i) => i.id === e.target.closest('[data-id]').dataset.id); x.fail = false; x.st = 'queue'; step(x, 300); }
+    else if (act === 'stop') { stop(); S.job.items.forEach((x) => { if (x.st === 'hist') x.st = 'done'; else if (x.st !== 'done') x.st = 'cancel'; }); }
+    return draw();
+  }
+  const layout = e.target.closest('[data-layout]');
+  if (layout) { S.layout = layout.dataset.layout; return draw(); }
+  if (e.target.closest('.dlg-scrim')) return;
+  const fold = e.target.closest('[data-folder]');
+  if (fold) {
+    if (!(e.metaKey || e.ctrlKey || e.shiftKey)) return toast('Обычный щелчок сворачивает папку, как сейчас');
+    const ids = folderIds(fold.dataset.folder), all = ids.every((i) => S.sel.has(i));
+    ids.forEach((i) => (all ? S.sel.delete(i) : S.sel.add(i)));
+    return draw();
+  }
+  const dev = e.target.closest('[data-dev]');
+  if (dev && !e.target.closest('button')) pick(dev.dataset.dev, e);
+});
+mw.addEventListener('contextmenu', (e) => {
+  const dev = e.target.closest('[data-dev]'), fold = e.target.closest('[data-folder]');
+  e.preventDefault();
+  if (S.dlg || (!dev && !fold)) return;
+  const r = mw.getBoundingClientRect(), at = { x: e.clientX - r.left, y: e.clientY - r.top };
+  if (fold) S.menu = { ...at, folder: fold.dataset.folder.split('|')[1] || 'Без папки', ids: folderIds(fold.dataset.folder) };
+  else {
+    const id = dev.dataset.dev;
+    if (!S.sel.has(id)) S.sel.clear();
+    S.menu = S.sel.size > 1 ? { ...at, ids: [...S.sel] } : { ...at, ids: [id], one: id };
+  }
+  draw();
+});
+mw.addEventListener('change', (e) => {
+  if (e.target.matches('[data-folder-sel]')) S.form.folder = e.target.value;
+  else if (e.target.matches('[data-hist]')) S.form.hist = e.target.checked;
+  else return;
+  draw();
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (S.menu) S.menu = null; else if (S.dlg) S.dlg = null; else S.sel.clear();
+    draw();
+  } else if ((e.metaKey || e.ctrlKey) && e.code === 'KeyA' && !S.dlg) {
+    e.preventDefault(); visibleIds().forEach((i) => S.sel.add(i)); draw();
+  }
+});
+
+/* ---------- the steps of the demonstration ---------- */
+const PICKED = ['web-01', 'web-02', 'db-main', 'buh-pc', 'designer-mac'];
+const STEPS = [
+  ['1. Выделение', 'Отмеченные карточки подсвечены, внизу панель действий: значки с подсказками, как в панели подключений. Пока что-то выделено, обычный щелчок тоже отмечает и снимает отметку.', () => PICKED.forEach((i) => S.sel.add(i))],
+  ['2. Меню', 'Правый щелчок по выделенному действует на всё выделенное, по невыделенному только на него.', () => { PICKED.forEach((i) => S.sel.add(i)); S.menu = { x: 640, y: 330, ids: PICKED }; }],
+  ['3. Окно миграции', 'Устаревший агент пропускается, пока его не обновить; офлайн-устройство мигрирует позже. Объём истории считается по выбранным устройствам. web-01 и db-main служат посредниками: их ресурсы мигрируют вместе с ними.', () => openMove(PICKED)],
+  ['4. Ход миграции', 'Устройство переключается сразу, история догружается следом. Для примера у buh-pc адрес недоступен с первой попытки, а web-02 не в сети.', () => { openMove(PICKED); go(); }],
+  ['5. Окно свёрнуто', 'Ход виден строкой над плитками и меткой «миграция» на карточках.', () => { openMove(PICKED); go(); S.dlg = null; }],
+];
+const stepsEl = document.getElementById('steps');
+stepsEl.innerHTML = STEPS.map((s, i) => `<button type="button" data-step="${i}">${s[0]}</button>`).join('');
+function show(i) {
+  stop(); const layout = S.layout; S = fresh(); S.layout = layout;
+  [...stepsEl.children].forEach((b, k) => b.classList.toggle('on', k === i));
+  document.getElementById('hint').textContent = STEPS[i][1];
+  STEPS[i][2](); draw();
+}
+stepsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) show(+b.dataset.step); });
+const space = document.getElementById('space');
+space.addEventListener('click', (e) => { const b = e.target.closest('[data-space]'); if (!b) return; LOW = b.dataset.space === 'low'; [...space.children].forEach((x) => x.classList.toggle('on', x === b)); draw(); });
+const themes = document.getElementById('themes');
+const theme = (t) => { document.documentElement.dataset.theme = t; [...themes.children].forEach((b) => b.classList.toggle('on', b.dataset.th === t)); };
+themes.addEventListener('click', (e) => { const b = e.target.closest('[data-th]'); if (b) theme(b.dataset.th); });
+theme('dark');
+show(0);
+</script>
+</body>
+</html>

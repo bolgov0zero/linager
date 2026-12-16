@@ -111,7 +111,7 @@
   </div>
   {#if bar}<span class="mb-alt"><CustomSelect small value={filter} options={(['all', 'running', 'stopped', 'failed'] as const).map((f) => ({ v: f, t: t(`svc.filter.${f}`) }))} onchange={(v) => (filter = v as typeof filter)} /></span>
   {:else}<span class="grow"></span><span class="dim">{t('svc.count', { n: shownCount })}</span>{/if}
-  <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button>
+  <button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button>
 </div>
 {#if bar}<span class="dim" use:into={status}>{t('svc.count', { n: shownCount })}</span>{/if}
 {#if error}<div class="err">{error}</div>{/if}
@@ -132,10 +132,10 @@
               <td class="end">
                 {#if canAct}<span class="hov">
                   {#if u.active === 'active'}
-                    <button class="btn icon sm warn" type="button" title={t('sp.svc.restart')} aria-label={t('sp.svc.restart')} disabled={!!busy} onclick={(e) => { e.stopPropagation(); void act(u, 'restart'); }}><Icon name="rotate-ccw" size={14} /></button>
-                    <button class="btn icon sm danger" type="button" title={t('sp.svc.stop')} aria-label={t('sp.svc.stop')} disabled={!!busy} onclick={(e) => { e.stopPropagation(); void act(u, 'stop'); }}><Icon name="square" size={14} /></button>
+                    <button class="btn flat icon sm warn" type="button" title={t('sp.svc.restart')} aria-label={t('sp.svc.restart')} disabled={!!busy} onclick={(e) => { e.stopPropagation(); void act(u, 'restart'); }}><Icon name="rotate-ccw" size={14} /></button>
+                    <button class="btn flat icon sm danger" type="button" title={t('sp.svc.stop')} aria-label={t('sp.svc.stop')} disabled={!!busy} onclick={(e) => { e.stopPropagation(); void act(u, 'stop'); }}><Icon name="square" size={14} /></button>
                   {:else}
-                    <button class="btn icon sm" type="button" title={t('sp.svc.start')} aria-label={t('sp.svc.start')} disabled={!!busy} onclick={(e) => { e.stopPropagation(); void act(u, 'start'); }}><Icon name="play" size={14} /></button>
+                    <button class="btn flat icon sm" type="button" title={t('sp.svc.start')} aria-label={t('sp.svc.start')} disabled={!!busy} onclick={(e) => { e.stopPropagation(); void act(u, 'start'); }}><Icon name="play" size={14} /></button>
                   {/if}
                 </span>{/if}
               </td>

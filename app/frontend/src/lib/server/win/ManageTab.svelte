@@ -155,7 +155,7 @@
 
   <section class="panel flush">
     <div class="box-h"><h4>{t('manage.sessions')}</h4><span class="grow"></span>
-      <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} disabled={!online} onclick={() => void loadSessions()}><Icon name="refresh-cw" size={14} /></button></div>
+      <button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} disabled={!online} onclick={() => void loadSessions()}><Icon name="refresh-cw" size={14} /></button></div>
     {#if !online}<p class="dim box-p">{t('manage.offline')}</p>
     {:else if sessionsError}<div class="err box-p" role="alert">{sessionsError}</div>
     {:else if !sessions}<p class="dim box-p">{t('dash.loading')}</p>
@@ -170,7 +170,7 @@
               <td><span class="two-l"><span>{t(`assist.type.${x.type}`)}</span>{#if x.client}<small>{x.client}</small>{/if}</span></td>
               <td><span class="state"><span class="dot" class:off={x.state !== 'active'}></span>{stateText(x)}</span></td>
               <td class="mono dim">{x.id}</td>
-              <td class="end">{#if x.screen}<button class="btn sm" type="button" onclick={openSession}><Icon name="life-buoy" size={13} />{t('assist.name')}</button>{:else}<span class="dim">{t('assist.noScreen')}</span>{/if}</td>
+              <td class="end">{#if x.screen}<button class="btn flat sm icon" type="button" title={t('assist.name')} aria-label={t('assist.name')} onclick={openSession}><Icon name="life-buoy" size={14} /></button>{:else}<span class="dim">{t('assist.noScreen')}</span>{/if}</td>
             </tr>
           {/each}
         </tbody>

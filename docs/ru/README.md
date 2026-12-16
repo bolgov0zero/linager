@@ -8,6 +8,7 @@
 - [Приложение для iOS](ios.md)
 - [Приложение для Android](android.md)
 - [Клиенты](devices.md)
+- [Миграция устройств на другой сервер](migration.md)
 - [Модули агента и конфигурация](modules.md)
 - [Виртуальные машины: Proxmox и Hyper-V](virtualization.md)
 - [Обновления, резервные копии, откат](updates.md)

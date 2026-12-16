@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../Icon.svelte';
   import { ApiError, serverApi2, type SecState } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
   import { t } from '../i18n.svelte';
@@ -47,7 +48,7 @@
 </script>
 
 {#if multi.length > 0}
-  <div class="row">{#each multi as m (m.user)}<button class="btn sm danger" type="button" disabled={!online || !!busy} onclick={() => end(m)}>{t('sec.endAll', { user: m.user, n: m.count })}</button>{/each}</div>
+  <div class="row">{#each multi as m (m.user)}<button class="btn flat sm danger" type="button" disabled={!online || !!busy} onclick={() => end(m)}>{t('sec.endAll', { user: m.user, n: m.count })}</button>{/each}</div>
 {/if}
 {#if note}<div class="fm-note" class:bad={note.bad}><span>{note.text}</span></div>{/if}
 <div class="panel flush" class:fill={flush}><table class="tbl compact fixed">
@@ -55,7 +56,7 @@
   <tbody>
     {#each sessions as x (x.id)}
       <tr><td class="mono"><b>{x.user}</b></td><td class="mono dim">{x.ip || '—'}</td><td class="dim">{x.since ? when(x.since) : '—'}</td>
-        <td class="r"><button class="btn sm danger" type="button" disabled={!online || !!busy} onclick={() => end(x)}>{t('sec.end')}</button></td></tr>
+        <td class="r"><button class="btn flat sm icon dng" type="button" disabled={!online || !!busy} onclick={() => end(x)} title={t('sec.end')} aria-label={t('sec.end')}><Icon name="log-out" size={14} /></button></td></tr>
     {:else}
       <tr><td colspan="4" class="dim">{t('sec.sessions.none')}</td></tr>
     {/each}

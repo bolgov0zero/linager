@@ -154,8 +154,8 @@
                 <small>{[when(s.time), s.description].filter(Boolean).join(' · ')}</small>
               </span>
               {#if roll?.id !== s.id}
-                <button class="btn sm" type="button" disabled={off} onclick={() => startRoll(s)}><Icon name="corner-down-left" size={14} />{t('virt.rollback')}</button>
-                <button class="btn icon sm danger" type="button" title={t('virt.delete')} aria-label={t('virt.delete')} disabled={off} onclick={() => void remove(s)}><Icon name="trash-2" size={14} /></button>
+                <button class="btn flat sm icon" type="button" title={t('virt.rollback')} aria-label={t('virt.rollback')} disabled={off} onclick={() => startRoll(s)}><Icon name="corner-down-left" size={14} /></button>
+                <button class="btn flat icon sm danger" type="button" title={t('virt.delete')} aria-label={t('virt.delete')} disabled={off} onclick={() => void remove(s)}><Icon name="trash-2" size={14} /></button>
               {/if}
             </div>
             {#if roll?.id === s.id}
@@ -203,7 +203,7 @@
       <div class="vmw-acts">
         {#each acts.filter(isOpenAction) as a (a)}<button class="btn sm" class:primary={a === 'start' || a === 'resume'} type="button" disabled={off} onclick={() => onaction(machine, a)}><Icon name={ACTION_ICON[a]} size={14} />{t(`virt.act.${a}`)}</button>{/each}
         <span class="grow"></span>
-        {#if rare.length}<button class="btn sm" type="button" aria-haspopup="menu" disabled={off} onclick={openMenu}><Icon name="ellipsis" size={14} />{t('virt.more')}</button>{/if}
+        {#if rare.length}<button class="btn flat sm icon" type="button" aria-haspopup="menu" title={t('virt.more')} aria-label={t('virt.more')} disabled={off} onclick={openMenu}><Icon name="ellipsis" size={14} /></button>{/if}
       </div>
     {/if}
     <div class="vmw-tabs">

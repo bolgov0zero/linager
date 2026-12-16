@@ -64,13 +64,14 @@ type AgentPort struct {
 	enrollNetL *ipLimiter
 	joinL      *ipLimiter
 	qsL        *ipLimiter
+	migrateL   *ipLimiter // registrations of agents that move here
 	// reissued is when an agent was last sent a certificate of the new CA
 	reissued sync.Map
 }
 
 // NewAgentPort builds the handler set.
 func NewAgentPort(db *store.Store, keys *Keys, hub *Hub, metrics *Metrics, updates *Updates, log *slog.Logger) *AgentPort {
-	return &AgentPort{DB: db, AgentDB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), enrollNetL: newLimiter(30, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute)}
+	return &AgentPort{DB: db, AgentDB: db, Keys: keys, Hub: hub, Metrics: metrics, Updates: updates, Log: log, enrollL: newLimiter(20, 10*time.Minute), enrollNetL: newLimiter(30, 10*time.Minute), joinL: newLimiter(40, 10*time.Minute), qsL: newLimiter(300, 10*time.Minute), migrateL: newLimiter(600, 10*time.Minute)}
 }
 
 // SetListenPort sets the port the install scripts use when the request names none.
@@ -111,6 +112,12 @@ func (a *AgentPort) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/enroll", a.enroll)
 	mux.HandleFunc("GET /v1/enroll/{id}", a.enrollStatus)
 	mux.HandleFunc("GET /v1/ws", a.ws)
+	// moving to another server (migration_agent.go)
+	mux.HandleFunc("POST /v1/migrate/join", a.migrateJoin)
+	mux.HandleFunc("GET /v1/migrate/hello", a.migrateHello)
+	mux.HandleFunc("GET /v1/migrate/export", a.migrateExport)
+	mux.HandleFunc("POST /v1/migrate/import", a.migrateImport)
+	mux.HandleFunc("POST /v1/migrate/abort", a.migrateAbort)
 	mux.HandleFunc("GET /v1/qs/ws", a.qsWS)
 	mux.HandleFunc("GET /v1/join/{token}", a.joinScript)
 	mux.HandleFunc("GET /v1/join/{token}/binary", a.joinBinary)
@@ -303,6 +310,11 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	srv, err := a.AgentDB.ServerByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) { // an agent that moves here from another server connects for the first time
+		if pub, ok := r.TLS.PeerCertificates[0].PublicKey.(ed25519.PublicKey); ok {
+			srv, err = a.arrive(r.Context(), id, pub, r)
+		}
+	}
 	if err != nil || !bytes.Equal(srv.AgentPubkey, r.TLS.PeerCertificates[0].PublicKey.(ed25519.PublicKey)) {
 		w.Header().Set("X-Linager-Reason", protocol.ReasonRevoked)
 		http.Error(w, "server is not registered", http.StatusUnauthorized)
@@ -385,6 +397,11 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 	}
 	var lastRenew time.Time
 
+	// a move that waited for this agent (or was lost with its last connection) is told to it now
+	if j, err := a.DB.MigrationJob(ctx, id); err == nil && j.Active() {
+		_ = c.send(ctx, protocol.TypeMigrate, protocol.Migrate{ID: j.Attempt, Address: j.Address, Fingerprint: j.Fingerprint, History: j.History})
+	}
+
 	for {
 		env, err := read()
 		if err != nil {
@@ -394,6 +411,11 @@ func (a *AgentPort) ws(w http.ResponseWriter, r *http.Request) {
 		switch env.Type {
 		case protocol.TypeCmdResult, protocol.TypeStreamData, protocol.TypeStreamClose:
 			c.deliver(ctx, env)
+		case protocol.TypeMigrateStatus:
+			var st protocol.MigrateStatus
+			if json.Unmarshal(env.Payload, &st) == nil {
+				a.migrateStatus(ctx, id, c, st)
+			}
 		case protocol.TypeUpdateEvent:
 			var ev protocol.UpdateEvent
 			if json.Unmarshal(env.Payload, &ev) == nil && a.Updates != nil {

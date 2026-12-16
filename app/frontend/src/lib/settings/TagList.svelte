@@ -125,7 +125,7 @@
             <div class="row">
               <span class="field grow"><input use:focus maxlength={MAX_CHARS} autocomplete="off" spellcheck="false" aria-label={t('st.tags.rename')} bind:value={name} onkeydown={(e) => keys(e, tag)} /></span>
               <button class="btn sm icon primary" type="button" disabled={busy || !clean(name)} title={t('st.tags.done')} aria-label={t('st.tags.done')} onclick={() => void save(tag)}><Icon name="check" size={14} /></button>
-              <button class="btn sm icon" type="button" title={t('common.cancel')} aria-label={t('common.cancel')} onclick={close}><Icon name="x" size={14} /></button>
+              <button class="btn flat sm icon" type="button" title={t('common.cancel')} aria-label={t('common.cancel')} onclick={close}><Icon name="x" size={14} /></button>
             </div>
             {@render swatches(color, (c) => (color = c))}
           </div>
@@ -141,8 +141,8 @@
             <span><span class="tgl-cnt" class:zero={!tag.a} title="{columns[0].label}: {tag.a}"><Icon name={columns[0].icon} size={12} />{tag.a}</span></span>
             <span><span class="tgl-cnt" class:zero={!tag.b} title="{columns[1].label}: {tag.b}"><Icon name={columns[1].icon} size={12} />{tag.b}</span></span>
             <span class="tgl-acts">
-              <button class="btn sm icon" type="button" title={t('st.tags.edit')} aria-label="{t('st.tags.edit')}: {tag.name}" disabled={busy} onclick={() => edit(tag)}><Icon name="pencil" size={13} /></button>
-              <button class="btn sm icon tgl-del" type="button" title={t('st.tags.delete')} aria-label="{t('st.tags.delete')}: {tag.name}" disabled={busy} onclick={() => { close(); palette = false; asking = tag.id; }}><Icon name="trash-2" size={13} /></button>
+              <button class="btn flat sm icon" type="button" title={t('st.tags.edit')} aria-label="{t('st.tags.edit')}: {tag.name}" disabled={busy} onclick={() => edit(tag)}><Icon name="pencil" size={13} /></button>
+              <button class="btn flat sm icon dng tgl-del" type="button" title={t('st.tags.delete')} aria-label="{t('st.tags.delete')}: {tag.name}" disabled={busy} onclick={() => { close(); palette = false; asking = tag.id; }}><Icon name="trash-2" size={13} /></button>
             </span>
           </div>
         {/if}

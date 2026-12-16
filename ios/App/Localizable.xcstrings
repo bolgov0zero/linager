@@ -5611,6 +5611,91 @@
         }
       }
     },
+    "audit.action.server.migrate.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration started"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миграция: начата"
+          }
+        }
+      }
+    },
+    "audit.action.server.migrate.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration canceled"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миграция: отменена"
+          }
+        }
+      }
+    },
+    "audit.action.server.migrate.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration: the device left"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миграция: устройство ушло"
+          }
+        }
+      }
+    },
+    "audit.action.server.migrate.expect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration: expecting a device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миграция: ждём устройство"
+          }
+        }
+      }
+    },
+    "audit.action.server.migrate.arrived": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration: the device arrived"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Миграция: устройство пришло"
+          }
+        }
+      }
+    },
     "audit.action.server.note": {
       "extractionState": "manual",
       "localizations": {

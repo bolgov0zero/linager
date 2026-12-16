@@ -2,75 +2,79 @@
   import type { Snippet } from 'svelte';
   import { t } from './i18n.svelte';
   import Icon from './Icon.svelte';
+  import { keepInside, type Spot } from './floating-pos';
 
   // The panel of buttons over a full screen picture: an island that can be dragged and folded into a small square with an
-  // arrow. Where it stands and whether it is folded is remembered until the application is closed.
+  // arrow, around its own middle. Where it stands and whether it is folded is remembered until the application is closed.
   let { children }: { children: Snippet } = $props();
 
   const saved = remembered;
   let el = $state<HTMLDivElement | null>(null);
   let collapsed = $state(saved.collapsed);
-  let pos = $state<{ x: number; y: number } | null>(saved.pos);
+  // where it was dragged to (the middle of the panel); until then it stands in the middle of the top edge by CSS
+  let pos = $state<Spot | null>(saved.pos);
+  // the sizes of the panel and of what holds it
+  let size = $state({ w: 0, h: 0, areaW: 0, areaH: 0 });
+  // shown where it was put, moved only as far as it takes to stay inside: folding it brings it back to the same middle
+  const shown = $derived(pos && size.areaW ? keepInside(pos, size.w, size.h, size.areaW, size.areaH) : pos);
 
-  function clamp(x: number, y: number): { x: number; y: number } {
-    const p = el?.offsetParent as HTMLElement | null;
-    const w = p?.clientWidth ?? window.innerWidth;
-    const h = p?.clientHeight ?? window.innerHeight;
-    const ew = el?.offsetWidth ?? 0;
-    const eh = el?.offsetHeight ?? 0;
-    return { x: Math.min(Math.max(0, x), Math.max(0, w - ew)), y: Math.min(Math.max(0, y), Math.max(0, h - eh)) };
-  }
-
-  // until the panel is dragged it stands in the middle of the top edge by CSS, so that it stays there whatever its width
-  // becomes (buttons appear when the session opens, the window changes its size)
-  // the window changed its size: the panel stays inside
+  // the panel changes its size (folded, unfolded, buttons appear) and so does the window
   $effect(() => {
-    const on = (): void => {
-      if (pos) pos = clamp(pos.x, pos.y);
+    const node = el;
+    const area = node?.offsetParent as HTMLElement | null;
+    if (!node || !area) return;
+    const measure = (): void => {
+      size = { w: node.offsetWidth, h: node.offsetHeight, areaW: area.clientWidth, areaH: area.clientHeight };
     };
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    ro.observe(area);
+    return () => ro.disconnect();
   });
   $effect(() => {
     saved.collapsed = collapsed;
     saved.pos = pos;
   });
 
-  let drag: { dx: number; dy: number; sx: number; sy: number; moved: boolean } | null = null;
+  let drag: { sx: number; sy: number; from: Spot } | null = null;
+  // the click that ends a drag comes after the pointer is up, so the drag is remembered until the next press
+  let dragged = false;
   function down(e: PointerEvent): void {
     if (e.button !== 0 || !el) return;
-    if (!pos) {
-      // from the middle to a place in pixels, where the panel now stands
-      const r = el.getBoundingClientRect();
-      const p = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect();
-      pos = { x: r.left - (p?.left ?? 0), y: r.top - (p?.top ?? 0) };
-    }
+    dragged = false;
+    // where the panel stands now; a mere press does not pin it there
+    const r = el.getBoundingClientRect();
+    const p = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect();
+    drag = { sx: e.clientX, sy: e.clientY, from: { x: r.left + r.width / 2 - (p?.left ?? 0), y: r.top - (p?.top ?? 0) } };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY, moved: false };
   }
   function move(e: PointerEvent): void {
-    if (!drag) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
-    drag.moved = true;
-    pos = clamp(e.clientX - drag.dx, e.clientY - drag.dy);
+    if (!drag || !el) return;
+    const dx = e.clientX - drag.sx;
+    const dy = e.clientY - drag.sy;
+    if (!dragged && Math.hypot(dx, dy) < 4) return;
+    dragged = true;
+    const area = el.offsetParent as HTMLElement | null;
+    pos = keepInside({ x: drag.from.x + dx, y: drag.from.y + dy }, el.offsetWidth, el.offsetHeight, area?.clientWidth ?? window.innerWidth, area?.clientHeight ?? window.innerHeight);
   }
   function up(): void {
     drag = null;
   }
-  function toggleSquare(): void {
+  function unfold(): void {
     // a drag of the square is not a click
-    if (drag?.moved) return;
-    collapsed = false;
+    if (!dragged) collapsed = false;
+    dragged = false;
   }
 </script>
 
-<div class="fb" class:sq={collapsed} class:mid={!pos} bind:this={el} style:left={pos ? `${pos.x}px` : null} style:top="{pos?.y ?? 12}px">
+<div class="fb" class:sq={collapsed} bind:this={el} style:left={shown ? `${shown.x}px` : null} style:top="{shown?.y ?? 12}px">
   {#if collapsed}
-    <button class="fb-sq" type="button" title={t('fs.show')} aria-label={t('fs.show')} onpointerdown={down} onpointermove={move} onpointerup={up} onclick={toggleSquare}><Icon name="chevron-down" size={16} /></button>
+    <button class="fb-sq" type="button" title={t('fs.show')} aria-label={t('fs.show')} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclick={unfold}><Icon name="chevron-down" size={16} /></button>
   {:else}
-    <span class="fb-grip" role="presentation" title={t('fs.drag')} onpointerdown={down} onpointermove={move} onpointerup={up}><Icon name="grip-horizontal" size={16} /></span>
+    <span class="fb-grip" role="presentation" title={t('fs.drag')} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}><Icon name="grip-horizontal" size={16} /></span>
     {@render children()}
-    <button class="btn sm icon" type="button" title={t('fs.hide')} aria-label={t('fs.hide')} onclick={() => (collapsed = true)}><Icon name="chevron-up" size={14} /></button>
+    <button class="btn flat sm icon" type="button" title={t('fs.hide')} aria-label={t('fs.hide')} onclick={() => (collapsed = true)}><Icon name="chevron-up" size={14} /></button>
   {/if}
 </div>
 

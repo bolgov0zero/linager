@@ -186,11 +186,11 @@
       <div class="sp-ph">
         <div><small>{t(`sp.group.${group.key}`)}</small><h1>{current.label}</h1></div>
         <span class="grow"></span>
-        <button class="btn sm" type="button" onclick={() => native.openWindow('note', id, s!.name, nativeWindows)}><Icon name="sticky-note" size={14} />{t('sp.note')}{#if s.note}<i class="nd"></i>{/if}</button>
-        <button class="btn sm icon" type="button" title={t('ssm.open')} aria-label={t('ssm.open')} onclick={() => (settingsOpen = true)}><Icon name="settings" size={14} /></button>
+        <button class="btn flat sm icon" type="button" title={t('sp.note')} aria-label={t('sp.note')} onclick={() => native.openWindow('note', id, s!.name, nativeWindows)}><Icon name="sticky-note" size={14} />{#if s.note}<i class="nd"></i>{/if}</button>
+        <button class="btn flat sm icon" type="button" title={t('ssm.open')} aria-label={t('ssm.open')} onclick={() => (settingsOpen = true)}><Icon name="settings" size={14} /></button>
         {#if isAdmin()}
-          <button class="btn sm" type="button" disabled={!s.online} onclick={() => (rebooting = true)}><Icon name="power" size={14} />{t('sp.reboot')}</button>
-          <button class="btn sm danger" type="button" onclick={() => (deleting = true)} title={t('sp.delete')}><Icon name="trash-2" size={14} /></button>
+          <button class="btn flat sm icon" type="button" title={t('sp.reboot')} aria-label={t('sp.reboot')} disabled={!s.online} onclick={() => (rebooting = true)}><Icon name="power" size={14} /></button>
+          <button class="btn flat sm icon dng" type="button" onclick={() => (deleting = true)} title={t('sp.delete')} aria-label={t('sp.delete')}><Icon name="trash-2" size={14} /></button>
         {/if}
       </div>
       <AgentUpdateBanner server={s} onchanged={() => void load()} />

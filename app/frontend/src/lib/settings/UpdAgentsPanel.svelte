@@ -87,7 +87,7 @@
     <span class="grow"></span>
     <button class="btn sm" type="button" disabled={!canAct || selectedIds.length === 0} title={t('st.upd.agents.runSelected', { count: selectedIds.length })} onclick={() => run(selectedIds, selectedIds)}><span class="t-long">{t('st.upd.agents.runSelected', { count: selectedIds.length })}</span><span class="t-short">{t('st.upd.agents.runSelectedShort', { count: selectedIds.length })}</span></button>
     <button class="btn sm primary" type="button" disabled={!canAct || applicable.length === 0} title={t('st.upd.agents.runAll', { count: applicable.length })} onclick={() => run('all')}><span class="t-long">{t('st.upd.agents.runAll', { count: applicable.length })}</span><span class="t-short">{t('st.upd.agents.runAllShort', { count: applicable.length })}</span></button>
-    {#if rolloutRunning}<button class="btn sm icon danger" type="button" disabled={stopping} title={t('st.upd.agents.stop')} aria-label={t('st.upd.agents.stop')} onclick={() => void stop()}><Icon name="square" size={14} /></button>{/if}
+    {#if rolloutRunning}<button class="btn flat sm icon danger" type="button" disabled={stopping} title={t('st.upd.agents.stop')} aria-label={t('st.upd.agents.stop')} onclick={() => void stop()}><Icon name="square" size={14} /></button>{/if}
   </div>
 
   <div class="upd-scroll fill"><table class="tbl compact uag">
@@ -106,7 +106,7 @@
           <td class="mono cut">{agent.version}</td>
           <td>{#if st}<span class="ust s-{st}" title={statusTitle(agent)}><span class="uic" aria-hidden="true">{#if st === 'run'}<span class="spin"><i></i><i></i></span>{:else if st === 'ok'}<Icon name="circle-check" size={16} />{:else if st === 'upd'}<Icon name="triangle-alert" size={16} />{:else}<Icon name="circle-x" size={16} />{/if}</span><span class="ut">{st === 'upd' && agent.target ? t('st.upd.ag.available', { version: agent.target }) : t(`st.upd.ag3.${st}`)}</span></span>{/if}</td>
           <td class="hide-m">{#if agent.status === 'updating' && agent.step}<span class="a-prog"><span class="bar lv-ok"><i style="width:{Math.round((agent.step / (agent.steps_total || 1)) * 100)}%"></i></span><small>{t('st.upd.agstep.of', { done: agent.step, total: agent.steps_total })}</small></span>{/if}</td>
-          <td class="r">{#if isApplicable}<button class="btn sm" type="button" disabled={!canAct} onclick={() => run([agent.id])}>{t('st.upd.agents.update')}</button>{/if}</td>
+          <td class="r">{#if isApplicable}<button class="btn flat sm icon" type="button" disabled={!canAct} onclick={() => run([agent.id])} title={t('st.upd.agents.update')} aria-label={t('st.upd.agents.update')}><Icon name="circle-arrow-up" size={14} /></button>{/if}</td>
         </tr>
       {:else}
         <tr><td colspan="6" class="dim">{t('st.upd.agents.empty')}</td></tr>

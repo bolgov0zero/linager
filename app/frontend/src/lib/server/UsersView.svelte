@@ -62,7 +62,7 @@
     <div class="who-now" aria-label={t('acc.now')}>
       {#each sessions as x (x.key)}
         <div class="sess"><span class="dot"></span><span class="two-l"><b>{x.user}</b><small>{x.sub}</small></span>
-          {#if x.end}<button class="btn sm danger" type="button" onclick={x.end}>{t('acc.end')}</button>{/if}</div>
+          {#if x.end}<button class="btn flat sm icon dng" type="button" onclick={x.end} title={t('acc.end')} aria-label={t('acc.end')}><Icon name="log-out" size={14} /></button>{/if}</div>
       {/each}
     </div>
   {/if}
@@ -72,7 +72,7 @@
     <button class="chip" type="button" aria-pressed={online} onclick={() => (online = !online)}>{t('acc.f.online')}</button>
     {#if systemCount}<button class="chip" type="button" aria-pressed={system} onclick={() => (system = !system)}>{t('acc.f.system')} <em>{systemCount}</em></button>{/if}
     <span class="grow"></span>
-    <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={onrefresh}><Icon name="refresh-cw" size={14} /></button>
+    <button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={onrefresh}><Icon name="refresh-cw" size={14} /></button>
     <button class="btn sm primary" type="button" disabled={!canAdd} onclick={onadd}><Icon name="user-plus" size={14} />{t('acc.add')}</button>
   </div>
   {#if note}<div class="fm-note" class:bad={note.bad}><span>{note.text}</span></div>{/if}
@@ -114,7 +114,7 @@
       <div class="d-sec">
         <h5>{t('acc.sessions')}</h5>
         {#each mine as x (x.key)}
-          <div class="d-line"><span class="two-l"><span>{x.sub}</span></span>{#if x.end}{@const end = x.end}<button class="btn sm danger" type="button" onclick={() => pick(end)}>{t('acc.end')}</button>{/if}</div>
+          <div class="d-line"><span class="two-l"><span>{x.sub}</span></span>{#if x.end}{@const end = x.end}<button class="btn flat sm icon dng" type="button" onclick={() => pick(end)} title={t('acc.end')} aria-label={t('acc.end')}><Icon name="log-out" size={14} /></button>{/if}</div>
         {/each}
       </div>
     {/if}

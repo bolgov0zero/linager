@@ -9,7 +9,19 @@
   import { assistantOffered, CHIP_ICON, chipsOf, fmtAgo, fmtUptime, levelOf, meter, rdpOffered, shortOs, type AgentFlag, type Chip } from './status';
   import OsIcon from './OsIcon.svelte';
 
-  let { sections, now, agents = {}, onmenu, onopen, onfold }: { sections: DashSection[]; now: number; agents?: Record<string, AgentFlag>; onmenu?: (e: MouseEvent, c: ServerCard) => void; onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void; onfold: (key: string) => void } = $props();
+  let { sections, now, agents = {}, picked = new Set(), moveOf, onmenu, onpick, onopen, onfold, onfoldmenu }: {
+    sections: DashSection[];
+    now: number;
+    agents?: Record<string, AgentFlag>;
+    /** The chosen devices. */
+    picked?: ReadonlySet<string>;
+    moveOf?: (id: string) => { tone: 'info' | 'crit'; text: string; title: string } | null;
+    onmenu?: (e: MouseEvent, c: ServerCard) => void;
+    onpick?: (e: MouseEvent, c: ServerCard) => void;
+    onopen: (c: ServerCard, kind: 'terminal' | 'rdp' | 'asst') => void;
+    onfold: (e: MouseEvent, key: string) => void;
+    onfoldmenu?: (e: MouseEvent, key: string) => void;
+  } = $props();
   // the column "Status" shows the same chips as the footer of the compact card (an icon and a number); the list has the room for all of them
   const chipTitle = (x: Chip): string => t(`tag.${x.id}`, { n: x.n ?? 0 });
   const units = $derived({ d: t('unit.d'), h: t('unit.h'), min: t('unit.min') });
@@ -32,13 +44,13 @@
       {#if sec.server}
         <tr class="dl-fold dl-srv">
           <td colspan={COLS.length + 1}>
-            <button type="button" aria-expanded={!sec.server.closed} onclick={() => onfold(sec.key)}><Icon name={sec.server.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="server" size={14} /><span>{sec.server.title}</span><em>{sec.server.count}</em></button>
+            <button type="button" aria-expanded={!sec.server.closed} onclick={(e) => onfold(e, sec.key)}><Icon name={sec.server.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="server" size={14} /><span>{sec.server.title}</span><em>{sec.server.count}</em></button>
           </td>
         </tr>
       {:else if sec.folder}
         <tr class="dl-fold">
           <td colspan={COLS.length + 1} style="--d:{sec.folder.depth}">
-            <button type="button" aria-expanded={!sec.folder.closed} onclick={() => onfold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>
+            <button type="button" aria-expanded={!sec.folder.closed} onclick={(e) => onfold(e, sec.key)} oncontextmenu={(e) => onfoldmenu?.(e, sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>
           </td>
         </tr>
       {/if}
@@ -47,7 +59,8 @@
         {@const lv = levelOf(c)}
         {@const s = c.sample}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <tr class="st-{lv}" oncontextmenu={(e) => onmenu?.(e, c)} onclick={(e) => !(e.target as Element).closest('button') && openServer(c.id)}>
+        {@const move = moveOf?.(c.id)}
+        <tr class="st-{lv}" class:sel={picked.has(c.id)} aria-selected={picked.has(c.id)} oncontextmenu={(e) => onmenu?.(e, c)} onclick={(e) => !(e.target as Element).closest('button') && (onpick ? onpick(e, c) : openServer(c.id))}>
         <td class="c-name">
           <span class="dl-who" style="--d:{sec.indent}">
             <span class="dot {lv}"></span><b>{c.name}</b>
@@ -66,7 +79,7 @@
             {:else}<span class="dim">—</span>{/if}
           </td>
         {/each}
-        <td class="c-state"><span class="mchips">{#each chipsOf(c, agents[c.id] ?? null) as x (x.id)}<span class="mchip t-{x.tone}" class:txt={x.id === 'offline'} title={chipTitle(x)}>{#if CHIP_ICON[x.id]}<Icon name={CHIP_ICON[x.id]} size={11} />{/if}{#if x.id === 'offline'}{t('tag.s.offline')}{:else if x.n}{x.n}{/if}</span>{:else}<span class="mchip t-ok txt">{t('tag.clean')}</span>{/each}</span></td>
+        <td class="c-state"><span class="mchips">{#if move}<span class="mchip t-{move.tone} txt" title={move.title}><Icon name="arrow-left-right" size={11} />{move.text}</span>{/if}{#each chipsOf(c, agents[c.id] ?? null) as x (x.id)}<span class="mchip t-{x.tone}" class:txt={x.id === 'offline'} title={chipTitle(x)}>{#if CHIP_ICON[x.id]}<Icon name={CHIP_ICON[x.id]} size={11} />{/if}{#if x.id === 'offline'}{t('tag.s.offline')}{:else if x.n}{x.n}{/if}</span>{:else}<span class="mchip t-ok txt">{t('tag.clean')}</span>{/each}</span></td>
         <td class="c-up mono dim">{c.online ? (s ? fmtUptime(s.uptime, units) : '—') : fmtAgo(c.last_seen_at, now, units)}</td>
         <!-- a column of places in one order: a server without the desktop or the Assistant leaves its place empty -->
         <td class="c-acts"><span class="dl-btns">

@@ -129,7 +129,7 @@
     <span class="grow"></span>
     {#if $vault.saveError || !$autosave}<button class="btn sm primary" type="button" onclick={() => void save()}>{t('keys.save')}</button>{/if}
     <span class="kv-info">
-      <button class="btn sm icon" type="button" title={t('keys.info')} aria-label={t('keys.info')} aria-expanded={info} onclick={() => (info = !info)}><Icon name="info" size={14} /></button>
+      <button class="btn flat sm icon" type="button" title={t('keys.info')} aria-label={t('keys.info')} aria-expanded={info} onclick={() => (info = !info)}><Icon name="info" size={14} /></button>
       {#if info}
         <div class="kv-infobox">
           <div class="kv-lock"><span>{t('keys.lock.label')}</span><CustomSelect small value={String($lockMinutes)} options={lockOptions} onchange={(v) => setLockMinutes(Number(v))} /></div>

@@ -360,7 +360,7 @@ input{cursor:text}
 .si span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .si:hover{background:var(--hover);color:var(--text)}
 .si[aria-current=true]{background:var(--accent-soft);color:var(--accent-t)}
-.si-w{display:grid;place-items:center;width:24px;height:24px;flex:none;border:1px solid var(--border-h);border-radius:5px;background:none;color:var(--text3)}
+.si-w{display:grid;place-items:center;width:24px;height:24px;flex:none;border:0;border-radius:5px;background:none;color:var(--text3)}
 .si-w:hover{background:var(--hover);color:var(--text)}.si-w:disabled{opacity:.35}
 .sp-foot{display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 12px;border-top:1px solid var(--border);color:var(--text3);font-size:11.5px}
 .sp.collapsed .sp-id{padding:8px 6px}.sp.collapsed .sp-id .back span,.sp.collapsed .sp-name b,.sp.collapsed .sp-name .os-ic,.sp.collapsed .sp-ip,.sp.collapsed .si span,.sp.collapsed .si-w,.sp.collapsed .sp-foot .mono,.sp.collapsed .sg-h{display:none}
@@ -1032,7 +1032,7 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 /* the full screen of the remote desktop and of the Assistant: the picture takes the window, the buttons are an island over it */
 .asst-pane.fs{position:fixed;inset:0;z-index:200;background:#000}
 .asst-pane.fs .asst-box{position:absolute;inset:0}
-.fb{position:absolute;z-index:5;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:5px 6px;border:1px solid var(--border-h);border-radius:12px;background:color-mix(in srgb,var(--bg2) 94%,transparent);box-shadow:0 6px 24px rgba(0,0,0,.5);backdrop-filter:blur(8px);font-size:12.5px;color:var(--text)}
+.fb{position:absolute;left:50%;transform:translateX(-50%);width:max-content;z-index:5;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:5px 6px;border:1px solid var(--border-h);border-radius:12px;background:color-mix(in srgb,var(--bg2) 94%,transparent);box-shadow:0 6px 24px rgba(0,0,0,.5);backdrop-filter:blur(8px);font-size:12.5px;color:var(--text)}
 .fb .grow{display:none}.fb b{font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .fb-grip{display:grid;place-items:center;width:20px;height:28px;color:var(--text3);cursor:grab;touch-action:none}.fb-grip:active{cursor:grabbing}
 .fb.sq{padding:0;width:34px;height:34px;border-radius:10px}
@@ -1055,8 +1055,6 @@ input.range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px
 .set-sec .panel.blk{display:flex;flex-direction:column;gap:12px;padding:16px 18px}
 
 .tokrow{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
-.fb.mid{left:50%;transform:translateX(-50%)}
-.fb.mid{width:max-content}
 
 /* ---- the bar of a mode (ModeBar.svelte): the terminal, the remote desktop, the Assistant, a web resource, a TCP tunnel, the windows of the
    manager and of the editor. Left: the state and the context; right: session | server | window. Flat icon buttons, 26 px, in a bar of 38 px. ---- */
@@ -2410,6 +2408,9 @@ label.ax-tr{cursor:pointer}
 @container pg (min-width:721px){.set .charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mdl-ht{display:flex;align-items:baseline;gap:0;min-width:0}
 .set .upd-agents>.pf-list>.a-ctl{border-top:1px solid var(--border);min-height:56px;flex-wrap:wrap;gap:10px 16px}
+/* WebKit leaves a strip between this row and the sticky header of the scrolled table (their places are fractions of a pixel),
+   and the rows show through it: the row of the controls stands above the table and reaches two pixels over it */
+.set .upd-agents>.pf-list>.a-ctl{position:relative;z-index:3;background:var(--surface);box-shadow:0 2px 0 var(--surface)}
 .set .upd-agents .uag{border-top:1px solid var(--border)}.uag col.c-prog{width:190px}
 .a-prog{display:flex;flex-direction:column;gap:3px}.a-prog .bar{width:140px}.a-prog small{font-size:11.5px;color:var(--text3)}
 .set .upd-agents .warnbox{margin:0 16px 12px}
@@ -2504,3 +2505,55 @@ label.ax-tr{cursor:pointer}
 .okline{display:inline-flex;align-items:center;gap:6px;color:var(--ok-t)}
 .srv-head .btn .spin{margin-right:2px}
 .lock{opacity:.5;pointer-events:none}
+
+/* ---- several devices chosen on the dashboard (selection.ts, SelectionBar.svelte) ---- */
+.dash-main{position:relative}
+/* the mark of a chosen card stands over its corner: the scrolled area is wider by it, the cards stay where they were */
+.dash-scroll{margin:-7px -7px 0;padding:7px 7px 1px}
+.dash-main.picking .dash-scroll,.dash-main.picking .dash-list{padding-bottom:64px}
+.dash-scroll,.dash-list{user-select:none;-webkit-user-select:none}
+.slot.sel>.card.mini{border-color:var(--accent);background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface);box-shadow:0 0 0 1px var(--accent)}
+.slot.sel{position:relative;z-index:1}
+.pick-mark{position:absolute;left:-6px;top:-6px;z-index:3;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--accent-fg);border:2px solid var(--bg)}
+.dlist tbody tr.sel,.dlist tbody tr.sel:hover{background:var(--accent-soft)}
+.dlist tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.fb.selbar{bottom:14px;padding:5px 6px 5px 14px}
+.sel-names{margin:0;padding:8px 10px 8px 26px;max-height:160px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12.5px}
+
+/* ---- moving devices to another server (lib/migrate) ---- */
+.dash-move{width:100%;margin:0 0 var(--gap);text-align:left;border-color:color-mix(in srgb,var(--accent) 40%,transparent);background:var(--accent-soft);color:var(--accent-t);cursor:pointer;flex:none}
+.dlg.mdl.mig-dlg{width:min(880px,calc(100vw - 32px))}.dlg.mdl.mig-dlg.narrow{width:min(560px,calc(100vw - 32px))}
+.mig-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.mig-col{display:grid;gap:12px;align-content:start;min-width:0}
+.mig-h{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);margin-bottom:-6px}
+.mig-opts{display:grid;gap:4px;max-height:170px;overflow:auto}.mig-two{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.mig-opt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:none;color:var(--text);text-align:left}
+.mig-opt:hover:not(:disabled){background:var(--hover)}.mig-opt.on{border-color:var(--accent);background:var(--accent-soft)}.mig-opt:disabled{opacity:.5;cursor:not-allowed}
+.mig-opt em{font-style:normal;font-size:11.5px;color:var(--warn-t)}
+.mig-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mig-t b{font-weight:550}.mig-t small{font:11.5px var(--mono);color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mig-rd{width:14px;height:14px;flex:none;border-radius:50%;border:1.5px solid var(--border-hh)}.mig-opt.on .mig-rd{border:4.5px solid var(--accent)}
+.mig-sel{height:var(--btn-h);width:100%;padding:0 8px;border:1px solid var(--border-h);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text)}
+.mig-hist{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.mig-hist input{width:16px;height:16px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.mig-kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text3)}.mig-kv span:last-child{font-family:var(--mono);color:var(--text)}
+.mig-kv.mig-bad span:last-child{color:var(--crit-t)}
+.mig-list{border:1px solid var(--border);border-radius:8px;max-height:250px;overflow:auto}.mig-list.tall{max-height:340px}
+.mig-row{display:flex;align-items:center;gap:9px;min-height:36px;padding:4px 8px 4px 10px}.mig-row+.mig-row{border-top:1px solid var(--border)}
+.mig-row .os-ic{margin:0}.mig-row b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mig-row small{color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mig-row.off>b,.mig-row.off>.os-ic{opacity:.5}
+.mig-res{display:inline-flex;align-items:center;gap:3px;flex:none}
+.mig-st{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none;font-size:12px;color:var(--text3);text-align:right}
+.mig-st.ok{color:var(--ok-t)}.mig-st.warn{color:var(--warn-t)}.mig-st.crit{color:var(--crit-t)}.mig-st.run{color:var(--accent-t)}
+.mig-prog{height:6px;border-radius:99px;background:var(--track);overflow:hidden}.mig-prog i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.mig-note{font-size:12px;color:var(--text3);margin:0}
+
+/* ---- the flat button: the one standard of the bars (docs/design/pane-bar) for the rows, the headers and the sections. No
+   frame; a dangerous one turns red under the pointer, a switched on one keeps the accent. It comes last on purpose: it
+   takes away the frame the colour classes give. ---- */
+.btn.flat,.btn.flat.danger,.btn.flat.warn,.btn.flat.dng{border-color:transparent;background:transparent;color:var(--text2)}
+.btn.flat:hover,.btn.flat.kv-del:hover:not(:disabled),.btn.flat.tgl-del:hover:not(:disabled){background:var(--hover);border-color:transparent;color:var(--text)}
+.btn.flat.danger:hover,.btn.flat.dng:hover,.btn.flat.dng.kv-del:hover:not(:disabled),.btn.flat.dng.tgl-del:hover:not(:disabled){background:var(--crit-s);border-color:transparent;color:var(--crit-t)}
+.btn.flat.warn:hover{background:var(--warn-s);border-color:transparent;color:var(--warn-t)}
+.btn.flat[aria-pressed=true],.btn.flat[aria-expanded=true],.btn.flat.on{background:var(--accent-soft);color:var(--accent-t)}
+.sp-ph .btn.flat .nd{margin-left:-3px;align-self:flex-start}

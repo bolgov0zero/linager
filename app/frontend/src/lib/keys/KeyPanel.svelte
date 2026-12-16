@@ -106,7 +106,7 @@
 
 <svelte:window onpointerdown={outside} onresize={hide} onkeydown={(e) => open && e.key === 'Escape' && (e.stopPropagation(), hide())} />
 
-<button bind:this={button} class="btn sm icon" type="button" data-keys={$keyState} aria-haspopup="dialog" aria-expanded={open}
+<button bind:this={button} class="btn flat sm icon" type="button" data-keys={$keyState} aria-haspopup="dialog" aria-expanded={open}
   title={$keyState === 'none' ? name : title} aria-label={$keyState === 'none' ? name : title} onclick={() => (open ? hide() : void show())}><Icon name="key-round" size={14} /></button>
 
 {#if open}
@@ -143,8 +143,8 @@
           {#if e.note}<dl class="f"><dt>{t('keys.web.note')}</dt><dd class="txt">{e.note}</dd><span></span></dl>{/if}
           {#if !canFill}<p class="hint note">{t(hint || 'keys.web.noForm')}</p>{/if}
           <div class="acts">
-            <button class="btn" type="button" disabled={!canFill} title={t('keys.act.loginHint', { account: accountOf(e) })} onclick={() => act(e, 'login')}>{t('keys.web.onlyLogin')}</button>
-            <button class="btn" type="button" disabled={!canFill || !e.password} title={t('keys.act.passwordHint')} onclick={() => act(e, 'password')}>{t('keys.web.onlyPassword')}</button>
+            <button class="btn flat icon" type="button" disabled={!canFill} title={`${t('keys.web.onlyLogin')}: ${t('keys.act.loginHint', { account: accountOf(e) })}`} aria-label={t('keys.web.onlyLogin')} onclick={() => act(e, 'login')}><Icon name="user" size={15} /></button>
+            <button class="btn flat icon" type="button" disabled={!canFill || !e.password} title={`${t('keys.web.onlyPassword')}: ${t('keys.act.passwordHint')}`} aria-label={t('keys.web.onlyPassword')} onclick={() => act(e, 'password')}><Icon name="key-round" size={15} /></button>
             <button class="btn primary" type="button" disabled={!canFill || !e.password} title={t('keys.act.signinHint')} onclick={() => act(e, 'signin')}>{t('keys.act.signin')}</button>
           </div>
         {:else}

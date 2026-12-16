@@ -191,9 +191,9 @@
     <div class="vm-cf">
       <span class="dim">{[hv ? '' : m.id, t('virt.vcpu', { n: m.cores }), m.uptime ? fmtUptime(m.uptime, units) : ''].filter(Boolean).join(' · ')}</span><span class="grow"></span>
       {#if m.state !== 'template'}
-        {#each quick(m) as a (a)}<button class="btn icon sm" type="button" title={t(`virt.act.${a}`)} aria-label={t(`virt.act.${a}`)} disabled={off(m)} onclick={(e) => { e.stopPropagation(); void act(m, a); }}><Icon name={ACTION_ICON[a]} size={14} /></button>{/each}
-        <button class="btn icon sm" type="button" title={t(hv ? 'virt.point.many' : 'virt.snap.many')} aria-label={t(hv ? 'virt.point.many' : 'virt.snap.many')} onclick={(e) => { e.stopPropagation(); open = { id: m.id, tab: 'snaps' }; }}><Icon name="camera" size={14} /></button>
-        <button class="btn icon sm" type="button" title={t('virt.more')} aria-label={t('virt.more')} onclick={(e) => openMenu(m, e)}><Icon name="ellipsis" size={14} /></button>
+        {#each quick(m) as a (a)}<button class="btn flat icon sm" type="button" title={t(`virt.act.${a}`)} aria-label={t(`virt.act.${a}`)} disabled={off(m)} onclick={(e) => { e.stopPropagation(); void act(m, a); }}><Icon name={ACTION_ICON[a]} size={14} /></button>{/each}
+        <button class="btn flat icon sm" type="button" title={t(hv ? 'virt.point.many' : 'virt.snap.many')} aria-label={t(hv ? 'virt.point.many' : 'virt.snap.many')} onclick={(e) => { e.stopPropagation(); open = { id: m.id, tab: 'snaps' }; }}><Icon name="camera" size={14} /></button>
+        <button class="btn flat icon sm" type="button" title={t('virt.more')} aria-label={t('virt.more')} onclick={(e) => openMenu(m, e)}><Icon name="ellipsis" size={14} /></button>
       {/if}
     </div>
   </article>

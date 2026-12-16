@@ -125,7 +125,7 @@
   <span class="dim">{t('sp.metrics.hint')}</span>
   <span class="grow"></span>
   {#if h}<span class="dim">{t('srv.metrics.precision', { step: stepText(h.step_seconds) })}</span>{/if}
-  <button class="btn sm" type="button" onclick={() => void exportCsv()}><Icon name="download" size={14} />{t('srv.metrics.csv')}</button>
+  <button class="btn flat sm" type="button" onclick={() => void exportCsv()}><Icon name="download" size={14} />{t('srv.metrics.csv')}</button>
 </div>
 
 {#if failed && !h}

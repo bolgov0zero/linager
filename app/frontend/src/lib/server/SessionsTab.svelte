@@ -37,7 +37,7 @@
 {#if !loaded}<p class="dim">{t('dash.loading')}</p>{:else}
   <div class="sp-fill">
     <div class="sp-tools" use:into={bar}>{#if !bar}<span class="dim">{t('sec.sessions')}: {sessions.length}</span><span class="grow"></span>{/if}
-      <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
+      <button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
     {#if bar}<span class="dim" use:into={status}>{t('sec.sessions')}: {sessions.length}</span>{/if}
     {#if error}<div class="err">{error}</div>{/if}
     <SessionsList serverId={sid} {sessions} {online} onchanged={load} flush />

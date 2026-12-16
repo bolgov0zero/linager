@@ -31,7 +31,7 @@
       {@render stateOf(main.up)}
       <button class="btn sm ghost" type="button" onclick={() => onopen(main.key)}><Icon name="info" size={14} />{t('net.details')}</button>
       {#if onedit}<button class="btn sm" type="button" disabled={editDisabled} onclick={onedit}><Icon name="pencil" size={14} />{t('net.edit')}</button>{/if}
-      {#if onrefresh}<button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={onrefresh}><Icon name="refresh-cw" size={14} /></button>{/if}
+      {#if onrefresh}<button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={onrefresh}><Icon name="refresh-cw" size={14} /></button>{/if}
     </div>
     <div class="pp-facts">
       {#each facts as f (f.label)}

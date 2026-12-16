@@ -341,8 +341,8 @@
                     </td>
                     <td>{rule.note || '—'}</td>
                     <td class="r nw">
-                      {#if host}<button class="btn sm" type="button" disabled={hostBusy} aria-label={`${t('aa.host.refresh')} ${rule.cidr}`} onclick={() => void refreshHost(rule.cidr)}>{t('aa.host.refresh')}</button>{' '}{/if}
-                      <button class="btn sm" type="button" aria-label={`${t('aa.remove')} ${rule.cidr}`} onclick={() => removeRule(i)}>{t('aa.remove')}</button>
+                      {#if host}<button class="btn flat sm icon" type="button" disabled={hostBusy} title={t('aa.host.refresh')} aria-label={`${t('aa.host.refresh')} ${rule.cidr}`} onclick={() => void refreshHost(rule.cidr)}><Icon name="refresh-cw" size={14} /></button>{' '}{/if}
+                      <button class="btn flat sm icon dng" type="button" title={t('aa.remove')} aria-label={`${t('aa.remove')} ${rule.cidr}`} onclick={() => removeRule(i)}><Icon name="trash-2" size={14} /></button>
                     </td>
                   </tr>
                 {/each}
@@ -404,14 +404,14 @@
               <td class="nw mono">{r.client_ip}</td>
               <td class="nw"><span class="badge {r.event === 'login.ok' ? 'b-ok' : r.event === 'login.fail' ? 'b-warn' : r.event === 'denied' ? 'b-crit' : 'b-mute'}">{t(`aa.log.e.${r.event}`)}</span></td>
               <td>{r.login || '—'}</td>
-              <td class="r">{#if srv.config.mode !== 'off'}<button class="btn sm" type="button" onclick={() => toList(r.client_ip)}>{t(srv.config.mode === 'black' ? 'aa.log.toBlack' : 'aa.log.toWhite')}</button>{/if}</td>
+              <td class="r">{#if srv.config.mode !== 'off'}<button class="btn flat sm icon" type="button" onclick={() => toList(r.client_ip)} title={t(srv.config.mode === 'black' ? 'aa.log.toBlack' : 'aa.log.toWhite')} aria-label={t(srv.config.mode === 'black' ? 'aa.log.toBlack' : 'aa.log.toWhite')}><Icon name="shield" size={14} /></button>{/if}</td>
             </tr>
           {:else}
             <tr><td colspan="5" class="dim">{t('aa.log.empty')}</td></tr>
           {/each}
         </tbody>
       </table></div>
-      {#if moreRows}<div><button class="btn sm" type="button" onclick={() => void loadLog(true)}>{t('aa.log.more')}</button></div>{/if}
+      {#if moreRows}<div><button class="btn flat sm" type="button" onclick={() => void loadLog(true)}>{t('aa.log.more')}</button></div>{/if}
       <p class="dim">{t('aa.log.foot')}</p>
     </Fold>
 

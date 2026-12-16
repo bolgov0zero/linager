@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../Icon.svelte';
   import { visibleInterval } from '../live';
   import { onMount } from 'svelte';
   import { ApiError, serverApi2, type FwListener, type FwPorts, type FwSet } from '../api';
@@ -69,7 +70,7 @@
   }
 </script>
 
-<div class="row"><h4 class="ph" style="margin:0">{t('fw.ports.title')}</h4><span class="grow"></span><button class="btn sm" type="button" disabled={loading} onclick={load}>{t('fw.ports.refresh')}</button></div>
+<div class="row"><h4 class="ph" style="margin:0">{t('fw.ports.title')}</h4><span class="grow"></span><button class="btn flat sm icon" type="button" title={t('fw.ports.refresh')} aria-label={t('fw.ports.refresh')} disabled={loading} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
 {#if !data}<p class="dim">{failed ? t('fw.ports.error') : t('dash.loading')}</p>
 {:else if !data.available}<p class="dim">{t('fw.ports.noSs')}</p>
 {:else}
@@ -85,7 +86,7 @@
       {#each rows as l (key(l))}
         <tr><td class="mono">{l.port}/{l.proto}</td><td class="mono dim">{l.addrs.join(', ')}</td><td>{l.process || '—'}{#if l.pid} <span class="dim">({l.pid})</span>{/if}</td><td class="mono r">{l.proto === 'tcp' ? l.conns : '—'}</td>
           <td><span class="badge {tone(l)}">{label(l)}</span></td>
-          <td class="r">{#if l.firewall === 'open'}<button class="btn sm" type="button" onclick={() => { plan = { l, mode: l.risky ? 'close' : 'restrict' }; source = ''; planError = ''; }}>{t(l.risky ? 'fw.ports.close' : 'fw.ports.restrict')}</button>{/if}</td></tr>
+          <td class="r">{#if l.firewall === 'open'}<button class="btn flat sm icon" type="button" onclick={() => { plan = { l, mode: l.risky ? 'close' : 'restrict' }; source = ''; planError = ''; }} title={t(l.risky ? 'fw.ports.close' : 'fw.ports.restrict')} aria-label={t(l.risky ? 'fw.ports.close' : 'fw.ports.restrict')}><Icon name="shield" size={14} /></button>{/if}</td></tr>
       {:else}<tr><td colspan="6" class="dim">{t('fw.ports.none')}</td></tr>{/each}
     </tbody>
   </table></div>

@@ -70,6 +70,9 @@ func saveState(dir string, st *State, certPEM []byte) error {
 }
 
 func loadState(dir string) (*State, tls.Certificate, error) {
+	if err := finishMigration(dir); err != nil { // a move to another server that was stopped while the files changed
+		return nil, tls.Certificate{}, err
+	}
 	b, err := os.ReadFile(filepath.Join(dir, stateFile)) //nolint:gosec // fixed name inside the data dir
 	if err != nil {
 		return nil, tls.Certificate{}, ErrNotEnrolled

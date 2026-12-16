@@ -42,8 +42,8 @@
   <span class="grow"></span>
   {#if tab === 'tree'}
     <SearchField placeholder={t('st.acc.servers.search')} bind:value={search} spellcheck={false} />
-    <button class="btn icon" type="button" title={t('st.ax.dev.expand')} aria-label={t('st.ax.dev.expand')} onclick={expand}><Icon name="chevrons-up-down" size={14} /></button>
-    <button class="btn icon" type="button" title={t('st.ax.dev.collapse')} aria-label={t('st.ax.dev.collapse')} onclick={collapse}><Icon name="chevrons-down-up" size={14} /></button>
+    <button class="btn flat icon" type="button" title={t('st.ax.dev.expand')} aria-label={t('st.ax.dev.expand')} onclick={expand}><Icon name="chevrons-up-down" size={14} /></button>
+    <button class="btn flat icon" type="button" title={t('st.ax.dev.collapse')} aria-label={t('st.ax.dev.collapse')} onclick={collapse}><Icon name="chevrons-down-up" size={14} /></button>
   {/if}
 </div>
 

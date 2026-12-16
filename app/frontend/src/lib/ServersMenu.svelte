@@ -62,9 +62,9 @@
             <span class="t1"><b>{s.title}</b><small>{s.address}</small></span>
             <span class="st {s.state === 'ok' ? '' : s.state === 'down' || s.state === 'pin' ? 'crit' : 'warn'}">{s.id === servers.current && s.state === 'ok' ? t('srv.state.current') : t(`srv.state.${s.state}`)}</span>
           </button>
-          {#if s.state === 'login'}<button class="btn sm" type="button" onclick={() => run(() => onsignin(s.id))}>{t('srv.signin')}</button>
-          {:else if s.state === 'down'}<button class="btn sm" type="button" onclick={() => run(() => onretry(s.id))}>{t('srv.retry')}</button>
-          {:else if s.state === 'pin'}<button class="btn sm" type="button" onclick={() => run(() => oncheck(s))}>{t('srv.check')}</button>
+          {#if s.state === 'login'}<button class="btn flat sm" type="button" onclick={() => run(() => onsignin(s.id))}>{t('srv.signin')}</button>
+          {:else if s.state === 'down'}<button class="btn flat sm" type="button" onclick={() => run(() => onretry(s.id))}>{t('srv.retry')}</button>
+          {:else if s.state === 'pin'}<button class="btn flat sm" type="button" onclick={() => run(() => oncheck(s))}>{t('srv.check')}</button>
           {:else}<button class="btn icon ghost sm" type="button" title={t('srv.signout')} aria-label={t('srv.signout')} onclick={() => run(() => onsignout(s.id))}><Icon name="log-out" size={14} /></button>{/if}
         </div>
       {/each}

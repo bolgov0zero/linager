@@ -191,7 +191,7 @@
           <td class="mono">{r.chain} · {stripLog(r.text)}</td><td class="r"><span class="act {v.action}">{t(`fw.act.${v.action}`)}</span></td></tr>
       {:else}<tr><td class="dim">{t('fw.chain.empty')}</td></tr>{/each}
     </tbody></table></div>
-    <div class="row"><span class="dim">{t('fw.log.limitNote')}</span><span class="grow"></span><button class="btn sm" type="button" onclick={onToggleDrops}>{t('fw.log.enableDrops')}</button></div>
+    <div class="row"><span class="dim">{t('fw.log.limitNote')}</span><span class="grow"></span><button class="btn flat sm" type="button" onclick={onToggleDrops}>{t('fw.log.enableDrops')}</button></div>
     <p class="dim">{loggedRules.length > 0 ? t('fw.log.markedNote') : t('fw.log.applyNote')}</p>
   {:else}
     <div class="row">
@@ -215,12 +215,12 @@
       <div class="fg"><span class="lbl">{t('fw.col.proto')}</span><div class="row">{#each ['TCP', 'UDP', 'ICMP'] as p (p)}<button class="chip" type="button" aria-pressed={!!protos[p]} onclick={() => toggle(protos, p)}>{p}<em>{count('proto', 'proto', p)}</em></button>{/each}</div></div>
       <label class="fg"><span class="lbl">{t('fw.log.port')}</span><span class="field"><input class="mono" placeholder="22, 80, 443, 1000-2000" spellcheck="false" autocomplete="off" bind:value={port} oninput={() => (limit = 12)} /></span></label>
       <label class="fg"><span class="lbl">{t('fw.col.source')}</span><span class="field"><input class="mono" placeholder={t('fw.log.sourcePh')} spellcheck="false" autocomplete="off" bind:value={source} oninput={() => (limit = 12)} /></span></label>
-      <button class="btn sm" type="button" disabled={activeFilters === 0} onclick={reset}>{t('fw.log.reset')}</button>
+      <button class="btn flat sm" type="button" disabled={activeFilters === 0} onclick={reset}>{t('fw.log.reset')}</button>
     </div>
     <div class="row">
       <span>{group ? t('fw.log.foundGroups', { n: lines.length }) : t('fw.log.foundOf', { n: lines.length, total: inPeriod.length })}{#if activeFilters > 0} <span class="dim">· {t('fw.log.filters', { n: activeFilters })}</span>{/if}</span><span class="grow"></span>
       <button class="chip" type="button" aria-pressed={group} title={t('fw.log.groupHint')} onclick={() => { group = !group; limit = 12; openKey = null; }}>{t('fw.log.group')}</button>
-      <button class="btn sm" type="button" disabled={rows.length === 0} onclick={exportCsv}>{t('fw.log.csv')}</button>
+      <button class="btn flat sm" type="button" disabled={rows.length === 0} onclick={exportCsv}>{t('fw.log.csv')}</button>
     </div>
     {#if note}<div class="ok-t">{note}</div>{/if}
     <div class="tw"><table class="tbl compact">
@@ -234,11 +234,11 @@
             <td class="mono">{e.src}{#each listsOf(e.src).slice(0, 2) as n (n)}<span class="logtag">@{n}</span>{/each}</td><td class="mono">{e.dport ?? '—'}</td>
             <td title={rn.label}>{rn.known ? `#${rn.known.index + 1} ` : ''}{rn.label.length > 30 ? rn.label.slice(0, 29) + '…' : rn.label}</td><td class="mono r">{l.n}</td></tr>
           {#if op}<tr><td colspan="8">{@render detail(e, rn)}</td></tr>{/if}
-        {:else}<tr><td colspan="8" class="dim">{t('fw.log.nothing')} <button class="btn sm" type="button" onclick={reset}>{t('fw.log.reset')}</button></td></tr>{/each}
+        {:else}<tr><td colspan="8" class="dim">{t('fw.log.nothing')} <button class="btn flat sm" type="button" onclick={reset}>{t('fw.log.reset')}</button></td></tr>{/each}
       </tbody>
     </table></div>
     <div class="row"><span class="dim">{t('fw.log.shown', { n: shownLines.length, total: lines.length })}{#if truncated} · {t('fw.log.truncated')}{/if}</span><span class="grow"></span>
-      {#if shownLines.length < lines.length}<button class="btn sm" type="button" onclick={() => (limit += 15)}>{t('fw.log.more')}</button>{/if}</div>
+      {#if shownLines.length < lines.length}<button class="btn flat sm" type="button" onclick={() => (limit += 15)}>{t('fw.log.more')}</button>{/if}</div>
   {/if}
   {#snippet foot()}<span class="dim">{t('fw.log.source')}</span><span class="spacer"></span><button class="btn" type="button" onclick={onclose}>{t('common.close')}</button>{/snippet}
 </Modal>

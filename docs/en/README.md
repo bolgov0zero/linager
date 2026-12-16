@@ -8,6 +8,7 @@
 - [The iOS application](ios.md)
 - [Android application](android.md)
 - [Clients](devices.md)
+- [Moving devices to another server](migration.md)
 - [Agent modules and configuration](modules.md)
 - [Virtual machines: Proxmox and Hyper-V](virtualization.md)
 - [Updates, backups, rollback](updates.md)

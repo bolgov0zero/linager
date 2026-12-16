@@ -6,6 +6,7 @@ export const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   'hostuser.add', 'hostuser.update', 'hostuser.delete', 'hostuser.password', 'hostuser.kill',
   'snippet.create', 'snippet.update', 'snippet.delete', 'snippet.order', 'snippet.run',
   'enroll.approve', 'enroll.reject', 'server.rename', 'server.delete', 'server.reboot',
+  'server.migrate.start', 'server.migrate.cancel', 'server.migrate.done', 'server.migrate.expect', 'server.migrate.arrived',
   'service.start', 'service.stop', 'service.restart', 'service.enable', 'service.disable', 'service.ignore', 'service.unignore',
   'process.kill',
   'files.write', 'files.mkdir', 'files.create', 'files.delete', 'files.upload', 'files.download', 'files.rename', 'files.chmod', 'files.chown', 'files.copy', 'files.move', 'files.relay', 'files.zip', 'files.compress', 'files.extract',

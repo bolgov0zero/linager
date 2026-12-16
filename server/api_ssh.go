@@ -200,6 +200,9 @@ func (a *Admin) RunJoinPurge(ctx context.Context) {
 	defer t.Stop()
 	for {
 		_ = a.DB.PurgeJoinTokens(ctx)
+		if err := a.DB.ExpireMigrations(ctx); err != nil {
+			a.Log.Warn("expire migrations", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

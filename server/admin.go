@@ -123,6 +123,18 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "PUT /api/servers/{id}/favorites/{mode}", "srv", a.favoriteSet(true))
 	a.route(mux, "DELETE /api/servers/{id}/favorites/{mode}", "srv", a.favoriteSet(false))
 	a.route(mux, "DELETE /api/servers/{id}", "srv:admin", a.deleteServer)
+	// moving devices to another server (migration.go): "migrations" is the source side, "incoming" the target side
+	a.route(mux, "GET /api/migrations", "admin", a.migrationsList)
+	a.route(mux, "POST /api/migrations", "admin", a.migrationsStart)
+	a.route(mux, "DELETE /api/migrations", "admin", a.migrationsCancel)
+	a.route(mux, "POST /api/migrations/manifest", "admin", a.migrationManifest)
+	a.route(mux, "DELETE /api/migrations/{id}", "admin", a.migrationCancel)
+	a.route(mux, "POST /api/migrations/{id}/retry", "admin", a.migrationRetry)
+	a.route(mux, "POST /api/migrations/{id}/finish", "admin", a.migrationFinish)
+	a.route(mux, "POST /api/migrations/incoming/check", "admin", a.incomingCheck)
+	a.route(mux, "GET /api/migrations/incoming", "admin", a.incomingList)
+	a.route(mux, "POST /api/migrations/incoming", "admin", a.incomingExpect)
+	a.route(mux, "DELETE /api/migrations/incoming", "admin", a.incomingDrop)
 	a.route(mux, "GET /api/servers/{id}", "srv", a.serverDetail)
 	a.route(mux, "GET /api/servers/{id}/metrics", "srv:page", a.history)
 	a.route(mux, "GET /api/servers/{id}/metrics.csv", "srv:page", a.historyCSV)
@@ -835,6 +847,7 @@ func (a *Admin) deleteServer(w http.ResponseWriter, r *http.Request, u *store.Us
 		jsonErr(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	_ = a.DB.DeleteMigrationJob(r.Context(), id) // a move of a deleted device is over
 	a.Hub.Kick(id)
 	a.Metrics.Forget(id)
 	a.Live.Publish("dashboard", map[string]any{})

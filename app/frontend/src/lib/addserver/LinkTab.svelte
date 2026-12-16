@@ -186,12 +186,12 @@
       <div title={t(way.who)}>
         <span class="asv-tic"><Icon name={way.icon} size={17} /></span>
         <span class="asv-txt"><b>{t(way.title)}</b><small>{!created ? t(way.who) : cmd ? t('asv.link.via', { host: cmd.host }) : t('asv.link.noAddress')}</small></span>
-        <button class="btn sm" class:primary={!created ? way.kind === 'external' : way.kind === first} type="button" disabled={!cmd || left <= 0} aria-label={t('asv.link.copyOf', { name: t(way.title) })} onclick={() => cmd && void copy(cmd)}><Icon name="copy" size={14} />{t('st.common.copy')}</button>
+        <button class="btn sm" class:flat={!(!created ? way.kind === 'external' : way.kind === first)} class:primary={!created ? way.kind === 'external' : way.kind === first} type="button" disabled={!cmd || left <= 0} aria-label={t('asv.link.copyOf', { name: t(way.title) })} onclick={() => cmd && void copy(cmd)}><Icon name="copy" size={14} />{t('st.common.copy')}</button>
       </div>
     {/each}
     {#if created}
       {@const pv = command(first)}
-      {#if pv}<div class="asv-cmd"><code class="mono">{pv.command}</code><button class="btn sm icon" type="button" title={t('asv.link.copyOf', { name: t(first === 'external' ? 'asv.link.ext' : 'asv.link.loc') })} aria-label={t('asv.link.copyOf', { name: t(first === 'external' ? 'asv.link.ext' : 'asv.link.loc') })} onclick={() => void copy(pv)}><Icon name="copy" size={14} /></button></div>{/if}
+      {#if pv}<div class="asv-cmd"><code class="mono">{pv.command}</code><button class="btn flat sm icon" type="button" title={t('asv.link.copyOf', { name: t(first === 'external' ? 'asv.link.ext' : 'asv.link.loc') })} aria-label={t('asv.link.copyOf', { name: t(first === 'external' ? 'asv.link.ext' : 'asv.link.loc') })} onclick={() => void copy(pv)}><Icon name="copy" size={14} /></button></div>{/if}
     {/if}
   </div>
   <p class="asv-run dim">{t(platform === 'windows' ? 'asv.link.runWindows' : platform === 'macos' ? 'asv.link.runMac' : 'asv.link.runLinux')}{#if platform === 'windows'}<Hint text={t('asv.link.winHint')} side="left" />{:else if platform === 'macos'}<Hint text={t('asv.link.macHint')} side="left" />{/if}</p>
@@ -208,7 +208,7 @@
               <b><span class="mono">{link.label}</span> · {expiresText(link)}</b>
               <small title={link.used.map((u) => `${u.host} · ${fmtDateTime(u.at)}`).join('\n') || undefined}>{[usedText(link), t(link.auto_approve ? 'asv.link.modeAutoShort' : 'asv.link.modeManualShort'), link.networks.join(', '), link.group_name ?? '', link.used.map((u) => u.host).join(', ')].filter(Boolean).join(' · ')}</small>
             </span>
-            <button class="btn sm icon danger" type="button" disabled={revoking[link.id]} title={t('asv.link.revoke')} aria-label={`${t('asv.link.revoke')} ${link.label}`} onclick={() => void revoke(link)}><Icon name="trash-2" size={14} /></button>
+            <button class="btn flat sm icon danger" type="button" disabled={revoking[link.id]} title={t('asv.link.revoke')} aria-label={`${t('asv.link.revoke')} ${link.label}`} onclick={() => void revoke(link)}><Icon name="trash-2" size={14} /></button>
           </div>
         {/each}
       </div>

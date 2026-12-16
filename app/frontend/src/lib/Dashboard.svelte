@@ -14,12 +14,19 @@
   import AddServerModal from './addserver/AddServerModal.svelte';
   import { confirmAsk } from './dialogs.svelte';
   import DeleteServerModal from './DeleteServerModal.svelte';
+  import BulkDeleteModal from './BulkDeleteModal.svelte';
+  import SelectionBar from './SelectionBar.svelte';
+  import { pick, pickAll, picks, type Keys } from './selection';
+  import MigrateModal from './migrate/MigrateModal.svelte';
+  import MigrateProgress from './migrate/MigrateProgress.svelte';
+  import { activeMove, cancelable, cancelMove, loadMoves, moves } from './migrate/moves.svelte';
+  import { moveChip, moveCounts } from './migrate/progress';
   import FolderPickModal from './FolderPickModal.svelte';
   import { impactLines } from './folder-impact';
   import { fleet, loadServer, useFleet, type FleetCard } from './fleet.svelte';
   import { plainNum, splitId } from './fleet';
   import { foldersWith, sectionsOf, sectionsOfServers, subtreeIds } from './folders';
-  import { isUnauthorized } from './errors';
+  import { errorText, isUnauthorized } from './errors';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { canAssistantFor, hasModuleFor, isAdmin, isAdminOn } from './me.svelte';
   import { showToast } from './toast';
@@ -124,10 +131,116 @@
     agentFlags = next;
   }
 
+  // several devices chosen at once (selection.ts): only those this person administers, for only they have actions
+  let picked = $state<ReadonlySet<string>>(new Set());
+  let anchor: string | null = null;
+  const pickedCards = $derived(cards.filter((c) => picked.has(c.id)));
+  let bulkFolder = $state<FleetCard[] | null>(null);
+  let bulkDelete = $state<FleetCard[] | null>(null);
+  let migrating = $state<FleetCard[] | null>(null);
+  let progressOpen = $state(false);
+
+  const clearPicked = (): void => {
+    picked = new Set();
+    anchor = null;
+  };
+  /** The devices as they stand on the page (a folded folder shows none). */
+  const order = (): string[] => sections.flatMap((s) => s.cards.map((c) => c.id));
+
+  function open(e: MouseEvent, c: ServerCard): void {
+    const card = c as FleetCard;
+    if (!picks(e as Keys, pickedCards.length) || !isAdminOn(card.sid)) return openServer(card.id);
+    ({ picked, anchor } = pick({ picked, anchor }, order(), card.id, e));
+  }
+
+  const oneServer = (list: FleetCard[]): boolean => new Set(list.map((c) => c.sid)).size === 1;
+  /** There is somewhere to go: another server of the application that this person does not merely operate. */
+  const targetsFor = (list: FleetCard[]): boolean => many && oneServer(list) && servers.list.some((s) => s.id !== list[0].sid && (s.state !== 'ok' || isAdminOn(s.id)));
+  const moveOfCard = (id: string) => moves.list.find((m) => m.card === id);
+  const moving = (list: FleetCard[]): boolean => list.some((c) => { const m = moveOfCard(c.id); return !!m && activeMove(m); });
+  const moveCount = $derived(moveCounts(moves.list));
+  const barNote = $derived(!oneServer(pickedCards) && pickedCards.length > 0 ? t('sel.oneServer') : moving(pickedCards) ? t('sel.moving') : '');
+
+  async function cancelMoves(list: FleetCard[]): Promise<void> {
+    try {
+      for (const c of list) {
+        const m = moveOfCard(c.id);
+        if (m && cancelable(m)) await cancelMove(m);
+      }
+    } catch (e) {
+      if (!isUnauthorized(e)) showToast(errorText(e));
+    }
+    await loadMoves();
+  }
+
+  /** The items of the menu that act on several devices at once. */
+  function manyItems(list: FleetCard[]): CtxItem[] {
+    const items: CtxItem[] = [];
+    if (oneServer(list) && groups.some((g) => g.sid === list[0].sid)) items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', onselect: () => (bulkFolder = list) });
+    if (list.some((c) => { const m = moveOfCard(c.id); return !!m && cancelable(m); })) items.push({ key: 'mig-cancel', label: t('mig.cancel'), icon: 'x', onselect: () => void cancelMoves(list) });
+    else if (targetsFor(list)) items.push({ key: 'migrate', label: t('mig.name'), icon: 'arrow-left-right', disabled: moving(list), onselect: () => (migrating = list) });
+    items.push({ key: 'del', label: t('sel.deleteN', { n: list.length }), icon: 'trash-2', danger: true, separated: true, onselect: () => (bulkDelete = list) });
+    return items;
+  }
+
+  /** The right click on a folder: all of its devices, the ones of the folders under it too. */
+  function folderMenu(e: MouseEvent, ids: string[]): void {
+    e.preventDefault();
+    const list = cards.filter((c) => ids.includes(c.id) && isAdminOn(c.sid));
+    if (list.length === 0) return;
+    menu = { x: e.clientX, y: e.clientY, items: [{ key: 'pick', label: t('sel.folderAll'), icon: 'circle-check', onselect: () => (picked = new Set([...picked, ...list.map((c) => c.id)])) }, ...manyItems(list)] };
+  }
+  /** The devices of a folder section and of the folders under it, of those that are listed. */
+  function folderIds(key: string): string[] {
+    const under = subtreeIds(groups, Number(key));
+    return (shown as FleetCard[]).filter((c) => c.group_id !== null && under.has(c.group_id)).map((c) => c.id);
+  }
+  /** A click on the header of a folder: with Cmd, Ctrl or Shift it chooses the whole folder, else it folds it. */
+  function foldOrPick(e: MouseEvent, key: string): void {
+    if ((e.metaKey || e.ctrlKey || e.shiftKey) && /^\d+$/.test(key)) picked = pickAll(picked, folderIds(key).filter((id) => isAdminOn(splitId(id).server || getActiveServer())));
+    else fold(key);
+  }
+
+  function onKey(e: KeyboardEvent): void {
+    // a window, a menu or a field has its own use of these keys
+    if (e.defaultPrevented || menu || migrating || progressOpen || bulkDelete || bulkFolder || addOpen || deleting || pickFolderFor) return;
+    if ((e.target as Element | null)?.closest?.('input, textarea, select')) return;
+    if (e.key === 'Escape' && pickedCards.length > 0) clearPicked();
+    else if ((e.metaKey || e.ctrlKey) && e.code === 'KeyA') {
+      e.preventDefault();
+      picked = new Set(order().filter((id) => isAdminOn(splitId(id).server || getActiveServer())));
+    }
+  }
+
+  /** Puts several devices of one server into a folder: what it changes in the access is shown once for all of them. */
+  async function setCardsGroup(list: FleetCard[], value: number | null): Promise<void> {
+    const sid = list[0].sid;
+    const groupId = value === null ? null : plainNum(value);
+    const s = forServer(sid, api);
+    try {
+      const lines: string[] = [];
+      for (const c of list) {
+        const plan = await s.serverSetGroup(c.dev, groupId, true);
+        if (plan.impact.length > 0) lines.push(t('fld.impact.server', { name: c.name }), ...impactLines(plan.impact));
+      }
+      if (lines.length > 0 && !(await confirmAsk({ title: t('fld.impact.title'), text: lines.join('\n'), ok: t('fld.move') }))) return;
+      for (const c of list) await s.serverSetGroup(c.dev, groupId);
+      clearPicked();
+    } catch (e) {
+      if (!isUnauthorized(e)) showToast(t('dash.group.setFailed'));
+    }
+    await loadServer(sid);
+  }
+
   /** The right click on a device: the sessions, the page, the folder and the deletion. */
   function showMenu(e: MouseEvent, c: ServerCard): void {
     e.preventDefault();
     const card = c as FleetCard;
+    if (picked.has(card.id) && pickedCards.length > 1) {
+      menu = { x: e.clientX, y: e.clientY, items: [...manyItems(pickedCards), { key: 'unpick', label: t('sel.clear'), icon: 'x', separated: true, onselect: clearPicked }] };
+      return;
+    }
+    if (!picked.has(card.id)) clearPicked();
     const items: CtxItem[] = [];
     if (hasModuleFor(card.sid, 'terminal')) items.push({ key: 'term', label: t('dash.menu.terminal'), icon: 'terminal', disabled: !card.online, onselect: () => openIn(card, 'terminal') });
     if (hasModuleFor(card.sid, 'desktop') && rdpOffered(card)) items.push({ key: 'rdp', label: t('dash.menu.rdp'), icon: 'monitor', disabled: !card.online, onselect: () => openIn(card, 'rdp') });
@@ -139,6 +252,11 @@
     items.push({ key: 'open', label: t('dash.menu.open'), icon: 'computer', separated: items.length > 0, onselect: () => openServer(card.id) });
     if (isAdminOn(card.sid) && groups.some((g) => g.sid === card.sid)) {
       items.push({ key: 'folder', label: t('dash.menu.folder'), icon: 'folder-input', separated: true, onselect: () => (pickFolderFor = card) });
+    }
+    if (isAdminOn(card.sid)) {
+      const m = moveOfCard(card.id);
+      if (m && cancelable(m)) items.push({ key: 'mig-cancel', label: t('mig.cancel'), icon: 'x', separated: true, onselect: () => void cancelMoves([card]) });
+      else if (targetsFor([card])) items.push({ key: 'migrate', label: t('mig.name'), icon: 'arrow-left-right', separated: true, disabled: !!m && activeMove(m), onselect: () => (migrating = [card]) });
     }
     if (isAdminOn(card.sid)) items.push({ key: 'del', label: t('dash.deleteServer'), icon: 'trash-2', danger: true, separated: true, onselect: () => deleteCard(card) });
     menu = { x: e.clientX, y: e.clientY, items };
@@ -193,11 +311,18 @@
     const tick = visibleInterval(() => (now = Date.now()), 30_000);
     const poll = visibleInterval(() => void loadAgentFlags(), 30_000);
     const waitTimer = visibleInterval(() => void loadWaiting(), 10_000);
+    void loadMoves();
+    // often while something moves, else now and then (a move started from another application)
+    let idle = 0;
+    const moveTimer = visibleInterval(() => {
+      if (moves.list.some(activeMove) || ++idle % 5 === 0) void loadMoves();
+    }, 3000);
     return () => {
       stopFleet();
       clearInterval(tick);
       clearInterval(poll);
       clearInterval(waitTimer);
+      clearInterval(moveTimer);
     };
   });
 
@@ -254,9 +379,17 @@
   const stateIcon = (st: ServerState): string => (st === 'login' ? 'lock' : st === 'down' ? 'wifi-off' : st === 'wait' ? 'clock' : 'triangle-alert');
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <div class="dash" class:with-side={showSide}>
 {#if showSide}<DashFolders {groups} {cards} value={group} onselect={setGroup} {heads} onstate={(sid, st) => onserver?.(sid, st)} />{/if}
-<div class="dash-main">
+<div class="dash-main" class:picking={pickedCards.length > 0}>
+{#if moves.list.some((m) => m.state !== 'canceled')}
+  <button class="banner dash-move" type="button" onclick={() => (progressOpen = true)}>
+    <Icon name="arrow-left-right" size={14} />
+    <span>{t('mig.line', { done: moveCount.done, total: moveCount.total })}{#if moveCount.waiting > 0} · {t('mig.line.waiting', { n: moveCount.waiting })}{/if}{#if moveCount.failed > 0} · {t('mig.line.failed', { n: moveCount.failed })}{/if}</span>
+  </button>
+{/if}
 {#each healthOf as h (h.sid)}
   <button class="banner dash-health" class:crit={h.level === 'crit'} type="button" onclick={() => openHealth(h.sid)}>
     <Icon name="triangle-alert" size={14} /><span>{#if many}{h.title}: {/if}{t('health.dash', { n: h.issues.length })}: {h.issues.map((i) => issueText(i, t).title).join(' · ')}</span>
@@ -303,7 +436,7 @@
 </div>
 
 {#each notOk as s (s.id)}
-  <div class="sv-line t-{s.state === 'down' || s.state === 'pin' ? 'crit' : 'warn'}"><Icon name={stateIcon(s.state)} size={14} /><b>{s.title}</b><span>{t(`srv.state.${s.state}`)}</span>{#if s.state !== 'wait'}<button class="btn sm" type="button" onclick={() => onserver?.(s.id, s.state)}>{t(s.state === 'login' ? 'srv.signin' : s.state === 'down' ? 'srv.retry' : 'srv.check')}</button>{/if}</div>
+  <div class="sv-line t-{s.state === 'down' || s.state === 'pin' ? 'crit' : 'warn'}"><Icon name={stateIcon(s.state)} size={14} /><b>{s.title}</b><span>{t(`srv.state.${s.state}`)}</span>{#if s.state !== 'wait'}<button class="btn flat sm" type="button" onclick={() => onserver?.(s.id, s.state)}>{t(s.state === 'login' ? 'srv.signin' : s.state === 'down' ? 'srv.retry' : 'srv.check')}</button>{/if}</div>
 {/each}
 
 {#if !loaded}
@@ -315,23 +448,46 @@
 {:else if shown.length === 0}
   <div class="empty"><Icon name="search" size={26} /><p>{t('dash.nothing')}</p></div>
 {:else if layout === 'rows'}
-  <div class="tbl-wrap fill dash-list"><Rows {sections} {now} agents={agentFlags} onmenu={showMenu} onopen={openIn} onfold={fold} /></div>
+  <div class="tbl-wrap fill dash-list"><Rows {sections} {now} agents={agentFlags} {picked} moveOf={(id) => moveChip(moveOfCard(id), t)} onmenu={showMenu} onpick={open} onopen={openIn} onfold={foldOrPick} onfoldmenu={(e, key) => /^\d+$/.test(key) && folderMenu(e, folderIds(key))} /></div>
 {:else}
   <div class="dash-scroll">
     {#each sections as sec (sec.key)}
- {#if sec.server}<button class="dash-fold dash-srv" type="button" aria-expanded={!sec.server.closed} onclick={() => fold(sec.key)}><Icon name={sec.server.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="server" size={14} /><span>{sec.server.title}</span><em>{sec.server.count}</em></button>{:else if sec.folder}<button class="dash-fold" style="--d:{sec.folder.depth}" type="button" aria-expanded={!sec.folder.closed} onclick={() => fold(sec.key)}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>{/if}
+ {#if sec.server}<button class="dash-fold dash-srv" type="button" aria-expanded={!sec.server.closed} onclick={() => fold(sec.key)}><Icon name={sec.server.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="server" size={14} /><span>{sec.server.title}</span><em>{sec.server.count}</em></button>{:else if sec.folder}<button class="dash-fold" style="--d:{sec.folder.depth}" type="button" aria-expanded={!sec.folder.closed} onclick={(e) => foldOrPick(e, sec.key)} oncontextmenu={(e) => /^\d+$/.test(sec.key) && folderMenu(e, folderIds(sec.key))}><Icon name={sec.folder.closed ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name="folder" size={14} /><span>{sec.folder.name}</span><em>{sec.folder.count}</em></button>{/if}
       {#if sec.cards.length > 0}<div class="grid mini-grid" style="--d:{Math.max(0, sec.indent - 1)}">{#each sec.cards as c (c.id)}
-        <div class="slot" role="presentation" oncontextmenu={(e) => showMenu(e, c)}><Mini card={c} agent={agentFlags[c.id] ?? null} onopen={openIn} /></div>
+        <div class="slot" class:sel={picked.has(c.id)} role="presentation" oncontextmenu={(e) => showMenu(e, c)}>{#if picked.has(c.id)}<span class="pick-mark" aria-hidden="true"><Icon name="check" size={11} /></span>{/if}<Mini card={c} agent={agentFlags[c.id] ?? null} move={moveChip(moveOfCard(c.id), t)} onpick={open} onopen={openIn} /></div>
       {/each}</div>{/if}
     {/each}
   </div>
 {/if}
+{#if pickedCards.length > 0}
+  <SelectionBar count={pickedCards.length} note={barNote} onclear={clearPicked}
+    onmigrate={targetsFor(pickedCards) && !moving(pickedCards) ? () => (migrating = pickedCards) : undefined}
+    onfolder={oneServer(pickedCards) && groups.some((g) => g.sid === pickedCards[0].sid) ? () => (bulkFolder = pickedCards) : undefined}
+    ondelete={() => (bulkDelete = pickedCards)} />
+{/if}
 </div>
 </div>
 
+{#if bulkFolder}
+  {@const list = bulkFolder}
+  <FolderPickModal title={t('sel.folderTitle', { n: list.length })} folders={groups.filter((g) => g.sid === list[0].sid)} current={-1} noneLabel={t('dash.group.none')} onpick={(id) => { const chosen = list; bulkFolder = null; void setCardsGroup(chosen, id); }} onclose={() => (bulkFolder = null)} />
+{/if}
+
+{#if bulkDelete}
+  <BulkDeleteModal devices={bulkDelete.map((c) => ({ sid: c.sid, id: c.dev, name: c.name, online: c.online }))} onclose={() => (bulkDelete = null)} ondeleted={() => { const sids = new Set((bulkDelete ?? pickedCards).map((c) => c.sid)); clearPicked(); for (const sid of sids) void loadServer(sid); }} />
+{/if}
+
+{#if migrating}
+  <MigrateModal devices={migrating} onclose={() => (migrating = null)} onstarted={() => { migrating = null; clearPicked(); void loadMoves().then(() => (progressOpen = true)); }} />
+{/if}
+
+{#if progressOpen}
+  <MigrateProgress onclose={() => { progressOpen = false; void loadMoves(); }} />
+{/if}
+
 {#if pickFolderFor}
   {@const c = pickFolderFor}
-  <FolderPickModal title={t('dash.menu.folderTitle', { name: c.name })} folders={groups.filter((g) => g.sid === c.sid)} current={c.group_id} noneLabel={t('dash.group.none')} onpick={(id) => { pickFolderFor = null; void setCardGroup(c, id === null ? '0' : String(id)); }} onclose={() => (pickFolderFor = null)} />
+  <FolderPickModal title={t('dash.menu.folderTitle', { name: c.name })} folders={groups.filter((g) => g.sid === c.sid)} current={c.group_id} noneLabel={t('dash.group.none')} onpick={(id) => { const card = c; pickFolderFor = null; void setCardGroup(card, id === null ? '0' : String(id)); }} onclose={() => (pickFolderFor = null)} />
 {/if}
 
 {#if addOpen}

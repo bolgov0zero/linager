@@ -42,7 +42,7 @@
     {#each rows as _, i (i)}
       <div class="row">
         <span class="field grow"><input class="mono" autocomplete="off" spellcheck="false" aria-label={t('net.dns.servers')} bind:value={rows[i]} /></span>
-        <button class="btn icon sm" type="button" aria-label={t('common.clear')} onclick={() => removeRow(i)}><Icon name="x" size={14} /></button>
+        <button class="btn flat icon sm" type="button" aria-label={t('common.clear')} onclick={() => removeRow(i)}><Icon name="x" size={14} /></button>
       </div>
       {#if check.rows[i]}<span class="err-t">{t(check.rows[i]!)}</span>{/if}
     {/each}

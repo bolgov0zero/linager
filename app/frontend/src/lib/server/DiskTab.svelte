@@ -202,7 +202,7 @@
           {#if filesystems.length > 1}
             <div class="seg sm" role="group" aria-label={t('dk.partition')}>{#each filesystems as f (f.mount)}<button type="button" aria-pressed={mount === f.mount} onclick={() => chooseMount(f.mount)}>{f.mount}</button>{/each}</div>
           {/if}
-          <button class="btn sm" type="button" disabled={scanning || offline || !mount} onclick={() => void runScan(scanFor !== null)}>{scanning ? t('dk.scanning') : scanFor ? t('dk.rescan') : t('dk.scan')}</button>
+          <button class="btn flat sm" type="button" disabled={scanning || offline || !mount} onclick={() => void runScan(scanFor !== null)}>{scanning ? t('dk.scanning') : scanFor ? t('dk.rescan') : t('dk.scan')}</button>
         </div>
       </div>
       {#if scanError}<div class="err" role="alert" style="margin-top:10px">{scanError}</div>{/if}

@@ -34,7 +34,7 @@
 
 <div class="sp-fill">
   <div class="sp-tools">
-    <button class="btn sm" type="button" disabled={searching || !s.online} onclick={() => void check(list !== null)}><Icon name="refresh-cw" size={14} />{t('sp.upd.check')}</button>
+    <button class="btn flat sm" type="button" disabled={searching || !s.online} onclick={() => void check(list !== null)}><Icon name="refresh-cw" size={14} />{t('sp.upd.check')}</button>
     <span class="grow"></span>
     {#if list}<span class="dim">{t('sp.upd.count', { n: list.length })}{#if checkedAt}{' · '}{t('sp.upd.checked', { v: checkedAt.toLocaleString() })}{/if}</span>{/if}
   </div>

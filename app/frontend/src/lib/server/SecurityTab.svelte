@@ -177,7 +177,7 @@
       </div>
     {:else}<p class="dim">{t('sec.sessions.none')}</p>{/if}
 
-    <div class="box-h plain"><h4>{t('sec.logins')}</h4><span class="grow"></span><button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
+    <div class="box-h plain"><h4>{t('sec.logins')}</h4><span class="grow"></span><button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
     <div class="panel flush fill"><table class="tbl rows">
       <thead><tr><th style="width:180px">{t('sec.col.time')}</th><th>{t('sec.col.user')}</th><th style="width:180px">{t('sec.col.from')}</th><th style="width:130px">{t('sec.col.method')}</th><th style="width:320px">{t('sec.col.notes')}</th></tr></thead>
       <tbody>
@@ -214,7 +214,7 @@
           <tbody>
             {#each sec.failures.top_ips as r (r.ip)}
               <tr><td class="mono">{r.ip}</td><td class="mono r">{r.count.toLocaleString()}</td><td class="mono r">{r.users}</td><td class="dim">{when(r.last)}</td>
-                {#if canBan}<td class="end">{#if bannedIps.has(r.ip)}<span class="badge b-crit">{t('sec.f2b.bannedPill')}</span>{:else if r.ip !== sec.self_ip}<button class="btn sm" type="button" disabled={unreachable || banning !== null} onclick={() => ban(r.ip)}>{t('sec.f2b.ban')}</button>{/if}</td>{/if}</tr>
+                {#if canBan}<td class="end">{#if bannedIps.has(r.ip)}<span class="badge b-crit">{t('sec.f2b.bannedPill')}</span>{:else if r.ip !== sec.self_ip}<button class="btn flat sm icon dng" type="button" disabled={unreachable || banning !== null} onclick={() => ban(r.ip)} title={t('sec.f2b.ban')} aria-label={t('sec.f2b.ban')}><Icon name="lock" size={14} /></button>{/if}</td>{/if}</tr>
             {/each}
           </tbody>
         </table></div>

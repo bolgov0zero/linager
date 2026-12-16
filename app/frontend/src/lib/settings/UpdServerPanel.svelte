@@ -91,12 +91,12 @@
       </span>
       <span class="srv-act">
         {#if going}
-          <button class="btn sm" type="button" disabled>{t('st.upd.srv.check')}</button>
+          <button class="btn flat sm" type="button" disabled>{t('st.upd.srv.check')}</button>
           <button class="btn sm primary" type="button" disabled><span class="spin"><i></i><i></i></span>{restarting ? t('st.upd.srv.restartingBtn') : t('st.upd.srv.updating')}</button>
         {:else}
           {#if !available && !srv.check_error}<span class="badge b-ok">{t('st.upd.srv.current')}</span>{/if}
           {#if notes.length > 0}<button class="linkbtn" type="button" onclick={() => (notesOpen = true)}>{t('st.upd.srv.whatsNew')}</button>{/if}
-          <button class="btn sm" type="button" disabled={checking} onclick={check}>{checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>
+          <button class="btn flat sm" type="button" disabled={checking} onclick={check}>{checking ? t('st.upd.srv.checking') : t('st.upd.srv.check')}</button>
           {#if canUpdate}<button class="btn sm primary" type="button" title={t('st.upd.srv.update', { version: available ?? '' })} onclick={() => (confirmOpen = true)}>{bad ? t('st.upd.srv.retry') : t('st.upd.srv.updateShort')}</button>{/if}
         {/if}
       </span>

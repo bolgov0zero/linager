@@ -50,7 +50,7 @@
 {#if !loaded}<p class="dim">{t('dash.loading')}</p>{:else}
   <div class="sp-fill">
     <div class="sp-tools" use:into={bar}>{#if !bar}<span class="dim">{t('sec.sessions')}: {sessions.length}</span><span class="grow"></span>{/if}
-      <button class="btn sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
+      <button class="btn flat sm icon" type="button" title={t('sp.refresh')} aria-label={t('sp.refresh')} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
     {#if bar}<span class="dim" use:into={status}>{t('sec.sessions')}: {sessions.length}</span>{/if}
     {#if error}<div class="err">{error}</div>{/if}
     <div class="panel flush fill"><table class="tbl compact">
@@ -58,7 +58,7 @@
       <tbody>
         {#each sessions as x (x.id)}
           <tr><td><b>{x.user}</b></td><td>{t(`wu.type.${x.type}`)}</td><td><span class="badge {x.state === 'active' ? 'b-ok' : 'b-mute'}">{x.state}</span></td><td class="mono">#{x.id}</td>
-            <td class="r"><button class="btn sm danger" type="button" disabled={busy || !s.online} onclick={() => void logoff(x)}>{t('wu.logoff')}</button></td></tr>
+            <td class="r"><button class="btn flat sm icon dng" type="button" disabled={busy || !s.online} onclick={() => void logoff(x)} title={t('wu.logoff')} aria-label={t('wu.logoff')}><Icon name="log-out" size={14} /></button></td></tr>
         {:else}<tr><td colspan="5" class="dim">{t('wu.noSessions')}</td></tr>{/each}
       </tbody>
     </table></div>

@@ -59,7 +59,7 @@
 {:else if apps}
   <div class="sp-fill">
     <div class="sp-tools"><SearchField placeholder={t('wp.search')} bind:value={q} /><span class="grow"></span><span class="dim">{rows.length} / {apps.length}</span>
-      <button class="btn sm icon" type="button" title={t('win.refresh')} disabled={loading} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
+      <button class="btn flat sm icon" type="button" title={t('win.refresh')} disabled={loading} onclick={load}><Icon name="refresh-cw" size={14} /></button></div>
     <div class="panel flush fill"><table class="tbl compact">
       <thead><tr>
         {#each COLS as c (c.k)}<th class="sortable" aria-sort={sort === c.k ? (desc ? 'descending' : 'ascending') : 'none'}><button type="button" onclick={() => by(c.k)}>{t(c.label)}{#if sort === c.k}<Icon name={desc ? 'arrow-down' : 'arrow-up'} size={12} />{/if}</button></th>{/each}

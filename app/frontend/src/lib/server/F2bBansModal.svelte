@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../Icon.svelte';
   import { untrack } from 'svelte';
   import { serverApi2, type F2bBan, type F2bEvent } from '../api';
   import { confirmAsk } from '../dialogs.svelte';
@@ -113,14 +114,14 @@
           {#each shownBans as b (b.jail + b.ip)}
             <tr><td class="ck-c"><input type="checkbox" aria-label={b.ip} checked={selected.includes(b.ip)} onchange={() => toggle(b.ip)} /></td>
               <td class="mono">{b.ip}</td><td>{b.jail}</td><td class="dim">{b.banned_at ? when(b.banned_at) : '—'}</td><td>{until(b)}</td><td class="mono r">{b.attempts || '—'}</td>
-              <td class="r"><button class="btn sm" type="button" disabled={busy} onclick={() => unban({ ips: [b.ip] }, 'sec.f2b.unbanned', 1)}>{t('sec.f2b.unban')}</button></td></tr>
+              <td class="r"><button class="btn flat sm icon" type="button" disabled={busy} onclick={() => unban({ ips: [b.ip] }, 'sec.f2b.unbanned', 1)} title={t('sec.f2b.unban')} aria-label={t('sec.f2b.unban')}><Icon name="lock-open" size={14} /></button></td></tr>
           {/each}
         </tbody>
       </table></div>
       <div class="row">
         <span class="dim">{t('sec.f2b.bans.selected', { n: selected.length })}</span><span class="grow"></span>
-        <button class="btn sm" type="button" disabled={busy || selected.length === 0} onclick={() => unban({ ips: selected }, 'sec.f2b.unbannedN', selected.length)}>{t('sec.f2b.unbanSelected')}</button>
-        <button class="btn sm danger" type="button" disabled={busy || bans.length === 0} onclick={() => unban({ all: true }, 'sec.f2b.unbannedN', bans.length)}>{t('sec.f2b.unbanAll')}</button>
+        <button class="btn flat sm" type="button" disabled={busy || selected.length === 0} onclick={() => unban({ ips: selected }, 'sec.f2b.unbannedN', selected.length)}>{t('sec.f2b.unbanSelected')}</button>
+        <button class="btn flat sm danger" type="button" disabled={busy || bans.length === 0} onclick={() => unban({ all: true }, 'sec.f2b.unbannedN', bans.length)}>{t('sec.f2b.unbanAll')}</button>
       </div>
     {/if}
   {:else if !histLoaded}
@@ -136,7 +137,7 @@
         {#each shownEvents as e, i (i)}
           <tr><td class="dim">{when(e.time)}</td><td><span class="badge {e.event === 'ban' ? 'b-crit' : 'b-ok'}">{t(e.event === 'ban' ? 'sec.f2b.hist.ban' : 'sec.f2b.hist.unban')}</span></td>
             <td class="mono">{e.ip}</td><td>{e.jail}</td>
-            <td class="r">{#if e.event === 'ban'}<span class="dim">{t(bannedSet.has(e.ip) ? 'sec.f2b.hist.active' : 'sec.f2b.hist.over')}</span>{:else if !bannedSet.has(e.ip)}<button class="btn sm" type="button" disabled={busy} onclick={() => banAgain(e.ip)}>{t('sec.f2b.hist.again')}</button>{/if}</td></tr>
+            <td class="r">{#if e.event === 'ban'}<span class="dim">{t(bannedSet.has(e.ip) ? 'sec.f2b.hist.active' : 'sec.f2b.hist.over')}</span>{:else if !bannedSet.has(e.ip)}<button class="btn flat sm icon dng" type="button" disabled={busy} onclick={() => banAgain(e.ip)} title={t('sec.f2b.hist.again')} aria-label={t('sec.f2b.hist.again')}><Icon name="lock" size={14} /></button>{/if}</td></tr>
         {/each}
       </tbody>
     </table></div>

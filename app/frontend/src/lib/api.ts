@@ -279,6 +279,28 @@ export interface UpdatesInfo {
   min_agent: string; agents_target: string; latest_known: string | null;
 }
 
+/* ---- moving devices to another Linager server (docs/ru/migration.md) ---- */
+/** What a device takes with it. The application hands it from the source to the target as it is. */
+export interface Passport { pubkey: string; name: string; folder?: string[] | null; tags?: { name: string; color: string }[] | null; resources?: { name: string }[] | null; [k: string]: unknown }
+export type MigrationBlock = '' | 'agent_old' | 'pending_change' | 'updating' | 'migrating';
+export interface MigrationManifestDevice { id: string; name: string; os: string; agent_version: string; online: boolean; block: MigrationBlock; history_bytes: number; passport: Passport }
+export interface MigrationManifest { devices: MigrationManifestDevice[]; retention: Record<string, number>; min_agent: string }
+export type MigrationState = 'waiting' | 'check' | 'register' | 'history' | 'switching' | 'done' | 'failed' | 'canceled';
+export interface MigrationJob {
+  id: string; name: string; os: string; target: string; target_id: string; address: string; fingerprint: string; history: boolean;
+  state: MigrationState; progress: number; error: string; online: boolean; created_at: string;
+  /** The public key of the agent: how the target names the same device. */
+  pubkey: string;
+}
+export interface MigrationTarget { id: string; name: string; version: string; fingerprint: string; addresses: { external: string; local: string } }
+export interface MigrationCheck extends MigrationTarget {
+  /** The public keys of devices the target already has. */
+  here: string[];
+  shared_folders: string[] | null; shared_tags: string[] | null;
+  disk_free: number; history_paused: boolean; retention: Record<string, number>;
+}
+export interface MigrationIncoming { pubkey: string; name: string; joined: boolean; arrived: boolean }
+
 export interface Enrollment {
   id: string;
   hostname: string;
@@ -624,6 +646,22 @@ export const api = {
   /** Stops the running rollout of the agents: the queue is dropped, the agents that were told to update finish by themselves. */
   updatesAgentsStop: () => request<UpdatesInfo>('POST', 'api/updates/agents/stop', {}),
 
+  /* moving devices: the source side */
+  migrations: () => request<MigrationJob[]>('GET', 'api/migrations'),
+  migrationManifest: (ids: string[]) => request<MigrationManifest>('POST', 'api/migrations/manifest', { ids }),
+  migrationsStart: (b: { target: string; target_id: string; address: string; fingerprint: string; history: boolean; ids: string[] }) =>
+    request<{ started: string[]; skipped: Record<string, string> }>('POST', 'api/migrations', b),
+  migrationCancel: (id: string) => request<void>('DELETE', `api/migrations/${encodeURIComponent(id)}`),
+  migrationsCancelAll: () => request<void>('DELETE', 'api/migrations'),
+  migrationsForget: () => request<void>('DELETE', 'api/migrations?finished=1'),
+  migrationRetry: (id: string) => request<void>('POST', `api/migrations/${encodeURIComponent(id)}/retry`, {}),
+  migrationFinish: (id: string) => request<void>('POST', `api/migrations/${encodeURIComponent(id)}/finish`, {}),
+  /* moving devices: the target side */
+  incomingCheck: (devices: { pubkey: string; folder: string[]; tags: string[] }[]) => request<MigrationCheck>('POST', 'api/migrations/incoming/check', { devices }),
+  incomingExpect: (devices: Passport[], folderSet: boolean, folderId: number | null) =>
+    request<MigrationTarget & { accepted: string[] }>('POST', 'api/migrations/incoming', { devices, folder_set: folderSet, folder_id: folderId }),
+  incoming: () => request<MigrationIncoming[]>('GET', 'api/migrations/incoming'),
+  incomingDrop: (pubkeys: string[]) => request<void>('DELETE', 'api/migrations/incoming', { pubkeys }),
   enrollments: () => request<Enrollment[]>('GET', 'api/enrollments'),
   approveEnrollment: (id: string, key: string) => request<void>('POST', `api/enrollments/${encodeURIComponent(id)}/approve`, { key }),
   rejectEnrollment: (id: string) => request<void>('POST', `api/enrollments/${encodeURIComponent(id)}/reject`),
