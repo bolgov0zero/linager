@@ -218,3 +218,67 @@ func TestAssistantSettingsPerAccount(t *testing.T) {
 		t.Fatalf("an unknown codec: %d", c)
 	}
 }
+
+// A file dropped on the window of the Assistant needs the module "assistant" (the route) and the module "files" (the same right as
+// the file manager); the request itself is checked before the agent is asked.
+func TestAssistantDropRights(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	var id string
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('ws','ws','10.0.0.2','\x01','Windows 11','1.25.1',1) RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	mk := func(login, role string, modules []string) {
+		if c := admin.do("POST", "/api/users", map[string]any{"login": login, "password": "operator-long-password", "role": role,
+			"servers": []string{id}, "modules": modules}, nil); c != 200 {
+			t.Fatalf("create %s: %d", login, c)
+		}
+	}
+	mk("helper", "operator", []string{"assistant"})
+	mk("filer", "operator", []string{"files"})
+	mk("both", "operator", []string{"assistant", "files"})
+	mk("watcher", "operator", []string{"assistant_view", "files"})
+	mk("viewer", "auditor", nil)
+
+	dirs := "/api/servers/" + id + "/assistant/drop?session=console"
+	put := "/api/servers/" + id + "/assistant/drop?session=console&folder=docs&path=a.txt"
+	for _, tc := range []struct {
+		login     string
+		dirs, put int
+	}{
+		{"admin", 503, 503}, // allowed: it gets as far as the agent, which is not here
+		{"both", 503, 503},
+		{"helper", 403, 403},  // no right to files
+		{"filer", 403, 403},   // no right to the Assistant
+		{"watcher", 403, 403}, // looks only: nothing is put on the computer
+		{"viewer", 403, 403},
+	} {
+		c := admin
+		if tc.login != "admin" {
+			c = mustLogin(t, base, tc.login, "operator-long-password")
+		}
+		if code := c.do("GET", dirs, nil, nil); code != tc.dirs {
+			t.Errorf("%s asks for the folders: %d, want %d", tc.login, code, tc.dirs)
+		}
+		if code := c.do("POST", put, map[string]any{}, nil); code != tc.put {
+			t.Errorf("%s drops a file: %d, want %d", tc.login, code, tc.put)
+		}
+	}
+	// what is wrong with the request is refused before the agent is asked
+	for _, q := range []string{
+		"session=console&folder=etc&path=a.txt",
+		"session=console&folder=desk&path=",
+		"session=console&folder=desk&path=/etc/passwd",
+		"session=x&folder=desk&path=a.txt",
+		"session=console&folder=desk&path=a.txt&batch=no",
+	} {
+		if code := admin.do("POST", "/api/servers/"+id+"/assistant/drop?"+q, map[string]any{}, nil); code != 400 {
+			t.Errorf("%s: %d, want 400", q, code)
+		}
+	}
+	if code := admin.do("GET", "/api/servers/"+id+"/assistant/drop?session=zz", nil, nil); code != 400 {
+		t.Errorf("a bad session: %d, want 400", code)
+	}
+}

@@ -76,6 +76,7 @@
     type Reply,
   } from './protocol';
   import { scanKey, type ScanKey } from './scancodes';
+  import AssistantDrop from './AssistantDrop.svelte';
   import { assistSettings, refreshAssistSettings } from './settings';
   import { Vp9Stream, canDecodeVp9 } from './video';
 
@@ -844,6 +845,8 @@
       onpointercancel={watch ? undefined : onpointerup}
     ></canvas>
   </div>
+
+  {#if !watch && phase === 'open'}<AssistantDrop {serverId} {session} host={host} {label} user={info?.user ?? ''} />{/if}
 
   {#if (phase !== 'open' && !quiet) || (waking && phase !== 'closed')}
     <div class="veil" role={phase === 'closed' ? 'alert' : 'status'}>

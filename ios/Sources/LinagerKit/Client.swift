@@ -48,6 +48,10 @@ public protocol LinagerAPI: Sendable {
     func setOwner(serverID: String, path: String, owner: String, group: String, recursive: Bool) async throws
     /// Sends a file of the phone to a path of the server (the whole path, with the name).
     func uploadFile(serverID: String, to path: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws
+    /// Whose folders a file sent from the Assistant would go into. 501: the agent is too old or has no Files; 403: no right.
+    func assistantDropDirs(serverID: String, session: String) async throws -> AssistDropDirs
+    /// Sends a file of the phone into a folder of the person of the session; the computer finds the path and never replaces a file.
+    func assistantDrop(serverID: String, session: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer
     /// The services of the server (systemd) and what can be done with one. `confirm` answers the server that wants a dangerous action confirmed (`.confirmRequired`).
     func services(serverID: String) async throws -> [ServiceUnit]
     func serviceAction(serverID: String, unit: String, action: ServiceAction, confirm: Bool) async throws
@@ -510,6 +514,33 @@ public actor LinagerClient: LinagerAPI {
         guard (200..<300).contains(http.statusCode) else {
             throw LinagerError.fromStatus(http.statusCode, message: Self.errorMessage(data))
         }
+    }
+
+    public func assistantDropDirs(serverID: String, session place: String) async throws -> AssistDropDirs {
+        guard let s = Self.queryValue(place) else { throw LinagerError.badResponse }
+        return try await send("GET", "api/servers/\(try Self.escaped(serverID))/assistant/drop?session=\(s)")
+    }
+
+    public func assistantDrop(serverID: String, session place: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
+        guard let s = Self.queryValue(place), let n = Self.queryValue(AssistDrop.cleanName(name)), let b = Self.queryValue(batch) else { throw LinagerError.badResponse }
+        var request = try makeRequest("POST", "api/servers/\(try Self.escaped(serverID))/assistant/drop?session=\(s)&folder=\(folder.rawValue)&batch=\(b)&path=\(n)", body: nil)
+        request.httpBody = nil
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 3600
+        let watcher = UploadProgress(progress)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.upload(for: request, fromFile: file, delegate: watcher)
+        } catch {
+            throw LinagerError.from(error, delegate: delegate)
+        }
+        guard let http = response as? HTTPURLResponse else { throw LinagerError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw LinagerError.fromStatus(http.statusCode, message: Self.errorMessage(data))
+        }
+        guard let answer = try? JSONDecoder().decode(AssistDropAnswer.self, from: data) else { throw LinagerError.badResponse }
+        return answer
     }
 
     // MARK: management of a server

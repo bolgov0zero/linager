@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.1
+
+**Update the server, then the agents, the computer application and the phones.**
+
+- New (agents, server, computer): **a file dropped on the picture of the Assistant** goes to the computer. A small window shows whose folders they are (the person signed in to that session) and three of them, "Desktop", "Documents" and "Downloads"; drop the file on one. Several files and whole folders go too. The computer finds the folders itself (on Windows the real ones of that user, also in OneDrive), the file is written as that user, and nothing is replaced: a taken name gets a number. It needs the rights "Assistant" and "Files"; each transfer is in the audit log as `assistant.drop`. Not for Quick Support, and not in "Watch" mode. Agents 1.25.1 or newer.
+- New (phones): **"Send a file to the computer"** on the panel of the Assistant (iPhone and Android): pick files, then a sheet with the same three folders.
+- Fix (iPhone): the demo mode builds again (its Assistant stub lacked the `resume` argument).
+
 ## 1.25.0
 
 **Update the server, then the agents, the computer application and the phones.** The database of the server gets one column. The picture settings of the Assistant kept per computer are replaced by one setting per account, which starts at "Standard" with tiles.

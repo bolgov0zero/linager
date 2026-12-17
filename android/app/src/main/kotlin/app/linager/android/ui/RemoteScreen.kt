@@ -117,6 +117,9 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
     var typing by remember { mutableStateOf(false) }
     var surface by remember { mutableStateOf<RemoteSurfaceView?>(null) }
     var keysShown by remember { mutableStateOf(false) }
+    // a file of the phone to send to the computer: the system picker, then the sheet with the folders
+    var dropUris by remember { mutableStateOf<List<android.net.Uri>?>(null) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) dropUris = it }
     val biometry = vaultBiometry(state)
     // with the vault closed and the passphrase behind the biometrics they are asked for at once, and the list follows
     fun openKeys() {
@@ -323,6 +326,8 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                     // the remote desktop has no clipboard and monitors of its own here (the quality is in the Settings)
                     if (!session.isRdp) {
                         MenuButton(PanelMenu.CLIPBOARD, "clipboard", L("remote.clipboard"))
+                        // a file goes into the folders of the person at the computer; Quick Support only shows the screen (no files)
+                        if (state.model.quickSupport.none { it.id == handle.card.id }) PanelButton("upload", L("remote.sendfile")) { menu = null; picker.launch(arrayOf("*/*")) }
                         if (hello != null && hello.monitors.size > 1) MenuButton(PanelMenu.MONITOR, "monitor", L("remote.monitor"))
                     }
                     if (session.stats.isSignInDesktop) PanelButton("key", L("remote.signin"), badge = true) {
@@ -470,6 +475,7 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
             typing = true
         }
         if (typing) SignInCard(session) { typing = false }
+        dropUris?.let { AssistDropSheet(state, handle, it) { dropUris = null } }
     }
 }
 

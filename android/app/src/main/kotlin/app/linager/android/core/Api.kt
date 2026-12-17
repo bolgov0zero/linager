@@ -120,6 +120,11 @@ interface LinagerApi {
     /** Sends `length` bytes to a path of a server; `progress` is told the part that has gone, 0..1. */
     suspend fun upload(serverId: String, path: String, length: Long, source: () -> java.io.InputStream, progress: (Float) -> Unit): Unit =
         throw LinagerError.NotFound
+    /** Whose folders a file sent from the Assistant would go into. 501: the agent is too old or has no Files; 403: no right. */
+    suspend fun assistantDropDirs(serverId: String, session: String): AssistDropDirs = throw LinagerError.NotFound
+    /** Sends a file into a folder of the person of the session; the computer finds the path and never replaces a file. */
+    suspend fun assistantDrop(serverId: String, session: String, folder: String, batch: String, name: String, length: Long, source: () -> java.io.InputStream, progress: (Float) -> Unit): AssistDropAnswer =
+        throw LinagerError.NotFound
     /** Packs ("compress") or unpacks ("extract") on the server; `progress` is told the part that is done, 0..1. Cancelling stops the work. */
     suspend fun archive(serverId: String, action: String, body: String, progress: (Float) -> Unit): ArchiveResult = throw LinagerError.NotFound
     /** The Assistant of a computer: `session` is "console" or the number of a Windows session. */

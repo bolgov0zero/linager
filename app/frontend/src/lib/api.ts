@@ -1028,6 +1028,9 @@ export const desktopApi = {
 export interface AssistSession { id: number; type: 'console' | 'rdp' | 'other'; user: string; state: string; client?: string; console: boolean; screen: boolean }
 /** `show_cursor`: the pointer of the computer is drawn into the picture; off by default (the page then shows its own, without lag). */
 export interface AssistSettings { colors: '24' | '16' | '256' | 'gray'; fps: number; mbit: number; nolimit: boolean; auto: boolean; show_cursor: boolean; /** How the screen is carried; a server of an earlier version says nothing. */ codec?: 'tiles' | 'vp9'; /** "off": the wallpaper and the effects of a Windows computer are switched off while it is looked at. */ effects?: 'on' | 'off' }
+/** Whose folders a file dropped on the Assistant goes into ("nobody": nobody is signed in) and the answer for one entry. */
+export interface AssistDropDirs { ok: boolean; reason?: string; user?: string; dirs?: { id: 'desk' | 'docs' | 'down'; path: string }[] }
+export interface AssistDropAnswer { ok: boolean; name: string; path: string; renamed: boolean; size: number; user: string }
 /** Whether Windows lets the agent service send Ctrl+Alt+Del (the secure attention sequence). */
 export interface AssistSas { policy: number; enabled: boolean }
 
@@ -1050,6 +1053,37 @@ export const assistantApi = {
   settings: (id: string) => request<AssistSettings>('GET', `api/servers/${enc(id)}/assistant/settings`),
   /** 422 (ApiError with the text) for a value out of range; `applied` is the number of open sessions that took it. */
   saveSettings: (id: string, settings: AssistSettings) => request<{ settings: AssistSettings; applied: number }>('PUT', `api/servers/${enc(id)}/assistant/settings`, settings),
+  /** Whose folders a dropped file would go into, and where they are. 501 when the agent is too old or has no Files; 403 without the right. */
+  dropDirs: (id: string, session: string) => request<AssistDropDirs>('GET', `api/servers/${enc(id)}/assistant/drop?session=${enc(session)}`),
+  /** One entry of a drop: a file (its bytes are the body) or a folder (`file` null). `batch` is the same for all entries of one drop. */
+  dropSend: (id: string, session: string, folder: string, batch: string, path: string, file: File | null, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
+    new Promise<AssistDropAnswer>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const q = `session=${enc(session)}&folder=${enc(folder)}&batch=${enc(batch)}&path=${enc(path)}${file ? '' : '&dir=1'}`;
+      xhr.open('POST', at(`api/servers/${enc(id)}/assistant/drop?${q}`));
+      xhr.setRequestHeader('X-CSRF-Token', csrfOf(getActiveServer()));
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            return resolve(JSON.parse(xhr.responseText) as AssistDropAnswer);
+          } catch {
+            return reject(new ApiError(xhr.status, 'bad answer'));
+          }
+        }
+        let code: string | undefined;
+        try {
+          code = (JSON.parse(xhr.responseText) as { error?: string }).error;
+        } catch {
+          // no body
+        }
+        reject(new ApiError(xhr.status, code));
+      };
+      xhr.onerror = () => reject(new ApiError(0, 'network'));
+      xhr.onabort = () => reject(new ApiError(0, 'cancelled'));
+      signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+      xhr.send(file);
+    }),
 };
 
 // ---- Windows modules: users, Windows Update, applications, network adapters ----

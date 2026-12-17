@@ -85,6 +85,7 @@ It shows the session of the person at the Mac. The service starts a helper in th
 - The picture is in points: on a Retina display it is half the physical pixels per side.
 - Keys are carried by their place: Command is the Windows key of your keyboard, or your Command when you sit at a Mac. Alt is Option.
 - The clipboard (text) works both ways.
+- A file can be dropped on the picture: it goes into "Desktop", "Documents" or "Downloads" of the person at the Mac (the window with three folders, as on Windows; see [windows.md](windows.md)). macOS may ask to allow the agent into the Desktop and Documents folders.
 - No typing of a password from "Keys" on the sign-in screen and no Ctrl+Alt+Del.
 - The person at the Mac is not asked for consent, as on Windows; macOS itself shows the screen recording mark in the menu bar.
 - The display does not sleep during a session (`caffeinate`).

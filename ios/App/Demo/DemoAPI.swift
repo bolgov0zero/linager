@@ -133,6 +133,13 @@ actor DemoAPI: LinagerAPI {
     func setPermissions(serverID: String, path: String, mode: String, recursive: Bool) async throws {}
     func setOwner(serverID: String, path: String, owner: String, group: String, recursive: Bool) async throws {}
     func uploadFile(serverID: String, to path: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws {}
+    func assistantDropDirs(serverID: String, session: String) async throws -> AssistDropDirs {
+        AssistDropDirs(ok: true, user: "ACME\\i.petrova", dirs: [.init(id: "desk", path: "C:\\Users\\i.petrova\\Desktop"), .init(id: "docs", path: "C:\\Users\\i.petrova\\Documents"), .init(id: "down", path: "C:\\Users\\i.petrova\\Downloads")])
+    }
+    func assistantDrop(serverID: String, session: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
+        progress(1)
+        return AssistDropAnswer(name: name, path: name, user: "ACME\\i.petrova")
+    }
 
     func services(serverID: String) async throws -> [ServiceUnit] {
         decode("""
@@ -285,7 +292,7 @@ actor DemoAPI: LinagerAPI {
     }
 
     func openTerminal(serverID: String, cols: Int, rows: Int, user: String?) async throws -> TerminalConnection { throw LinagerError.agentOffline }
-    func openAssistant(serverID: String, session: String) async throws -> AssistantConnection { throw LinagerError.agentOffline }
+    func openAssistant(serverID: String, session: String, resume: String) async throws -> AssistantConnection { throw LinagerError.agentOffline }
     func openDesktop(serverID: String, params: RdpParams, engine: RdpEngine) async throws -> RdpConnection { throw LinagerError.agentOffline }
     func assistantSettings(serverID: String) async throws -> AssistSettings { throw LinagerError.agentOffline }
     func setAssistantSettings(serverID: String, _ settings: AssistSettings) async throws {}

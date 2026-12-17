@@ -45,6 +45,10 @@ func (r *Registry) registerPlatform(cfg *config.Agent, _ Collector, _ *slog.Logg
 		r.streams["assistant"] = assistantStream
 		r.cmds["assistant.sessions"] = assistSessionsCmd
 		r.cmds["assistant.sas"] = assistSasCmd
+		if cfg.Enabled("files") {
+			r.cmds["assistant.dropdirs"] = assistDropDirsCmd
+			r.streams["assistant.drop"] = assistDropStream
+		}
 	}
 	if cfg.Enabled("users") {
 		r.cmds["users.state"] = usersStateCmd

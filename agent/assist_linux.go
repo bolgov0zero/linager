@@ -27,6 +27,10 @@ func registerAssistant(r *Registry, cfg *config.Agent) {
 	if cfg.Enabled("assistant") {
 		r.streams["assistant"] = assistantStream
 		r.cmds["assistant.sessions"] = assistSessionsCmd
+		if cfg.Enabled("files") {
+			r.cmds["assistant.dropdirs"] = assistDropDirsCmd
+			r.streams["assistant.drop"] = assistDropStream
+		}
 	}
 }
 

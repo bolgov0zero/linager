@@ -29,6 +29,10 @@ func registerAssistant(r *Registry, cfg *config.Agent) {
 	if cfg.Enabled("assistant") {
 		r.streams["assistant"] = macAssistantStream
 		r.cmds["assistant.sessions"] = macAssistSessionsCmd
+		if cfg.Enabled("files") {
+			r.cmds["assistant.dropdirs"] = assistDropDirsCmd
+			r.streams["assistant.drop"] = assistDropStream
+		}
 	}
 }
 

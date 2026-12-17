@@ -406,3 +406,29 @@ data class QsComputer(
 
 /** Why the person at a computer of Quick Support ended it: the keys `qs.end.<reason>`. */
 val QS_END_REASONS = listOf("qs_denied", "qs_disconnected", "qs_revoked", "busy")
+
+/** The folders of the person at the computer that a file sent from the Assistant can go into: `id` is "desk", "docs" or "down". */
+@Serializable
+data class AssistDropDir(val id: String, val path: String)
+
+/** Whose folders a file would go into. `ok` false with the reason "nobody": nobody is signed in to the session, so there are no folders. */
+@Serializable
+data class AssistDropDirs(val ok: Boolean, val reason: String? = null, val user: String? = null, val dirs: List<AssistDropDir>? = null) {
+    val nobody get() = !ok
+    fun path(id: String): String? = dirs?.firstOrNull { it.id == id }?.path
+}
+
+/** What the computer said about the file it took: the name it was saved under (a taken name gets a number) and where it is now. */
+@Serializable
+data class AssistDropAnswer(val ok: Boolean = true, val name: String, val path: String, val renamed: Boolean = false, val size: Long = 0, val user: String = "")
+
+/** The folders a file can be sent into, and the mark of one drop. */
+object AssistDrop {
+    val folders = listOf("desk", "docs", "down")
+
+    /** The server takes letters, digits, "_" and "-", 6 to 64 of them. */
+    fun newBatch(): String = java.util.UUID.randomUUID().toString().replace("-", "")
+
+    /** The name of a file as it goes in the path of the request: no folders in it. */
+    fun cleanName(name: String): String = name.replace('/', '_').replace('\\', '_').trim().ifEmpty { "file" }
+}

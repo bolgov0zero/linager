@@ -631,6 +631,11 @@ public final class AppModel {
     public func setOwner(serverID: String, path: String, owner: String, group: String, recursive: Bool) async throws { try await page { try await $0.setOwner(serverID: serverID, path: path, owner: owner, group: group, recursive: recursive) } }
     public func uploadFile(serverID: String, to path: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws { try await page { try await $0.uploadFile(serverID: serverID, to: path, from: file, progress: progress) } }
 
+    public func assistantDropDirs(serverID: String, session: String) async throws -> AssistDropDirs { try await page { try await $0.assistantDropDirs(serverID: serverID, session: session) } }
+    public func assistantDrop(serverID: String, session: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
+        try await page { try await $0.assistantDrop(serverID: serverID, session: session, folder: folder, batch: batch, name: name, from: file, progress: progress) }
+    }
+
     public func services(serverID: String) async throws -> [ServiceUnit] { try await page { try await $0.services(serverID: serverID) } }
     public func serviceAction(serverID: String, unit: String, action: ServiceAction, confirm: Bool) async throws { try await page { try await $0.serviceAction(serverID: serverID, unit: unit, action: action, confirm: confirm) } }
     public func processes(serverID: String, sort: ProcessSort, count: Int = 40) async throws -> ProcessList { try await page { try await $0.processes(serverID: serverID, sort: sort, count: count) } }

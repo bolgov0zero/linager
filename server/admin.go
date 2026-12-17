@@ -258,6 +258,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/servers/{id}/assistant", "srv:assistant|assistant_view", a.assistantWS)
 	a.route(mux, "GET /api/servers/{id}/assistant/sessions", "srv:assistant|assistant_view", a.assistantSessions)
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
+	a.route(mux, "GET /api/servers/{id}/assistant/drop", "srv:assistant", a.assistantDropDirs)
+	a.route(mux, "POST /api/servers/{id}/assistant/drop", "srv:assistant", a.assistantDrop)
 	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant|assistant_view", a.assistantSettingsGet)
 	a.route(mux, "PUT /api/servers/{id}/assistant/settings", "srv:assistant", a.assistantSettingsSet)
 	// the same settings without a computer: the settings page of a phone (the two routes above stay for earlier applications)

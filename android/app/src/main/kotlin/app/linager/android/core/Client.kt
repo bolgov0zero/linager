@@ -374,6 +374,43 @@ class LinagerClient(
         }
     }
 
+    override suspend fun assistantDropDirs(serverId: String, session: String): AssistDropDirs =
+        read(call("GET", "api/servers/${part(serverId)}/assistant/drop?session=${queryValue(session)}"))
+
+    override suspend fun assistantDrop(
+        serverId: String, session: String, folder: String, batch: String, name: String, length: Long, source: () -> InputStream, progress: (Float) -> Unit,
+    ): AssistDropAnswer {
+        val body = object : RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun contentLength() = length
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) {
+                source().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var gone = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        sink.write(buffer, 0, n)
+                        gone += n
+                        if (length > 0) progress((gone.toFloat() / length).coerceAtMost(1f))
+                    }
+                }
+            }
+        }
+        val long = http.newBuilder().callTimeout(3600, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
+        val query = "session=${queryValue(session)}&folder=${queryValue(folder)}&batch=${queryValue(batch)}&path=${queryValue(AssistDrop.cleanName(name))}"
+        val upgrade = request("POST", "api/servers/${part(serverId)}/assistant/drop?$query").newBuilder().post(body).build()
+        val response = execute(long.newCall(upgrade))
+        return withContext(Dispatchers.IO) {
+            response.use {
+                val text = it.body.string()
+                if (!it.isSuccessful) throw LinagerError.fromStatus(it.code, errorMessage(text))
+                read<AssistDropAnswer>(text)
+            }
+        }
+    }
+
     override suspend fun archive(serverId: String, action: String, body: String, progress: (Float) -> Unit): ArchiveResult {
         // the answer comes line by line for as long as the work goes
         val long = http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(600, TimeUnit.SECONDS).build()

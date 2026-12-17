@@ -57,6 +57,9 @@ private struct RemoteScreenBody: View {
     }
     @State private var dragStart: CGPoint?
     @State private var showTyping = false
+    /// A file of the phone to send to the computer: the system picker, then the sheet with the folders.
+    @State private var importing = false
+    @State private var dropFiles: DropFiles?
     /// The panel and the button it folds into share the shape: the capsule gathers into the circle and opens from it.
     @Namespace private var fold
     private let foldAnimation = Animation.spring(response: 0.46, dampingFraction: 0.84)
@@ -129,6 +132,10 @@ private struct RemoteScreenBody: View {
             }
         }
         .sheet(isPresented: $showTyping) { SignInTypingSheet(remote: remote) }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result, !urls.isEmpty { dropFiles = DropFiles(urls: urls) }
+        }
+        .sheet(item: $dropFiles) { AssistDropSheet(card: card, session: session, files: $0.urls) }
         .onAppear { remote.extraBar = model.keyboard.resolved().bar }
         .onChange(of: model.keyboard) { _, doc in remote.extraBar = doc.resolved().bar }
         .keyboardCornerFill(barHeight: KeyBarInputView.height)
@@ -314,6 +321,8 @@ private struct RemoteScreenBody: View {
             menuButton(.zoom, "arrow.up.left.and.arrow.down.right", "remote.zoom")
             // the clipboard and the monitors are the Assistant's; the remote desktop has none of them yet (the quality is in the Settings)
             if !remote.isRdp { menuButton(.clipboard, "doc.on.clipboard", "remote.clipboard") }
+            // a file goes into the folders of the person at the computer; Quick Support only shows the screen (no files)
+            if !remote.isRdp, !model.quickSupport.contains(where: { $0.id == card.id }) { barButton("square.and.arrow.up", "remote.sendfile", active: false) { importing = true } }
             if let h = remote.hello, h.monitors.count > 1 { menuButton(.monitor, "display.2", "remote.monitor") }
             if remote.stats.isSignInDesktop {
                 barButton("key", "remote.signin", active: false, badge: true) { openKeys() }
@@ -343,6 +352,7 @@ private struct RemoteScreenBody: View {
         case "arrow.left.and.right": "swap"
         case "1.magnifyingglass": "search"
         case "arrow.up.doc": "arrowup"
+        case "square.and.arrow.up": "upload"
         case "arrow.down.doc": "update"
         case "leaf": "leaf"
         case "slider.horizontal.3": "sliders"
