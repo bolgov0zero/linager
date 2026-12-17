@@ -209,7 +209,7 @@ struct AssistDropSheet: View {
                 fraction = 1
                 phase = .done
                 if !answers.contains(where: { $0.renamed }) {
-                    try? await Task.sleep(for: .seconds(2.5))
+                    try? await Task.sleep(for: .seconds(1))
                     if phase == .done { dismiss() }
                 }
             } catch is CancellationError {

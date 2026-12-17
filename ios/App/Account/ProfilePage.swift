@@ -71,7 +71,7 @@ struct ProfilePage: View {
         VStack(alignment: .leading, spacing: 0) {
             Caption("prof.person").padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 10)
             AdminField(title: L("prof.name"), text: $name)
-            if name.trimmingCharacters(in: .whitespaces) != a.name {
+            if name.trimmingCharacters(in: .whitespaces) != given(a) {
                 HStack {
                     PageButton(title: L("common.save"), primary: true, busy: busy) { Task { await saveName() } }
                 }
@@ -95,6 +95,9 @@ struct ProfilePage: View {
         }
     }
 
+    /// The name a person gave themselves. The server answers with the login for a name that was never given, and the field must not show that.
+    private func given(_ a: Account) -> String { a.name == a.login ? "" : a.name }
+
     private func roleTitle(_ role: String) -> String {
         switch role {
         case "admin": L("role.admin")
@@ -108,7 +111,7 @@ struct ProfilePage: View {
         do {
             let a = try await model.account()
             account = a
-            name = a.name
+            name = given(a)
             problem = nil
         } catch {
             problem = adminErrorText(error)

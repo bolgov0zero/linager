@@ -107,7 +107,7 @@ fun AssistDropSheet(state: ShellState, handle: RemoteHandle, uris: List<Uri>, cl
                 fraction = 1f
                 phase = DropPhase.DONE
                 if (got.none { it.renamed }) {
-                    delay(2500)
+                    delay(1000)
                     if (phase == DropPhase.DONE) close()
                 }
             } catch (e: CancellationException) {

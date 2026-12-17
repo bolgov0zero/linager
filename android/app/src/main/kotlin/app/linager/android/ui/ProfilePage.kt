@@ -39,7 +39,9 @@ fun ColumnScope.ProfilePage(state: ShellState) {
     var sheet by remember { mutableStateOf<ProfileSheet?>(null) }
     LaunchedEffect(model) { model.load() }
     val account = model.account
-    LaunchedEffect(account?.name) { name = account?.name.orEmpty() }
+    // the server answers with the login for a name that was never given: the field must not show that
+    val given = account?.let { if (it.name == it.login) "" else it.name }.orEmpty()
+    LaunchedEffect(given) { name = given }
     AdminScroll {
         if (account == null) {
             Waiting(model.error == null, model.error, "prof.title", "srv.loadFailed") { scope.launch { model.load() } }
@@ -60,7 +62,7 @@ fun ColumnScope.ProfilePage(state: ShellState) {
             if (account.role == "admin") {
                 SectionCaption(L("prof.person"))
                 Field(L("prof.name"), name, { if (it.length <= 64) name = it })
-                if (name.trim() != account.name) {
+                if (name.trim() != given) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
                         ShortButton(L("common.save"), primary = true, busy = model.working) {
                             scope.launch { if (model.rename(name.trim())) state.say(L("prof.name.saved")) }

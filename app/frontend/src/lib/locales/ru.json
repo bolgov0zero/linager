@@ -4428,7 +4428,6 @@
   "assist.drop.sending": "Передаётся в «{folder}»",
   "assist.drop.done": "Передано в «{folder}»",
   "assist.drop.renamed": "Такое имя там уже было: сохранено под другим именем, с номером.",
-  "assist.drop.closes": "Окно закроется само.",
   "assist.drop.failed": "Не удалось передать",
   "assist.drop.partial": "То, что успело передаться, осталось на компьютере.",
   "assist.drop.unavailable": "Передача файлов недоступна",

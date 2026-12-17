@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.2
+
+**Update the computer application and the phones.** The server and the agents do not change.
+
+- Change (computer, phones): **the window of a file sent to the computer closes a second after the transfer.** When the name was taken and the file got a number, the computer application keeps the window for four seconds, the phones until it is closed, so the warning can be read.
+- Fix (iPhone, Android, computer): **the field "Name" in the profile showed the login** on a server where no name had been given (the server answers with the login then). The field is empty now until a name is given.
+
 ## 1.25.1
 
 **Update the server, then the agents, the computer application and the phones.**

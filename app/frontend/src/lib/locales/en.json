@@ -4427,7 +4427,6 @@
   "assist.drop.sending": "Sending to “{folder}”",
   "assist.drop.done": "Sent to “{folder}”",
   "assist.drop.renamed": "That name was already there: saved under another name, with a number.",
-  "assist.drop.closes": "This window closes by itself.",
   "assist.drop.failed": "Could not send",
   "assist.drop.partial": "What had been sent is on the computer.",
   "assist.drop.unavailable": "Sending files is not available",

@@ -39,12 +39,14 @@
   const recoveryLeft = $derived(session.recovery_left ?? 0);
 
   // ---- the name and the notice on the computers (an administrator: the own account cannot be changed in the list of users) ----
+  // the server answers with the login for a name that was never given: the field must not show that
+  const given = $derived(session.name && session.name !== session.login ? session.name : '');
   // svelte-ignore state_referenced_locally
-  let myName = $state(session.name ?? '');
+  let myName = $state(given);
   let nameBusy = $state(false);
   let noticeBusy = $state(false);
   async function saveName(): Promise<void> {
-    if (!session.id || nameBusy || myName.trim() === (session.name ?? '')) return;
+    if (!session.id || nameBusy || myName.trim() === given) return;
     nameBusy = true;
     try {
       await api.userRename(session.id, myName.trim());
@@ -205,7 +207,7 @@
         <b>{t('st.profile.name')}</b>
         <span class="field" style="max-width:260px"><input autocomplete="off" maxlength="64" aria-label={t('st.profile.name')} bind:value={myName} /></span>
         <span class="grow"></span>
-        <button class="btn sm" type="submit" disabled={nameBusy || myName.trim() === (session.name ?? '')}>{t('st.profile.nameSave')}</button>
+        <button class="btn sm" type="submit" disabled={nameBusy || myName.trim() === given}>{t('st.profile.nameSave')}</button>
       </form>
       <div class="pfr">
         <b>{t('st.profile.notice')}</b>

@@ -144,7 +144,8 @@
       progress = 1;
       summary = summarize(answers);
       phase = 'done';
-      closer = setTimeout(close, summary.renamed ? 7000 : 4000);
+      // the window stays for a second and goes; with a renamed file it stays long enough to read the warning
+      closer = setTimeout(close, summary.renamed ? 4000 : 1000);
     } catch (e) {
       errorKey = e instanceof ApiError ? dropErrorKey(e.status, e.code) : e instanceof Error && e.message === 'too many' ? 'assist.drop.err.tooMany' : 'assist.drop.err.failed';
       phase = 'error';
@@ -214,7 +215,6 @@
       <div class="adrop-done"><Icon name="circle-check" size={26} /><span class="grow"><b>{t('assist.drop.done', { folder: folderName })}</b><small>{summary.user || who}, {label}</small></span></div>
       <div class="adrop-path">{summary.path || summary.names.join(', ')}</div>
       {#if summary.renamed}<div class="adrop-hint warn">{t('assist.drop.renamed')}</div>{/if}
-      <div class="adrop-hint">{t('assist.drop.closes')}</div>
     {:else if phase === 'error'}
       <div class="adrop-done err"><Icon name="triangle-alert" size={26} /><span class="grow"><b>{t('assist.drop.failed')}</b><small>{t(errorKey)}</small></span></div>
       {#if sentSome}<div class="adrop-hint">{t('assist.drop.partial')}</div>{/if}
