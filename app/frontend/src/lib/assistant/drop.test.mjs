@@ -1,7 +1,7 @@
 // Run with: node --test src/lib/assistant/drop.test.mjs (Node 22.18 or newer strips the types by itself).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DROP_FOLDERS, dropErrorKey, dropFraction, dropSteps, newBatch, summarize } from './drop.ts';
+import { DROP_FOLDERS, dropErrorKey, dropFraction, dropSteps, newBatch, newTermMark, summarize, termDropErrorKey } from './drop.ts';
 
 const file = (name, size) => ({ name, size });
 
@@ -62,4 +62,21 @@ test('the texts exist in both languages', async () => {
     assert.ok(en[k], `en: ${k}`);
   }
   assert.ok(keys.size > 10);
+});
+
+test('the mark of a terminal is the one the server and the agent take', () => {
+  const m = newTermMark();
+  assert.match(m, /^[A-Za-z0-9_-]{16,64}$/);
+  assert.notEqual(m, newTermMark());
+});
+
+test('a drop on a terminal says what is wrong with a terminal, and keeps the rest of the texts', () => {
+  assert.equal(termDropErrorKey(404), 'term.drop.err.closed');
+  assert.equal(termDropErrorKey(500, 'permission denied'), 'term.drop.err.denied');
+  assert.equal(termDropErrorKey(500), 'term.drop.err.failed');
+  assert.equal(termDropErrorKey(501), 'assist.drop.err.oldAgent');
+  assert.equal(termDropErrorKey(403), 'assist.drop.err.forbidden');
+  assert.equal(termDropErrorKey(413), 'assist.drop.err.tooLarge');
+  assert.equal(termDropErrorKey(507), 'assist.drop.err.noSpace');
+  assert.equal(termDropErrorKey(0, 'cancelled'), 'assist.drop.err.cancelled');
 });

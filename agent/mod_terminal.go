@@ -23,6 +23,8 @@ type termParams struct {
 	// User opens the shell as another account (the "Users" tab). The agent runs as root, so it needs no
 	// password: `runuser -l` starts a login shell for the account. The name is checked against /etc/passwd.
 	User string `json:"user"`
+	// TID is the mark the panel gives the terminal, so that a file dropped on it can be sent into the folder it is in.
+	TID string `json:"tid"`
 }
 
 func clampSize(v, def int) int {
@@ -151,6 +153,7 @@ func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 	if err != nil {
 		return err
 	}
+	defer registerTerm(p.TID, unixTermWhere(ptmx))()
 	defer func() {
 		_ = ptmx.Close()
 		if cmd.Process == nil {

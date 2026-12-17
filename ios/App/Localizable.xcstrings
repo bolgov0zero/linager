@@ -3673,6 +3673,23 @@
         }
       }
     },
+    "audit.action.terminal.drop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal: file to the folder of the terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Терминал: файл в папку терминала"
+          }
+        }
+      }
+    },
     "remote.sendfile": {
       "extractionState": "manual",
       "localizations": {
@@ -30852,6 +30869,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "Оболочка завершилась."
+          }
+        }
+      }
+    },
+    "term.drop.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to the folder of the terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передано в папку терминала"
+          }
+        }
+      }
+    },
+    "term.drop.err.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The terminal is closed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Терминал закрыт."
+          }
+        }
+      }
+    },
+    "term.drop.err.nofolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The folder of the terminal is not found: it may have been deleted."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка терминала не найдена: возможно, она удалена."
+          }
+        }
+      }
+    },
+    "term.drop.here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to this folder"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить в эту папку"
+          }
+        }
+      }
+    },
+    "term.drop.partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What was sent before it stopped is in the folder."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "То, что успело передаться, осталось в папке."
+          }
+        }
+      }
+    },
+    "term.drop.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a file to the folder of the terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить файл в папку терминала"
+          }
+        }
+      }
+    },
+    "term.drop.sending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending to the folder of the terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передаётся в папку терминала"
+          }
+        }
+      }
+    },
+    "term.drop.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File to the terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл в терминал"
           }
         }
       }

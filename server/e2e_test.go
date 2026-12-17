@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -815,6 +816,78 @@ func TestEndToEnd(t *testing.T) {
 	_ = dl.Body.Close()
 	if !bytes.Equal(dlBody, payload) {
 		t.Fatalf("downloaded %d bytes, want %d identical bytes", len(dlBody), len(payload))
+	}
+	// a file dropped on a terminal goes into the folder the shell is in now, never replaces a file, and the terminal's mark is gone with it
+	{
+		const tid = "e2edropmark123456"
+		dctx, dcancel := context.WithTimeout(ctx, 30*time.Second)
+		dwc, _, err := websocket.Dial(dctx, "ws"+strings.TrimPrefix(api.base, "http")+"/api/servers/"+id+"/stream?kind=terminal&cols=80&rows=24&tid="+tid, &websocket.DialOptions{HTTPClient: api.hc})
+		if err != nil {
+			t.Fatalf("terminal websocket: %v", err)
+		}
+		if err := dwc.Write(dctx, websocket.MessageBinary, []byte("cd '"+fdir+"' && echo moved-$((6*7))\n")); err != nil {
+			t.Fatal(err)
+		}
+		var seen strings.Builder
+		for !strings.Contains(seen.String(), "moved-42\r\n") {
+			_, b, err := dwc.Read(dctx)
+			if err != nil {
+				t.Fatalf("terminal output not received (%v): %q", err, seen.String())
+			}
+			seen.Write(b)
+		}
+		var where struct {
+			OK   bool   `json:"ok"`
+			Path string `json:"path"`
+			User string `json:"user"`
+		}
+		if code := api.do("GET", "/api/servers/"+id+"/terminal/drop?tid="+tid, nil, &where); code != 200 || !where.OK {
+			t.Fatalf("the folder of the terminal: %d %+v", code, where)
+		}
+		want, _ := filepath.EvalSymlinks(fdir)
+		if got, _ := filepath.EvalSymlinks(where.Path); got != want || where.User == "" {
+			t.Fatalf("the terminal is in %q (%s), want %q", where.Path, where.User, want)
+		}
+		drop := func(q string, body []byte) (int, map[string]any) {
+			req, _ := http.NewRequest("POST", api.base+"/api/servers/"+id+"/terminal/drop?tid="+tid+"&"+q, bytes.NewReader(body))
+			req.Header.Set("X-CSRF-Token", api.csrf)
+			resp, err := api.hc.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			var out map[string]any
+			_ = json.NewDecoder(resp.Body).Decode(&out)
+			return resp.StatusCode, out
+		}
+		if code, out := drop("path=dropped.txt", []byte("from the panel")); code != 200 || out["name"] != "dropped.txt" || out["renamed"] != false {
+			t.Fatalf("drop: %d %v", code, out)
+		}
+		if b, err := os.ReadFile(filepath.Join(fdir, "dropped.txt")); err != nil || string(b) != "from the panel" { //nolint:gosec // a file of the test
+			t.Fatalf("the dropped file: %q %v", b, err)
+		}
+		if code, out := drop("path=dropped.txt", []byte("again")); code != 200 || out["name"] != "dropped (1).txt" || out["renamed"] != true {
+			t.Fatalf("second drop: %d %v", code, out)
+		}
+		if code, _ := drop("path=pics&dir=1&batch=e2ebatch01", nil); code != 200 {
+			t.Fatalf("drop of a folder: %d", code)
+		}
+		if code, _ := drop("path=pics/a.bin&batch=e2ebatch01", []byte("x")); code != 200 {
+			t.Fatalf("drop into a folder: %d", code)
+		}
+		if _, err := os.Stat(filepath.Join(fdir, "pics", "a.bin")); err != nil {
+			t.Fatalf("the file of the dropped folder: %v", err)
+		}
+		var nDrop int
+		waitFor(t, "audit entries of the drops", func() bool {
+			_ = db.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'terminal.drop' AND result = 'ok'`).Scan(&nDrop)
+			return nDrop == 3 // the file, the file again and the folder (one line, not one per file)
+		})
+		_ = dwc.Close(websocket.StatusNormalClosure, "")
+		dcancel()
+		waitFor(t, "the closed terminal is forgotten", func() bool {
+			return api.do("GET", "/api/servers/"+id+"/terminal/drop?tid="+tid, nil, nil) == http.StatusNotFound
+		})
 	}
 	// the relay: the file goes from a folder of the server to another one without passing through the client; a path and a server are checked
 	if code := api.do("POST", "/api/files/relay", map[string]any{"from_id": id, "from_path": fdir + "/big.bin", "to_id": id, "to_path": fdir + "/copy.bin", "size": len(payload)}, nil); code != 200 {

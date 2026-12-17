@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.3
+
+**Update the server, then the agents, the computer application and the phones.**
+
+- New (agents, server, computer): **a file dropped on a terminal** goes into the folder the shell is in now. Drop a file, several files or a folder anywhere on the terminal; a small window shows the folder and the account the shell runs as, and closes by itself after the transfer. The agent finds the folder itself (Linux and macOS: the working folder of what holds the terminal now; Windows: PowerShell reports it through its prompt, the folder of the process otherwise), writes as the account the shell runs as and replaces nothing (a taken name gets a number). It needs the rights "Terminal" and "Files"; each transfer is in the audit log as `terminal.drop`. On a computer of Quick Support it works when the person turned the terminal and the files on. Agents 1.25.3 or newer. The terminal gets a mark when it is opened (`tid` of the stream); the routes are `GET` and `POST /api/servers/{id}/terminal/drop`.
+- New (phones): **"Send a file to the folder of the terminal"**: an arrow-up button in the head of the terminal (iPhone and Android), then a sheet with the folder.
+- Change (agents): on Windows the terminal starts PowerShell with a wrapped prompt that writes its folder into a file of the terminal (removed when the terminal closes); what the person sees does not change.
+
 ## 1.25.2
 
 **Update the computer application and the phones.** The server and the agents do not change.

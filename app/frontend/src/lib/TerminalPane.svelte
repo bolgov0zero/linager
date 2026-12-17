@@ -5,6 +5,8 @@
   import '@xterm/xterm/css/xterm.css';
   import { untrack } from 'svelte';
   import { openTerminal } from './api';
+  import { newTermMark } from './assistant/drop';
+  import TerminalDrop from './TerminalDrop.svelte';
   import { callAt } from './fleet';
   import ContextMenu, { type CtxItem } from './ContextMenu.svelte';
   import { t } from './i18n.svelte';
@@ -24,6 +26,9 @@
   const FONT = 13;
 
   let host = $state<HTMLDivElement | null>(null);
+  let body = $state<HTMLDivElement | null>(null);
+  /** The mark of the terminal that is open: a file dropped on it is sent into the folder its shell is in. A new one for every connection. */
+  let tid = $state('');
   let phase = $state<Phase>('connecting');
   let note = $state('');
   let attempt = $state(0);
@@ -161,7 +166,9 @@
     };
     host.addEventListener('contextmenu', onMenu, true);
     const enc = new TextEncoder();
-    const ws = callAt(id, (dev) => openTerminal(dev, term.cols, term.rows, as));
+    const mark = newTermMark();
+    tid = mark;
+    const ws = callAt(id, (dev) => openTerminal(dev, term.cols, term.rows, as, mark));
     setPhase('connecting');
     note = '';
     ws.onopen = () => {
@@ -224,8 +231,9 @@
 
 </script>
 
-<div class="term-body">
+<div class="term-body" bind:this={body}>
   <div class="term-host" bind:this={host}></div>
+  {#if tid && phase === 'open'}<TerminalDrop serverId={id} {tid} host={body} />{/if}
   {#if split && phase !== 'open'}
     <div class="term-state">
       <span>{phase === 'connecting' ? t('term.connecting') : t('term.closed')}</span>

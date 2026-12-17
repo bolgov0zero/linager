@@ -7,7 +7,7 @@ import SwiftUI
 let journalGroups: [(value: String, key: String)] = [
     ("auth.", "auth"), ("user.", "users"), ("snippet.", "snippets"), ("security.", "security"), ("hostuser.", "hostusers"),
     ("enroll.,server.", "servers"), ("network.", "network"), ("firewall.", "firewall"), ("files.", "files"), ("service.", "services"),
-    ("stream.", "stream"), ("desktop.", "desktop"), ("assistant.", "assistant"), ("web.", "web"), ("quicksupport.", "quicksupport"),
+    ("stream.,terminal.", "stream"), ("desktop.", "desktop"), ("assistant.", "assistant"), ("web.", "web"), ("quicksupport.", "quicksupport"),
     ("update.", "updates"), ("docker.", "docker"), ("process.", "process"), ("virt.", "virt"), ("health.", "health"), ("warnings.", "warnings"), ("metrics.", "metrics"), ("dashboard.", "dashboard"),
     ("access.,cert.", "access"), ("connection.", "connection"), ("device.", "devices"),
 ]

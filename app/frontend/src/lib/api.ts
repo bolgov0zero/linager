@@ -684,14 +684,15 @@ export const api = {
 
 export { subscribeLive };
 
-/** The WebSocket of a terminal of a server. */
-export function openTerminal(id: string, cols: number, rows: number, user = ''): WebSocket {
+/** The WebSocket of a terminal of a server. `tid` is the mark of this terminal: a file dropped on it is sent to the folder it is in. */
+export function openTerminal(id: string, cols: number, rows: number, user = '', tid = ''): WebSocket {
   const url = new URL(at(`api/servers/${encodeURIComponent(id)}/stream`), location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('kind', 'terminal');
   url.searchParams.set('cols', String(cols));
   url.searchParams.set('rows', String(rows));
   if (user) url.searchParams.set('user', user);
+  if (tid) url.searchParams.set('tid', tid);
   const ws = new WebSocket(url);
   ws.binaryType = 'arraybuffer';
   return ws;
@@ -1057,33 +1058,48 @@ export const assistantApi = {
   dropDirs: (id: string, session: string) => request<AssistDropDirs>('GET', `api/servers/${enc(id)}/assistant/drop?session=${enc(session)}`),
   /** One entry of a drop: a file (its bytes are the body) or a folder (`file` null). `batch` is the same for all entries of one drop. */
   dropSend: (id: string, session: string, folder: string, batch: string, path: string, file: File | null, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
-    new Promise<AssistDropAnswer>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      const q = `session=${enc(session)}&folder=${enc(folder)}&batch=${enc(batch)}&path=${enc(path)}${file ? '' : '&dir=1'}`;
-      xhr.open('POST', at(`api/servers/${enc(id)}/assistant/drop?${q}`));
-      xhr.setRequestHeader('X-CSRF-Token', csrfOf(getActiveServer()));
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            return resolve(JSON.parse(xhr.responseText) as AssistDropAnswer);
-          } catch {
-            return reject(new ApiError(xhr.status, 'bad answer'));
-          }
-        }
-        let code: string | undefined;
+    dropXhr(`api/servers/${enc(id)}/assistant/drop?session=${enc(session)}&folder=${enc(folder)}&batch=${enc(batch)}&path=${enc(path)}${file ? '' : '&dir=1'}`, file, onProgress, signal),
+};
+
+/** One entry of a drop (a file, or a folder when `file` is null) posted to `path`; the answer is what the agent said about it. */
+function dropXhr(path: string, file: File | null, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<AssistDropAnswer> {
+  return new Promise<AssistDropAnswer>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', at(path));
+    xhr.setRequestHeader('X-CSRF-Token', csrfOf(getActiveServer()));
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          code = (JSON.parse(xhr.responseText) as { error?: string }).error;
+          return resolve(JSON.parse(xhr.responseText) as AssistDropAnswer);
         } catch {
-          // no body
+          return reject(new ApiError(xhr.status, 'bad answer'));
         }
-        reject(new ApiError(xhr.status, code));
-      };
-      xhr.onerror = () => reject(new ApiError(0, 'network'));
-      xhr.onabort = () => reject(new ApiError(0, 'cancelled'));
-      signal?.addEventListener('abort', () => xhr.abort(), { once: true });
-      xhr.send(file);
-    }),
+      }
+      let code: string | undefined;
+      try {
+        code = (JSON.parse(xhr.responseText) as { error?: string }).error;
+      } catch {
+        // no body
+      }
+      reject(new ApiError(xhr.status, code));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'network'));
+    xhr.onabort = () => reject(new ApiError(0, 'cancelled'));
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.send(file);
+  });
+}
+
+/** The folder a file dropped on a terminal goes into: where the shell of that terminal is now. */
+export interface TermDropDir { ok: boolean; reason?: string; error?: string; path?: string; user?: string }
+
+export const terminalApi = {
+  /** The folder of the terminal with this mark. 501 when the agent is too old or has no Files; 403 without the right; 404 when the terminal is closed. */
+  dropDir: (id: string, tid: string) => request<TermDropDir>('GET', `api/servers/${enc(id)}/terminal/drop?tid=${enc(tid)}`),
+  /** One entry of a drop into the folder of the terminal (a file, or a folder when `file` is null); `batch` is the same for the entries of one drop. */
+  dropSend: (id: string, tid: string, batch: string, path: string, file: File | null, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
+    dropXhr(`api/servers/${enc(id)}/terminal/drop?tid=${enc(tid)}&batch=${enc(batch)}&path=${enc(path)}${file ? '' : '&dir=1'}`, file, onProgress, signal),
 };
 
 // ---- Windows modules: users, Windows Update, applications, network adapters ----

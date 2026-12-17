@@ -38,6 +38,9 @@ class TerminalSession(
     var users by mutableStateOf(emptyList<String>())
         private set
 
+    /** The mark of the open shell: a file sent to the folder of the terminal names it (null while there is no shell). */
+    val dropMark: String? get() = if (state == TerminalState.Open) connection?.mark?.ifEmpty { null } else null
+
     /** There is a shell, or one is being opened: the connection is to be held. */
     val live: Boolean get() = state == TerminalState.Connecting && started || state == TerminalState.Open
 

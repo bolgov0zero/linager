@@ -17,6 +17,9 @@ func (r *Registry) registerPlatform(cfg *config.Agent, _ Collector, _ *slog.Logg
 	r.cmds["update.apply"] = r.updateApplyCmd(version.Version) // the panel updates the agent: the signed exe replaces the running one
 	if cfg.Enabled("terminal") {
 		r.streams["terminal"] = termStream
+		if cfg.Enabled("files") {
+			registerTermDrop(r)
+		}
 	}
 	if cfg.Enabled("services") {
 		r.cmds["services.list"] = svcList

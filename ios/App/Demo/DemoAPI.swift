@@ -141,6 +141,12 @@ actor DemoAPI: LinagerAPI {
         return AssistDropAnswer(name: name, path: name, user: "ACME\\i.petrova")
     }
 
+    func terminalDropDir(serverID: String, mark: String) async throws -> TermDropDir { TermDropDir(ok: true, path: "/root", user: "root") }
+    func terminalDrop(serverID: String, mark: String, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
+        progress(1)
+        return AssistDropAnswer(name: name, path: "/root/" + name, user: "root")
+    }
+
     func services(serverID: String) async throws -> [ServiceUnit] {
         decode("""
         [{"name":"nginx.service","description":"Веб-сервер","active":"active","sub":"running","enabled":"enabled"},

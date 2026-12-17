@@ -16,6 +16,8 @@ public final class TerminalConnection: @unchecked Sendable {
     static let tooManyReason = "too many open terminals"
 
     public let events: AsyncStream<TerminalEvent>
+    /// The mark this terminal was opened with: the server knows the terminal by it, and a file sent to the folder of the terminal names it.
+    public let mark: String
 
     private let task: URLSessionWebSocketTask
     private let continuation: AsyncStream<TerminalEvent>.Continuation
@@ -26,9 +28,10 @@ public final class TerminalConnection: @unchecked Sendable {
     /// What the connection belongs to (the client, whose session it runs in): the session is cancelled when the client goes.
     private let owner: AnyObject
 
-    init(task: URLSessionWebSocketTask, owner: AnyObject) {
+    init(task: URLSessionWebSocketTask, owner: AnyObject, mark: String = "") {
         self.task = task
         self.owner = owner
+        self.mark = mark
         var c: AsyncStream<TerminalEvent>.Continuation!
         events = AsyncStream(bufferingPolicy: .unbounded) { c = $0 }
         continuation = c

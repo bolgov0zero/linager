@@ -144,6 +144,10 @@ fun TerminalScreen(state: ShellState, terminal: TerminalHandle) {
     var returning by remember { mutableStateOf(false) }
     var users by remember { mutableStateOf(false) }
     var snippets by remember { mutableStateOf(false) }
+    // a file of the phone for the folder the shell is in: the mark of the shell is taken when the button is pressed
+    var dropUris by remember { mutableStateOf<List<android.net.Uri>?>(null) }
+    var dropMark by remember { mutableStateOf("") }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) dropUris = it }
     val session = terminal.session
     val card = state.cards.firstOrNull { it.id == terminal.card.id } ?: terminal.card
 
@@ -249,6 +253,13 @@ fun TerminalScreen(state: ShellState, terminal: TerminalHandle) {
                 }
             }
             val open = session.state == TerminalState.Open
+            Box(Modifier.alpha(if (open) 1f else 0.4f)) {
+                IconButton("upload") {
+                    val mark = session.dropMark ?: return@IconButton
+                    dropMark = mark
+                    picker.launch(arrayOf("*/*"))
+                }
+            }
             Box(Modifier.alpha(if (open) 1f else 0.4f)) {
                 IconButton("code", on = snippets) {
                     users = false
@@ -368,6 +379,8 @@ fun TerminalScreen(state: ShellState, terminal: TerminalHandle) {
             keyboard = false
         }
     }
+
+    dropUris?.let { TermDropSheet(state, card.id, dropMark, it) { dropUris = null } }
 
     // a failure is told, and the screen goes with it
     val failure = when (val s = session.state) {

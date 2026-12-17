@@ -72,11 +72,19 @@ func (a *Admin) assistantDrop(w http.ResponseWriter, r *http.Request, u *store.U
 		jsonErr(w, http.StatusBadRequest, "invalid request")
 		return
 	}
+	a.dropUpload(w, r, u, s, "assistant.drop", map[string]any{"session": session, "folder": folder, "batch": batch, "path": rel, "dir": isDir},
+		"assistant.drop", map[string]any{"session": session, "folder": folder, "path": rel}, rel, isDir)
+}
+
+// dropUpload carries one entry of a drop to the agent: it opens the stream `stream` with `params`, passes the body of the request as
+// the bytes of the file, waits for the answer and writes `action` to the journal for the entries at the top (a folder is one
+// line, not one per file). `details` are the fields of that line besides the result.
+func (a *Admin) dropUpload(w http.ResponseWriter, r *http.Request, u *store.User, s *store.Server, stream string, params map[string]any, action string, details map[string]any, rel string, isDir bool) {
 	top := !strings.Contains(rel, "/")
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	defer a.hold(r, u, cancel, a.mayStream(u.ID, s.ID, "files"))()
-	sh, err := a.Hub.OpenStream(ctx, s.ID, "assistant.drop", map[string]any{"session": session, "folder": folder, "batch": batch, "path": rel, "dir": isDir})
+	defer a.hold(r, u, cancel, a.mayOpen(r, u.ID, s.ID, "files"))()
+	sh, err := a.Hub.OpenStream(ctx, s.ID, stream, params)
 	if err != nil {
 		callErr(w, err)
 		return
@@ -117,14 +125,14 @@ func (a *Admin) assistantDrop(w http.ResponseWriter, r *http.Request, u *store.U
 		callErr(w, ErrCallTimeout)
 		return
 	}
-	details := map[string]any{"session": session, "folder": folder, "path": rel, "bytes": total}
+	details["bytes"] = total
 	if isDir {
 		details["dir"] = true
 	}
 	if reason := sh.Reason(); reason != "" {
 		details["error"] = reason
 		if top {
-			a.audit(r, u, "assistant.drop", "server", s.ID, s.Name, "failed", details)
+			a.audit(r, u, action, "server", s.ID, s.Name, "failed", details)
 		}
 		callErr(w, &AgentError{Msg: reason})
 		return
@@ -142,7 +150,7 @@ func (a *Admin) assistantDrop(w http.ResponseWriter, r *http.Request, u *store.U
 	}
 	if top {
 		details["name"], details["target_path"], details["user"], details["renamed"] = res.Name, res.Path, res.User, res.Renamed
-		a.audit(r, u, "assistant.drop", "server", s.ID, s.Name, "ok", details)
+		a.audit(r, u, action, "server", s.ID, s.Name, "ok", details)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": res.Name, "path": res.Path, "renamed": res.Renamed, "size": total, "user": res.User})
 }

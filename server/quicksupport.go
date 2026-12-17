@@ -380,6 +380,9 @@ var qsRoutes = map[string]qsNeed{
 
 	"GET /api/servers/{id}/stream": qsFiles, // the terminal only (checked in streamWS)
 
+	"GET /api/servers/{id}/terminal/drop":  qsFiles,
+	"POST /api/servers/{id}/terminal/drop": qsFiles,
+
 	"GET /api/servers/{id}/files":           qsFiles,
 	"GET /api/servers/{id}/files/content":   qsFiles,
 	"PUT /api/servers/{id}/files/content":   qsFiles,

@@ -25,9 +25,9 @@ import kotlinx.coroutines.withContext
 // in to that session) and three of them. A tap on a folder sends the files there. The computer finds the path itself, writes as that person,
 // and never replaces a file.
 
-private data class DropSource(val name: String, val size: Long, val uri: Uri)
+internal data class DropSource(val name: String, val size: Long, val uri: Uri)
 
-private fun describe(context: Context, uri: Uri): DropSource {
+internal fun describeDrop(context: Context, uri: Uri): DropSource {
     var name = uri.lastPathSegment.orEmpty()
     var size = -1L
     runCatching {
@@ -41,10 +41,10 @@ private fun describe(context: Context, uri: Uri): DropSource {
     return DropSource(name.substringAfterLast('/').ifEmpty { "file" }, size, uri)
 }
 
-private enum class DropPhase { LOADING, READY, SENDING, DONE, FAILED }
+internal enum class DropPhase { LOADING, READY, SENDING, DONE, FAILED }
 
 /** What is said about a failure: the refusals of this route have words of their own. */
-private fun dropError(e: LinagerError): String = when {
+internal fun dropError(e: LinagerError): String = when {
     e is LinagerError.Server && e.status == 501 -> L("drop.err.old")
     e is LinagerError.Server && e.status == 507 -> L("drop.err.noSpace")
     e == LinagerError.AccessDenied || e == LinagerError.NoPermission -> L("drop.err.forbidden")
@@ -75,7 +75,7 @@ fun AssistDropSheet(state: ShellState, handle: RemoteHandle, uris: List<Uri>, cl
     fun title(id: String) = L("drop.$id")
 
     LaunchedEffect(Unit) {
-        sources = withContext(Dispatchers.IO) { uris.map { describe(app, it) } }
+        sources = withContext(Dispatchers.IO) { uris.map { describeDrop(app, it) } }
         try {
             dirs = state.model.page { it.assistantDropDirs(serverId, place) }
             phase = DropPhase.READY

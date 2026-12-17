@@ -125,6 +125,11 @@ interface LinagerApi {
     /** Sends a file into a folder of the person of the session; the computer finds the path and never replaces a file. */
     suspend fun assistantDrop(serverId: String, session: String, folder: String, batch: String, name: String, length: Long, source: () -> java.io.InputStream, progress: (Float) -> Unit): AssistDropAnswer =
         throw LinagerError.NotFound
+    /** The folder a file sent to a terminal goes into: where the shell of the terminal with this mark is now. 404: the terminal is closed. */
+    suspend fun terminalDropDir(serverId: String, mark: String): TermDropDir = throw LinagerError.NotFound
+    /** Sends a file into the folder of a terminal; the computer finds the folder and never replaces a file. */
+    suspend fun terminalDrop(serverId: String, mark: String, batch: String, name: String, length: Long, source: () -> java.io.InputStream, progress: (Float) -> Unit): AssistDropAnswer =
+        throw LinagerError.NotFound
     /** Packs ("compress") or unpacks ("extract") on the server; `progress` is told the part that is done, 0..1. Cancelling stops the work. */
     suspend fun archive(serverId: String, action: String, body: String, progress: (Float) -> Unit): ArchiveResult = throw LinagerError.NotFound
     /** The Assistant of a computer: `session` is "console" or the number of a Windows session. */

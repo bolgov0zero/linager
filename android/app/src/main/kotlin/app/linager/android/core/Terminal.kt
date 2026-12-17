@@ -19,6 +19,8 @@ sealed interface TerminalEvent {
 
 /** A shell of a server. The bytes go both ways; the end is told once. */
 interface TerminalConnection {
+    /** The mark this terminal was opened with: the server knows the terminal by it, and a file sent to its folder names it. */
+    val mark: String get() = ""
     fun send(bytes: ByteArray)
     fun resize(cols: Int, rows: Int)
     /** Closes from this side (the shell on the server ends with the connection); nothing more is told. */
@@ -38,7 +40,7 @@ fun closedReason(text: String): String? {
  * The terminal over one WebSocket (`api/servers/{id}/stream?kind=terminal`), pinned like every other connection of the client. Binary frames
  * carry the bytes of the shell both ways, the text frame `{"resize":{"cols":..,"rows":..}}` tells the size of the screen.
  */
-class SocketTerminal(private val events: (TerminalEvent) -> Unit) : TerminalConnection {
+class SocketTerminal(private val events: (TerminalEvent) -> Unit, override val mark: String = "") : TerminalConnection {
     @Volatile private var socket: WebSocket? = null
     @Volatile private var over = false
 

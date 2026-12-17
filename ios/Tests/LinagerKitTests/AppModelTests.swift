@@ -101,6 +101,8 @@ actor FakeAPI: LinagerAPI {
     func uploadFile(serverID: String, to path: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws { throw LinagerError.agentOffline }
     func assistantDropDirs(serverID: String, session: String) async throws -> AssistDropDirs { throw LinagerError.agentOffline }
     func assistantDrop(serverID: String, session: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer { throw LinagerError.agentOffline }
+    func terminalDropDir(serverID: String, mark: String) async throws -> TermDropDir { throw LinagerError.agentOffline }
+    func terminalDrop(serverID: String, mark: String, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer { throw LinagerError.agentOffline }
     func services(serverID: String) async throws -> [ServiceUnit] { throw LinagerError.agentOffline }
     func serviceAction(serverID: String, unit: String, action: ServiceAction, confirm: Bool) async throws { throw LinagerError.agentOffline }
     func processes(serverID: String, sort: ProcessSort, count: Int) async throws -> ProcessList { throw LinagerError.agentOffline }

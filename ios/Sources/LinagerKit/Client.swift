@@ -52,6 +52,9 @@ public protocol LinagerAPI: Sendable {
     func assistantDropDirs(serverID: String, session: String) async throws -> AssistDropDirs
     /// Sends a file of the phone into a folder of the person of the session; the computer finds the path and never replaces a file.
     func assistantDrop(serverID: String, session: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer
+    /// The folder a file sent to a terminal goes into: where the shell of the terminal with this mark is now.
+    func terminalDropDir(serverID: String, mark: String) async throws -> TermDropDir
+    func terminalDrop(serverID: String, mark: String, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer
     /// The services of the server (systemd) and what can be done with one. `confirm` answers the server that wants a dangerous action confirmed (`.confirmRequired`).
     func services(serverID: String) async throws -> [ServiceUnit]
     func serviceAction(serverID: String, unit: String, action: ServiceAction, confirm: Bool) async throws
@@ -330,8 +333,10 @@ public actor LinagerClient: LinagerAPI {
             guard user.range(of: #"^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$"#, options: .regularExpression) != nil else { throw LinagerError.server(status: 400, message: "invalid user") }
             items.append(URLQueryItem(name: "user", value: user))
         }
+        let mark = TermDrop.newMark()
+        items.append(URLQueryItem(name: "tid", value: mark))
         let task = try await openSocket(path: "api/servers/\(try Self.escaped(serverID))/stream", query: items)
-        let connection = TerminalConnection(task: task, owner: self)
+        let connection = TerminalConnection(task: task, owner: self, mark: mark)
         connection.start()
         return connection
     }
@@ -524,6 +529,33 @@ public actor LinagerClient: LinagerAPI {
     public func assistantDrop(serverID: String, session place: String, folder: AssistDropFolder, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
         guard let s = Self.queryValue(place), let n = Self.queryValue(AssistDrop.cleanName(name)), let b = Self.queryValue(batch) else { throw LinagerError.badResponse }
         var request = try makeRequest("POST", "api/servers/\(try Self.escaped(serverID))/assistant/drop?session=\(s)&folder=\(folder.rawValue)&batch=\(b)&path=\(n)", body: nil)
+        request.httpBody = nil
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 3600
+        let watcher = UploadProgress(progress)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.upload(for: request, fromFile: file, delegate: watcher)
+        } catch {
+            throw LinagerError.from(error, delegate: delegate)
+        }
+        guard let http = response as? HTTPURLResponse else { throw LinagerError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw LinagerError.fromStatus(http.statusCode, message: Self.errorMessage(data))
+        }
+        guard let answer = try? JSONDecoder().decode(AssistDropAnswer.self, from: data) else { throw LinagerError.badResponse }
+        return answer
+    }
+
+    public func terminalDropDir(serverID: String, mark: String) async throws -> TermDropDir {
+        guard let m = Self.queryValue(mark) else { throw LinagerError.badResponse }
+        return try await send("GET", "api/servers/\(try Self.escaped(serverID))/terminal/drop?tid=\(m)")
+    }
+
+    public func terminalDrop(serverID: String, mark: String, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
+        guard let m = Self.queryValue(mark), let n = Self.queryValue(AssistDrop.cleanName(name)), let b = Self.queryValue(batch) else { throw LinagerError.badResponse }
+        var request = try makeRequest("POST", "api/servers/\(try Self.escaped(serverID))/terminal/drop?tid=\(m)&batch=\(b)&path=\(n)", body: nil)
         request.httpBody = nil
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 3600

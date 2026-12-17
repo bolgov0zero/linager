@@ -23,6 +23,9 @@ private struct TerminalContent: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.minimizeConnection) private var minimize
     @Environment(\.colorScheme) private var scheme
+    @State private var importing = false
+    @State private var pending: TermDropRequest?
+    @State private var dropMark = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,6 +48,10 @@ private struct TerminalContent: View {
         }
         .background(Theme.term.ignoresSafeArea())
         .keyboardCornerFill(barHeight: KeyBarInputView.height)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result, !urls.isEmpty { pending = TermDropRequest(urls: urls, mark: dropMark) }
+        }
+        .sheet(item: $pending) { TermDropSheet(card: card, request: $0) }
         .animation(.easeOut(duration: 0.2), value: term.hud)
         .task {
             let id = card.id
@@ -78,6 +85,12 @@ private struct TerminalContent: View {
             .padding(.leading, 4)
             Spacer(minLength: 8)
             if !term.users.isEmpty { IconButton(icon: "user", label: "term.user") { userMenu() } }
+            IconButton(icon: "upload", label: "term.drop.send") {
+                guard let mark = term.dropMark else { return }
+                dropMark = mark
+                importing = true
+            }
+            .disabled(term.state != .open).opacity(term.state == .open ? 1 : 0.4)
             IconButton(icon: "code", label: "term.snippets") { snippets() }.disabled(term.state != .open).opacity(term.state == .open ? 1 : 0.4)
         }
         .padding(.horizontal, 6)

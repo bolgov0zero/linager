@@ -282,3 +282,64 @@ func TestAssistantDropRights(t *testing.T) {
 		t.Errorf("a bad session: %d, want 400", code)
 	}
 }
+
+// A file dropped on a terminal needs the module "terminal" (the route) and the module "files", and goes only to a terminal that
+// this person opened: a drop on a mark that nobody opened is not found, and a request that is wrong is refused before the agent.
+func TestTerminalDropRights(t *testing.T) {
+	base, db := startAccountsServer(t)
+	ctx := context.Background()
+	admin := mustLogin(t, base, "admin", "a-long-test-password")
+	var id string
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO servers (name,hostname,address,agent_pubkey,os,agent_version,protocol)
+		VALUES ('box','box','10.0.0.3','\x01','Debian 12','1.25.3',1) RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	mk := func(login, role string, modules []string) {
+		if c := admin.do("POST", "/api/users", map[string]any{"login": login, "password": "operator-long-password", "role": role,
+			"servers": []string{id}, "modules": modules}, nil); c != 200 {
+			t.Fatalf("create %s: %d", login, c)
+		}
+	}
+	mk("shell", "operator", []string{"terminal"})
+	mk("filer", "operator", []string{"files"})
+	mk("both", "operator", []string{"terminal", "files"})
+	mk("viewer", "auditor", nil)
+
+	const tid = "abcdefgh12345678"
+	dirs := "/api/servers/" + id + "/terminal/drop?tid=" + tid
+	put := "/api/servers/" + id + "/terminal/drop?tid=" + tid + "&path=a.txt"
+	for _, tc := range []struct {
+		login     string
+		dirs, put int
+	}{
+		{"admin", 404, 404}, // allowed, but nobody opened that terminal
+		{"both", 404, 404},
+		{"shell", 403, 403},  // no right to files
+		{"filer", 403, 403},  // no right to the terminal
+		{"viewer", 403, 403}, // an auditor has neither
+	} {
+		c := admin
+		if tc.login != "admin" {
+			c = mustLogin(t, base, tc.login, "operator-long-password")
+		}
+		if code := c.do("GET", dirs, nil, nil); code != tc.dirs {
+			t.Errorf("%s asks for the folder: %d, want %d", tc.login, code, tc.dirs)
+		}
+		if code := c.do("POST", put, map[string]any{}, nil); code != tc.put {
+			t.Errorf("%s drops a file: %d, want %d", tc.login, code, tc.put)
+		}
+	}
+	for _, q := range []string{
+		"tid=short&path=a.txt",
+		"tid=" + tid + "&path=",
+		"tid=" + tid + "&path=/etc/passwd",
+		"tid=" + tid + "&path=a.txt&batch=no",
+	} {
+		if code := admin.do("POST", "/api/servers/"+id+"/terminal/drop?"+q, map[string]any{}, nil); code != 400 {
+			t.Errorf("%s: %d, want 400", q, code)
+		}
+	}
+	if code := admin.do("GET", "/api/servers/"+id+"/terminal/drop?tid=short", nil, nil); code != 400 {
+		t.Errorf("a bad mark: %d, want 400", code)
+	}
+}

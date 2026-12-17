@@ -210,12 +210,13 @@ class LinagerClient(
             if (!user.matches(Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,63}"))) throw LinagerError.Server(400)
             path += "&user=$user"
         }
-        return socket(path, events)
+        val mark = TermDrop.newMark()
+        return socket("$path&tid=$mark", events, mark = mark)
     }
 
     /** `forbidden`: what a refusal by the rights of the account means for this stream. */
-    private suspend fun socket(path: String, events: (TerminalEvent) -> Unit, forbidden: LinagerError = LinagerError.NoPermission): TerminalConnection {
-        val socket = SocketTerminal(events)
+    private suspend fun socket(path: String, events: (TerminalEvent) -> Unit, forbidden: LinagerError = LinagerError.NoPermission, mark: String = ""): TerminalConnection {
+        val socket = SocketTerminal(events, mark)
         upgrade(path, forbidden) { opened, failed -> socket.listener(opened, failed) }
         return socket
     }
@@ -380,6 +381,20 @@ class LinagerClient(
     override suspend fun assistantDrop(
         serverId: String, session: String, folder: String, batch: String, name: String, length: Long, source: () -> InputStream, progress: (Float) -> Unit,
     ): AssistDropAnswer {
+        val query = "session=${queryValue(session)}&folder=${queryValue(folder)}&batch=${queryValue(batch)}&path=${queryValue(AssistDrop.cleanName(name))}"
+        return dropFile("api/servers/${part(serverId)}/assistant/drop?$query", length, source, progress)
+    }
+
+    override suspend fun terminalDropDir(serverId: String, mark: String): TermDropDir =
+        read(call("GET", "api/servers/${part(serverId)}/terminal/drop?tid=${queryValue(mark)}"))
+
+    override suspend fun terminalDrop(
+        serverId: String, mark: String, batch: String, name: String, length: Long, source: () -> InputStream, progress: (Float) -> Unit,
+    ): AssistDropAnswer =
+        dropFile("api/servers/${part(serverId)}/terminal/drop?tid=${queryValue(mark)}&batch=${queryValue(batch)}&path=${queryValue(AssistDrop.cleanName(name))}", length, source, progress)
+
+    /** One file of a drop, sent as the body of a POST to `path`; the answer is what the computer said about it. */
+    private suspend fun dropFile(path: String, length: Long, source: () -> InputStream, progress: (Float) -> Unit): AssistDropAnswer {
         val body = object : RequestBody() {
             override fun contentType() = "application/octet-stream".toMediaType()
             override fun contentLength() = length
@@ -399,8 +414,7 @@ class LinagerClient(
             }
         }
         val long = http.newBuilder().callTimeout(3600, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
-        val query = "session=${queryValue(session)}&folder=${queryValue(folder)}&batch=${queryValue(batch)}&path=${queryValue(AssistDrop.cleanName(name))}"
-        val upgrade = request("POST", "api/servers/${part(serverId)}/assistant/drop?$query").newBuilder().post(body).build()
+        val upgrade = request("POST", path).newBuilder().post(body).build()
         val response = execute(long.newCall(upgrade))
         return withContext(Dispatchers.IO) {
             response.use {

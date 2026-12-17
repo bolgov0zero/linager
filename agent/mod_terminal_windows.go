@@ -18,6 +18,8 @@ import (
 type termParams struct {
 	Cols int `json:"cols"`
 	Rows int `json:"rows"`
+	// TID is the mark the panel gives the terminal, so that a file dropped on it can be sent into the folder it is in.
+	TID string `json:"tid"`
 }
 
 func clampSize(v, def int) int {
@@ -151,9 +153,20 @@ func (c *conPTY) close() {
 func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 	var p termParams
 	_ = json.Unmarshal(raw, &p)
-	pty, err := startConPTY(shellCommand(), clampSize(p.Cols, 80), clampSize(p.Rows, 24))
+	file := termCwdFile(p.TID)
+	if file != "" {
+		_ = os.WriteFile(file, nil, 0o600)
+	}
+	pty, err := startConPTY(shellCommandTracked(file), clampSize(p.Cols, 80), clampSize(p.Rows, 24))
 	if err != nil {
+		if file != "" {
+			_ = os.Remove(file)
+		}
 		return err
+	}
+	defer registerTerm(p.TID, windowsTermWhere(pty.proc, file))()
+	if file != "" {
+		defer func() { _ = os.Remove(file) }()
 	}
 	var closing atomic.Bool
 	defer func() {

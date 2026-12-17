@@ -21,24 +21,26 @@ import (
 // ordinary child of the program in their session, and nothing is installed.
 func QSPlatform() (map[string]CmdFunc, map[string]StreamFunc) {
 	cmds := map[string]CmdFunc{
-		"processes.list": procList,
-		"processes.kill": procKill,
-		"services.list":  svcList,
-		"services.info":  svcInfo,
-		"files.list":     filesList,
-		"files.read":     filesRead,
-		"files.write":    filesWrite,
-		"files.mkdir":    filesMkdir,
-		"files.create":   filesCreate,
-		"files.delete":   filesDelete,
-		"files.rename":   filesRename,
-		"files.stat":     filesStat,
-		"files.du":       filesDu,
-		"files.copy":     transfer(false),
-		"files.move":     transfer(true),
+		"processes.list":   procList,
+		"processes.kill":   procKill,
+		"services.list":    svcList,
+		"services.info":    svcInfo,
+		"files.list":       filesList,
+		"files.read":       filesRead,
+		"files.write":      filesWrite,
+		"files.mkdir":      filesMkdir,
+		"files.create":     filesCreate,
+		"files.delete":     filesDelete,
+		"files.rename":     filesRename,
+		"files.stat":       filesStat,
+		"files.du":         filesDu,
+		"files.copy":       transfer(false),
+		"files.move":       transfer(true),
+		"terminal.dropdir": termDropDirCmd,
 	}
 	streams := map[string]StreamFunc{
-		"terminal": termStream,
+		"terminal":      termStream,
+		"terminal.drop": termDropStream,
 		"assistant": func(ctx context.Context, _ json.RawMessage, sio *StreamIO) error {
 			return runAssistRelay(ctx, sio, "", launchOwnHelper, nil)
 		},

@@ -636,6 +636,11 @@ public final class AppModel {
         try await page { try await $0.assistantDrop(serverID: serverID, session: session, folder: folder, batch: batch, name: name, from: file, progress: progress) }
     }
 
+    public func terminalDropDir(serverID: String, mark: String) async throws -> TermDropDir { try await page { try await $0.terminalDropDir(serverID: serverID, mark: mark) } }
+    public func terminalDrop(serverID: String, mark: String, batch: String, name: String, from file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> AssistDropAnswer {
+        try await page { try await $0.terminalDrop(serverID: serverID, mark: mark, batch: batch, name: name, from: file, progress: progress) }
+    }
+
     public func services(serverID: String) async throws -> [ServiceUnit] { try await page { try await $0.services(serverID: serverID) } }
     public func serviceAction(serverID: String, unit: String, action: ServiceAction, confirm: Bool) async throws { try await page { try await $0.serviceAction(serverID: serverID, unit: unit, action: action, confirm: confirm) } }
     public func processes(serverID: String, sort: ProcessSort, count: Int = 40) async throws -> ProcessList { try await page { try await $0.processes(serverID: serverID, sort: sort, count: count) } }

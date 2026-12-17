@@ -234,7 +234,7 @@ data class AuditQuery(val before: Long = 0, val action: String = "", val actor: 
 val JOURNAL_GROUPS = listOf(
     "auth." to "auth", "user." to "users", "snippet." to "snippets", "security." to "security", "hostuser." to "hostusers",
     "enroll.,server." to "servers", "network." to "network", "firewall." to "firewall", "files." to "files", "service." to "services",
-    "stream." to "stream", "desktop." to "desktop", "assistant." to "assistant", "web." to "web", "quicksupport." to "quicksupport",
+    "stream.,terminal." to "stream", "desktop." to "desktop", "assistant." to "assistant", "web." to "web", "quicksupport." to "quicksupport",
     "update." to "updates", "docker." to "docker", "process." to "process", "virt." to "virt", "health." to "health", "metrics." to "metrics", "dashboard." to "dashboard",
     "access.,cert." to "access", "connection." to "connection", "device." to "devices",
 )

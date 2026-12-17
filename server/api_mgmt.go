@@ -852,6 +852,12 @@ func (a *Admin) streamWS(w http.ResponseWriter, r *http.Request, u *store.User) 
 		return
 	}
 	defer releaseTerm()
+	if module == "terminal" { // the mark of this terminal: a file dropped on it goes into the folder it is in
+		if forget, ok := a.markTerm(r.URL.Query().Get("tid"), s.ID, u.ID); ok {
+			defer forget()
+			params["tid"] = r.URL.Query().Get("tid")
+		}
+	}
 	defer func() { _ = ws.CloseNow() }() // a connection that a sign-out ended is closed here, whatever branch the loop left by
 	ws.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))

@@ -58,11 +58,12 @@ type Admin struct {
 	leases     leaseSet      // the connections that stay open, tied to their sign-in (lease.go)
 	leaseEvery time.Duration // how often they check it (0: leaseEvery); the tests make it short
 
-	termMu  sync.Mutex
-	terms   map[string]int
-	desks   map[string]int // open remote desktops per server (guarded by termMu)
-	tunnels map[int64]int  // open tunnels of the web resources (guarded by termMu)
-	tcpUse  tcpUses        // what went through the open TCP resources, for the journal
+	termMu    sync.Mutex
+	terms     map[string]int
+	termMarks map[string]termMark // open terminals by the mark of the application (guarded by termMu)
+	desks     map[string]int      // open remote desktops per server (guarded by termMu)
+	tunnels   map[int64]int       // open tunnels of the web resources (guarded by termMu)
+	tcpUse    tcpUses             // what went through the open TCP resources, for the journal
 
 	assists    map[string][]*assistPeer     // open Assistants per server and session (guarded by termMu)
 	assistLive map[*StreamHandle]assistLive // the streams of the open Assistants (guarded by termMu)
@@ -258,6 +259,8 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/servers/{id}/assistant", "srv:assistant|assistant_view", a.assistantWS)
 	a.route(mux, "GET /api/servers/{id}/assistant/sessions", "srv:assistant|assistant_view", a.assistantSessions)
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
+	a.route(mux, "GET /api/servers/{id}/terminal/drop", "srv:terminal", a.terminalDropDir)
+	a.route(mux, "POST /api/servers/{id}/terminal/drop", "srv:terminal", a.terminalDrop)
 	a.route(mux, "GET /api/servers/{id}/assistant/drop", "srv:assistant", a.assistantDropDirs)
 	a.route(mux, "POST /api/servers/{id}/assistant/drop", "srv:assistant", a.assistantDrop)
 	a.route(mux, "GET /api/servers/{id}/assistant/settings", "srv:assistant|assistant_view", a.assistantSettingsGet)

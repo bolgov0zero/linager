@@ -57,6 +57,9 @@ final class TerminalModel {
         fontSize = Self.sizeRange.contains(saved) ? saved : Self.defaultSize
     }
 
+    /// The mark of the open shell: a file sent to the folder of the terminal names it (nil while there is no shell).
+    var dropMark: String? { state == .open ? connection?.mark : nil }
+
     /// The shell has not been asked for yet (the screen has no size yet).
     var isNew: Bool { !started }
 

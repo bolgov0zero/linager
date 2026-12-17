@@ -79,3 +79,18 @@ export function dropErrorKey(status: number, code?: string): string {
   if (code === 'permission denied') return 'assist.drop.err.denied';
   return 'assist.drop.err.failed';
 }
+
+/** The mark a terminal is opened with: the server and the agent know the terminal by it, and a drop names it. */
+export function newTermMark(): string {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/** What the user is told when a drop on a terminal failed: as for the Assistant, with the texts that differ for a shell. */
+export function termDropErrorKey(status: number, code?: string): string {
+  if (status === 404) return 'term.drop.err.closed';
+  if (code === 'permission denied') return 'term.drop.err.denied';
+  const key = dropErrorKey(status, code);
+  return key === 'assist.drop.err.failed' ? 'term.drop.err.failed' : key;
+}

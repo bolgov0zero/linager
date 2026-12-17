@@ -20,6 +20,9 @@ func (r *Registry) registerLinux(cfg *config.Agent, col Collector, log *slog.Log
 	loadIgnores(dataDir)
 	if cfg.Enabled("terminal") {
 		r.streams["terminal"] = termStream
+		if cfg.Enabled("files") {
+			registerTermDrop(r)
+		}
 	}
 	if cfg.Enabled("services") {
 		r.cmds["services.list"] = svcList
