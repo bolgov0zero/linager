@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.26.0-beta.1
+## 1.26.0-beta.2
 
-**A beta.** Update the server, then the agents, the computer application and the phones. The Windows parts (the sound and the lock) are new code that has not been tried on a real Windows computer yet.
+**A beta** (beta.1 was tagged but did not build: the Android RDP library missed a new field). Update the server, then the agents, the computer application and the phones. The Windows parts (the sound and the lock) are new code that has not been tried on a real Windows computer yet.
 
 - New (agents, server, computer, phones): **sound of the computer in the Assistant** (Windows). A speaker button on the bar; one click turns it on, another turns it off. It is off at every connection and nothing is sent until it is turned on (about 96 kbit/s while it plays; silence is not sent).
 - New (agents, server, computer, phones): **blocking the keyboard and the mouse of the computer from the Assistant** (Windows): a padlock button. The person at the computer cannot use them, the operators can, Ctrl+Alt+Del stays with the person. Off at every connection; asks for a confirmation; any operator can free it; it ends when the last operator leaves. The computer shows "Keyboard and mouse are off" in its notice; the audit journal has `assistant.block`.
