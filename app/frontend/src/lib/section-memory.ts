@@ -18,3 +18,12 @@ export function onSection(was: string, next: string, open: Place | null, left: P
   if (open) return was === 'dash' ? { show: 'list', left: null } : { show: 'same', left };
   return was !== 'dash' && left ? { show: left, left } : { show: 'same', left };
 }
+
+/**
+ * The server whose saved choices (folder, layout, closed folders) the list of devices reads. It is the server the window is on, not the
+ * active one: a device page makes its own server active and hands the window back only a moment after it is gone, so the list that is
+ * built right then would take the choices of the server of the device that was just left.
+ */
+export function prefServer(current: string, active: string): string {
+  return current || active;
+}

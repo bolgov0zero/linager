@@ -23,14 +23,15 @@ type noticeText struct {
 	Journal string // the line that says it is recorded
 	Fold    string // the tooltip of the button that folds the notice
 	Open    string // the tooltip of the square the notice is folded into
+	Locked  string // the row that says an operator has switched the keyboard and the mouse of the computer off
 }
 
 // noticeStrings gives the words for a language ("ru" or anything else, which is English).
 func noticeStrings(lang string) noticeText {
 	if lang == "ru" {
-		return noticeText{Title: "К вам подключены", Via: "через Linager · Помощник", Control: "Управление", Watch: "Просмотр", Journal: "в журнале", Fold: "Свернуть", Open: "Развернуть: к вам подключены"}
+		return noticeText{Title: "К вам подключены", Via: "через Linager · Помощник", Control: "Управление", Watch: "Просмотр", Journal: "в журнале", Fold: "Свернуть", Open: "Развернуть: к вам подключены", Locked: "Клавиатура и мышь отключены"}
 	}
-	return noticeText{Title: "Connected to you", Via: "through Linager · Assistant", Control: "Control", Watch: "Watch", Journal: "logged", Fold: "Fold", Open: "Unfold: connected to you"}
+	return noticeText{Title: "Connected to you", Via: "through Linager · Assistant", Control: "Control", Watch: "Watch", Journal: "logged", Fold: "Fold", Open: "Unfold: connected to you", Locked: "Keyboard and mouse are off"}
 }
 
 // noticeSince is the line "since 14:32 · 12 min" under the list.

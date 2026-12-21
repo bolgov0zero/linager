@@ -39355,6 +39355,176 @@
           }
         }
       }
+    },
+    "audit.action.assistant.block": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant: keyboard and mouse blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощник: блокировка клавиатуры и мыши"
+          }
+        }
+      }
+    },
+    "remote.sound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound of the computer"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук компьютера"
+          }
+        }
+      }
+    },
+    "remote.sound.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The computer has no sound device: no sound is sent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На компьютере нет звукового устройства: звук не передаётся"
+          }
+        }
+      }
+    },
+    "remote.sound.noOutput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phone could not open the sound output"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Телефон не смог открыть вывод звука"
+          }
+        }
+      }
+    },
+    "remote.lock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block the keyboard and the mouse"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировка клавиатуры и мыши"
+          }
+        }
+      }
+    },
+    "remote.lock.ask.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block the keyboard and the mouse?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировать клавиатуру и мышь?"
+          }
+        }
+      }
+    },
+    "remote.lock.ask.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person at the computer will not be able to use them until you free them. Your input works, and Ctrl+Alt+Del stays with them. The block frees itself when every operator has disconnected."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Человек за компьютером не сможет ими пользоваться, пока вы не снимете блокировку. Ваш ввод работает, Ctrl+Alt+Del у него остаётся. Блокировка снимется сама, когда все операторы отключатся."
+          }
+        }
+      }
+    },
+    "remote.lock.ask.ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировать"
+          }
+        }
+      }
+    },
+    "rdp.sound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук"
+          }
+        }
+      }
+    },
+    "rdp.sound.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hear the sound of the computer. It is chosen before connecting and is off every time."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слышать звук компьютера. Выбирается до подключения и каждый раз выключен."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

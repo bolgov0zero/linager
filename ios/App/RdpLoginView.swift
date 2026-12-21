@@ -21,6 +21,8 @@ private struct RdpLoginForm: View {
     @State private var password = ""
     @State private var domain = ""
     @State private var fromKey: String?
+    /// The sound of the computer: off every time (it is agreed with the connection, so it is chosen here, not remembered).
+    @State private var sound = false
 
     private var loginKey: String { "rdp.login.\(card.id)" }
     private var ready: Bool { !login.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty }
@@ -40,6 +42,8 @@ private struct RdpLoginForm: View {
                 InputField(title: "rdp.password", text: $password, secure: true, content: .password, submitLabel: .next)
                 InputField(title: "rdp.domain", text: $domain, submit: { if ready { connect() } }, submitLabel: .go)
                 Text(fromKey.map { L("rdp.fromKey.used", $0) } ?? L("rdp.hint")).font(.ub(12.5)).foregroundStyle(Theme.mute)
+                ToggleRow(title: "rdp.sound", isOn: $sound)
+                Text("rdp.sound.hint").font(.ub(12.5)).foregroundStyle(Theme.mute)
                 SecondaryButton(title: "rdp.fromKey", icon: "key") { openKeys() }
                 PrimaryButton(title: "rdp.connect", enabled: ready, action: connect)
             }
@@ -82,6 +86,6 @@ private struct RdpLoginForm: View {
         let width = Int((720 * ratio / 4).rounded()) * 4
         let host = card.address.isEmpty ? card.name : card.address
         onConnect(RdpParams(username: name, password: password, domain: domain.trimmingCharacters(in: .whitespaces),
-                            destination: "\(host):3389", width: width, height: 720))
+                            destination: "\(host):3389", width: width, height: 720, sound: sound))
     }
 }

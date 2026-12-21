@@ -11,7 +11,7 @@ crate-type = ["staticlib", "lib"]
 
 # IronRDP is pinned to a commit: its 0.x crates change their API between releases, and the released ones on crates.io lag behind.
 [dependencies]
-ironrdp = { git = "https://github.com/Devolutions/IronRDP", rev = "293cb4bee90b", features = ["connector", "session", "graphics", "pdu", "input", "svc", "dvc"] }
+ironrdp = { git = "https://github.com/Devolutions/IronRDP", rev = "293cb4bee90b", features = ["connector", "session", "graphics", "pdu", "input", "svc", "dvc", "rdpsnd"] }
 ironrdp-futures = { git = "https://github.com/Devolutions/IronRDP", rev = "293cb4bee90b" }
 ironrdp-rdcleanpath = { git = "https://github.com/Devolutions/IronRDP", rev = "293cb4bee90b" }
 ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "293cb4bee90b" }

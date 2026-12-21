@@ -12,8 +12,12 @@ public struct RdpParams: Sendable, Equatable {
     public var destination: String
     public var width: Int
     public var height: Int
+    /// The sound of the computer is wanted. The audio channel of RDP is agreed with the connection, so this is chosen before connecting and
+    /// cannot be added later; it is off unless the person ticks it.
+    public var sound: Bool
 
-    public init(username: String, password: String, domain: String = "", destination: String, width: Int = 1280, height: Int = 720) {
+    public init(username: String, password: String, domain: String = "", destination: String, width: Int = 1280, height: Int = 720, sound: Bool = false) {
+        self.sound = sound
         self.username = username
         self.password = password
         self.domain = domain
@@ -27,6 +31,8 @@ public enum RdpEngineEvent: Sendable, Equatable {
     case connected(width: Int, height: Int)
     /// A changed rectangle of the picture: RGBA, rows packed.
     case frame(x: Int, y: Int, w: Int, h: Int, rgba: Data)
+    /// A block of the sound of the computer: 16-bit little endian samples, interleaved by channels.
+    case audio(rate: Int, channels: Int, pcm: Data)
     /// The session is over; the text is empty for a plain end.
     case ended(String)
 }
@@ -47,6 +53,8 @@ public protocol RdpEngine: AnyObject, Sendable {
 public enum RdpEvent: Sendable, Equatable {
     case connected(width: Int, height: Int)
     case frame(x: Int, y: Int, w: Int, h: Int, rgba: Data)
+    /// A block of the sound of the computer: 16-bit little endian samples, interleaved by channels.
+    case audio(rate: Int, channels: Int, pcm: Data)
     /// The session is over. `code` is 4030 when the server refused a second remote desktop of the computer, 0 otherwise.
     case closed(reason: String, code: Int)
 }

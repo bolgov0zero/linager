@@ -6,6 +6,7 @@
   import Icon from './Icon.svelte';
   import { getServerPref, setServerPref } from './prefs';
   import { getActiveServer } from './server-ctx';
+  import { prefServer as pickPrefServer } from './section-memory';
   import { t } from './i18n.svelte';
   import Mini from './Mini.svelte';
   import { native } from './native';
@@ -45,6 +46,7 @@
   } = $props();
 
   type Layout = 'mini' | 'rows';
+  const prefServer = (): string => pickPrefServer(servers.current, getActiveServer());
   const LKEY = 'linager.layout';
   const GKEY = 'linager.dashboard.group';
   const CKEY = 'linager.dashboard.closed';
@@ -68,16 +70,18 @@
   let now = $state(Date.now());
   let filter = $state<'all' | 'bad' | 'off'>('all');
   // the folder that is shown is kept, so that the page comes back to it after a visit to the Console (and after a restart)
-  let group = $state(getServerPref(getActiveServer(), GKEY) || 'all');
+  // the choices are kept under the server the window is on, not under the one a device page has made active for a moment (it hands the
+  // window back after the page is gone, and the list is built before that: it used to read the folder of that other server)
+  let group = $state(getServerPref(prefServer(), GKEY) || 'all');
   function setGroup(v: string): void {
     group = v;
-    setServerPref(getActiveServer(), GKEY, v);
+    setServerPref(prefServer(), GKEY, v);
   }
   let q = $state('');
   // the folders that are closed in the list (the key of a section of dash-groups)
   let closed = $state(new Set<string>(((): string[] => {
     try {
-      const v: unknown = JSON.parse(getServerPref(getActiveServer(), CKEY) || '[]');
+      const v: unknown = JSON.parse(getServerPref(prefServer(), CKEY) || '[]');
       return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
     } catch {
       return [];
@@ -87,14 +91,14 @@
     const next = new Set(closed);
     if (!next.delete(key)) next.add(key);
     closed = next;
-    setServerPref(getActiveServer(), CKEY, JSON.stringify([...next]));
+    setServerPref(prefServer(), CKEY, JSON.stringify([...next]));
   }
   // what is wrong with a Linager server itself (only an administrator of it is told)
   const healthOf = $derived(Object.entries(fleet.health).flatMap(([sid, h]) => (h ? [{ sid, title: servers.list.find((s) => s.id === sid)?.title ?? '', ...h }] : [])));
   const openHealth = (sid = ''): void => void native.openWindow('settings', 'server', `${t('st.settings.window')} · Linager`, nativeWindows, '', false, sid || getActiveServer());
   let layout = $state<Layout>(((): Layout => {
     try {
-      const v = getServerPref(getActiveServer(), LKEY);
+      const v = getServerPref(prefServer(), LKEY);
       if (v === 'mini' || v === 'rows') return v;
     } catch {
       // no storage
@@ -104,7 +108,7 @@
 
   function setLayout(l: Layout): void {
     layout = l;
-    setServerPref(getActiveServer(), LKEY, l);
+    setServerPref(prefServer(), LKEY, l);
   }
 
   // a choice that does not exist any more (a folder that was deleted, a server that was forgotten, a folder the person no longer sees) is not kept

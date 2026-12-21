@@ -40,6 +40,8 @@
     setPref(rdpAutoKey(serverId), flagValue(autoResize));
   }
   let session = $state<DesktopSessionView | null>(null);
+  /** The sound of the computer: off unless the box of the form was ticked for this connection. */
+  let sound = $state<'off' | 'on' | 'muted'>('off');
   /** The tab came to the screen: the keys go to the remote screen. */
   export function focus(): void {
     session?.focus();
@@ -90,6 +92,7 @@
 {#snippet sessionTools()}
   {#if online}<KeyPanel {serverId} use="rdp" label={t('keys.act.titleRdp')} canFill={!live} hint="keys.web.noFormRdp" onact={(e, a) => session?.keyAct(e, a)} />{/if}
   {#if online && live}
+    <button class="btn sm icon" class:on={sound === 'on'} type="button" title={sound === 'off' ? t('desk.sound.notChosen') : sound === 'on' ? t('desk.sound.mute') : t('desk.sound.unmute')} aria-label={t('assist.sound.title')} aria-pressed={sound === 'on'} disabled={sound === 'off'} onclick={() => session?.toggleMute()}><Icon name={sound === 'on' ? 'volume-2' : 'volume-x'} size={14} /></button>
     <button class="btn sm icon dd" type="button" title={t('mode.keys')} aria-label={t('mode.keys')} aria-haspopup="menu" onclick={(e) => open(keysItems, e)}><Icon name="keyboard" size={14} /><Icon name="chevron-down" size={10} /></button>
     <button class="btn sm icon dd" type="button" title={t('mode.view')} aria-label={t('mode.view')} aria-haspopup="menu" onclick={(e) => open(viewItems, e)}><Icon name="scaling" size={14} /><Icon name="chevron-down" size={10} /></button>
   {/if}
@@ -108,6 +111,6 @@
 <div class="asst-pane" class:fs={full.on} bind:this={root}>
   {#if full.on}<FloatingBar>{@render bar(true)}</FloatingBar>{:else}{@render bar(false)}{/if}
   {#if !online}<p class="dim pad">{t('desk.offline')}</p>
-  {:else}<div class="asst-box"><div class="asst-screen"><DesktopSessionView {serverId} {address} bind:phase bind:autoResize bind:this={session} /></div></div>{/if}
+  {:else}<div class="asst-box"><div class="asst-screen"><DesktopSessionView {serverId} {address} bind:phase bind:autoResize bind:sound bind:this={session} /></div></div>{/if}
 </div>
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

@@ -217,37 +217,61 @@ func TestSummarizeFollowsTheProblemsOfTheServer(t *testing.T) {
 
 // With several Linager servers each one is a submenu with its own rows, and the rows say which server they are of.
 func TestMenuWithSeveralServers(t *testing.T) {
-	office := Block{Profile: "p1", Title: "Office", Status: &Status{Online: 3, Total: 4, Attention: 1}, Entries: []Entry{{ServerID: "a", Name: "web", Modes: []string{"terminal"}}}}
+	office := Block{Profile: "p1", Title: "Office", Status: &Status{Online: 3, Total: 4, Attention: 1, Troubles: []Trouble{{ServerID: "a", Name: "web", CPU: 90}}},
+		Entries: []Entry{{ServerID: "a", Name: "web", Modes: []string{"terminal"}}}}
 	home := Block{Profile: "p2", Title: "Home", Down: true}
-	items := MenuServers("en", []Block{office, home, {Profile: "p3", Title: "Lab", Status: &Status{Online: 1, Total: 1}}})
+	lab := Block{Profile: "p3", Title: "Lab", Status: &Status{Online: 1, Total: 1}, Entries: []Entry{{ServerID: "c", Name: "pi", Modes: []string{"rdp", "asst"}}}}
+	items := MenuServers("en", []Block{office, home, lab})
 	kinds := ""
 	for _, it := range items {
 		kinds += it.Kind + ","
 	}
-	if kinds != "open,sep,linager,linager,linager,sep,quit," {
+	// the connections of every server stand in the menu (a heading for each server), then one submenu of warnings
+	if kinds != "open,sep,header,conn,linager,header,conn,conn,sep,status,sep,quit," {
 		t.Fatalf("the shape: %s", kinds)
 	}
-	o := items[2]
-	if o.Profile != "p1" || !strings.Contains(o.Label, "Office") || !strings.Contains(o.Label, "3 of 4") || !strings.Contains(o.Label, "!1") {
-		t.Fatalf("the label of a server: %+v", o)
+	if h := items[2]; h.Label != "Office" || !h.Disabled || h.Profile != "p1" {
+		t.Fatalf("the heading of a server: %+v", h)
 	}
-	var conn *Item
-	for i := range o.Children {
-		if o.Children[i].Kind == "conn" {
-			conn = &o.Children[i]
-		}
+	if c := items[3]; c.Kind != "conn" || c.Profile != "p1" || c.ServerID != "a" || c.Mode != "terminal" {
+		t.Fatalf("a connection knows its server: %+v", c)
 	}
-	if conn == nil || conn.Profile != "p1" || conn.ServerID != "a" {
-		t.Fatalf("a connection knows its server: %+v", o.Children)
+	if c := items[7]; c.Profile != "p3" || c.ServerID != "c" || c.Mode != "asst" {
+		t.Fatalf("the connection of another server: %+v", c)
 	}
-	if last := o.Children[len(o.Children)-1]; last.Kind == "sep" {
-		t.Fatal("no separator at the end of a submenu")
-	}
-	if d := items[3]; !d.Disabled || d.Children != nil || !strings.Contains(d.Label, "Home") || !strings.Contains(d.Label, "Offline") {
+	if d := items[4]; !d.Disabled || d.Children != nil || !strings.Contains(d.Label, "Home") || !strings.Contains(d.Label, "Offline") {
 		t.Fatalf("a server that does not answer: %+v", d)
+	}
+	st := items[9]
+	if st.Label != "Warnings: 1" || st.Disabled || len(st.Children) != 2 {
+		t.Fatalf("the warnings: %+v", st)
+	}
+	o := st.Children[0]
+	if o.Profile != "p1" || !strings.Contains(o.Label, "Office") || !strings.Contains(o.Label, "3 of 4") || !strings.Contains(o.Label, "!1") || o.Disabled {
+		t.Fatalf("the warnings of a server: %+v", o)
+	}
+	if len(o.Children) != 1 || o.Children[0].Kind != "server" || o.Children[0].Profile != "p1" {
+		t.Fatalf("what is wrong knows its server: %+v", o.Children)
+	}
+	// a server with nothing wrong is a row that cannot be opened
+	if l := st.Children[1]; !l.Disabled || !strings.Contains(l.Label, "Lab") || l.Profile != "p3" {
+		t.Fatalf("a server in order: %+v", l)
 	}
 	// one server keeps the menu it always had
 	if one := Menu("en", office.Status, office.Entries, nil); one[2].Kind != "status" {
 		t.Fatalf("the menu of one server: %+v", one)
+	}
+}
+
+func TestMenuWithSeveralServersHasNoEmptyParts(t *testing.T) {
+	// no connections anywhere: no separator before the warnings, and no heading for a server without any
+	a := Block{Profile: "p1", Title: "A", Status: &Status{Online: 1, Total: 1}}
+	b := Block{Profile: "p2", Title: "B", Status: &Status{Online: 1, Total: 1}}
+	kinds := ""
+	for _, it := range MenuServers("ru", []Block{a, b}) {
+		kinds += it.Kind + ","
+	}
+	if kinds != "open,sep,status,sep,quit," {
+		t.Fatalf("the shape: %s", kinds)
 	}
 }

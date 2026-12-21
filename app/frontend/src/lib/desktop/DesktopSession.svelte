@@ -21,6 +21,7 @@
   import { native } from '../native';
   import { clipboardFilesOfThisComputer, pastedOfReading } from './rdp-clip';
   import { FILES_AUTO, collectPasted, limitOf, relOf, remotePlan, summarize, type PastedFile, type RemoteFile } from './rdp-files';
+  import { AudioPlayer, waveOf } from '../assistant/audio';
   import { t } from '../i18n.svelte';
   import { showToast } from '../toast';
   import { planKey } from './keys';
@@ -36,6 +37,7 @@
     address,
     phase = $bindable('form'),
     autoResize = $bindable(true),
+    sound = $bindable('off'),
     onended,
   }: {
     serverId: string;
@@ -44,6 +46,11 @@
     phase?: DeskPhase;
     /** Ask the computer to change its resolution when the window changes. */
     autoResize?: boolean;
+    /**
+     * The sound of the computer: 'off' (it was not asked for when the connection was made: the audio channel of RDP is agreed with the
+     * connection, so it cannot be added later), 'on' (it plays), 'muted' (it comes, and is not played).
+     */
+    sound?: 'off' | 'on' | 'muted';
     onended?: () => void;
   } = $props();
 
@@ -52,6 +59,10 @@
     return getPref(loginKey()) ?? '';
   }
 
+  /** The box "Sound" of the form. It is off at every connection and is not remembered. */
+  let wantSound = $state(false);
+  /** Plays the sound while the connection has it. */
+  let player: AudioPlayer | null = null;
   let login = $state(savedLogin());
   let password = $state('');
   let domain = $state('');
@@ -446,6 +457,16 @@
     if (!login.trim() || !password) return;
     message = '';
     phase = 'connecting';
+    // the sound card is opened here, in the click that connects: the browser lets a sound begin only after a click, and the awaits below come too late
+    let withSound = false;
+    if (wantSound) {
+      player = new AudioPlayer();
+      withSound = player.start();
+      if (!withSound) {
+        player = null;
+        showToast(t('assist.sound.noOutput'));
+      }
+    }
     try {
       const [rdp] = await Promise.all([import('@devolutions/iron-remote-desktop-rdp'), import('@devolutions/iron-remote-desktop')]);
       if (gone || !host) return;
@@ -485,7 +506,7 @@
         });
         ui.enableFileTransfer(files);
       }
-      const config = ui
+      let config = ui
         .configBuilder()
         .withUsername(login.trim())
         .withPassword(password)
@@ -494,13 +515,15 @@
         .withProxyAddress(callAt(serverId, (dev) => desktopSocketUrl(dev, login.trim())))
         .withAuthToken('linager') // the panel signs the person in by the session cookie of the same page
         .withDesktopSize(size())
-        .withExtension(rdp.displayControl(true))
-        .build();
-      const info = await ui.connect(config);
+        .withExtension(rdp.displayControl(true));
+      if (withSound) config = config.withExtension(rdp.audioPlayback(onSound)); // without the extension the computer is told there is no sound card
+      const built = config.build();
+      const info = await ui.connect(built);
       ui.setVisibility(true); // the screen of the client stays hidden until it is asked to show
       setPref(loginKey(), login.trim());
       password = '';
       fromKey = null;
+      sound = withSound ? 'on' : 'off';
       phase = 'open';
       watchSize();
       void info.run().then(
@@ -514,6 +537,19 @@
     }
   }
 
+  /** A message of the sound of the computer: a block of samples is played (unless the sound is muted), the others are not for us. */
+  function onSound(msg: unknown): void {
+    if (sound !== 'on') return;
+    const w = waveOf(msg);
+    if (w) player?.push(w.samples, w.rate, w.channels);
+  }
+
+  /** The button of the bar: the sound is played or not (the computer goes on sending it; a connection cannot take it back without a new one). */
+  export function toggleMute(): void {
+    if (sound === 'off') return;
+    sound = sound === 'on' ? 'muted' : 'on';
+  }
+
   function finish(reason: string): void {
     if (gone) return;
     cleanup();
@@ -523,6 +559,9 @@
   }
 
   function cleanup(): void {
+    player?.close();
+    player = null;
+    sound = 'off';
     keys(false);
     files = null;
     remoteBatch++;
@@ -689,6 +728,7 @@
         <label class="fl"><span>{t('desk.login')}</span><span class="field"><input bind:value={login} autocomplete="username" spellcheck="false" autocapitalize="off" /></span></label>
         <label class="fl"><span>{t('desk.password')}</span><span class="field"><input type="password" bind:value={password} autocomplete="current-password" /></span></label>
         <label class="fl"><span>{t('desk.domain')} <i class="dim">{t('desk.optional')}</i></span><span class="field"><input bind:value={domain} spellcheck="false" autocapitalize="off" /></span></label>
+        <label class="sw-row"><span><b>{t('desk.sound')}</b><small>{t('desk.soundHint')}</small></span><span class="sw"><input type="checkbox" bind:checked={wantSound} /><i></i></span></label>
         {#if message}<div class="err" role="alert">{message}</div>{/if}
         <button class="btn primary" type="submit" disabled={!login.trim() || !password}>{phase === 'closed' ? t('desk.reconnect') : t('desk.connect')}</button>
         <p class="dim">{t('desk.note')}</p>

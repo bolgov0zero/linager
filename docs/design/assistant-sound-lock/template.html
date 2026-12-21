@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linager: звук и блокировка ввода в Помощнике и RDP</title>
+<meta name="claude:search" content="Макет интерфейса: две кнопки в панели окна удалённого экрана, звук и блокировка клавиатуры и мыши на удалённом компьютере. Показаны окно десктопного приложения, форма входа RDP и панель iPhone в светлой и тёмной теме, с правилами и открытыми вопросами. Похоже на дизайн-прототип панели программы удалённой помощи.">
+<style>
+/*CSS*/
+html,body{height:auto;overflow:auto}
+body{padding:24px 24px 60px}
+.m-page{max-width:1140px;margin:0 auto;display:grid;gap:28px}
+.m-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.m-top h1{font-size:19px;font-weight:700}
+.m-lead{color:var(--text2);max-width:780px}
+.m-var{display:grid;gap:12px;border-top:1px solid var(--border);padding-top:22px}
+.m-var h2{font-size:15px;font-weight:650}
+.m-stage{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.m-col{display:grid;gap:8px;align-content:start}
+.m-label{font-size:11.5px;color:var(--text3);font-weight:500;max-width:840px}
+/* the window of the application: the bar and the picture */
+.m-win{width:840px;max-width:100%;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg);position:relative}
+.m-pic{height:200px;position:relative;overflow:hidden;background:linear-gradient(135deg,#2b4a6f,#35618f)}
+.m-pic.tall{height:290px}
+.m-w{position:absolute;left:30px;top:26px;width:230px;height:130px;border-radius:8px;background:rgba(255,255,255,.88);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.m-w::before{content:"";position:absolute;left:0;right:0;top:0;height:22px;border-radius:8px 8px 0 0;background:rgba(0,0,0,.12)}
+.m-w i{position:absolute;left:16px;height:8px;border-radius:4px;background:rgba(0,0,0,.14)}
+.m-task{position:absolute;left:0;right:0;bottom:0;height:28px;background:rgba(15,20,30,.78)}
+.m-task::before{content:"";position:absolute;left:12px;top:7px;width:14px;height:14px;border-radius:3px;background:#4cc2ff}
+/* the bar: the real classes of the application (.mbar); only the lock that is on is new */
+.m-win .mbar{border-top:0}
+.mbar .btn.sm.icon.lk-on{background:var(--warn-s);color:var(--warn-t)}
+.mbar .btn.sm.icon.lk-on:hover{background:var(--warn-s);color:var(--warn-t);filter:brightness(1.1)}
+.mbar .btn.sm.icon[data-hot]{box-shadow:0 0 0 2px var(--accent)}
+/* cards that hang under a button */
+.m-card{position:absolute;z-index:5;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:12px;box-shadow:var(--shadow-pop);padding:12px;display:grid;gap:10px;width:272px}
+.m-card h3{font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px}
+.m-card p{font-size:12px;color:var(--text2);line-height:1.4;margin:0}
+.m-card .sw-row{padding:0}
+.m-card .m-btns{display:flex;gap:8px;justify-content:flex-end}
+.m-vol{display:flex;align-items:center;gap:8px;color:var(--text2)}
+.m-vol input{flex:1;accent-color:var(--accent);margin:0}
+.m-vol em{font:11.5px var(--mono);font-style:normal;color:var(--text3);width:34px;text-align:right}
+.m-meter{display:flex;gap:2px;height:14px;align-items:flex-end}
+.m-meter i{flex:1;background:var(--track);border-radius:1px}
+.m-meter i.on{background:var(--ok)}
+.m-meter i.hi{background:var(--warn)}
+.m-ln{font:11px var(--mono);color:var(--text3)}
+.m-tip{position:absolute;z-index:5;background:var(--pop-bg);border:1px solid var(--border-h);border-radius:6px;padding:4px 8px;font-size:11.5px;box-shadow:var(--shadow-s);white-space:nowrap}
+/* what the person at the computer sees */
+.m-pcnote{position:absolute;right:14px;bottom:44px;width:300px;background:rgba(32,34,40,.96);color:#eceae8;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:12px 14px;display:grid;gap:8px;font-size:12.5px}
+.m-pcnote h4{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.m-pcnote h4 .ic{color:#f4bc63}
+.m-pcnote small{color:#a9abb2;font-size:11.5px;line-height:1.35}
+.m-pcnote .who{display:flex;align-items:center;gap:8px;color:#d9dbe0}
+/* the login form of RDP */
+.m-form{display:grid;gap:10px;padding:16px 18px;background:var(--bg)}
+.m-form .row{display:flex;align-items:center;gap:10px}
+.m-form label.f{display:grid;gap:3px;font-size:11.5px;color:var(--text3);flex:1}
+.m-form input[type=text],.m-form input[type=password]{height:30px;border:1px solid var(--border-h);border-radius:6px;background:var(--input-bg);padding:0 9px;color:var(--text)}
+.m-chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text2)}
+/* the iPhone remote screen (landscape) */
+.m-land{width:760px;max-width:100%;height:350px;border:9px solid #0c0c0d;border-radius:42px;position:relative;overflow:hidden;background:linear-gradient(135deg,#2b4a6f,#35618f);box-shadow:var(--shadow-pop)}
+.m-glass{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:4px;padding:5px 7px;border-radius:99px;background:rgba(28,30,36,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12)}
+.m-glass b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#e6e7ea;font-weight:400}
+.m-glass b.lk{background:rgba(240,169,59,.22);color:#f4bc63}
+.m-glass b.hot{box-shadow:0 0 0 2px #6f9cff}
+.m-glass b.dis{opacity:.35}
+.m-sheetc{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:330px;background:var(--bg);border-radius:20px;padding:16px 18px;display:grid;gap:10px;box-shadow:0 14px 44px rgba(0,0,0,.5)}
+.m-sheetc h3{font-size:16px;font-weight:700;display:flex;gap:8px;align-items:center}
+.m-sheetc p{font-size:13px;color:var(--text2);margin:0;line-height:1.4}
+.m-sheetc .bt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.m-sheetc .bt button{height:42px;border-radius:12px;border:0;font-size:15px;font-weight:550;background:var(--hover);color:var(--text)}
+.m-sheetc .bt button.p{background:var(--accent);color:var(--accent-fg)}
+/* the rules */
+.m-rules{display:grid;gap:8px;max-width:860px;color:var(--text2)}
+.m-rules li{margin-left:18px}
+.m-rules b{color:var(--text);font-weight:600}
+.m-q{border:1px solid var(--border-h);border-radius:10px;padding:12px 16px;background:var(--surface);max-width:860px}
+.m-q h3{font-size:13.5px;margin-bottom:6px}
+.m-q li{margin-left:18px;color:var(--text2);margin-bottom:4px}
+</style>
+<div class="m-page">
+  <div class="m-top">
+    <h1>Звук и блокировка ввода: Помощник и RDP</h1>
+    <div class="seg" id="theme"><button type="button" data-t="dark" aria-pressed="true">Графит</button><button type="button" data-t="light" aria-pressed="false">Молоко</button></div>
+  </div>
+  <p class="m-lead"><b>Решено владельцем (22 декабря 2026):</b> звук включается <b>просто кликом</b> по динамику, блокировку может включить <b>любой</b>, у кого есть Помощник, звук RDP выбирается <b>до подключения</b>, на телефонах сразу и звук, и замок. Обе функции <b>при каждом подключении выключены</b> и ничего не запоминается: закрыли окно, подключились снова, значит снова выключены. Пока звук выключен, он не передаётся вовсе. Замок есть только у Помощника: в RDP человек сидит в своём сеансе, а не в вашем.</p>
+
+  <section class="m-var"><h2>1. Помощник на десктопе: сеанс только что открыт (оба выключены)</h2><div class="m-stage" id="s1"></div></section>
+  <section class="m-var"><h2>2. Помощник: звук (один клик)</h2><div class="m-stage" id="s2"></div></section>
+  <section class="m-var"><h2>3. Помощник: блокировка ввода (подтверждение, включено, что видит человек у компьютера)</h2><div class="m-stage" id="s3"></div></section>
+  <section class="m-var"><h2>4. Удалённый рабочий стол (RDP): только звук</h2><div class="m-stage" id="s4"></div></section>
+  <section class="m-var"><h2>5. iPhone и Android: панель удалённого экрана (одинаково)</h2><div class="m-stage" id="s5"></div></section>
+
+  <section class="m-var"><h2>Правила (как сделано)</h2>
+    <ul class="m-rules">
+      <li><b>По умолчанию выключено всегда.</b> Состояние не хранится ни в приложении, ни на сервере. Закрытие окна, обрыв связи и переподключение возвращают обе кнопки в «выключено».</li>
+      <li><b>Звук.</b> Один клик включает, ещё один выключает; окна с громкостью нет. Пока звук выключен, агент его не снимает и не шлёт. Это то, что играет звуковая карта по умолчанию (WASAPI loopback), моно 24 кГц, около 96 кбит/с; тишина не передаётся. Нет звукового устройства: кнопка возвращается в «выключено» и говорит об этом.</li>
+      <li><b>Блокировка.</b> Включение спрашивает подтверждение, снятие нет. Кнопка при включении оранжевая, у всех операторов сеанса в панели значок «Ввод заблокирован». Отдельного права нет: может каждый, у кого есть Помощник. В режиме «Наблюдать» звук есть, замка нет.</li>
+      <li><b>Что блокируется.</b> Клавиатура и мышь на самом компьютере двумя низкоуровневыми хуками, которые отбрасывают всё, что не вставлено через SendInput (то есть ввод человека). Ввод операторов работает. Ctrl+Alt+Del у человека остаётся (его хуком не перехватить). Хуки переставляются на рабочий стол, который получает ввод (блокировка экрана, вход, UAC). Тачскрин и перо не закрыты.</li>
+      <li><b>Что видит человек.</b> В окне уведомления строка «Клавиатура и мышь отключены»; окно показывается и тогда, когда у операторов уведомление отключено.</li>
+      <li><b>Когда снимается сама.</b> Блокировка принадлежит сеансу компьютера: она остаётся, пока в нём есть хоть один оператор (если включивший ушёл, она остаётся у оставшихся), и снимается с уходом последнего или с концом помощника на компьютере.</li>
+      <li><b>RDP.</b> Только звук, и он выбирается до подключения (канал звука договаривается вместе с сеансом): флажок «Звук» в форме входа, каждый раз выключен. В сеансе кнопка заглушает и возвращает звук. Без флажка звук не передаётся вовсе. На iPhone так же; в приложении для Android звука RDP пока нет (ядро Rust для него не пересобиралось).</li>
+      <li><b>Журнал аудита.</b> `assistant.block`: кто, на каком компьютере, включил или снял, сколько длилась (и причина «ушёл последний оператор»). Звук не пишется.</li>
+      <li><b>Где работает.</b> Windows с новым агентом. На Linux и macOS обе кнопки серые с подсказкой. Quick Support их не имеет.</li>
+    </ul>
+  </section>
+</div>
+<script>
+/*ICONS*/
+ICONS['volume-2'] = '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>';
+ICONS['volume-x'] = '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
+const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+
+/* a button of the bar: icon, title, class, a thing that marks it as the one the picture is about */
+const ib = (icon, tip, { on = false, lk = false, dis = false, hot = false, dd = false } = {}) =>
+  `<button class="btn sm icon${dd ? ' dd' : ''}${on ? ' on' : ''}${lk ? ' lk-on' : ''}" type="button" title="${tip}" aria-label="${tip}"${dis ? ' disabled' : ''}${hot ? ' data-hot="1"' : ''}>${ic(icon, 14)}${dd ? ic('chevron-down', 10) : ''}</button>`;
+
+/* the bar of the Assistant: sound and lock are the two buttons at the start of the group "session" */
+function asstBar({ sound = 'off', lock = 'off', hot = '', badges = '' } = {}) {
+  const snd = sound === 'on' ? ib('volume-2', 'Звук: идёт', { on: true, hot: hot === 'sound' })
+    : sound === 'dis' ? ib('volume-x', 'Звука нет: на компьютере нет звукового устройства', { dis: true })
+    : ib('volume-x', 'Звук: выключен', { hot: hot === 'sound' });
+  const lck = lock === 'on' ? ib('lock', 'Ввод у компьютера заблокирован. Нажмите, чтобы снять', { lk: true, hot: hot === 'lock' })
+    : lock === 'dis' ? ib('lock-open', 'Блокировка ввода: пока только на Windows', { dis: true })
+    : ib('lock-open', 'Заблокировать клавиатуру и мышь на компьютере', { hot: hot === 'lock' });
+  return `<div class="mbar"><span class="mb-l"><span class="mb-st"><span class="dot"></span></span>
+    <button class="btn sm val" type="button"><span>Сеанс 1 · Иван Петров</span>${ic('chevron-down', 11)}</button>
+    <span class="badge b-info">${ic('monitor', 12)}<span class="mb-lbl">Windows 11</span></span>${badges}</span>
+    <span class="mb-r"><span class="mb-c">${ib('key-round', 'Ключи')}${ib('message-square', 'Сообщение')}${snd}${lck}${ib('keyboard', 'Клавиши', { dd: true })}${ib('scaling', 'Вид', { dd: true })}${ib('gauge', 'Качество')}</span>
+    <i class="mb-sep"></i><span class="mb-c">${ib('folder', 'Файлы')}${ib('activity', 'Диспетчер')}</span>
+    <i class="mb-sep"></i><span class="mb-c">${ib('maximize', 'На весь экран')}${ib('app-window', 'В отдельное окно')}${ib('ellipsis', 'Ещё')}</span></span></div>`;
+}
+const lockBadge = `<span class="badge b-warn" role="status" title="Клавиатура и мышь на компьютере отключены">${ic('lock', 12)}<span class="mb-lbl">Ввод заблокирован</span></span>`;
+const pic = (inner = '', tall = false) => `<div class="m-pic${tall ? ' tall' : ''}"><div class="m-w"><i style="left:16px;top:38px;width:120px"></i><i style="left:16px;top:58px;width:190px"></i><i style="left:16px;top:78px;width:150px"></i></div><div class="m-task"></div>${inner}</div>`;
+const win = (bar, inner, tall) => `<div class="m-win">${bar}${pic(inner, tall)}</div>`;
+const col = (label, body) => `<div class="m-col"><span class="m-label">${label}</span>${body}</div>`;
+const meter = (n) => `<div class="m-meter">${Array.from({ length: 24 }, (_, i) => `<i class="${i < n ? (i > 18 ? 'hi' : 'on') : ''}" style="height:${40 + (i % 5) * 12}%"></i>`).join('')}</div>`;
+const sw = (on) => `<label class="sw"><input type="checkbox"${on ? ' checked' : ''}><i></i></label>`;
+
+/* the small window of the sound button (the same kind as "Quality") */
+const soundCard = (on, x = 'left:376px') => `<div class="m-card" style="top:6px;${x}">
+  <h3>${ic(on ? 'volume-2' : 'volume-x', 16)}Звук компьютера</h3>
+  <div class="sw-row"><span><b>Передавать звук</b><small>${on ? 'идёт: около 96 кбит/с' : 'выключено: ничего не передаётся'}</small></span>${sw(on)}</div>
+  <div class="m-vol" ${on ? '' : 'style="opacity:.4"'}>${ic('volume-x', 14)}<input type="range" min="0" max="100" value="70" ${on ? '' : 'disabled'}><em>70 %</em></div>
+  <div style="${on ? '' : 'opacity:.4'}">${meter(on ? 14 : 0)}</div>
+  <p>Играет то, что слышно на самом компьютере. Сам он при этом не замолкает: человек у компьютера слышит всё как обычно.</p></div>`;
+const lockCard = `<div class="m-card" style="top:6px;left:398px;width:300px">
+  <h3>${ic('lock', 16)}Заблокировать клавиатуру и мышь?</h3>
+  <p>Человек за компьютером не сможет ими пользоваться, пока вы не снимете блокировку. Ваш ввод работает. Ctrl+Alt+Del у него остаётся. Блокировка снимется сама, когда вы (и другие операторы) отключитесь.</p>
+  <div class="m-btns"><button class="btn sm" type="button">Отмена</button><button class="btn sm primary" type="button">${ic('lock', 13)}Заблокировать</button></div></div>`;
+const pcNote = (locked) => `<div class="m-pcnote"><h4>${ic('life-buoy', 15)}Linager: вам помогают</h4>
+  <span class="who">${ic('circle-user-round', 16)}Иван Админ · управление</span>
+  ${locked ? `<span class="who" style="color:#f4bc63">${ic('lock', 15)}Клавиатура и мышь отключены оператором</span><small>Ввод вернётся, когда оператор отключится. Ctrl+Alt+Del работает.</small>` : `<small>Оператор видит экран и управляет компьютером.</small>`}</div>`;
+
+/* 1 */
+document.querySelector('#s1').innerHTML =
+  col('Сразу после подключения: динамик перечёркнут, замок открыт', win(asstBar())) +
+  col('Звука нет на компьютере (нет устройства) и блокировка пока не поддерживается (Linux, Mac)', win(asstBar({ sound: 'dis', lock: 'dis' })));
+/* 2 */
+document.querySelector('#s2').innerHTML =
+  col('Звук выключен (так после подключения): динамик перечёркнут', win(asstBar())) +
+  col('Нажали на динамик: идёт звук, кнопка синяя. Ещё одно нажатие выключает', win(asstBar({ sound: 'on' }))) +
+  col('Компьютер без звукового устройства: кнопка выключается, внизу экрана сообщение «На компьютере нет звукового устройства: звук не передаётся»', win(asstBar({ sound: 'dis' })));
+/* 3 */
+document.querySelector('#s3').innerHTML =
+  col('Нажали на замок: подтверждение', win(asstBar({ hot: 'lock' }), lockCard, true)) +
+  col('Блокировка включена: кнопка оранжевая, у всех операторов значок в панели. Нажатие снимает сразу', win(asstBar({ lock: 'on', badges: lockBadge }))) +
+  col('То, что видит человек у компьютера (его экран)', `<div class="m-win"><div class="m-pic tall" style="height:230px"><div class="m-w"><i style="left:16px;top:38px;width:120px"></i><i style="left:16px;top:58px;width:190px"></i></div><div class="m-task"></div>${pcNote(true)}</div></div>`);
+/* 4 */
+const rdpBar = (snd, hot) => `<div class="mbar"><span class="mb-l"><span class="mb-st"><span class="dot"></span></span><span class="badge b-info">${ic('monitor', 12)}<span class="mb-lbl">Windows 11 · 1920×1080</span></span></span>
+  <span class="mb-r"><span class="mb-c">${ib('key-round', 'Ключи')}${snd}${ib('keyboard', 'Клавиши', { dd: true })}${ib('scaling', 'Вид', { dd: true })}</span><i class="mb-sep"></i><span class="mb-c">${ib('folder', 'Файлы')}${ib('activity', 'Диспетчер')}</span><i class="mb-sep"></i><span class="mb-c">${ib('maximize', 'На весь экран')}${ib('app-window', 'В отдельное окно')}${ib('ellipsis', 'Ещё')}</span></span></div>`;
+const rdpCard = `<div class="m-card" style="top:6px;left:300px;width:260px"><h3>${ic('volume-2', 16)}Звук</h3>
+  <div class="sw-row"><span><b>Слышать звук</b><small>звук передаёт сам RDP</small></span>${sw(true)}</div>
+  <div class="m-vol">${ic('volume-x', 14)}<input type="range" min="0" max="100" value="55"><em>55 %</em></div>${meter(10)}</div>`;
+const form = (chk) => `<div class="m-win"><div class="m-form"><b style="font-size:14px">Подключение к homeSRV-xpn</b>
+  <div class="row"><label class="f">Логин<input type="text" value="ivan"></label><label class="f">Пароль<input type="password" value="••••••••"></label></div>
+  <div class="row"><label class="m-chk"><input type="checkbox"> Разрешение под окно</label><label class="m-chk"><input type="checkbox"${chk ? ' checked' : ''}> ${ic('volume-2', 14)} Звук</label><span class="grow"></span><button class="btn sm primary" type="button">Подключиться</button></div>
+  <span class="m-ln">Звук выбирается до подключения: канал звука договаривается вместе с сеансом. Флажок выключен: звук не передаётся вовсе.</span></div></div>`;
+document.querySelector('#s4').innerHTML =
+  col('Форма входа: «Звук» выключен по умолчанию (каждый раз)', form(false)) +
+  col('Сеанс, звук не выбран при входе: кнопка серая, подсказка «Включите «Звук» в форме входа и подключитесь снова»', win(rdpBar(ib('volume-x', 'Звук не включён при подключении', { dis: true })))) +
+  col('Сеанс, звук выбран: кнопка синяя, нажатие заглушает (звук идёт, но не играется), ещё одно возвращает', win(rdpBar(ib('volume-2', 'Заглушить звук', { on: true }))));
+/* 5 */
+const glass = (lk, snd = false) => `<div class="m-glass"><b>${ic('x', 18)}</b><b>${ic('keyboard', 18)}</b><b>${ic('command', 18)}</b><b>${ic('mouse-pointer-2', 18)}</b><b>${ic('scaling', 18)}</b><b>${ic('clipboard', 18)}</b><b>${ic('gauge', 18)}</b><b>${ic(snd ? 'volume-2' : 'volume-x', 18)}</b><b class="${lk === 'on' ? 'lk' : lk === 'ask' ? 'hot' : ''}">${ic(lk === 'on' ? 'lock' : 'lock-open', 18)}</b></div>`;
+const land = (inner) => `<div class="m-land"><div class="m-w" style="left:70px;top:90px;width:300px;height:170px"></div><div class="m-task" style="height:34px"></div>${inner}</div>`;
+document.querySelector('#s5').innerHTML =
+  col('Панель: динамик и замок после «Качества», оба выключены', land(glass('off'))) +
+  col('Нажали на замок: шторка с подтверждением', land(glass('ask') + `<div class="m-sheetc"><h3>${ic('lock', 20)}Заблокировать ввод?</h3><p>Клавиатура и мышь на компьютере перестанут работать, пока вы не снимете блокировку. Ctrl+Alt+Del у человека остаётся.</p><div class="bt"><button type="button">Отмена</button><button type="button" class="p">Заблокировать</button></div></div>`)) +
+  col('Звук включён и ввод заблокирован: замок оранжевый, нажатие на него снимает блокировку', land(glass('on', true)));
+
+document.addEventListener('click', (e) => {
+  const th = e.target.closest('#theme button');
+  if (!th) return;
+  document.documentElement.dataset.theme = th.dataset.t;
+  document.querySelectorAll('#theme button').forEach((b) => b.setAttribute('aria-pressed', b === th));
+});
+</script>
+</html>

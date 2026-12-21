@@ -351,10 +351,10 @@ const maxDetails = 15
 var words = map[string]map[string]string{
 	"ru": {"open": "Открыть", "quit": "Закрыть", "status": "В сети %d из %d", "attention": ", внимание: %d", "waiting": ", ждут: %d",
 		"nofolder": "Без папки", "offline": "Нет связи", "agents": "Ждут подтверждения", "more": "Ещё %d, открыть дашборд",
-		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d", "images": "образов Docker: %d", "agent": "агент устарел", "health": "Сервер Linager: замечаний %d"},
+		"cpu": "процессор %.0f %%", "mem": "память %.0f %%", "disk": "диск %.0f %%", "failed": "службы с ошибкой: %d", "reboot": "нужна перезагрузка", "updates": "обновлений: %d", "images": "образов Docker: %d", "agent": "агент устарел", "health": "Сервер Linager: замечаний %d", "warnings": "Предупреждения"},
 	"en": {"open": "Open", "quit": "Quit", "status": "Online %d of %d", "attention": ", attention: %d", "waiting": ", waiting: %d",
 		"nofolder": "No folder", "offline": "Offline", "agents": "Waiting for approval", "more": "%d more, open the dashboard",
-		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d", "images": "Docker images: %d", "agent": "agent is outdated", "health": "Linager server: %d issues"},
+		"cpu": "CPU %.0f%%", "mem": "memory %.0f%%", "disk": "disk %.0f%%", "failed": "failed services: %d", "reboot": "reboot required", "updates": "updates: %d", "images": "Docker images: %d", "agent": "agent is outdated", "health": "Linager server: %d issues", "warnings": "Warnings"},
 }
 
 // problems is the line of a server with trouble: its name and everything that is wrong with it.
@@ -525,29 +525,48 @@ func tag(items []Item, profile string) []Item {
 	return items
 }
 
-// MenuServers is the menu with several Linager servers open: each one is a submenu with what the menu of one server has, and the rows
-// under it say which server they are of.
+// MenuServers is the menu with several Linager servers open: the connections of all of them stand in the menu itself, each server under its own
+// heading, and the warnings are one submenu with a submenu of every server in it (its state and what is wrong). The rows say which server
+// they are of.
 func MenuServers(lang string, blocks []Block) []Item {
 	w := wordsOf(lang)
 	items := []Item{{Kind: "open", Label: w["open"]}, {Kind: "sep"}}
+	var warn []Item
+	total := 0
+	conns := false
 	for _, b := range blocks {
-		label := b.Title
 		if b.Down {
-			items = append(items, Item{Kind: "linager", Label: label + ": " + w["offline"], Profile: b.Profile, Disabled: true})
+			// a server that does not answer says so where its connections would be, and nothing is under it
+			items = append(items, Item{Kind: "linager", Label: b.Title + ": " + w["offline"], Profile: b.Profile, Disabled: true})
+			conns = true
 			continue
 		}
-		if b.Status != nil {
-			label += " · " + sprintf(w["status"], b.Status.Online, b.Status.Total)
-			if b.Status.Attention+b.Status.Waiting > 0 {
-				label += sprintf(", !%d", b.Status.Attention+b.Status.Waiting)
-			}
+		if rows := tag(connections(w, b.Entries, b.Folders), b.Profile); len(rows) > 0 {
+			items = append(items, Item{Kind: "header", Label: b.Title, Profile: b.Profile, Disabled: true})
+			items = append(items, rows...)
+			conns = true
 		}
-		rows := tag(serverRows(w, b.Status, b.Entries, b.Folders), b.Profile)
-		// a trailing separator ends nothing
-		for len(rows) > 0 && rows[len(rows)-1].Kind == "sep" {
-			rows = rows[:len(rows)-1]
+		if b.Status == nil {
+			continue
 		}
-		items = append(items, Item{Kind: "linager", Label: label, Profile: b.Profile, Disabled: len(rows) == 0, Children: rows})
+		label := b.Title + " · " + sprintf(w["status"], b.Status.Online, b.Status.Total)
+		n := b.Status.Attention + b.Status.Waiting
+		if n > 0 {
+			label += sprintf(", !%d", n)
+		}
+		total += n
+		sub := tag(details(w, b.Status), b.Profile)
+		warn = append(warn, Item{Kind: "linager", Label: label, Profile: b.Profile, Disabled: len(sub) == 0, Children: sub})
 	}
-	return append(items, Item{Kind: "sep"}, Item{Kind: "quit", Label: w["quit"]})
+	if conns {
+		items = append(items, Item{Kind: "sep"})
+	}
+	if len(warn) > 0 {
+		label := w["warnings"]
+		if total > 0 {
+			label += sprintf(": %d", total)
+		}
+		items = append(items, Item{Kind: "status", Label: label, Disabled: false, Children: warn}, Item{Kind: "sep"})
+	}
+	return append(items, Item{Kind: "quit", Label: w["quit"]})
 }

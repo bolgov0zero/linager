@@ -72,6 +72,7 @@ public final class RdpConnection: @unchecked Sendable {
         switch e {
         case .connected(let w, let h): continuation.yield(.connected(width: w, height: h))
         case .frame(let x, let y, let w, let h, let rgba): continuation.yield(.frame(x: x, y: y, w: w, h: h, rgba: rgba))
+        case .audio(let rate, let channels, let pcm): continuation.yield(.audio(rate: rate, channels: channels, pcm: pcm))
         case .ended(let text):
             let (reason, code) = lock.withLock { (socketReason, socketCode) }
             finish(reason: code != 0 ? (reason ?? text) : (text.isEmpty ? (reason ?? "") : text), code: code)

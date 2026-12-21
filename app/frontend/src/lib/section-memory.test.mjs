@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { onSection } from './section-memory.ts';
+import { onSection, prefServer } from './section-memory.ts';
 
 const web = { id: 'web-01', tab: 'updates' };
 
@@ -19,4 +19,11 @@ test('a second press on Servers goes to the list and forgets the server', () => 
 
 test('a server page opened from the Console stays when Servers is pressed', () => {
   assert.deepEqual(onSection('console', 'dash', web, null), { show: 'same', left: null });
+});
+
+test('the list of devices reads the choices of the server of the window, not of the device that was just left', () => {
+  // the page of a device of "b" made "b" active; the window is on "a"
+  assert.equal(prefServer('a', 'b'), 'a');
+  // a window that knows no current server falls back to the active one
+  assert.equal(prefServer('', 'b'), 'b');
 });

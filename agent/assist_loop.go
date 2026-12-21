@@ -61,6 +61,12 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 	if q, ok := host.(assistQuieter); ok {
 		defer q.SetEffects(false) // what was switched off comes back with the end of the session
 	}
+	if lh, ok := host.(assistLocker); ok {
+		defer lh.SetLock(false) // the keyboard and the mouse of the computer come back with the helper
+	}
+	if ah, ok := host.(assistAudio); ok {
+		defer ah.StopAudio()
+	}
 	setCh := make(chan assist.Settings, 1)
 	wake := make(chan struct{}, 1)
 	ackCh := make(chan assist.Ack, 2*64) // confirmations of the viewer; a lost one is covered by the next
@@ -122,6 +128,30 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				if nh, ok := host.(assistNoticer); ok {
 					if n, err := assist.ParseNotice(f.Data); err == nil {
 						nh.ShowNotice(n)
+					}
+				}
+			case assist.TypeLock:
+				if lh, ok := host.(assistLocker); ok {
+					if l, err := assist.ParseLock(f.Data); err == nil {
+						lh.SetLock(l.On)
+					}
+				}
+			case assist.TypeAudioCtl:
+				if ah, ok := host.(assistAudio); ok {
+					c, err := assist.ParseAudioCtl(f.Data)
+					if err != nil {
+						continue
+					}
+					if !c.On {
+						ah.StopAudio()
+						continue
+					}
+					if err := ah.StartAudio(func(p []byte) { _ = send(assist.TypeAudio, p) }); err != nil {
+						if log != nil {
+							log.Debug("assistant audio", "err", err)
+						}
+						// the viewer is told the sound is not coming: an empty block is the answer "none"
+						_ = send(assist.TypeAudio, nil)
 					}
 				}
 			case assist.TypeMessage:
@@ -246,6 +276,8 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 		_, h2.Messages = host.(assistMessenger)
 		h2.VP9 = vp9.Available()
 		_, h2.Effects = host.(assistQuieter)
+		_, h2.Lock = host.(assistLocker)
+		_, h2.Audio = host.(assistAudio)
 		lastMons, lastSel = h2.Monitors, h2.Monitor
 		return sendJSON(assist.TypeHello, h2)
 	}

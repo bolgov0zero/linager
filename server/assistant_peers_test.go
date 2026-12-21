@@ -120,3 +120,65 @@ func TestParseNoticeIsBounded(t *testing.T) {
 		t.Fatal("a payload over the limit is refused")
 	}
 }
+
+// The lock of the keyboard and the mouse belongs to the session: it is told to everybody in it, it stays while somebody is there and
+// goes with the last one.
+func TestAssistLockBelongsToTheSession(t *testing.T) {
+	a := &Admin{}
+	one := a.assistJoin("srv", "console", "anna", 3)
+	two := a.assistJoin("srv", "console", "boris", 3)
+	<-one.nudge
+	<-two.nudge
+	if _, on := a.assistBlocked("srv", "console"); on {
+		t.Fatal("off until somebody asks")
+	}
+	if changed, _ := a.assistSetBlock("srv", "console", "Anna", true); !changed {
+		t.Fatal("switched on")
+	}
+	if changed, _ := a.assistSetBlock("srv", "console", "Boris", true); changed {
+		t.Fatal("the same state again changes nothing")
+	}
+	for name, p := range map[string]*assistPeer{"anna": one, "boris": two} {
+		select {
+		case <-p.nudge:
+		default:
+			t.Errorf("%s must be told about the lock", name)
+		}
+	}
+	if b, on := a.assistBlocked("srv", "console"); !on || b.by != "Anna" {
+		t.Fatalf("who locked it: %+v %v", b, on)
+	}
+	if !a.assistNotice("srv", "console").Locked {
+		t.Fatal("the notice on the computer says it is locked")
+	}
+	if _, on := a.assistBlocked("srv", "2"); on {
+		t.Fatal("another session of the computer is not locked")
+	}
+	// the one who locked it goes: the lock stays for the one who is left
+	if a.assistLeave("srv", "console", one) {
+		t.Fatal("a person is still in the session")
+	}
+	if _, on := a.assistBlocked("srv", "console"); !on {
+		t.Fatal("the lock stays with the session")
+	}
+	if !a.assistLeave("srv", "console", two) {
+		t.Fatal("the last one leaves: the lock goes and the caller is told")
+	}
+	if _, on := a.assistBlocked("srv", "console"); on {
+		t.Fatal("nobody is left: no lock")
+	}
+	// taking it off is a change that reports how long it was on
+	_, _ = a.assistSetBlock("srv", "x", "A", true)
+	if changed, held := a.assistSetBlock("srv", "x", "A", false); !changed || held < 0 {
+		t.Fatalf("switched off: %v %v", changed, held)
+	}
+}
+
+func TestWatcherMaySendTheSoundButNotTheLock(t *testing.T) {
+	if watchRefuses(assist.TypeAudioCtl) {
+		t.Error("listening changes nothing on the computer")
+	}
+	if !watchRefuses(assist.TypeLock) {
+		t.Error("a watcher may not block the keyboard of the computer")
+	}
+}

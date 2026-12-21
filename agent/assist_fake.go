@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"sync"
 	"time"
 
@@ -27,6 +28,9 @@ type fakeHost struct {
 	typed      []string        // what TypeText was asked to type, "text|after"
 	notices    []assist.Notice // what ShowNotice was told, in order
 	messages   []assist.Message
+	lock       bool          // the keyboard and the mouse of the drawn computer are blocked
+	lockCalls  int           // how many times SetLock was called
+	audioStop  chan struct{} // closed to end the drawn sound; nil while there is none
 }
 
 const (
@@ -268,4 +272,56 @@ func (f *fakeHost) ShowMessage(m assist.Message, answer func(string)) {
 		said = assist.AnswerYes
 	}
 	time.AfterFunc(fakeAnswerAfter, func() { answer(said) })
+}
+
+// SetLock records the state of the lock (the drawn computer has nobody sitting at it).
+func (f *fakeHost) SetLock(on bool) {
+	f.mu.Lock()
+	f.lock = on
+	f.lockCalls++
+	f.mu.Unlock()
+}
+
+// StartAudio plays a tone in blocks of 40 ms until StopAudio, like the sound card of a computer that plays a note.
+func (f *fakeHost) StartAudio(sink func(payload []byte)) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.audioStop != nil {
+		return nil
+	}
+	stop := make(chan struct{})
+	f.audioStop = stop
+	go func() {
+		enc := assist.NewAudioEncoder(assist.AudioRate, 1, false)
+		raw := make([]byte, assist.AudioBlock*2)
+		t := time.NewTicker(40 * time.Millisecond)
+		defer t.Stop()
+		n := 0
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+			}
+			for i := 0; i < assist.AudioBlock; i++ {
+				v := int16(9000 * math.Sin(2*math.Pi*440*float64(n)/assist.AudioRate)) //nolint:gosec // a drawn tone
+				raw[2*i], raw[2*i+1] = byte(v), byte(v>>8)
+				n++
+			}
+			for _, b := range enc.Write(raw) {
+				sink(b)
+			}
+		}
+	}()
+	return nil
+}
+
+// StopAudio ends the drawn sound.
+func (f *fakeHost) StopAudio() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.audioStop != nil {
+		close(f.audioStop)
+		f.audioStop = nil
+	}
 }

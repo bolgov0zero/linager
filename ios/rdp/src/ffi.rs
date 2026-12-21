@@ -18,6 +18,8 @@ pub struct LrdpParams {
     pub proxy_auth: *const c_char,
     pub width: u16,
     pub height: u16,
+    /// Non-zero: the sound of the computer is wanted.
+    pub sound: c_int,
 }
 
 #[repr(C)]
@@ -68,6 +70,7 @@ pub unsafe extern "C" fn lrdp_start(params: *const LrdpParams, send: SendCb, eve
         proxy_auth: text(p.proxy_auth).unwrap_or_default(),
         width: p.width,
         height: p.height,
+        sound: p.sound != 0,
     };
     let (feed_tx, feed_rx) = unbounded::<Vec<u8>>();
     let (cmd_tx, cmd_rx) = unbounded::<Command>();
@@ -83,6 +86,10 @@ pub unsafe extern "C" fn lrdp_start(params: *const LrdpParams, send: SendCb, eve
                 Event::Connected { width, height } => { ev.kind = 1; ev.w = i32::from(width); ev.h = i32::from(height); }
                 Event::Frame { x, y, w, h, data } => {
                     ev.kind = 2; ev.x = i32::from(x); ev.y = i32::from(y); ev.w = i32::from(w); ev.h = i32::from(h);
+                    ev.data = data.as_ptr(); ev.len = data.len();
+                }
+                Event::Audio { rate, channels, data } => {
+                    ev.kind = 4; ev.x = rate as i32; ev.y = i32::from(channels);
                     ev.data = data.as_ptr(); ev.len = data.len();
                 }
                 Event::Ended(t) => {

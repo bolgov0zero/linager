@@ -25,8 +25,10 @@ test('the receive row of the network chart is named like the transmit row', () =
 test('the folder chosen on the Servers page is kept and forgotten when the folder is gone', () => {
   const d = read('./Dashboard.svelte');
   // the folder belongs to its Linager server: the choice is kept under the id of the server
-  assert.match(d, /let group = \$state\(getServerPref\(getActiveServer\(\), GKEY\) \|\| 'all'\)/);
-  assert.match(d, /setServerPref\(getActiveServer\(\), GKEY, v\)/);
+  // ... of the server the window is on, not of the one a device page has made active for a moment (section-memory.ts, prefServer)
+  assert.match(d, /let group = \$state\(getServerPref\(prefServer\(\), GKEY\) \|\| 'all'\)/);
+  assert.match(d, /setServerPref\(prefServer\(\), GKEY, v\)/);
+  assert.match(d, /const prefServer = \(\): string => pickPrefServer\(servers\.current, getActiveServer\(\)\)/);
   assert.match(d, /const g = groups\.find\(\(x\) => String\(x\.id\) === group\);\s*if \(!g \|\|[^\n]*setGroup\('all'\)/);
   assert.match(d, /onselect=\{setGroup\}/);
 });

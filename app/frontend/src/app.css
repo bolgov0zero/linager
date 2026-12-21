@@ -2588,3 +2588,5 @@ button.aq-item:hover{background:var(--hover)}
 .aq .sw i{background:var(--off)}.aq .sw input:checked+i{background:var(--accent)}
 .aq-foot{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--text3);padding:6px 8px 2px}
 .aq-note{font-size:11.5px;color:var(--warn-t);padding:0 8px 4px}
+/* the lock of the keyboard and the mouse of the computer is on: the button is the warning colour, not the accent of a pressed button */
+.mbar .btn.sm.icon.lk-on,.mbar .btn.sm.icon.lk-on:hover{background:var(--warn-s);color:var(--warn-t)}

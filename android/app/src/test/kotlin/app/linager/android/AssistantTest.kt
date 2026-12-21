@@ -127,7 +127,7 @@ class AssistantTest {
 
     // the session
 
-    private open class FakeApiBase : LinagerApi {
+    internal open class FakeApiBase : LinagerApi {
         override suspend fun login(login: String, password: String, totp: String?): SessionInfo = throw LinagerError.NotFound
         override suspend fun me(): SessionInfo = throw LinagerError.NotFound
         override suspend fun dashboard(): List<ServerCard> = emptyList()

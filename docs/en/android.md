@@ -100,7 +100,7 @@ The Remote Desktop of Windows, as on the iPhone ([ios.md](ios.md)). Opens from t
 
 "From a key" fills in the login, the domain and the password (see "Keys").
 
-There is no clipboard and no sound, as on the iPhone. The server opens no second RDP to the same computer. Errors of the protocol come from the library in English.
+There is no clipboard and no sound (the sound of RDP is only on the iPhone for now: the Rust core for Android was not rebuilt). In the Assistant the panel has two buttons, as on the iPhone: a speaker (the sound of the computer) and a padlock (blocking the keyboard and the mouse, with a confirmation), both off at every connection. The server opens no second RDP to the same computer. Errors of the protocol come from the library in English.
 
 The protocol is handled by the library of the iPhone ([IronRDP](https://github.com/Devolutions/IronRDP), `ios/rdp`); `android/rdp` only connects it to the application.
 

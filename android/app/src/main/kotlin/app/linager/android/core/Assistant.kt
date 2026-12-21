@@ -22,12 +22,16 @@ object AssistFrame {
     const val CLIP = 5
     const val WAKING = 6
     const val TYPED = 7
+    /** Who else has the session open, and whether the keyboard and the mouse of the computer are blocked. */
+    const val PEERS = 8
     const val CONSENT = 9
     /** The computer says it is there; after the first one, silence means the way to it is lost. */
     const val BEAT = 10
     const val VIDEO = 12
     const val MARK = 13
     const val CURSOR = 14
+    /** A block of the sound of the computer (AssistAudio); an empty one says there is none to take. */
+    const val AUDIO = 15
     const val INPUT = 16
     const val CLIP_SET = 18
     const val CLIP_GET = 19
@@ -35,6 +39,10 @@ object AssistFrame {
     const val PAUSE = 21
     const val TYPE = 22
     const val ACK = 25
+    /** Block or free the keyboard and the mouse of the computer itself. */
+    const val LOCK = 26
+    /** Send the sound of the computer, or stop. */
+    const val AUDIO_CTL = 27
 }
 
 /** Whether this phone decodes VP9: set once at the start of the application (the core knows nothing of Android). */
@@ -45,7 +53,7 @@ object AssistVideoSupport {
 @Serializable data class AssistMonitor(val x: Int = 0, val y: Int = 0, val w: Int = 0, val h: Int = 0, val primary: Boolean = false)
 
 @Serializable
-data class AssistHello(val w: Int = 0, val h: Int = 0, val user: String = "", val monitors: List<AssistMonitor> = emptyList(), val monitor: Int = -1, val platform: String = "", @SerialName("no_input") val noInput: Boolean = false, val vp9: Boolean = false) {
+data class AssistHello(val w: Int = 0, val h: Int = 0, val user: String = "", val monitors: List<AssistMonitor> = emptyList(), val monitor: Int = -1, val platform: String = "", @SerialName("no_input") val noInput: Boolean = false, val vp9: Boolean = false, val lock: Boolean = false, val audio: Boolean = false) {
     val isLinux get() = platform == "linux"
     val isMac get() = platform == "mac"
 }
@@ -82,6 +90,10 @@ sealed interface AssistEvent {
     /** A computer of Quick Support asks the person at it. */
     data class Consent(val waiting: Boolean) : AssistEvent
     data class Typed(val ok: Boolean, val reason: String = "") : AssistEvent
+    /** Who has blocked the keyboard and the mouse of the computer (the name, empty when it is not given); null when they are free. */
+    data class Peers(val lockedBy: String?) : AssistEvent
+    /** A block of the sound of the computer as it came (see AssistAudio.unpack); empty: the computer has no sound to take. */
+    class Audio(val block: ByteArray) : AssistEvent
     /** The connection broke or was closed by the server. */
     data class Closed(val reason: String, val busy: Boolean = false) : AssistEvent
 }
@@ -122,12 +134,14 @@ object AssistProtocol {
     @Serializable private data class Asked(val state: String = "")
     @Serializable private data class Woken(val on: Boolean = false)
     @Serializable private data class Typed(val ok: Boolean = false, val reason: String = "")
+    @Serializable private data class Crowd(val locked: Boolean = false, @SerialName("locked_by") val lockedBy: String = "")
 
     fun event(message: ByteArray): AssistEvent? {
         if (message.isEmpty()) return null
         val type = message[0].toInt() and 0xff
         if (type == AssistFrame.TILES) return parseTiles(message, 1)?.let { AssistEvent.Tiles(it) }
         if (type == AssistFrame.VIDEO) return parseVideo(message, 1)?.let { AssistEvent.Video(it) }
+        if (type == AssistFrame.AUDIO) return AssistEvent.Audio(message.copyOfRange(1, message.size))
         val body = String(message, 1, message.size - 1, Charsets.UTF_8)
         return runCatching {
             when (type) {
@@ -138,6 +152,7 @@ object AssistProtocol {
                 AssistFrame.END -> Wire.decodeFromString<Ended>(body).let { AssistEvent.End(it.reason, it.reconnect) }
                 AssistFrame.CLIP -> AssistEvent.Clip(Wire.decodeFromString<Clipped>(body).text)
                 AssistFrame.CONSENT -> AssistEvent.Consent(Wire.decodeFromString<Asked>(body).state == "waiting")
+                AssistFrame.PEERS -> Wire.decodeFromString<Crowd>(body).let { c -> AssistEvent.Peers(if (c.locked) c.lockedBy.map { if (it.code < 0x20 || it.code == 0x7f) ' ' else it }.joinToString("").trim().take(80) else null) }
                 AssistFrame.WAKING -> AssistEvent.Waking(Wire.decodeFromString<Woken>(body).on)
                 AssistFrame.TYPED -> Wire.decodeFromString<Typed>(body).let { AssistEvent.Typed(it.ok, it.reason) }
                 else -> null
@@ -190,6 +205,10 @@ object AssistCommand {
     fun ack(seq: Long, key: Boolean = false) = AssistProtocol.frame(AssistFrame.ACK, buildJsonObject { put("seq", seq); if (key) put("key", true) })
     fun monitor(index: Int) = AssistProtocol.frame(AssistFrame.MONITOR, buildJsonObject { put("i", index) })
     fun pause(on: Boolean) = AssistProtocol.frame(AssistFrame.PAUSE, buildJsonObject { put("on", on) })
+    /** Blocks (or frees) the keyboard and the mouse of the computer itself; the state comes back as Peers. */
+    fun lock(on: Boolean) = AssistProtocol.frame(AssistFrame.LOCK, buildJsonObject { put("on", on) })
+    /** Starts or stops the sound of the computer. It is off until it is asked for. */
+    fun audio(on: Boolean) = AssistProtocol.frame(AssistFrame.AUDIO_CTL, buildJsonObject { put("on", on) })
 
     /** Text typed on the sign-in screen, where the clipboard does not work. `label` is what the audit log says of it. */
     fun typing(text: String, after: String = "", label: String = ""): ByteArray? {

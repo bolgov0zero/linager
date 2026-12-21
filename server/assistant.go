@@ -27,6 +27,9 @@ const assistLimitCode websocket.StatusCode = 4031
 // maxAssistTypings is how many texts of keys a browser may type into the sign-in or UAC screen in one open Assistant.
 const maxAssistTypings = 60
 
+// maxAssistBlocks is how many times a browser may switch the lock of the keyboard and the mouse in one open Assistant.
+const maxAssistBlocks = 60
+
 // maxAssistMessages is how many messages to the person at the computer one open Assistant may send.
 const maxAssistMessages = 60
 
@@ -42,6 +45,44 @@ type assistPeer struct {
 	name   string
 	notify bool
 	watch  bool
+}
+
+// assistBlock is the lock of the keyboard and the mouse of a session of a computer: who switched it on and since when. It belongs to the
+// session, not to the operator: it stays while anybody is in the session and goes with the last one.
+type assistBlock struct {
+	by    string
+	since time.Time
+}
+
+// assistBlocked is the lock of a session, if there is one.
+func (a *Admin) assistBlocked(serverID, session string) (assistBlock, bool) {
+	a.termMu.Lock()
+	defer a.termMu.Unlock()
+	b, ok := a.assistBlks[serverID+"/"+session]
+	return b, ok
+}
+
+// assistSetBlock switches the lock of a session on or off and wakes everybody in it (each helper is told, each window shows it). It says
+// whether anything changed and, when the lock was taken off, how long it had been on.
+func (a *Admin) assistSetBlock(serverID, session, by string, on bool) (changed bool, held time.Duration) {
+	key := serverID + "/" + session
+	a.termMu.Lock()
+	defer a.termMu.Unlock()
+	was, had := a.assistBlks[key]
+	if on == had {
+		return false, 0
+	}
+	if on {
+		if a.assistBlks == nil {
+			a.assistBlks = map[string]assistBlock{}
+		}
+		a.assistBlks[key] = assistBlock{by: by, since: time.Now()}
+	} else {
+		delete(a.assistBlks, key)
+		held = time.Since(was.since)
+	}
+	a.assistNudge(key)
+	return true, held
 }
 
 // assistJoin reserves a place in a session of a computer: nil when `limit` Assistants are open on it already. Everyone in the
@@ -81,7 +122,8 @@ func withNotice(name string, notify, watch bool) assistPeerOpt {
 func (a *Admin) assistNotice(serverID, session string) assist.Notice {
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
-	out := assist.Notice{Operators: []assist.NoticeOp{}}
+	_, locked := a.assistBlks[serverID+"/"+session]
+	out := assist.Notice{Operators: []assist.NoticeOp{}, Locked: locked}
 	for _, x := range a.assists[serverID+"/"+session] {
 		if x.notify {
 			out.Operators = append(out.Operators, assist.NoticeOp{Name: x.name, Watch: x.watch})
@@ -90,8 +132,8 @@ func (a *Admin) assistNotice(serverID, session string) assist.Notice {
 	return out
 }
 
-// assistLeave gives the place back.
-func (a *Admin) assistLeave(serverID, session string, p *assistPeer) {
+// assistLeave gives the place back. It says whether the lock of the keyboard and the mouse went with the last one.
+func (a *Admin) assistLeave(serverID, session string, p *assistPeer) (released bool) {
 	key := serverID + "/" + session
 	a.termMu.Lock()
 	defer a.termMu.Unlock()
@@ -104,10 +146,13 @@ func (a *Admin) assistLeave(serverID, session string, p *assistPeer) {
 	}
 	if len(list) == 0 {
 		delete(a.assists, key)
-		return
+		_, released = a.assistBlks[key]
+		delete(a.assistBlks, key) // nobody is left to keep the person at the computer out
+		return released
 	}
 	a.assists[key] = list
 	a.assistNudge(key)
+	return false
 }
 
 // assistNudge wakes the open Assistants of a session (termMu is held).
@@ -197,8 +242,8 @@ func watchSettings(s assist.Settings) assist.Settings {
 // either direction). What a watcher may still send is the choice of a display and the pause of the picture.
 func watchRefuses(typ byte) bool {
 	switch typ {
-	case assist.TypeMonitor, assist.TypePause, assist.TypeAck:
-		return false
+	case assist.TypeMonitor, assist.TypePause, assist.TypeAck, assist.TypeAudioCtl:
+		return false // (the sound of the computer changes nothing on it)
 	}
 	return true
 }
@@ -304,7 +349,11 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 		open = &qsAssistant{user: u.ID, resume: resume, cancel: cancel, done: make(chan struct{})}
 		defer a.qsOpened(qs.ID, open)() // runs after the place is left
 	}
-	defer a.assistLeave(s.ID, place, me)
+	defer func() {
+		if a.assistLeave(s.ID, place, me) {
+			a.audit(r, u, "assistant.block", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "on": false, "reason": "left"})
+		}
+	}()
 	ws, err := websocket.Accept(w, r, nil) // same-origin check is on by default
 	if err != nil {
 		return
@@ -349,7 +398,7 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 	a.audit(r, u, "assistant.open", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID,
 		"codec": set.Codec, "colors": set.Colors, "fps": set.FPS, "others": len(a.assistOthers(s.ID, place, me)), "watch": watch})
 	var bytesOut int64
-	var clipSet, clipGet, typed atomic.Int32
+	var clipSet, clipGet, typed, blocks atomic.Int32
 	// the messages to the person at the computer that were sent and are not answered yet
 	var sentMu sync.Mutex
 	waiting := map[int]bool{}
@@ -417,6 +466,20 @@ func (a *Admin) assistantWS(w http.ResponseWriter, r *http.Request, u *store.Use
 			case assist.TypeAck:
 				_, err := assist.ParseAck(b[1:])
 				ok = err == nil
+			case assist.TypeLock:
+				// the keyboard and the mouse of the computer itself: a state of the session, which every helper in it is told through the nudge
+				// below, so the frame itself goes nowhere; it is not for a Quick Support computer (its person allowed the help, and keeps hands on it)
+				l, err := assist.ParseLock(b[1:])
+				if err != nil || qs != nil || !isWindowsOS(s.OS) || blocks.Add(1) > maxAssistBlocks {
+					break
+				}
+				if changed, held := a.assistSetBlock(s.ID, place, me.name, l.On); changed {
+					a.audit(r, u, "assistant.block", "server", s.ID, s.Name, "ok", map[string]any{"session": session, "sid": sh.SID, "on": l.On, "seconds": int(held.Seconds())})
+				}
+			case assist.TypeAudioCtl:
+				// the sound of the computer, for this viewer only; a Quick Support computer sends none
+				_, err := assist.ParseAudioCtl(b[1:])
+				ok = err == nil && qs == nil && isWindowsOS(s.OS)
 			case assist.TypeMonitor:
 				_, err := assist.ParseMonitor(b[1:])
 				ok = err == nil
@@ -486,12 +549,14 @@ loop:
 			}
 			break loop
 		case <-me.nudge: // somebody came into the session or left it
-			b, _ := json.Marshal(assist.Peers{Others: a.assistOthers(s.ID, place, me)})
+			blk, locked := a.assistBlocked(s.ID, place)
+			b, _ := json.Marshal(assist.Peers{Others: a.assistOthers(s.ID, place, me), Locked: locked, LockedBy: blk.by})
 			if loopErr = ws.Write(ctx, websocket.MessageBinary, append([]byte{assist.TypePeers}, b...)); loopErr != nil {
 				break loop
 			}
 			if isWindowsOS(s.OS) && qs == nil { // the person at the computer is told who is connected (an empty list takes the notice away)
 				_ = sendAssistJSON(ctx, sh, assist.TypeNotice, a.assistNotice(s.ID, place))
+				_ = sendAssistJSON(ctx, sh, assist.TypeLock, assist.Lock{On: locked}) // every helper of the session holds the lock: one that stays holds it after the others leave
 			}
 		case <-beat:
 			if loopErr = ws.Write(ctx, websocket.MessageBinary, []byte{assist.TypeBeat}); loopErr != nil {

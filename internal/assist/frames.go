@@ -32,6 +32,7 @@ const (
 	TypeVideo    byte = 12 // a picture of the VP9 stream, see PackVideo
 	TypeMark     byte = 13 // JSON Mark: the number of the picture that was just sent, the viewer answers with TypeAck
 	TypeCursor   byte = 14 // JSON Cursor: the shape of the pointer of the computer
+	TypeAudio    byte = 15 // a block of the sound of the computer, see PackAudio
 	TypeInput    byte = 16 // JSON Input: mouse and keys, from the browser
 	TypeSettings byte = 17 // JSON Settings, from the panel
 	TypeClipSet  byte = 18 // JSON Clip: put this text on the clipboard of the computer
@@ -42,6 +43,8 @@ const (
 	TypeNotice   byte = 23 // JSON Notice, from the panel: who is connected, for the notice on the computer (Windows only)
 	TypeMessage  byte = 24 // JSON Message: show this to the person at the computer (Windows only)
 	TypeAck      byte = 25 // JSON Ack: the viewer has shown the pictures up to a number
+	TypeLock     byte = 26 // JSON Lock: block (or free) the keyboard and the mouse of the computer itself (Windows only)
+	TypeAudioCtl byte = 27 // JSON AudioCtl: send the sound of the computer (or stop) (Windows only)
 )
 
 // MaxFrame is the largest frame accepted: a full 4K screen in poor JPEG is far below it.
@@ -155,6 +158,10 @@ type Hello struct {
 	VP9 bool `json:"vp9,omitempty"`
 	// Effects: the wallpaper and the effects of the computer can be switched off.
 	Effects bool `json:"effects,omitempty"`
+	// Lock: the keyboard and the mouse of the computer itself can be blocked (TypeLock).
+	Lock bool `json:"lock,omitempty"`
+	// Audio: the sound of the computer can be sent (TypeAudioCtl, TypeAudio).
+	Audio bool `json:"audio,omitempty"`
 }
 
 // Stats is what the helper measured in the last second.
@@ -169,6 +176,9 @@ type Stats struct {
 // Peers names the other operators that have the same session open now.
 type Peers struct {
 	Others []string `json:"others"`
+	// Locked: the keyboard and the mouse of the computer are blocked by one of the operators (TypeLock); LockedBy is its name.
+	Locked   bool   `json:"locked,omitempty"`
+	LockedBy string `json:"locked_by,omitempty"`
 }
 
 // Consent is where the question a Quick Support computer asks its person stands: "waiting" or "granted". A refusal ends the stream
@@ -197,6 +207,8 @@ type NoticeOp struct {
 // person at it. An empty list takes the notice away. The panel sends it to every helper of the session whenever the list changes.
 type Notice struct {
 	Operators []NoticeOp `json:"operators"`
+	// Locked: an operator has blocked the keyboard and the mouse of the computer; the notice says so and is shown even with no operator in it.
+	Locked bool `json:"locked,omitempty"`
 }
 
 // Limits of a notice: it is drawn in a small window.
