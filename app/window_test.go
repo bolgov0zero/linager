@@ -163,3 +163,18 @@ func TestHideWindowedGivesUpWaiting(t *testing.T) {
 		t.Fatal("a window that does not leave the full screen was never hidden")
 	}
 }
+
+// The person asks for the full screen in a window that was made over the full screen: it stops being an auxiliary one, once.
+func TestReleaseAux(t *testing.T) {
+	small, other := new(application.WebviewWindow), new(application.WebviewWindow)
+	w := &windows{aux: map[*application.WebviewWindow]bool{small: true}}
+	if w.releaseAux(other) {
+		t.Fatal("an ordinary window was not an auxiliary one")
+	}
+	if !w.releaseAux(small) {
+		t.Fatal("the auxiliary window is released")
+	}
+	if w.releaseAux(small) || w.aux[small] {
+		t.Fatal("it is released once")
+	}
+}

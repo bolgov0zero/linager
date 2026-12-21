@@ -110,6 +110,11 @@ func main() {
 			}
 			if set != nil {
 				if *set {
+					// a window made over a window on the full screen is an auxiliary one: when the person asks for the full screen in it,
+					// it becomes a window of its own (it goes to its own Space) instead of staying small
+					if wins.releaseAux(w) {
+						macAllowFullscreen(w.NativeWindow())
+					}
 					w.Fullscreen()
 				} else {
 					w.UnFullscreen()
@@ -311,6 +316,16 @@ func (w *windows) place(kind, server, id, title, arg string, fresh bool) error {
 		w.mu.Unlock()
 	})
 	return nil
+}
+
+// releaseAux says whether the window was an auxiliary one (made over a window on the full screen) and takes it out of that set: from now on it is
+// an ordinary window, which may go to the full screen itself.
+func (w *windows) releaseAux(win *application.WebviewWindow) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	was := w.aux[win]
+	delete(w.aux, win)
+	return was
 }
 
 func (w *windows) anyFullscreen() bool {

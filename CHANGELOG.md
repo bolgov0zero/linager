@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.26.0
+
+**Update the server, then the agents, the computer application and the phones.** Sound and the lock of the keyboard and the mouse in the Assistant are for Windows with a new agent.
+
+- New (agents, server, computer, phones): **sound of the computer in the Assistant** (Windows). A speaker button on the bar; one click turns it on, another turns it off. It is off at every connection and nothing is sent until it is turned on (about 96 kbit/s while it plays; silence is not sent).
+- New (agents, server, computer, phones): **blocking the keyboard and the mouse of the computer from the Assistant** (Windows): a padlock button. The person at the computer cannot use them, the operators can, Ctrl+Alt+Del stays with the person. Off at every connection; asks for a confirmation; any operator can free it; it ends when the last operator leaves. The computer shows "Keyboard and mouse are off" in its notice; the audit journal has `assistant.block`.
+- New (computer, iPhone): **sound in the remote desktop (RDP)**: a box "Sound" in the sign-in form (before connecting, off every time) and a button that mutes it. Not yet in the Android application.
+- New (computer): **the tray with several servers** shows the connections of all of them in the menu and the warnings as one submenu with a submenu per server.
+- Fix (computer): **coming back to the list of devices from a device of another server** showed another folder (the list read the saved folder, layout and closed folders of the server of the device just left, not of the server of the window).
+- Fix (macOS, computer): **a window opened while the main window was on the full screen could not go to the full screen itself**: "Full screen" in the Assistant (or the remote desktop) of such a window only moved its panel. The window now goes to the full screen of its own when it is asked to.
+
 ## 1.26.0-beta.2
 
 **A beta** (beta.1 was tagged but did not build: the Android RDP library missed a new field). Update the server, then the agents, the computer application and the phones. The Windows parts (the sound and the lock) are new code that has not been tried on a real Windows computer yet.
