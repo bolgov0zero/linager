@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.1
+
+**Update the agents.** Nothing else changes: the server, the computer application and the phones stay as they are.
+
+- Change (agents): **a sharper picture in the VP9 way of the Assistant.** The encoder now looks only at the parts of the screen that changed (with a margin of 8 pixels, so no seams show) and leaves the rest as it was; a part that changed is then sharpened again and again while the screen is quiet, until it cannot get better. The coarsest quantizer now follows the bit rate (the more the line carries, the sharper the picture may stay), the loop filter that smeared the edges of windows and text is off, and key frames are encoded more carefully. The tiles way is not changed.
+
 ## 1.26.0
 
 **Update the server, then the agents, the computer application and the phones.** Sound and the lock of the keyboard and the mouse in the Assistant are for Windows with a new agent.
