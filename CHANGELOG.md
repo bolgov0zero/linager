@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.3
+
+**Update the server, then the agents, the computer application and the phones.**
+
+- Removed (agents, server, computer, phones): **the sound of the computer (in the Assistant and in RDP) and the block of its keyboard and mouse**, which came with 1.26.0. Windows Defender took the agent with them for unwanted software on a Hyper-V Server and did not let the service start. If an agent of 1.26.x did not install or does not run, install this one. The rest of 1.26.x stays.
+
 ## 1.26.2
 
 **Update the agents.** Nothing else changes: the server, the computer application and the phones stay as they are.

@@ -60,12 +60,6 @@ public final class AssistantConnection: @unchecked Sendable {
 
     public func pause(_ on: Bool) async { await sendFrame(AssistCommand.pause(on)) }
 
-    /// Blocks or frees the keyboard and the mouse of the computer itself.
-    public func setLock(_ on: Bool) async { await sendFrame(AssistCommand.lock(on)) }
-
-    /// Starts or stops the sound of the computer (blocks come as `.audio`).
-    public func setAudio(_ on: Bool) async { await sendFrame(AssistCommand.audio(on)) }
-
     /// Confirms the pictures up to `seq`; `key` asks for a whole one.
     public func ack(_ seq: UInt32, key: Bool = false) async { await sendFrame(AssistCommand.ack(seq, key: key)) }
 

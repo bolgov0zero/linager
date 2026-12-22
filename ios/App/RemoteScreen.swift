@@ -66,8 +66,6 @@ private struct RemoteScreenBody: View {
     /// The phone has turned to landscape. The connection starts and the picture shows only then, so the turn is not a jerk of a live picture.
     @State private var turned = false
     @State private var openMenu: PanelMenu?
-    /// The question before the keyboard and the mouse of the computer are blocked.
-    @State private var askLock = false
     @State private var capsule: CGRect = .zero
     @State private var buttonFrames: [PanelMenu: CGRect] = [:]
     @State private var menuHeight: CGFloat = 0
@@ -111,7 +109,7 @@ private struct RemoteScreenBody: View {
             guard turned else { return }
             let id = card.id
             if let rdp {
-                remote.configureRdp(RdpBackend(open: { try await model.openDesktop(serverID: id, params: rdp, engine: RustRdpEngine()) }, sound: rdp.sound))
+                remote.configureRdp(RdpBackend(open: { try await model.openDesktop(serverID: id, params: rdp, engine: RustRdpEngine()) }))
                 return
             }
             let resume = UUID().uuidString // the mark of this screen (see AssistantConnection.beats)
@@ -121,12 +119,6 @@ private struct RemoteScreenBody: View {
                 setSettings: { try await model.setAssistantSettings(serverID: id, $0) }))
         }
         .onChange(of: folded) { _, now in if now { openMenu = nil; menuOn = false } }
-        .alert("remote.lock.ask.title", isPresented: $askLock) {
-            Button("remote.lock.ask.ok") { remote.setLock(true) }
-            Button("common.cancel", role: .cancel) {}
-        } message: {
-            Text("remote.lock.ask.text")
-        }
         .onChange(of: remote.keyboardShown) { _, shown in
             keyboardWanted = shown
             if !shown { remote.fullKeys = false }
@@ -332,17 +324,6 @@ private struct RemoteScreenBody: View {
             // a file goes into the folders of the person at the computer; Quick Support only shows the screen (no files)
             if !remote.isRdp, !model.quickSupport.contains(where: { $0.id == card.id }) { barButton("square.and.arrow.up", "remote.sendfile", active: false) { importing = true } }
             if let h = remote.hello, h.monitors.count > 1 { menuButton(.monitor, "display.2", "remote.monitor") }
-            // a remote desktop that came with its sound: the button plays it or mutes it
-            if remote.isRdp, remote.rdpSound != .off { barButton(remote.rdpSound == .on ? "speaker.on" : "speaker.off", "remote.sound", active: remote.rdpSound == .on) { remote.toggleRdpSound() } }
-            // the sound of the computer and the lock of its keyboard and mouse: the Assistant of a Windows computer (Quick Support has neither), both off at every connection
-            if !remote.isRdp, !model.quickSupport.contains(where: { $0.id == card.id }), let h = remote.hello {
-                if h.audio { barButton(remote.soundOn ? "speaker.on" : "speaker.off", "remote.sound", active: remote.soundOn) { remote.toggleSound() } }
-                if h.lock {
-                    barButton(remote.lockedBy != nil ? "padlock" : "padlock.open", "remote.lock", active: false, warn: remote.lockedBy != nil) {
-                        if remote.lockedBy != nil { remote.setLock(false) } else { askLock = true }
-                    }
-                }
-            }
             if remote.stats.isSignInDesktop {
                 barButton("key", "remote.signin", active: false, badge: true) { openKeys() }
             }
@@ -363,10 +344,6 @@ private struct RemoteScreenBody: View {
         case "gauge.with.dots.needle.100percent": "zap"
         case "key": "key"
         case "lock.open": "lock"
-        case "padlock": "lock"
-        case "padlock.open": "lockopen"
-        case "speaker.on": "volume"
-        case "speaker.off": "volumex"
         case "square.grid.2x2": "grid"
         case "rectangle.on.rectangle", "doc.on.doc": "copy"
         case "waveform.path.ecg.rectangle", "chart.xyaxis.line": "pulse"
@@ -383,12 +360,12 @@ private struct RemoteScreenBody: View {
         }
     }
 
-    private func barButton(_ symbol: String, _ label: LocalizedStringKey, active: Bool, warn: Bool = false, badge: Bool = false, action: @escaping () -> Void) -> some View {
+    private func barButton(_ symbol: String, _ label: LocalizedStringKey, active: Bool, badge: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Icon(Self.icon(symbol), 22)
-                .foregroundStyle(warn ? Theme.warnT : active ? Theme.accentT : Theme.fg2)
+                .foregroundStyle(active ? Theme.accentT : Theme.fg2)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(warn ? Theme.warnS : active ? Theme.accentSoft : Color.clear))
+                .background(Circle().fill(active ? Theme.accentSoft : Color.clear))
                 .overlay(alignment: .topTrailing) { if badge { Circle().fill(Theme.crit).frame(width: 8, height: 8).padding(.top, 9).padding(.trailing, 9) } }
                 .contentShape(Circle())
         }

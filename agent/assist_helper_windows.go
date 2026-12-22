@@ -238,10 +238,6 @@ type winHost struct {
 	curDesk  uintptr
 	deskName string
 
-	// the lock of the keyboard and the mouse of the computer, and the sound that is sent (their own threads)
-	lk inputLock
-	au audioCapture
-
 	// the displays (UI thread only)
 	mons  []assist.Monitor // the primary one first
 	virt  assist.Monitor   // the whole desktop

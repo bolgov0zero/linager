@@ -73,7 +73,6 @@ class RemoteHandle(
         scope, model.shellApi(), card.id, windowsSession, picture, words = { L(it) },
         copy = { clipboard.setPrimaryClip(ClipData.newPlainText("Linager", it)) },
         desktop = rdp?.let { params -> { events -> model.page { it.openDesktop(card.id, params, NativeRdpEngine(), events) } } },
-        soundOut = { AudioTrackSink() },
     )
 
     var folded by mutableStateOf(false)
@@ -112,8 +111,6 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
     var touch by remember { mutableStateOf(RemoteTouch.entries.firstOrNull { it.name == store.getString("touch", null) } ?: RemoteTouch.DIRECT) }
     var showStats by remember { mutableStateOf(store.getBoolean("stats", true)) }
     var menu by remember { mutableStateOf<PanelMenu?>(null) }
-    /** The question before the keyboard and the mouse of the computer are blocked. */
-    var askLock by remember { mutableStateOf(false) }
     var full by remember { mutableStateOf(false) }
     var returning by remember { mutableStateOf(false) }
     var wanted by remember { mutableStateOf(false) }
@@ -332,14 +329,6 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                         // a file goes into the folders of the person at the computer; Quick Support only shows the screen (no files)
                         if (state.model.quickSupport.none { it.id == handle.card.id }) PanelButton("upload", L("remote.sendfile")) { menu = null; picker.launch(arrayOf("*/*")) }
                         if (hello != null && hello.monitors.size > 1) MenuButton(PanelMenu.MONITOR, "monitor", L("remote.monitor"))
-                        // the sound of the computer and the lock of its keyboard and mouse: the Assistant of a Windows computer (Quick Support has neither), both off at every connection
-                        if (hello != null && state.model.quickSupport.none { it.id == handle.card.id }) {
-                            if (hello.audio) PanelButton(if (session.soundOn) "volume" else "volumex", L("remote.sound"), on = session.soundOn) { menu = null; session.toggleSound() }
-                            if (hello.lock) PanelButton(if (session.lockedBy != null) "lock" else "lockopen", L("remote.lock"), warn = session.lockedBy != null) {
-                                menu = null
-                                if (session.lockedBy != null) session.setLock(false) else askLock = true
-                            }
-                        }
                     }
                     if (session.stats.isSignInDesktop) PanelButton("key", L("remote.signin"), badge = true) {
                         menu = null
@@ -355,8 +344,6 @@ fun RemoteScreen(state: ShellState, handle: RemoteHandle) {
                 }
             }
         }
-
-        if (askLock) Confirm(L("remote.lock.ask.title"), L("remote.lock.ask.text"), L("remote.lock.ask.ok"), close = { askLock = false }) { session.setLock(true) }
 
         val open = menu
         if (open != null && !handle.folded) {
@@ -545,13 +532,13 @@ private fun Spinner() {
 }
 
 @Composable
-private fun PanelButton(icon: String, label: String, on: Boolean = false, badge: Boolean = false, tint: Color? = null, warn: Boolean = false, onClick: () -> Unit) {
+private fun PanelButton(icon: String, label: String, on: Boolean = false, badge: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
     Box(
-        Modifier.size(BUTTON).background(if (warn) theme.warnS else if (on) theme.accentSoft else Color.Transparent, CircleShape)
+        Modifier.size(BUTTON).background(if (on) theme.accentSoft else Color.Transparent, CircleShape)
             .semantics { contentDescription = label }.press(CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, 18, tint ?: if (warn) theme.warnT else if (on) theme.accentT else theme.fg2)
+        Icon(icon, 18, tint ?: if (on) theme.accentT else theme.fg2)
         if (badge) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp).size(7.dp).background(theme.crit, CircleShape))
     }
 }

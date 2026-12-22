@@ -14,8 +14,6 @@ struct AssistBackend {
 /// What a remote screen of the remote desktop (RDP) needs from the application: a connection that is already signed in.
 struct RdpBackend {
     var open: @MainActor () async throws -> RdpConnection
-    /// The sound of the computer was chosen in the sign-in form.
-    var sound = false
 }
 
 /// The remote screen of the Assistant, and of the remote desktop (RDP), which shares the picture, the touches and the keyboard with it:
@@ -61,14 +59,6 @@ final class RemoteModel {
     var fullKeys = false
     /// The Assistant is connecting again by itself after a sign-in (the picture stays, nothing is asked).
     private(set) var reconnecting = false
-    /// The sound of the computer is on. It is off at every connection and until the button is pressed.
-    private(set) var soundOn = false
-    /// Who has blocked the keyboard and the mouse of the computer itself (the name, empty when it is not given); nil when they are free.
-    private(set) var lockedBy: String?
-    @ObservationIgnored private var player: AssistAudioPlayer?
-    /// The sound of a remote desktop (RDP): off when it was not chosen in the sign-in form, else on or muted. The Assistant uses `soundOn`.
-    enum RdpSound { case off, on, muted }
-    private(set) var rdpSound = RdpSound.off
 
     /// The picture of the computer; the surface draws it.
     let screen = AssistantScreen()
@@ -127,7 +117,7 @@ final class RemoteModel {
         tasks.append(Task { [weak self] in
             do {
                 let c = try await rdpBackend.open()
-                self?.openedRdp(c, sound: rdpBackend.sound)
+                self?.openedRdp(c)
             } catch let e as LinagerError {
                 self?.state = .failed(e)
             } catch {
@@ -136,17 +126,8 @@ final class RemoteModel {
         })
     }
 
-    private func openedRdp(_ c: RdpConnection, sound: Bool) {
+    private func openedRdp(_ c: RdpConnection) {
         rdp = c
-        if sound {
-            let p = AssistAudioPlayer()
-            if p.start() {
-                player = p
-                rdpSound = .on
-            } else {
-                show(L("remote.sound.noOutput"))
-            }
-        }
         let (stream, continuation) = AsyncStream<Out>.makeStream()
         output = continuation
         tasks.append(Task {
@@ -172,15 +153,10 @@ final class RemoteModel {
                 await Task.detached { screen.applyRGBA(x: x, y: y, w: w, h: h, rgba: rgba) }.value
                 self?.pictureChanged()
             }
-        case .audio(let rate, let channels, let pcm):
-            // the sound of a remote desktop is agreed with the connection: it plays unless it is muted
-            guard rdpSound == .on, let player else { break }
-            player.play(pcm: pcm, rate: rate, channels: channels)
         case .closed(let reason, let code):
             output?.finish()
             output = nil
             rdp = nil
-            stopSound()
             state = .closed(code == RdpConnection.limitCode ? L("rdp.limit") : (reason.isEmpty ? L("remote.ended") : reason))
         }
     }
@@ -308,16 +284,6 @@ final class RemoteModel {
             state = on ? .waking : .open
         case .consent(let waiting):
             asking = waiting
-        case .peers(let by):
-            lockedBy = by
-        case .audio(let block):
-            guard soundOn else { break }
-            if block.isEmpty {
-                stopSound() // the computer has no sound to take: the button goes back to off
-                show(L("remote.sound.none"))
-            } else if let b = AssistAudio.unpack(block) {
-                player?.play(b.samples, rate: b.rate)
-            }
         case .clip(let text):
             if awaitingClip {
                 awaitingClip = false
@@ -378,8 +344,6 @@ final class RemoteModel {
     }
 
     private func endConnection() {
-        stopSound() // the next connection is a new helper on the computer: its sound is off until it is asked for again
-        lockedBy = nil
         drawing = nil
         cursor = nil
         onCursor?(nil)
@@ -482,42 +446,6 @@ final class RemoteModel {
         paused = on
         let c = connection
         Task { await c?.pause(on) }
-    }
-
-    // MARK: sound and the lock of the computer
-
-    /// Turns the sound of the computer on or off (off at every connection). Only the Assistant of a Windows computer has one.
-    func toggleSound() {
-        guard hello?.audio == true, let c = connection else { return }
-        if soundOn {
-            stopSound()
-            Task { await c.setAudio(false) }
-            return
-        }
-        let p = AssistAudioPlayer()
-        guard p.start() else { return show(L("remote.sound.noOutput")) }
-        player = p
-        soundOn = true
-        Task { await c.setAudio(true) }
-    }
-
-    private func stopSound() {
-        player?.stop()
-        player = nil
-        soundOn = false
-        rdpSound = .off
-    }
-
-    /// The button of a remote desktop: the sound that came with the connection is played or muted.
-    func toggleRdpSound() {
-        guard rdpSound != .off else { return }
-        rdpSound = rdpSound == .on ? .muted : .on
-    }
-
-    /// Blocks or frees the keyboard and the mouse of the computer itself; the state comes back with the message about the people in the session.
-    func setLock(_ on: Bool) {
-        guard hello?.lock == true, let c = connection else { return }
-        Task { await c.setLock(on) }
     }
 
     // MARK: clipboard, monitor, settings, typing

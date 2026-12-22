@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll};
 
 use anyhow::Context as _;
-use futures_channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
+use futures_channel::mpsc::UnboundedReceiver;
 use futures_util::io::{AsyncRead, AsyncWrite};
 use futures_util::{select, FutureExt as _, StreamExt as _};
 use ironrdp::connector::sspi::generator::NetworkRequest;
@@ -13,8 +13,6 @@ use ironrdp::connector::{self, ClientConnector, Credentials, Sequence as _};
 use ironrdp::graphics::image_processing::PixelFormat;
 use ironrdp::input::{Database, MouseButton, MousePosition, Operation, Scancode, WheelRotations};
 use ironrdp::dvc::DrdynvcClient;
-use ironrdp::rdpsnd::client::{Rdpsnd, RdpsndClientHandler};
-use ironrdp::rdpsnd::pdu::{AudioFormat, PitchPdu, VolumePdu, WaveFormat};
 use ironrdp::pdu::rdp::capability_sets::client_codecs_capabilities;
 use ironrdp_egfx::client::{GraphicsPipelineClient, GraphicsPipelineHandler};
 use ironrdp::pdu::rdp::client_info::{PerformanceFlags, TimezoneInfo};
@@ -32,8 +30,6 @@ pub struct Params {
     pub proxy_auth: String,
     pub width: u16,
     pub height: u16,
-    /// The sound of the computer is wanted: the audio channel of RDP is agreed with the connection, so it is asked for here, before it.
-    pub sound: bool,
 }
 
 /// What the application is told.
@@ -41,8 +37,6 @@ pub enum Event<'a> {
     Connected { width: u16, height: u16 },
     /// A changed rectangle with its pixels (RGBA, rows packed).
     Frame { x: u16, y: u16, w: u16, h: u16, data: &'a [u8] },
-    /// A block of the sound of the computer: 16-bit little endian samples, interleaved by channels.
-    Audio { rate: u32, channels: u16, data: &'a [u8] },
     /// The session is over; the text is empty for a plain end.
     Ended(String),
 }
@@ -135,7 +129,7 @@ fn config(p: &Params) -> connector::Config {
         compression_type: None,
         enable_server_pointer: true,
         autologon: false,
-        enable_audio_playback: p.sound,
+        enable_audio_playback: false,
         enable_audio_capture: false,
         request_data: None,
         pointer_software_rendering: false,
@@ -171,45 +165,6 @@ impl ironrdp::pdu::PduHint for Hint {
     }
 }
 
-/// The sound of the computer: the blocks the server sends are handed to the application (which plays them). Only 16-bit PCM is offered, the
-/// format every phone plays without a decoder.
-#[derive(Debug)]
-struct SoundHandler {
-    formats: Vec<AudioFormat>,
-    out: UnboundedSender<(u32, u16, Vec<u8>)>,
-}
-
-impl SoundHandler {
-    fn new(out: UnboundedSender<(u32, u16, Vec<u8>)>) -> Self {
-        let pcm = |channels: u16, rate: u32| AudioFormat {
-            format: WaveFormat::PCM,
-            n_channels: channels,
-            n_samples_per_sec: rate,
-            n_avg_bytes_per_sec: rate * u32::from(channels) * 2,
-            n_block_align: channels * 2,
-            bits_per_sample: 16,
-            data: None,
-        };
-        Self { formats: vec![pcm(2, 44100), pcm(2, 48000), pcm(1, 44100), pcm(1, 48000), pcm(2, 22050), pcm(1, 22050)], out }
-    }
-}
-
-impl RdpsndClientHandler for SoundHandler {
-    fn get_formats(&self) -> &[AudioFormat] {
-        &self.formats
-    }
-
-    fn wave(&mut self, format: &AudioFormat, _ts: u32, data: std::borrow::Cow<'_, [u8]>) {
-        let _ = self.out.unbounded_send((format.n_samples_per_sec, format.n_channels, data.into_owned()));
-    }
-
-    fn set_volume(&mut self, _volume: VolumePdu) {}
-
-    fn set_pitch(&mut self, _pitch: PitchPdu) {}
-
-    fn close(&mut self) {}
-}
-
 struct NoGraphicsHandler;
 impl GraphicsPipelineHandler for NoGraphicsHandler {}
 
@@ -217,16 +172,13 @@ fn err(e: impl std::fmt::Debug) -> anyhow::Error {
     anyhow::anyhow!("{e:?}")
 }
 
-async fn connect(stream: Stream, p: &Params, sound: UnboundedSender<(u32, u16, Vec<u8>)>) -> anyhow::Result<(connector::ConnectionResult, LocalFuturesFramed<Stream>)> {
+async fn connect(stream: Stream, p: &Params) -> anyhow::Result<(connector::ConnectionResult, LocalFuturesFramed<Stream>)> {
     let mut framed = LocalFuturesFramed::new(stream);
     let addr = core::net::SocketAddr::V4(core::net::SocketAddrV4::new(core::net::Ipv4Addr::LOCALHOST, 33899));
     let mut connector = ClientConnector::new(config(p), addr);
     // the graphics pipeline (EGFX) runs over a dynamic channel; the session decodes it into the picture by itself. There is no H.264 decoder
     // here, so the pipeline falls back to the codecs that need none.
     connector.attach_static_channel(DrdynvcClient::new().with_dynamic_channel(GraphicsPipelineClient::new(Box::new(NoGraphicsHandler), None)));
-    if p.sound {
-        connector.attach_static_channel(Rdpsnd::new(Box::new(SoundHandler::new(sound))));
-    }
     let server_name = connector::ServerName::from(p.destination.as_str());
     let mut net = NoNetwork;
     let mut buf = WriteBuf::new();
@@ -274,9 +226,7 @@ pub async fn run(p: Params, rx: UnboundedReceiver<Vec<u8>>, mut cmds: UnboundedR
 
 async fn session(p: &Params, rx: UnboundedReceiver<Vec<u8>>, cmds: &mut UnboundedReceiver<Command>, sink: &mut Sink) -> anyhow::Result<()> {
     let stream = Stream { rx, send: sink.send.clone(), buf: Vec::new(), pos: 0 };
-    // the blocks of the sound come from the handler inside the session; the sender stays here, so the receiver waits instead of ending when there is none
-    let (snd_tx, mut snd_rx) = unbounded::<(u32, u16, Vec<u8>)>();
-    let (conn, mut framed) = connect(stream, p, snd_tx.clone()).await?;
+    let (conn, mut framed) = connect(stream, p).await?;
     let (width, height) = (conn.desktop_size.width, conn.desktop_size.height);
     (sink.event)(Event::Connected { width, height });
 
@@ -300,10 +250,6 @@ async fn session(p: &Params, rx: UnboundedReceiver<Vec<u8>>, cmds: &mut Unbounde
             frame = framed.read_pdu().fuse() => {
                 let (action, payload) = frame.context("the connection is lost")?;
                 stage.process(&mut image, action, &payload, framed.last_read_at()).map_err(err)?
-            }
-            block = snd_rx.next() => {
-                if let Some((rate, channels, data)) = block { (sink.event)(Event::Audio { rate, channels, data: &data }); }
-                continue;
             }
             cmd = cmds.next() => match cmd {
                 Some(Command::Input(ops)) => {
@@ -379,18 +325,6 @@ pub fn op_unicode(scalar: u32, down: bool) -> Option<Operation> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_sound_handler_offers_only_16_bit_pcm_and_hands_the_blocks_out() {
-        let (tx, mut rx) = unbounded::<(u32, u16, Vec<u8>)>();
-        let mut h = SoundHandler::new(tx);
-        assert!(!h.get_formats().is_empty());
-        assert!(h.get_formats().iter().all(|f| f.format == WaveFormat::PCM && f.bits_per_sample == 16 && f.n_block_align == f.n_channels * 2));
-        let f = h.get_formats()[0].clone();
-        h.wave(&f, 0, std::borrow::Cow::Borrowed(&[1, 2, 3, 4]));
-        let (rate, channels, data) = rx.try_next().unwrap().unwrap();
-        assert_eq!((rate, channels, data), (f.n_samples_per_sec, f.n_channels, vec![1, 2, 3, 4]));
-    }
 
     #[test]
     fn wheel_is_in_notches_and_up_is_positive() {

@@ -140,7 +140,6 @@ type winMsg struct {
 var noticeState struct {
 	mu      sync.Mutex
 	ops     []assist.NoticeOp
-	locked  bool // an operator has switched the keyboard and the mouse off: one more row, and the window stays while it is so
 	hwnd    uintptr
 	mutex   windows.Handle // held while this process owns the notice
 	started time.Time
@@ -188,8 +187,7 @@ func (h *winHost) ShowNotice(n assist.Notice) { noticeShow(n) }
 func noticeShow(n assist.Notice) {
 	noticeState.mu.Lock()
 	noticeState.ops = n.Operators
-	noticeState.locked = n.Locked
-	if len(n.Operators) == 0 && !n.Locked {
+	if len(n.Operators) == 0 {
 		if noticeState.hwnd != 0 {
 			_, _, _ = procPostMessage.Call(noticeState.hwnd, wmNoticeClose, 0, 0)
 		} else {
@@ -302,14 +300,6 @@ func noticeSize(s float64, rows int, folded bool, extra float64) (w, h int32) {
 	return int32(292 * s), int32((12 + 34 + 10 + 9 + float64(rows)*25 + 10 + 18 + 10 + extra) * s)
 }
 
-// noticeRowsLocked is how many rows the window has: a row for every operator and one for the lock (noticeState.mu is held).
-func noticeRowsLocked() int {
-	if noticeState.locked {
-		return len(noticeState.ops) + 1
-	}
-	return len(noticeState.ops)
-}
-
 func noticeThread(ready chan struct{}) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -321,7 +311,7 @@ func noticeThread(ready chan struct{}) {
 	_, _, _ = procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))) // already registered by an earlier window: fine
 	noticeState.mu.Lock()
 	s := noticeScale()
-	w, h := noticeSize(s, noticeRowsLocked(), false, noticeExtra(noticeState.qs))
+	w, h := noticeSize(s, len(noticeState.ops), false, noticeExtra(noticeState.qs))
 	noticeState.mu.Unlock()
 	title, _ := windows.UTF16PtrFromString("Linager")
 	hwnd, _, _ := procCreateWindowEx.Call(wsExTopmost|wsExToolWindow|wsExNoActivate, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)),
@@ -359,7 +349,7 @@ func noticeThread(ready chan struct{}) {
 func noticeLayout(hwnd uintptr) {
 	noticeState.mu.Lock()
 	s := noticeScale()
-	w, h := noticeSize(s, noticeRowsLocked(), noticeState.folded, noticeExtra(noticeState.qs))
+	w, h := noticeSize(s, len(noticeState.ops), noticeState.folded, noticeExtra(noticeState.qs))
 	noticeState.mu.Unlock()
 	var wa winRect
 	_, _, _ = procSystemParamsInfo.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0)
@@ -388,7 +378,7 @@ func noticeWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		return 0
 	case wmNoticeClose:
 		noticeState.mu.Lock()
-		again := len(noticeState.ops) > 0 || noticeState.locked // the list came back before the window was taken away: it stays
+		again := len(noticeState.ops) > 0 // the list came back before the window was taken away: it stays
 		noticeState.mu.Unlock()
 		if again {
 			noticeLayout(hwnd)
@@ -472,7 +462,6 @@ func noticePaint(hwnd uintptr) {
 	noticeState.mu.Lock()
 	ops := append([]assist.NoticeOp(nil), noticeState.ops...)
 	folded, started, lang, qs := noticeState.folded, noticeState.started, noticeState.lang, noticeState.qs
-	locked := noticeState.locked
 	noticeState.mu.Unlock()
 	s := noticeScale()
 	words := noticeStrings(lang)
@@ -481,11 +470,7 @@ func noticePaint(hwnd uintptr) {
 		words.Title, words.Via = qs.text.PanelTitle, qs.text.PanelVia
 		pal = noticeLight
 	}
-	rows := len(ops)
-	if locked {
-		rows++
-	}
-	w, h := noticeSize(s, rows, folded, noticeExtra(qs))
+	w, h := noticeSize(s, len(ops), folded, noticeExtra(qs))
 	px := func(v float64) int32 { return int32(v * s) }
 	_, _, _ = procSetBkMode.Call(dc, bkTransparent)
 	// the card: the graphite surface with the border of the application
@@ -544,11 +529,6 @@ func noticePaint(hwnd uintptr) {
 		}
 		_, _, _ = procSelectObject.Call(dc, bold)
 		drawText(dc, o.Name, winRect{px(12), y, cx - px(8), y + px(22)}, dtVCenter|dtLeft|dtEndEllipsis, pal.text)
-		y += px(25)
-	}
-	if locked { // the keyboard and the mouse of this computer are switched off by an operator
-		_, _, _ = procSelectObject.Call(dc, bold)
-		drawText(dc, words.Locked, winRect{px(12), y, w - px(12), y + px(22)}, dtVCenter|dtLeft|dtEndEllipsis, pal.warn)
 		y += px(25)
 	}
 	// the foot: since when, and that it is in the journal

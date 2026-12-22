@@ -109,7 +109,6 @@ pub extern "system" fn Java_app_linager_android_data_RdpNative_start<'local>(
         proxy_auth: auth.as_ptr(),
         width: width.clamp(0, u16::MAX as jint) as u16,
         height: height.clamp(0, u16::MAX as jint) as u16,
-        sound: 0, // the sound of the remote desktop is not in the Android application yet
     };
     let session = unsafe { lrdp_start(&params, send, event, context as *mut c_void) };
     if session.is_null() {

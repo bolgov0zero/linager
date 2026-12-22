@@ -11,15 +11,11 @@ public enum AssistFrameType {
     public static let clip: UInt8 = 5
     public static let waking: UInt8 = 6
     public static let typed: UInt8 = 7
-    /// Who else has the session open, and whether the keyboard and the mouse of the computer are blocked.
-    public static let peers: UInt8 = 8
     /// A computer of Quick Support asks its person to allow the connection, or was answered.
     public static let consent: UInt8 = 9
     public static let video: UInt8 = 12
     public static let mark: UInt8 = 13
     public static let cursor: UInt8 = 14
-    /// A block of the sound of the computer (AssistAudio); an empty one says there is none to take.
-    public static let audio: UInt8 = 15
     public static let input: UInt8 = 16
     public static let clipSet: UInt8 = 18
     public static let clipGet: UInt8 = 19
@@ -27,10 +23,6 @@ public enum AssistFrameType {
     public static let pause: UInt8 = 21
     public static let type: UInt8 = 22
     public static let ack: UInt8 = 25
-    /// Block or free the keyboard and the mouse of the computer itself.
-    public static let lock: UInt8 = 26
-    /// Send the sound of the computer, or stop.
-    public static let audioCtl: UInt8 = 27
 }
 
 /// A monitor of the computer; the list has the primary one first.
@@ -75,14 +67,9 @@ public struct AssistHello: Decodable, Hashable, Sendable {
     public let noInput: Bool
     /// The computer can send VP9.
     public let vp9: Bool
-    /// The keyboard and the mouse of the computer itself can be blocked, and its sound can be sent.
-    public let lock: Bool
-    public let audio: Bool
 
-    public init(w: Int, h: Int, user: String = "", monitors: [AssistMonitor] = [], monitor: Int = -1, platform: String = "", noInput: Bool = false, vp9: Bool = false, lock: Bool = false, audio: Bool = false) {
+    public init(w: Int, h: Int, user: String = "", monitors: [AssistMonitor] = [], monitor: Int = -1, platform: String = "", noInput: Bool = false, vp9: Bool = false) {
         self.vp9 = vp9
-        self.lock = lock
-        self.audio = audio
         self.w = w
         self.h = h
         self.user = user
@@ -93,7 +80,7 @@ public struct AssistHello: Decodable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case w, h, user, monitors, monitor, platform, vp9, lock, audio
+        case w, h, user, monitors, monitor, platform, vp9
         case noInput = "no_input"
     }
 
@@ -108,8 +95,6 @@ public struct AssistHello: Decodable, Hashable, Sendable {
         platform = try c.decodeIfPresent(String.self, forKey: .platform) ?? ""
         noInput = try c.decodeIfPresent(Bool.self, forKey: .noInput) ?? false
         vp9 = try c.decodeIfPresent(Bool.self, forKey: .vp9) ?? false
-        lock = try c.decodeIfPresent(Bool.self, forKey: .lock) ?? false
-        audio = try c.decodeIfPresent(Bool.self, forKey: .audio) ?? false
     }
 
     public var isLinux: Bool { platform == "linux" }
@@ -231,10 +216,6 @@ public enum AssistantEvent: Sendable, Equatable {
     /// The screen of the computer is off and is being woken (`true`), or it is awake again.
     case waking(Bool)
     case consent(waiting: Bool)
-    /// Who has blocked the keyboard and the mouse of the computer (the name, empty when it is not given); nil when they are free.
-    case peers(lockedBy: String?)
-    /// A block of the sound of the computer, as it came (see `AssistAudio.unpack`); empty: the computer has no sound to take.
-    case audio(Data)
     /// The answer to a typing: it was typed, or why it was not ("desktop": the screen is not a sign-in or a UAC prompt now; "unsupported"; "failed").
     case typed(ok: Bool, reason: String?)
     /// The connection is closed. `code` is 4031 when the session is already open in another Assistant.
@@ -287,12 +268,6 @@ public enum AssistProtocol {
         case AssistFrameType.consent:
             struct Q: Decodable { let state: String? }
             return (try? dec.decode(Q.self, from: body)).map { .consent(waiting: $0.state == "waiting") }
-        case AssistFrameType.audio: return .audio(Data(body))
-        case AssistFrameType.peers:
-            struct P: Decodable { let locked: Bool?; let lockedBy: String?; enum CodingKeys: String, CodingKey { case locked, lockedBy = "locked_by" } }
-            guard let p = try? dec.decode(P.self, from: body) else { return nil }
-            let by = String((p.lockedBy ?? "").unicodeScalars.map { $0.value < 0x20 || $0.value == 0x7f ? " " : Character($0) }.prefix(80))
-            return .peers(lockedBy: p.locked == true ? by.trimmingCharacters(in: .whitespaces) : nil)
         case AssistFrameType.waking:
             struct W: Decodable { let on: Bool? }
             return (try? dec.decode(W.self, from: body)).map { .waking($0.on ?? false) }
@@ -352,12 +327,6 @@ public enum AssistCommand {
     }
 
     public static var clipGet: Data { Data([AssistFrameType.clipGet]) }
-
-    /// Blocks (`on`) or frees the keyboard and the mouse of the computer itself; the state comes back to everyone in the session as `.peers`.
-    public static func lock(_ on: Bool) -> Data { AssistInput.build(AssistFrameType.lock, ["on": on]) }
-
-    /// Starts or stops the sound of the computer. It is off until it is asked for.
-    public static func audio(_ on: Bool) -> Data { AssistInput.build(AssistFrameType.audioCtl, ["on": on]) }
 
     /// Shows this monitor: its index, or -1 for all of them as one picture.
     /// The pictures up to `seq` are shown; `key` asks for a whole one (the decoder lost its place).

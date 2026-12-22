@@ -27,9 +27,6 @@
     codec?: 'tiles' | 'vp9';
     /** The wallpaper and the effects of the computer can be switched off. */
     effects?: boolean;
-    /** The keyboard and the mouse of the computer itself can be blocked, and its sound can be sent. */
-    lock?: boolean;
-    audio?: boolean;
   }
 </script>
 
@@ -46,12 +43,8 @@
     MSG_TYPED,
     MSG_WAKING,
     MSG_PEERS,
-    MSG_AUDIO,
     MSG_CONSENT,
     cleanPeers,
-    lockedBy,
-    encodeLock,
-    encodeAudioCtl,
     MSG_END,
     MSG_HELLO,
     MSG_STATS,
@@ -84,7 +77,6 @@
   } from './protocol';
   import { scanKey, type ScanKey } from './scancodes';
   import AssistantDrop from './AssistantDrop.svelte';
-  import { AudioPlayer, unpackAudio } from './audio';
   import { assistSettings, refreshAssistSettings } from './settings';
   import { Vp9Stream, canDecodeVp9 } from './video';
 
@@ -100,8 +92,6 @@
     phase = $bindable('connecting'),
     info = $bindable(null),
     peers = $bindable([]),
-    sound = $bindable(false),
-    blocked = $bindable(null),
     watch = false,
     onreply,
   }: {
@@ -115,10 +105,6 @@
     info?: AssistInfo | null;
     /** The logins of the other operators that have this session open now. */
     peers?: string[];
-    /** The sound of the computer is on (it is off at every connection and until the button is pressed). */
-    sound?: boolean;
-    /** The keyboard and the mouse of the computer are blocked, by this name ("" when it is not given); null when they are free. */
-    blocked?: string | null;
   } = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -138,8 +124,6 @@
   let generation = 0;
   let queue: Promise<void> = Promise.resolve();
   let video: Vp9Stream | null = null;
-  /** Plays the sound of the computer while it is on. */
-  let player: AudioPlayer | null = null;
   /** The shape of the pointer of the computer, as a CSS cursor; null: the ordinary pointer. */
   let pointerCss = $state<string | null>(null);
   const pressedKeys = new Map<string, ScanKey>();
@@ -223,8 +207,6 @@
     phase = 'connecting';
     beating = false;
     heard = Date.now();
-    stopSound(); // a new connection is a new helper on the computer: the sound is off in it until it is asked for again
-    blocked = null;
     const ws = new WebSocket(callAt(serverId, (dev) => assistantSocketUrl(dev, session, watch, resume, canDecodeVp9())));
     ws.binaryType = 'arraybuffer';
     socket = ws;
@@ -284,7 +266,6 @@
   /** Closes the socket without a word; what a message handler still has in the air is dropped. */
   function shutdown(): void {
     generation++;
-    stopSound();
     video?.close();
     video = null;
     cancelAnimationFrame(frame);
@@ -342,8 +323,6 @@
     phase = 'closed';
     if (!quiet) info = null;
     peers = [];
-    blocked = null;
-    stopSound();
   }
 
   async function handle(mine: number, data: Uint8Array): Promise<void> {
@@ -373,8 +352,6 @@
           messages: hello.messages === true,
           vp9: hello.vp9 === true,
           effects: hello.effects === true,
-          lock: hello.lock === true,
-          audio: hello.audio === true,
           codec: info?.codec,
         };
         if (hello.no_input && !toldNoInput) {
@@ -391,24 +368,9 @@
         asking = json<{ state?: string }>(body)?.state === 'waiting';
         if (asking) quiet = false; // a question on the other side must be seen on this one
         return;
-      case MSG_PEERS: {
-        const v = json<unknown>(body);
-        peers = cleanPeers(v);
-        blocked = lockedBy(v);
+      case MSG_PEERS:
+        peers = cleanPeers(json<unknown>(body));
         return;
-      }
-      case MSG_AUDIO: {
-        if (!sound) return;
-        if (body.length === 0) {
-          // the computer has no sound to take: the button goes back to off
-          stopSound();
-          showToast(t('assist.sound.none'));
-          return;
-        }
-        const block = unpackAudio(body);
-        if (block) player?.push(block.samples, block.rate);
-        return;
-      }
       case MSG_WAKING:
         waking = json<{ on?: boolean }>(body)?.on === true;
         return;
@@ -756,40 +718,6 @@
     lostAt = 0;
     quiet = false;
     connect();
-    focus();
-  }
-
-  /** Ends the sound here (the player is closed, the button shows off); the computer is told by the callers that need to. */
-  function stopSound(): void {
-    player?.close();
-    player = null;
-    sound = false;
-  }
-
-  /** Turns the sound of the computer on or off. Call it from a click: the browser lets a sound begin only after one. */
-  export function setSound(on: boolean): void {
-    if (!on) {
-      const was = sound;
-      stopSound();
-      if (was && socket?.readyState === WebSocket.OPEN) socket.send(encodeAudioCtl(false));
-      return;
-    }
-    if (sound || phase !== 'open' || !info?.audio || socket?.readyState !== WebSocket.OPEN) return;
-    const p = new AudioPlayer();
-    if (!p.start()) {
-      showToast(t('assist.sound.noOutput'));
-      return;
-    }
-    player = p;
-    sound = true;
-    socket.send(encodeAudioCtl(true));
-    focus();
-  }
-
-  /** Blocks or frees the keyboard and the mouse of the computer itself; the state comes back to every operator in the session with the Peers message. */
-  export function setLock(on: boolean): void {
-    if (watch || phase !== 'open' || !info?.lock || socket?.readyState !== WebSocket.OPEN) return;
-    socket.send(encodeLock(on));
     focus();
   }
 

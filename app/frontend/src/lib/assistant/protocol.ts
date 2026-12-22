@@ -24,8 +24,6 @@ export const MSG_VIDEO = 12;
 export const MSG_MARK = 13;
 /** The shape of the pointer of the computer, see cursorStyle. */
 export const MSG_CURSOR = 14;
-/** A block of the sound of the computer (mono ADPCM, see audio.ts). An empty one says there is no sound to take (no sound card). */
-export const MSG_AUDIO = 15;
 /** Browser to server. */
 export const MSG_INPUT = 16;
 export const MSG_CLIP_SET = 18;
@@ -38,10 +36,6 @@ export const MSG_ACK = 25;
 export const MSG_TYPE = 22;
 /** A message to the person at the computer: `{id, kind: 'info' | 'ask', text}` (the server adds the name). */
 export const MSG_MESSAGE = 24;
-/** Block (`{on: true}`) or free the keyboard and the mouse of the computer itself; the state comes back in MSG_PEERS (`locked`, `locked_by`). */
-export const MSG_LOCK = 26;
-/** Send the sound of the computer (`{on: true}`) or stop. It is off until asked for. */
-export const MSG_AUDIO_CTL = 27;
 
 export type MessageKind = 'info' | 'ask';
 /** The longest text of a message, in characters. */
@@ -71,7 +65,7 @@ export const SILENT_MS = 9_000;
 /** A monitor of the computer; the list has the primary one first. */
 export interface Monitor { x: number; y: number; w: number; h: number; primary: boolean }
 /** `monitors` may be missing or have one entry; `monitor` is the index of the picked one, -1 for all of them as one picture. */
-export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** A message can be shown to the person there. */ messages?: boolean; /** The computer can send VP9. */ vp9?: boolean; /** Its wallpaper and effects can be switched off. */ effects?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean; /** The keyboard and the mouse of the computer itself can be blocked. */ lock?: boolean; /** The sound of the computer can be sent. */ audio?: boolean }
+export interface Hello { w: number; h: number; session: number | string; user: string; monitors?: Monitor[]; monitor?: number; /** "linux" or "mac"; empty for Windows. */ platform?: string; /** The screen can only be watched (a Mac without the Accessibility permission). */ no_input?: boolean; /** A message can be shown to the person there. */ messages?: boolean; /** The computer can send VP9. */ vp9?: boolean; /** Its wallpaper and effects can be switched off. */ effects?: boolean; /** Nothing is controlled, a click only marks a place (a phone without control). */ pointer?: boolean }
 /** `desktop` is "default" normally, "winlogon" on the lock, sign-in or UAC screen, "screen-saver" with a screen saver. */
 export interface Stats { fps: number; kbps: number; q: number; desktop?: string; codec?: 'tiles' | 'vp9' }
 export interface Tile { x: number; y: number; w: number; h: number; jpeg: Uint8Array }
@@ -184,17 +178,6 @@ export function cleanPeers(v: unknown): string[] {
   // eslint-disable-next-line no-control-regex
   return list.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).filter(Boolean).slice(0, 8);
 }
-
-/** Who has blocked the keyboard and the mouse of the computer, from a Peers message: the name (or "" when it is not given), null when they are free. */
-export function lockedBy(v: unknown): string | null {
-  if (!v || typeof v !== 'object' || (v as { locked?: unknown }).locked !== true) return null;
-  const by = (v as { locked_by?: unknown }).locked_by;
-  // eslint-disable-next-line no-control-regex
-  return typeof by === 'string' ? by.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) : '';
-}
-
-export const encodeLock = (on: boolean): Uint8Array<ArrayBuffer> => withJson(MSG_LOCK, { on });
-export const encodeAudioCtl = (on: boolean): Uint8Array<ArrayBuffer> => withJson(MSG_AUDIO_CTL, { on });
 
 /** "anna, boris" or "anna, boris +2". */
 export function peersLabel(list: readonly string[], shown = 2): string {

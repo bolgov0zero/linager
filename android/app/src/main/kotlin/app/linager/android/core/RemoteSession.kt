@@ -56,8 +56,6 @@ class RemoteSession(
     private val decode: CoroutineDispatcher = Dispatchers.Default,
     /** The remote desktop: the same screen, another connection. Null: the Assistant. */
     private val desktop: (suspend ((RdpEvent) -> Unit) -> RdpConnection)? = null,
-    /** Opens the sound output when the person turns the sound of the computer on; null: this build has none. */
-    private val soundOut: (() -> SoundSink?)? = null,
 ) {
     val isRdp get() = desktop != null
     private var rdp: RdpConnection? = null
@@ -77,13 +75,6 @@ class RemoteSession(
     var modifiers by mutableStateOf(emptySet<PcModifier>())
         private set
     var hasPicture by mutableStateOf(false)
-    /** The sound of the computer is on. It is off at every connection and until the button is pressed. */
-    var soundOn by mutableStateOf(false)
-        private set
-    /** Who has blocked the keyboard and the mouse of the computer itself (the name, empty when it is not given); null when they are free. */
-    var lockedBy by mutableStateOf<String?>(null)
-        private set
-    private var sink: SoundSink? = null
         private set
     /** Connecting again by itself: the picture stays and nothing is asked. */
     var reconnecting by mutableStateOf(false)
@@ -318,15 +309,6 @@ class RemoteSession(
             }
             is AssistEvent.Waking -> state = if (event.on) RemoteState.Waking else RemoteState.Open
             is AssistEvent.Consent -> asking = event.waiting
-            is AssistEvent.Peers -> lockedBy = event.lockedBy
-            is AssistEvent.Audio -> if (soundOn) {
-                if (event.block.isEmpty()) {
-                    stopSound() // the computer has no sound to take: the button goes back to off
-                    show(words("remote.sound.none"))
-                } else {
-                    AssistAudio.unpack(event.block)?.let { sink?.play(it.samples, it.rate) }
-                }
-            }
             is AssistEvent.Clip -> if (awaitingClip) {
                 awaitingClip = false
                 copy(event.text)
@@ -370,8 +352,6 @@ class RemoteSession(
     }
 
     private fun endConnection() {
-        stopSound() // the next connection is a new helper on the computer: its sound is off until it is asked for again
-        lockedBy = null
         output?.close()
         output = null
         connection = null
@@ -474,37 +454,6 @@ class RemoteSession(
     fun fetchClipboard() {
         awaitingClip = true
         connection?.send(AssistCommand.clipGet())
-    }
-
-    /** Turns the sound of the computer on or off (off at every connection). Only the Assistant of a Windows computer has one. */
-    fun toggleSound() {
-        val to = connection ?: return
-        if (hello?.audio != true) return
-        if (soundOn) {
-            stopSound()
-            to.send(AssistCommand.audio(false))
-            return
-        }
-        val out = soundOut?.invoke()
-        if (out == null) {
-            show(words("remote.sound.noOutput"))
-            return
-        }
-        sink = out
-        soundOn = true
-        to.send(AssistCommand.audio(true))
-    }
-
-    private fun stopSound() {
-        sink?.stop()
-        sink = null
-        soundOn = false
-    }
-
-    /** Blocks or frees the keyboard and the mouse of the computer itself; the state comes back with the message about the people in the session. */
-    fun setLock(on: Boolean) {
-        if (hello?.lock != true) return
-        connection?.send(AssistCommand.lock(on))
     }
 
     fun selectMonitor(index: Int) {

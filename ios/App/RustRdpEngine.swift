@@ -27,9 +27,6 @@ private func engineEvent(_ user: UnsafeMutableRawPointer?, _ event: UnsafePointe
     case Int32(LRDP_FRAME):
         guard let data = e.data else { return }
         ctx.event(.frame(x: Int(e.x), y: Int(e.y), w: Int(e.w), h: Int(e.h), rgba: Data(bytes: data, count: e.len)))
-    case Int32(LRDP_AUDIO):
-        guard let data = e.data else { return }
-        ctx.event(.audio(rate: Int(e.x), channels: Int(e.y), pcm: Data(bytes: data, count: e.len)))
     case Int32(LRDP_ENDED):
         ctx.event(.ended(e.text.map { String(cString: $0) } ?? ""))
     default:
@@ -51,7 +48,7 @@ final class RustRdpEngine: RdpEngine, @unchecked Sendable {
                 params.domain.withCString { domain in
                     params.destination.withCString { dest in
                         "linager".withCString { auth in
-                            var p = lrdp_params(username: user, password: pass, domain: domain, destination: dest, proxy_auth: auth, width: width, height: height, sound: params.sound ? 1 : 0)
+                            var p = lrdp_params(username: user, password: pass, domain: domain, destination: dest, proxy_auth: auth, width: width, height: height)
                             return lrdp_start(&p, engineSend, engineEvent, ctx.toOpaque())
                         }
                     }

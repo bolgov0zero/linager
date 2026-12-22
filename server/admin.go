@@ -67,7 +67,6 @@ type Admin struct {
 
 	assists    map[string][]*assistPeer     // open Assistants per server and session (guarded by termMu)
 	assistLive map[*StreamHandle]assistLive // the streams of the open Assistants (guarded by termMu)
-	assistBlks map[string]assistBlock       // the sessions whose keyboard and mouse are blocked, by server and session (guarded by termMu)
 
 	editJobs dockerEditJobs // settings of a container waiting for their stream (api_docker_edit.go)
 }

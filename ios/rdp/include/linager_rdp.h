@@ -20,14 +20,12 @@ typedef struct {
     const char *proxy_auth;  // the token for the RDCleanPath request
     uint16_t width;
     uint16_t height;
-    int sound;               // non-zero: the sound of the computer is wanted (the audio channel is agreed with the connection)
 } lrdp_params;
 
 enum {
     LRDP_CONNECTED = 1, // w, h: the size of the desktop
     LRDP_FRAME = 2,     // x, y, w, h: a changed rectangle; data: w*h*4 bytes RGBA, rows packed
     LRDP_ENDED = 3,     // text: why (an error text, or "" for a plain end); the session is over
-    LRDP_AUDIO = 4,     // x: the rate (Hz), y: the channels; data: 16-bit little endian samples, interleaved
 };
 
 typedef struct {

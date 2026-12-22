@@ -21,7 +21,6 @@
   import KeyPanel from '../keys/KeyPanel.svelte';
   import { accountOf, type Entry } from '../keys/vault';
   import { showToast } from '../toast';
-  import { confirmAsk } from '../dialogs.svelte';
   import AssistantStats from './AssistantStats.svelte';
   import AssistantMessage from './AssistantMessage.svelte';
   import type { MessageKind, Reply } from './protocol';
@@ -38,10 +37,6 @@
   let phase = $state<AssistPhase>('connecting');
   let info = $state<AssistInfo | null>(null);
   let peers = $state<string[]>([]);
-  /** The sound of the computer is on (off at every connection). */
-  let sound = $state(false);
-  /** The keyboard and the mouse of the computer are blocked (by this name); null: free. */
-  let blocked = $state<string | null>(null);
   let screen = $state<AssistantSessionView | null>(null);
   /** The tab came to the screen: the keys go to the remote screen. */
   export function focus(): void {
@@ -280,18 +275,6 @@
         ];
     return withServerItems(narrow ? serverItems : [], rest);
   });
-  /** Switches the sound with one click; the player needs the click to be allowed to begin. */
-  function toggleSound(): void {
-    screen?.setSound(!sound);
-  }
-  /** The block of the keyboard and the mouse of the computer: asked once, freed with one click. */
-  async function toggleLock(): Promise<void> {
-    if (blocked !== null) {
-      screen?.setLock(false);
-      return;
-    }
-    if (await confirmAsk({ title: t('assist.lock.title'), text: t('assist.lock.text'), ok: t('assist.lock.ok') })) screen?.setLock(true);
-  }
   const canType = $derived(live && !watching && !linux && !mac && !android && isSignInDesktop(info?.desktop));
   /** Types the login, the password, or both (login, Tab, password, Enter) of a key on the sign-in or UAC screen. */
   function typeKey(e: Entry, action: 'login' | 'password' | 'signin'): void {
@@ -310,7 +293,6 @@
     {#if watching}<span class="badge b-info" role="status" title={t('assist.watchHint')}><Icon name="eye" size={12} /><span class="mb-lbl">{t('assist.watch')}</span></span>{/if}
     {#if peers.length > 0}<span class="badge b-info" role="status" title={t('assist.peersTitle', { names: peers.join(', ') })}><Icon name="users" size={12} /><span class="mb-lbl">{t('assist.peers', { names: peersLabel(peers) })}</span></span>{/if}
   {/if}
-  {#if online && phase === 'open' && blocked !== null}<span class="badge b-warn" role="status" title={blocked ? t('assist.lock.by', { name: blocked }) : t('assist.lock.badgeTitle')}><Icon name="lock" size={12} /><span class="mb-lbl">{t('assist.lock.badge')}</span></span>{/if}
   {#if live && pointer}<span class="badge b-info" role="status" title={t('assist.pointerHint')}><Icon name="hand" size={12} /><span class="mb-lbl">{t('assist.pointer')}</span></span>{/if}
   {#if askingFiles}<span class="badge b-warn" role="status">{t('qs.files.asking')}</span>{/if}
 {/snippet}
@@ -322,10 +304,6 @@
   {/if}
   {#if !watching && !linux && !android}<KeyPanel {serverId} use="uac" label={t('keys.act.title')} canFill={canType} hint="keys.web.noFormAsst" onact={typeKey} />{/if}
   {#if !linux && !mac && !android && !watching && !quickSupport}<button class="btn sm icon" class:on={msgOpen} type="button" title={info?.messages ? t('assist.msg.title') : t('assist.msg.oldAgent')} aria-label={t('assist.msg.title')} aria-expanded={msgOpen} disabled={!info?.messages} onclick={() => (msgOpen = !msgOpen)}><Icon name="message-square" size={14} /></button>{/if}
-  {#if !quickSupport && !android && !pointer}
-    <button class="btn sm icon" class:on={sound} type="button" title={!info?.audio ? t('assist.sound.old') : sound ? t('assist.sound.off') : t('assist.sound.on')} aria-label={t('assist.sound.title')} aria-pressed={sound} disabled={!info?.audio} onclick={toggleSound}><Icon name={sound ? 'volume-2' : 'volume-x'} size={14} /></button>
-    {#if !watching}<button class="btn sm icon" class:lk-on={blocked !== null} type="button" title={!info?.lock ? t('assist.lock.old') : blocked !== null ? t('assist.lock.free') : t('assist.lock.set')} aria-label={t('assist.lock.title')} disabled={!info?.lock} onclick={() => void toggleLock()}><Icon name={blocked !== null ? 'lock' : 'lock-open'} size={14} /></button>{/if}
-  {/if}
   {#if !watching && !android}<button class="btn sm icon dd" type="button" title={t('mode.keys')} aria-label={t('mode.keys')} aria-haspopup="menu" onclick={(e) => open(keysItems, e)}><Icon name="keyboard" size={14} /><Icon name="chevron-down" size={10} /></button>{/if}
   <button class="btn sm icon dd" type="button" title={t('mode.view')} aria-label={t('mode.view')} aria-haspopup="menu" onclick={(e) => open(viewItems, e)}><Icon name="scaling" size={14} /><Icon name="chevron-down" size={10} /></button>
   <button class="btn sm icon" class:on={quality !== null} type="button" title={t('assist.quality')} aria-label={t('assist.quality')} aria-haspopup="dialog" aria-expanded={quality !== null} onclick={(e) => toggleQuality(e)}><Icon name="gauge" size={14} /></button>
@@ -356,7 +334,7 @@
   {#if !online}<p class="dim pad">{t(quickSupport ? 'qs.offline' : 'assist.offline')}</p>
   {:else}
     <div class="asst-box">
-      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:sound bind:blocked bind:this={screen} onreply={onReply} />
+      <div class="asst-screen"><AssistantSessionView {serverId} {session} watch={watching} bind:phase bind:info bind:peers bind:this={screen} onreply={onReply} />
         {#if msgOpen && live && info?.messages}<AssistantMessage bind:draft={msgDraft} bind:kind={msgKind} sent={msgSent} reply={msgReply} user={info.user} onsend={sendMessage} onagain={() => { msgSent = null; msgReply = null; }} onclose={() => (msgOpen = false)} />{/if}
       </div>
       {#if $assistInfoShown && !full.on}<AssistantStats {serverId} {phase} {info} />{/if}
