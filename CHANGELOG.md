@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.2
+
+**Update the agents.** Nothing else changes: the server, the computer application and the phones stay as they are.
+
+- Fix (agents): **coarse squares that stayed on a quiet screen in the VP9 way of the Assistant when "lower the quality by itself" is on.** The limit the network had shown during a busy moment kept holding the bit rate down, and since a quiet screen sends nothing, nothing ever showed that the line was free again. Now the frames that sharpen a quiet screen get the whole bit rate of the settings, and a limit that was measured goes up again while nothing is sent.
+
 ## 1.26.1
 
 **Update the agents.** Nothing else changes: the server, the computer application and the phones stay as they are.

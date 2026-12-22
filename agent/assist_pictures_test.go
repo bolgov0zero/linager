@@ -12,14 +12,16 @@ import (
 type fakeVideo struct {
 	frames int
 	keys   int
+	kbps   int    // the bit rate of the last frame
 	active []byte // a copy of the last map; nil: the whole picture
 	q      func(n int) int
 	floor  int
 	closed bool
 }
 
-func (f *fakeVideo) Encode(_ []byte, key bool, _ int, _ time.Duration, active []byte) ([]byte, bool, error) {
+func (f *fakeVideo) Encode(_ []byte, key bool, kbps int, _ time.Duration, active []byte) ([]byte, bool, error) {
 	f.frames++
+	f.kbps = kbps
 	if key {
 		f.keys++
 	}
@@ -213,5 +215,25 @@ func TestVideoWithoutTheEncoderSendsTiles(t *testing.T) {
 	}
 	if typ != assist.TypeTiles {
 		t.Fatalf("a build without the encoder sends tiles, got %d", typ)
+	}
+}
+
+// The network limit that a busy moment measured must not keep a quiet screen coarse: the frames that sharpen it get the whole budget.
+func TestVideoSharpeningIgnoresTheNetworkLimit(t *testing.T) {
+	f := &fakeVideo{floor: 10, q: func(n int) int { return max(10, 40-4*n) }}
+	p := newVideoPictures(f)
+	s := p.set
+	s.Mbit, s.Auto, s.NoLimit = 12, true, false
+	p.setSettings(s)
+	p.setNetRate(60_000) // 480 kbit/s, measured while something big was on the screen
+	pix := flat()
+	p.frame(t, pix)
+	pix = draw(pix, 40, 40, 4, 4, 200)
+	p.frame(t, pix)
+	if f.kbps != 480 {
+		t.Fatalf("a frame with a change keeps to the network: %d kbit/s", f.kbps)
+	}
+	if !p.frame(t, pix) || f.kbps != 12000 {
+		t.Fatalf("a frame that sharpens a quiet screen gets the budget of the settings: %d kbit/s", f.kbps)
 	}
 }

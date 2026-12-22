@@ -108,12 +108,17 @@ func (p *assistPictures) close() {
 	p.prev = p.prev[:0]
 }
 
-// bitrate is the bit rate of the video now, kbit/s.
-func (p *assistPictures) bitrate() int {
-	kbps := vp9Free
-	if !p.set.NoLimit {
-		kbps = int(p.set.Mbit * 1000)
+// configured is the bit rate the settings give, kbit/s.
+func (p *assistPictures) configured() int {
+	if p.set.NoLimit {
+		return vp9Free
 	}
+	return int(p.set.Mbit * 1000)
+}
+
+// bitrate is the bit rate of the video now, kbit/s: the one of the settings, and no more than the network takes when the quality lowers itself.
+func (p *assistPictures) bitrate() int {
+	kbps := p.configured()
 	if p.set.Auto && p.net > 0 {
 		kbps = min(kbps, int(p.net*8/1000))
 	}
@@ -195,7 +200,13 @@ func (p *assistPictures) encodeVideo(bgra []byte, w, h int, now time.Time) ([]by
 		took = min(max(now.Sub(p.last), 10*time.Millisecond), 200*time.Millisecond)
 	}
 	p.last = now
-	data, isKey, err := p.video.Encode(bgra[:n], key, p.bitrate(), took, active)
+	kbps := p.bitrate()
+	if refining {
+		// A quiet screen costs little: the few frames that sharpen it get the whole budget of the settings, not the lower one that a busy moment
+		// measured (else the picture stays as coarse as that moment made it, and nothing is sent to better it).
+		kbps = max(kbps, p.configured())
+	}
+	data, isKey, err := p.video.Encode(bgra[:n], key, kbps, took, active)
 	if err != nil || len(data) == 0 {
 		return nil, err
 	}

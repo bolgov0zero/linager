@@ -378,6 +378,7 @@ func runAssistLoop(ctx context.Context, rw io.ReadWriter, host assistHost, info 
 				continue
 			}
 			lastGrab = now
+			flow.Relax(now)
 			pics.setNetRate(flow.Rate())
 		}
 		if pix, w, h, err = host.Grab(); err != nil {

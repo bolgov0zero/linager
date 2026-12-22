@@ -17,6 +17,7 @@ type Flow struct {
 	rttSince     time.Time
 
 	delivered int // bytes confirmed so far
+	lastSent  time.Time
 	samples   []flowSample
 
 	net      float64 // the budget the network allows, bytes per second; zero: the network has not been the limit
@@ -71,6 +72,7 @@ func (f *Flow) Ready(now time.Time) bool {
 // Sent numbers a picture of the given size that was just sent.
 func (f *Flow) Sent(bytes int, now time.Time) uint32 {
 	f.seq++
+	f.lastSent = now
 	f.pending = append(f.pending, flowSent{seq: f.seq, bytes: bytes, at: now, delivered: f.delivered})
 	return f.seq
 }
@@ -132,6 +134,25 @@ func (f *Flow) Ack(seq uint32, now time.Time) {
 		}
 		f.adjusted = now
 	}
+}
+
+// flowIdle is how long nothing has to be sent before a limit that was measured is taken for stale.
+const flowIdle = 2 * time.Second
+
+// Relax lets the limit go up while nothing is sent. A limit is measured from the pictures that were in flight; a screen that has gone quiet
+// sends none, so nothing would ever show that the network is free again, and the picture would stay as coarse as the limit made it.
+func (f *Flow) Relax(now time.Time) {
+	if f.net == 0 || len(f.pending) > 0 || now.Sub(f.lastSent) < flowIdle {
+		return
+	}
+	if !f.adjusted.IsZero() && now.Sub(f.adjusted) < flowEvery {
+		return
+	}
+	f.net *= 1.15
+	if f.net >= flowFree {
+		f.net = 0
+	}
+	f.adjusted = now
 }
 
 // Rate is the budget the network allows now, in bytes per second; zero when the network has not been the limit.

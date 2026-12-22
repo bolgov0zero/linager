@@ -66,3 +66,43 @@ func TestVideoFrame(t *testing.T) {
 		t.Fatal("a frame without a picture")
 	}
 }
+
+// A limit that was measured from a busy moment goes up again while the screen is quiet, or a still picture would stay as coarse as it made it.
+func TestFlowRelaxesWhileNothingIsSent(t *testing.T) {
+	var f Flow
+	now := time.Unix(1000, 0)
+	f.Ack(f.Sent(1000, now), now.Add(40*time.Millisecond))
+	now = now.Add(time.Second)
+	for i := 0; i < 8; i++ {
+		s := f.Sent(50000, now)
+		now = now.Add(540 * time.Millisecond)
+		f.Ack(s, now)
+	}
+	limit := f.Rate()
+	if limit <= 0 {
+		t.Fatal("the busy moment set a limit")
+	}
+	f.Relax(now.Add(time.Second)) // not idle long enough
+	if f.Rate() != limit {
+		t.Fatal("a limit does not move right after the pictures")
+	}
+	later := now.Add(3 * time.Second)
+	f.Relax(later)
+	if f.Rate() <= limit {
+		t.Fatalf("an idle line relaxes the limit: %.0f", f.Rate())
+	}
+	for i := 0; i < 80 && f.Rate() > 0; i++ {
+		later = later.Add(600 * time.Millisecond)
+		f.Relax(later)
+	}
+	if f.Rate() != 0 {
+		t.Fatalf("after a long quiet the limit is gone: %.0f", f.Rate())
+	}
+	// a picture in flight is not idle
+	g := Flow{net: 50000}
+	g.Sent(1000, now)
+	g.Relax(now.Add(time.Minute))
+	if g.Rate() != 50000 {
+		t.Fatal("a picture that waits for its confirmation is traffic")
+	}
+}
