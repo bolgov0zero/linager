@@ -24,7 +24,7 @@ const (
 
 // termHistory is the answer of the command "terminal.history".
 type termHistory struct {
-	// Supported is false when the shell keeps no history (cmd.exe, a shell that is not known).
+	// Supported is false when there is no history to show (Windows, a shell that is not known).
 	Supported bool `json:"supported"`
 	// Account is whose history it is.
 	Account string `json:"account"`
@@ -36,7 +36,6 @@ type termHistory struct {
 const (
 	histBash = "bash"
 	histZsh  = "zsh"
-	histPS   = "powershell"
 )
 
 func termHistoryCmd(_ context.Context, raw json.RawMessage, _ bool) (any, error) {
@@ -119,12 +118,8 @@ func parseHistory(kind string, data []byte) []string {
 		if kind == histZsh && !open {
 			line = zshStamp.ReplaceAllString(line, "")
 		}
-		// a command of several lines: zsh ends a line that goes on with "\", PowerShell with "`"
-		mark := byte('\\')
-		if kind == histPS {
-			mark = '`'
-		}
-		n := len(line) - len(strings.TrimRight(line, string(mark)))
+		// a command of several lines: zsh ends a line that goes on with "\"
+		n := len(line) - len(strings.TrimRight(line, `\`))
 		more := n%2 == 1
 		if more {
 			line = line[:len(line)-1]

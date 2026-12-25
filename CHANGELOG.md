@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.26.4
+
+**Update the server, then the agents and the computer application.** The phones only learn the name of the new entry of the journal.
+
+- New (computer): **the path line of "Files" is a field as well**. A click beside the path (or Ctrl+L, Cmd+L) lets a path be typed or pasted; folders are offered while it is typed, the arrow at its end lists the recent paths, a path of a file opens its folder and marks the file. It works with an old server and old agents too.
+- New (server, agents, computer): **the history of commands in the terminal**. The clock button on the bar (or Ctrl+Shift+H) opens a window over the terminal with a search; the chosen command is typed into the line and runs only on Enter. It is the history of the account the terminal is opened as, on Linux and macOS (not on Windows). Opening it is written to the journal. It needs a server and an agent of this version.
+
 ## 1.26.3
 
 **Update the server, then the agents, the computer application and the phones.**

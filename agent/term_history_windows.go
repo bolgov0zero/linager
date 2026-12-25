@@ -2,27 +2,13 @@
 
 package agent
 
-import (
-	"os"
-	"path/filepath"
-	"strings"
-)
+import "os"
 
-// termHistoryFile finds the history of the terminal of Windows: the one PowerShell (PSReadLine) keeps for the account of the
-// agent, which a terminal runs as. cmd.exe keeps none. A terminal here is not opened as another account.
+// termHistoryFile: the panel shows no history of a Windows computer. The agent does not read the file PowerShell keeps: an agent
+// that reads it looks to an antivirus like a program that collects passwords (Defender has blocked this agent before).
 func termHistoryFile(string) (account, path, kind string, err error) {
-	account = os.Getenv("USERNAME")
-	if !strings.Contains(strings.ToLower(shellCommand()), "powershell") {
-		return account, "", "", nil
-	}
-	data := os.Getenv("APPDATA")
-	if data == "" {
-		data = filepath.Join(os.Getenv("SystemRoot"), "System32", "config", "systemprofile", "AppData", "Roaming")
-	}
-	return account, filepath.Join(data, "Microsoft", "Windows", "PowerShell", "PSReadLine", "ConsoleHost_history.txt"), histPS, nil
+	return os.Getenv("USERNAME"), "", "", nil
 }
 
-// openHistory opens the history file.
-func openHistory(path string) (*os.File, error) {
-	return os.Open(path) //nolint:gosec // the history file of the account of the agent
-}
+// openHistory is never reached: there is no history file here.
+func openHistory(string) (*os.File, error) { return nil, os.ErrNotExist }

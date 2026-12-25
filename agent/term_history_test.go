@@ -15,7 +15,6 @@ func TestHistoryFilesAreRead(t *testing.T) {
 	}{
 		{histBash, "ls\n#1700000000\ndf -h\n", []string{"ls", "df -h", ""}},
 		{histZsh, ": 1700000000:0;ls -la\necho a \\\nb\n", []string{"ls -la", "echo a \nb", ""}},
-		{histPS, "Get-Service\r\nGet-Process |`\r\n Sort CPU\r\n", []string{"Get-Service", "Get-Process |\n Sort CPU", ""}},
 	} {
 		if got := parseHistory(c.kind, []byte(c.data)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.kind, got, c.want)
@@ -47,7 +46,7 @@ func TestHistoryReadsTheEndOfALongFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("first command\nsecond\nthird\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f, err := openHistory(path)
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

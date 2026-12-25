@@ -454,7 +454,7 @@
   "term.history.of": "History: {name}",
   "term.history.search": "Search the history",
   "term.history.empty": "The history is empty",
-  "term.history.none": "This shell keeps no history of commands",
+  "term.history.none": "There is no command history for this device or shell",
   "term.history.failed": "Could not read the history. If the agent or the server is old, update them.",
   "term.history.hint": "↑ ↓ choose · Enter type without running · Esc close",
   "term.history.multiline": "This shell would run a command of several lines at once: copy it",
