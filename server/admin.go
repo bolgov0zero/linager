@@ -259,6 +259,7 @@ func (a *Admin) Handler() http.Handler {
 	a.route(mux, "GET /api/servers/{id}/assistant", "srv:assistant|assistant_view", a.assistantWS)
 	a.route(mux, "GET /api/servers/{id}/assistant/sessions", "srv:assistant|assistant_view", a.assistantSessions)
 	a.route(mux, "POST /api/servers/{id}/assistant/sas", "srv:assistant", a.assistantSas)
+	a.route(mux, "GET /api/servers/{id}/terminal/history", "srv:terminal", a.terminalHistory)
 	a.route(mux, "GET /api/servers/{id}/terminal/drop", "srv:terminal", a.terminalDropDir)
 	a.route(mux, "POST /api/servers/{id}/terminal/drop", "srv:terminal", a.terminalDrop)
 	a.route(mux, "GET /api/servers/{id}/assistant/drop", "srv:assistant", a.assistantDropDirs)

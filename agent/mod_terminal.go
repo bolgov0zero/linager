@@ -146,8 +146,9 @@ func termStream(ctx context.Context, raw json.RawMessage, sio *StreamIO) error {
 		if err != nil {
 			return err
 		}
-		cmd = termCommand("runuser", "-l", name) // the name is a regular account found in /etc/passwd
-		cmd.Env = []string{"TERM=xterm-256color", "LANG=C.UTF-8", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+		// "-w" keeps PROMPT_COMMAND through the login: bash then writes its history after every command (the panel shows it)
+		cmd = termCommand("runuser", "-l", "-w", "PROMPT_COMMAND", name) // the name is a regular account found in /etc/passwd
+		cmd.Env = []string{"PROMPT_COMMAND=history -a", "TERM=xterm-256color", "LANG=C.UTF-8", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
 	}
 	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(clampSize(p.Cols, 80)), Rows: uint16(clampSize(p.Rows, 24))}) //nolint:gosec // bounded by clampSize
 	if err != nil {

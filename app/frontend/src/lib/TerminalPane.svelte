@@ -1,5 +1,6 @@
 <script lang="ts">
   // One shell of a server: xterm and its connection. The bar above it belongs to Terminal.svelte, which may show two of these.
+  import { historyInput } from './terminal-history';
   import { FitAddon } from '@xterm/addon-fit';
   import { Terminal } from '@xterm/xterm';
   import '@xterm/xterm/css/xterm.css';
@@ -45,6 +46,14 @@
   /** Types into the shell. */
   export function send(s: string): void {
     current?.send(s);
+  }
+  /** Types a command of the history, without running it; false: this shell would run it by itself, so nothing was typed. */
+  export function insert(command: string): boolean {
+    if (!current) return true; // the terminal is closed: there is nothing to type into
+    const text = historyInput(command, current.bracketed());
+    if (text === null) return false;
+    current.send(text);
+    return true;
   }
   /** Gets what was typed into another tile. */
   export function relay(input: { text: string; pasted: boolean }): void {

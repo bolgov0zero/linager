@@ -1174,6 +1174,7 @@ export const serverApi2 = {
       xhr.send(file);
     }),
   hostUsers: (id: string) => request<HostUsersState>('GET', `api/servers/${enc(id)}/users`),
+  terminalHistory: (id: string, user: string) => request<{ supported: boolean; account: string; commands: string[] }>('GET', `api/servers/${enc(id)}/terminal/history${user ? `?user=${enc(user)}` : ''}`),
   hostUserAdd: (id: string, u: HostUserAdd) => request<{ ok: boolean; warnings: string[] }>('POST', `api/servers/${enc(id)}/users`, { ...u, confirm: true }),
   hostUserUpdate: (id: string, name: string, patch: HostUserPatch) => request<{ ok: boolean }>('PUT', `api/servers/${enc(id)}/users/${enc(name)}`, { ...patch, confirm: true }),
   hostUserDelete: (id: string, name: string, removeHome: boolean) => request<{ ok: boolean }>('POST', `api/servers/${enc(id)}/users/${enc(name)}/delete`, { remove_home: removeHome, confirm: true }),

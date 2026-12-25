@@ -22,6 +22,7 @@ func (r *Registry) registerPlatform(cfg *config.Agent, col Collector, log *slog.
 	loadIgnores(dataDir)
 	if cfg.Enabled("terminal") {
 		r.streams["terminal"] = termStream
+		r.cmds["terminal.history"] = termHistoryCmd
 		if cfg.Enabled("files") {
 			registerTermDrop(r)
 		}

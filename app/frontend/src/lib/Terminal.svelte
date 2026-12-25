@@ -13,7 +13,10 @@
   import { narrowServerItems } from './mode-bar';
   import { native } from './native';
   import { place, tiles, type Shell } from './terminal-layout';
+  import TerminalHistory from './TerminalHistory.svelte';
   import TerminalPane from './TerminalPane.svelte';
+  import { qs } from './quicksupport/store.svelte';
+  import { showToast } from './toast';
 
   type Phase = 'connecting' | 'open' | 'closed';
 
@@ -101,6 +104,27 @@
     }
     refs[active]?.focus();
   }
+  // the history of commands of the active shell: a window over the terminal (the button, or Ctrl+Shift+H). A computer of Quick
+  // Support has none: what its person typed before is theirs.
+  let history = $state(false);
+  const canHistory = $derived(!!current && !qs.computers.some((c) => c.id === current.serverId));
+  function closeHistory(): void {
+    history = false;
+    refs[active]?.focus();
+  }
+  function typeHistory(command: string): void {
+    // as a snippet: with broadcast on, into all tiles
+    if (!refs[active]?.insert(command)) return showToast(t('term.history.multiline'));
+    if (multi && broadcast) for (const sid of vis) if (sid !== active) refs[sid]?.insert(command);
+    closeHistory();
+  }
+  function shortcut(e: KeyboardEvent): void {
+    if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.code !== 'KeyH' || !canHistory) return;
+    e.preventDefault();
+    e.stopPropagation(); // before the terminal takes it
+    if (history) closeHistory();
+    else history = true;
+  }
   const MANAGE = '__manage';
   /** The tab came to the screen: the keys go to the shell that was active in it. */
   export function focus(): void {
@@ -177,6 +201,7 @@
   {#if multi && onbroadcast}<button class="btn sm icon term-bcast" type="button" aria-pressed={broadcast} title={broadcast ? t('term.broadcastOn') : t('term.broadcast')} aria-label={t('term.broadcast')} onclick={() => { onbroadcast(!broadcast); refs[active]?.focus(); }}><Icon name="radio" size={14} /></button>{/if}
   <CustomSelect iconOnly dd valueText={user} title={t('term.user.title', { name: user || t('term.user.default') })} value={user} options={userOptions} icon="circle-user-round" onchange={(v) => (as[active] = v)} />
   <Menu iconOnly dd icon="code" label={t('term.snippets')} items={[...snippets.map((s) => ({ v: String(s.id), t: s.name, alt: true })), { v: MANAGE, t: t('term.snippets.manage'), sep: true }]} empty={t('term.snippets.none')} onpick={(v) => runSnippet(v)} onalt={(v) => runSnippet(v, true)} altIcon="clipboard-paste" altTitle={t('term.snippetPaste')} />
+  {#if canHistory}<button class="btn sm icon" type="button" aria-pressed={history} title={`${t('term.history')} (Ctrl+Shift+H)`} aria-label={t('term.history')} onclick={() => (history ? closeHistory() : (history = true))}><Icon name="history" size={14} /></button>{/if}
 {/snippet}
 {#snippet serverTools()}{#if current}<ServerTools serverId={current.serverId} name={current.name} {nativeWindows} {files} {manager} />{/if}{/snippet}
 {#snippet winTools()}
@@ -184,11 +209,17 @@
   {#if moreItems.length}<button class="btn sm icon" type="button" title={t('mode.more')} aria-label={t('mode.more')} aria-haspopup="menu" onclick={(e) => { const r = e.currentTarget.getBoundingClientRect(); menu = { x: r.left, y: r.bottom + 2, items: moreItems }; }}><Icon name="ellipsis" size={14} /></button>{/if}
 {/snippet}
 
-<div class="term-win" class:embedded>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="term-win" class:embedded onkeydowncapture={shortcut}>
   <ModeBar dot={phase === 'open' ? 'ok' : phase === 'connecting' ? 'warn' : 'off'} text={multi || phase === 'open' ? '' : phase === 'connecting' ? t('term.connecting') : t('term.closed')}
     again={!multi && phase === 'closed' ? { label: t('term.reconnect'), run: () => refs[active]?.reconnect() } : undefined}
     session={sessionTools} server={!narrow && (files || manager) ? serverTools : undefined} win={onwindow || moreItems.length ? winTools : undefined} bind:narrow />
   <div class="term-panes" class:bcast={multi && broadcast} bind:this={box}>
+    {#if history && canHistory && current}
+      {#key `${active}:${user}`}
+        <TerminalHistory {user} load={() => callAt(current.serverId, (dev) => serverApi2.terminalHistory(dev, user))} onpick={typeHistory} onclose={closeHistory} />
+      {/key}
+    {/if}
     {#each ordered as shell (shell.sid)}
       <div class="term-slot" class:multi class:active={multi && shell.sid === active} class:over={carried?.over === shell.sid} class:carried={carried?.moved && carried.sid === shell.sid} data-sid={shell.sid} style={rect(shell.sid)} onfocusin={() => (chosen = shell.sid)} onpointerdown={() => (chosen = shell.sid)} role="presentation">
         {#if multi}

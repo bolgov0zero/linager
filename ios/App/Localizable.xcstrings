@@ -3707,6 +3707,23 @@
         }
       }
     },
+    "audit.action.terminal.history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal: command history read"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Терминал: просмотр истории команд"
+          }
+        }
+      }
+    },
     "remote.sendfile": {
       "extractionState": "manual",
       "localizations": {

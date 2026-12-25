@@ -450,6 +450,15 @@
   "files.back": "Назад",
   "files.forward": "Вперёд",
   "files.address.source": "Показать другое место",
+  "term.history": "История команд",
+  "term.history.of": "История: {name}",
+  "term.history.search": "Поиск в истории",
+  "term.history.empty": "История пуста",
+  "term.history.none": "Эта оболочка не хранит историю команд",
+  "term.history.failed": "Не удалось прочитать историю. Если агент или сервер старой версии, обновите их.",
+  "term.history.hint": "↑ ↓ выбрать · Enter вставить, не запуская · Esc закрыть",
+  "term.history.multiline": "Команду из нескольких строк эта оболочка выполнила бы сразу: скопируйте её",
+  "term.history.copy": "Копировать",
   "files.address.hidden": "Папки пути, не поместившиеся в строку",
   "files.address.edit": "Ввести путь (Ctrl+L)",
   "files.address.input": "Путь к папке",
@@ -4460,5 +4469,6 @@
   "term.drop.err.nofolder": "Папка терминала не найдена: возможно, она удалена.",
   "term.drop.err.denied": "Пользователю этого терминала нельзя писать в эту папку.",
   "term.drop.err.failed": "Компьютер отказал. Попробуйте ещё раз или отправьте файл через «Файлы».",
-  "st.audit.action.terminal.drop": "Терминал: файл в папку терминала"
+  "st.audit.action.terminal.drop": "Терминал: файл в папку терминала",
+  "st.audit.action.terminal.history": "Терминал: просмотр истории команд"
 }

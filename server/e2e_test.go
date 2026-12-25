@@ -530,6 +530,28 @@ func TestEndToEnd(t *testing.T) {
 		return nAudit >= 2
 	})
 
+	// the history of commands is read from the file of the shell; the agent of the test is given a home of its own for it
+	histHome := t.TempDir()
+	for _, f := range []string{".bash_history", ".zsh_history"} {
+		if err := os.WriteFile(filepath.Join(histHome, f), []byte("df -h\nuptime\ndf -h\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	realHome := os.Getenv("HOME")
+	_ = os.Setenv("HOME", histHome)
+	var shellHist struct {
+		Supported bool     `json:"supported"`
+		Commands  []string `json:"commands"`
+	}
+	code := api.do("GET", "/api/servers/"+id+"/terminal/history", nil, &shellHist)
+	_ = os.Setenv("HOME", realHome)
+	if code != http.StatusOK || !shellHist.Supported || !slices.Equal(shellHist.Commands, []string{"df -h", "uptime"}) {
+		t.Fatalf("history: %d %+v", code, shellHist)
+	}
+	if code := api.do("GET", "/api/servers/"+id+"/terminal/history?user=a%20b", nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("history of a bad account name: %d", code)
+	}
+
 	// a terminal that is open ends with the sign-in that opened it: the administrator signs out in another window of the application
 	{
 		other := newClient(t, api.base)

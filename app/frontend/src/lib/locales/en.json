@@ -450,6 +450,15 @@
   "files.back": "Back",
   "files.forward": "Forward",
   "files.address.source": "Show another place",
+  "term.history": "Command history",
+  "term.history.of": "History: {name}",
+  "term.history.search": "Search the history",
+  "term.history.empty": "The history is empty",
+  "term.history.none": "This shell keeps no history of commands",
+  "term.history.failed": "Could not read the history. If the agent or the server is old, update them.",
+  "term.history.hint": "↑ ↓ choose · Enter type without running · Esc close",
+  "term.history.multiline": "This shell would run a command of several lines at once: copy it",
+  "term.history.copy": "Copy",
   "files.address.hidden": "Folders of the path that did not fit the line",
   "files.address.edit": "Type a path (Ctrl+L)",
   "files.address.input": "Folder path",
@@ -4459,5 +4468,6 @@
   "term.drop.err.nofolder": "The folder of the terminal is not found: it may have been deleted.",
   "term.drop.err.denied": "The user of this terminal may not write into this folder.",
   "term.drop.err.failed": "The computer refused. Try again, or send the file through \"Files\".",
-  "st.audit.action.terminal.drop": "Terminal: file to the folder of the terminal"
+  "st.audit.action.terminal.drop": "Terminal: file to the folder of the terminal",
+  "st.audit.action.terminal.history": "Terminal: command history read"
 }
