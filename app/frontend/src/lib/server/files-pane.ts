@@ -36,6 +36,8 @@ export interface PaneApi {
   showProps: () => void;
   setSort: (key: SortKey, dir?: SortDir) => void;
   setQuery: (q: string) => void;
+  /** Turns the address line into a field (Ctrl+L, F4). */
+  editAddress: () => void;
 }
 
 /** The look of the list: all the columns, or the names alone. */

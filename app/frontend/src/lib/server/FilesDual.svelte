@@ -100,6 +100,19 @@
     showToast(failed > 0 ? t('files.xmove.partly', { n: failed }) : t('files.xmove.done', { n: m.names.length }));
   }
 
+  // Ctrl+L (Cmd+L) and F4, as in the Explorer: the address of the active panel becomes a field. Keys typed in a field or a terminal
+  // elsewhere in the window are left to it.
+  let wrap = $state<HTMLDivElement | null>(null);
+  function shortcut(e: KeyboardEvent): void {
+    const l = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyL';
+    const f4 = e.key === 'F4' && !e.altKey && !e.ctrlKey && !e.metaKey;
+    if ((!l && !f4) || e.defaultPrevented || !wrap || !wrap.offsetParent || document.querySelector('[aria-modal="true"]')) return;
+    const from = e.target as HTMLElement;
+    if (!wrap.contains(from) && from.closest('input,textarea,select,[contenteditable],.xterm')) return;
+    e.preventDefault();
+    api?.editAddress();
+  }
+
   onMount(() =>
     onXferEnd((job) => {
       void finished(job).finally(() => void Promise.all([main?.reload(), peer?.reload()]));
@@ -107,7 +120,9 @@
   );
 </script>
 
-<div class="fm-wrap">
+<svelte:window onkeydown={shortcut} />
+
+<div class="fm-wrap" bind:this={wrap}>
   <FilesBar {api} {pane} view={look} {two} canTransfer={!!pane && pane.names.length > 0 && ready} canMove={pane?.kind === 'server'} ontoggle={toggle} onview={setLook}
     oncopyto={() => void move(side, pane?.names ?? [])} onmoveto={() => void moveAway()} />
   <div class="fm-dual" class:two>

@@ -16,6 +16,9 @@
   import { typeLabel } from './files-type';
   import { showToast } from '../toast';
   import { localCrumbs } from './path-crumbs';
+  import { goTyped, type PathStyle } from './path-input';
+  import { addRecent, readRecent, recentKey, writeRecent } from './recent-paths';
+  import { tick } from 'svelte';
   import { t } from '../i18n.svelte';
   import { native, type FsEntry } from '../native';
   import { getPref, setPref } from '../prefs';
@@ -112,12 +115,41 @@
   });
   const serverName = $derived(servers.find((s) => s.sid === linager && s.id === serverId)?.name ?? '');
 
-  async function load(p: string, how: 'new' | 'walk' = 'new'): Promise<boolean> {
+  // the address line of the disk of this computer
+  const style = $derived<PathStyle>(sep === '\\' ? 'local-win' : 'unix');
+  const recentAt = recentKey('local');
+  const recents = (): string[] => readRecent(getPref(recentAt));
+  let address = $state<FilesAddress | null>(null);
+  let listEl = $state<HTMLDivElement | null>(null);
+  export const editAddress = (): void => (kind === 'server' ? inner?.editAddress() : void address?.edit());
+
+  async function jump(target: string): Promise<boolean> {
+    let picked = '';
+    const ok = await goTyped(target, style, {
+      list: async (d) => (await native.fsList(d)).entries,
+      open: (d) => load(d, 'new', true),
+      select: (n) => (picked = n),
+    });
+    if (!ok) return false;
+    if (picked) {
+      query = '';
+      sel = { [picked]: true };
+    }
+    await tick();
+    listEl?.focus({ preventScroll: true });
+    if (picked) listEl?.querySelector(`tr[data-name="${CSS.escape(picked)}"]`)?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  const folderNames = async (d: string): Promise<string[]> => (await native.fsList(d)).entries.filter((e) => e.dir).map((e) => e.name);
+
+  /** `quiet`: the address line says itself that a folder cannot be opened. */
+  async function load(p: string, how: 'new' | 'walk' = 'new', quiet = false): Promise<boolean> {
     loading = true;
     error = '';
     try {
       const r = await native.fsList(p);
       if (r.path !== path) {
+        if (how === 'new') setPref(recentAt, writeRecent(addRecent(recents(), r.path)));
         query = '';
         if (path && how === 'new') walk.go(path, r.path);
       }
@@ -129,7 +161,7 @@
       onstate({ kind, id: serverId, path, server: linager });
       return true;
     } catch {
-      error = t('files.err');
+      if (!quiet) error = t('files.err');
       return false;
     } finally {
       loading = false;
@@ -302,10 +334,10 @@
   {/key}
 {:else}
 <div class="fmv">
-  <FilesAddress {root} crumbs={steps.map((c) => ({ name: c.name, path: c.path }))} keep={2} {canBack} {canForward} canUp={!!parent} onback={goBack} onforward={goForward} onup={() => void load(parent)}
+  <FilesAddress {root} bind:this={address} {path} {style} folders={folderNames} ongo={jump} recent={recents} crumbs={steps.map((c) => ({ name: c.name, path: c.path }))} keep={2} {canBack} {canForward} canUp={!!parent} onback={goBack} onforward={goForward} onup={() => void load(parent)}
     onopen={(p) => void load(p)} onrefresh={() => void load(path)} sources={sources} />
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-  <div class="fm-list" use:band={{ start: bandStart, pick: bandPick }} class:drop={dragging} tabindex="0" oncontextmenu={(ev) => { sel = {}; menuFor([], ev); }} onclick={(e) => e.target === e.currentTarget && (sel = {})}
+  <div class="fm-list" bind:this={listEl} use:band={{ start: bandStart, pick: bandPick }} class:drop={dragging} tabindex="0" oncontextmenu={(ev) => { sel = {}; menuFor([], ev); }} onclick={(e) => e.target === e.currentTarget && (sel = {})}
     ondragover={(e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); dragging = true; } }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
     {#if error}<div class="err" style="margin:10px">{error}</div>{/if}
     <table class="tbl compact">

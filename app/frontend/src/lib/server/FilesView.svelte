@@ -17,6 +17,10 @@
   import { clickSort, sortEntries, type SortCols, type SortDir, type SortKey } from './files-sort';
   import { typeLabel } from './files-type';
   import { serverCrumbs } from './path-crumbs';
+  import { goTyped, type PathStyle } from './path-input';
+  import { addRecent, readRecent, recentKey, writeRecent } from './recent-paths';
+  import { getPref, setPref } from '../prefs';
+  import { tick } from 'svelte';
   import { band } from '../files-band';
   import { plainFiles, readDrop, topFolders, type Dropped } from './upload-tree';
 
@@ -111,7 +115,38 @@
     return (await sapi.files(id, p)).entries;
   }
 
-  async function go(p: string, keepSel = false, how: 'new' | 'walk' = 'new'): Promise<boolean> {
+  // the address line: how this machine writes its paths (a Windows one names its drives at the top), and where it went lately
+  const style = $derived<PathStyle>(/^\/[A-Za-z]:/.test(path) || (!!kids['/']?.length && kids['/'].every((n) => /^[A-Za-z]:$/.test(n))) ? 'panel-win' : 'unix');
+  // svelte-ignore state_referenced_locally
+  const recentAt = recentKey(`${linager}:${id}`);
+  const recents = (): string[] => readRecent(getPref(recentAt));
+  const remember = (p: string): void => setPref(recentAt, writeRecent(addRecent(recents(), p.replace(/(.)\/+$/, '$1'))));
+  let address = $state<FilesAddress | null>(null);
+  let listEl = $state<HTMLDivElement | null>(null);
+  export const editAddress = (): void => void address?.edit();
+
+  async function jump(target: string): Promise<boolean> {
+    let picked = '';
+    const ok = await goTyped(target, style, {
+      list: async (d) => (await list(d)).map((e) => ({ name: e.name, dir: e.type === 'dir' })),
+      open: (d) => go(d, false, 'new', true),
+      select: (n) => (picked = n),
+    });
+    if (!ok) return false;
+    if (picked) {
+      query = '';
+      sel = { [picked]: true };
+      anchor = picked;
+    }
+    await tick();
+    listEl?.focus({ preventScroll: true });
+    if (picked) listEl?.querySelector(`tr[data-name="${CSS.escape(picked)}"]`)?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  const folderNames = async (d: string): Promise<string[]> => (await list(d)).filter((e) => e.type === 'dir').map((e) => e.name);
+
+  /** `quiet`: the address line says itself that a folder cannot be opened. */
+  async function go(p: string, keepSel = false, how: 'new' | 'walk' = 'new', quiet = false): Promise<boolean> {
     loading = true;
     error = '';
     try {
@@ -121,6 +156,7 @@
         query = '';
         if (shown && how === 'new') walk.go(path, p);
       }
+      if (how === 'new' && (p !== path || !shown)) remember(p);
       path = p;
       syncWalk();
       shown = true;
@@ -144,8 +180,10 @@
         }
       }
     } catch {
-      if (shown) say(t('files.err'), true);
-      else error = t('files.err');
+      if (!quiet) {
+        if (shown) say(t('files.err'), true);
+        else error = t('files.err');
+      }
       return false;
     } finally {
       loading = false;
@@ -651,13 +689,13 @@
 {/snippet}
 
 <div class="fmv" class:fm-win={win} class:working={!!job || !!upload}>
-  <FilesAddress root={{ icon: 'server', label: title, path: '/' }} {crumbs} keep={dual?.on ? 2 : 8} {canBack} {canForward} canUp={path !== '/'} onback={goBack} onforward={goForward}
+  <FilesAddress bind:this={address} {path} {style} folders={folderNames} ongo={jump} recent={recents} root={{ icon: 'server', label: title, path: '/' }} {crumbs} keep={dual?.on ? 2 : 8} {canBack} {canForward} canUp={path !== '/'} onback={goBack} onforward={goForward}
     onup={() => void go(parent(path))} onopen={(p) => void go(p)} onrefresh={() => void go(path, true)} sources={source} {query} onquery={dual?.on ? undefined : (q) => (query = q)} searchName={title} {dnd} />
   <input bind:this={picker} type="file" multiple hidden onchange={onPick} />
   <div class="fm-split">
     {#if !dual?.on}<div class="fm-tree"><div class="tree">{@render node('/', '/', 0)}</div></div>{/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
-    <div class="fm-list" use:band={{ start: bandStart, pick: bandPick }} class:drop={dragging} tabindex="0" onkeydown={onKey} oncontextmenu={areaMenu} onclick={(e) => e.target === e.currentTarget && (sel = {})}
+    <div class="fm-list" bind:this={listEl} use:band={{ start: bandStart, pick: bandPick }} class:drop={dragging} tabindex="0" onkeydown={onKey} oncontextmenu={areaMenu} onclick={(e) => e.target === e.currentTarget && (sel = {})}
       ondragover={(e) => { if (held || (e.dataTransfer?.types.includes(DRAG_TYPE) && !dual?.peerReady)) return; e.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)} ondrop={onDrop}>
       {#if error}<div class="err" style="margin:10px">{error}</div>{/if}
       <table class="tbl compact">
